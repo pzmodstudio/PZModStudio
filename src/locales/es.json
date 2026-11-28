@@ -2318,7 +2318,12 @@
       "author": "Autor",
       "required": "Ítems que requiere ({{count}})",
       "requiredHave": "Instalado: clic para ir a su fila",
-      "requiredMissing": "No lo tenés: clic para verlo en Explorar mods"
+      "requiredMissing": "No lo tenés: clic para verlo en Explorar mods",
+      "pictures": "Imágenes ({{count}})",
+      "picturesBelow": "Debajo de la descripción",
+      "picturesAbove": "Volver arriba",
+      "picturesHide": "Ocultar",
+      "picturesShow": "Mostrar"
     },
     "tabs": {
       "studio": "Studio",
@@ -2666,6 +2671,7 @@
       "disabled": "Desactivado",
       "launch": "Iniciar servidor dedicado ({{name}})",
       "stop": "Detener servidor dedicado",
+      "stopping": "Deteniendo: guardando el mundo y cerrando…",
       "restart": "Reiniciar",
       "zombieBuddyAgent": "Mods Java: este servidor lista ZombieBuddy, así que arranca con su agente (-agentlib:zbNative=policy=deny-new) cuando la carpeta desde la que arranca tiene zbNative.dll. Solo cargan los jars ya aprobados en esta PC; un servidor no puede mostrar la ventana de ZombieBuddy. Mods y sincronización dice cuáles faltan aprobar, y cuándo falta el agente."
     },

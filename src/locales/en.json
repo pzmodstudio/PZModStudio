@@ -2318,7 +2318,12 @@
       "author": "Author",
       "required": "Required items ({{count}})",
       "requiredHave": "Installed: click to go to its row",
-      "requiredMissing": "You do not have it: click to see it in Explore Mods"
+      "requiredMissing": "You do not have it: click to see it in Explore Mods",
+      "pictures": "Pictures ({{count}})",
+      "picturesBelow": "Below the description",
+      "picturesAbove": "Back to the top",
+      "picturesHide": "Hide",
+      "picturesShow": "Show"
     },
     "tabs": {
       "studio": "Studio",
@@ -2666,6 +2671,7 @@
       "disabled": "Disabled",
       "launch": "Launch Dedicated Server ({{name}})",
       "stop": "Stop Dedicated Server",
+      "stopping": "Stopping: saving the world and closing…",
       "restart": "Restart",
       "zombieBuddyAgent": "Java mods: this server lists ZombieBuddy, so it starts with its agent (-agentlib:zbNative=policy=deny-new) when the folder it starts from has zbNative.dll. Only jars already approved on this PC load; a server cannot show ZombieBuddy's window. Mods & Sync says which are not approved yet, and when the agent is missing."
     },

@@ -653,11 +653,11 @@ ${report}`);
                 )}
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="text-xs font-bold text-slate-100">
+                    <h4 className="text-sm font-bold text-slate-100">
                       {cardText(card, 'title')}
                       {isWarning(card) && (
                         <span
-                          className="ml-2 align-middle text-[10px] font-mono font-normal px-1.5 py-0.5 rounded border border-amber-700/60 bg-amber-950/40 text-amber-300"
+                          className="ml-2 align-middle text-[11px] font-mono font-normal px-1.5 py-0.5 rounded border border-amber-700/60 bg-amber-950/40 text-amber-300"
                           title={t('monitor.cards.warningChipTitle')}
                         >
                           {t('monitor.cards.warningChip')}
@@ -666,7 +666,7 @@ ${report}`);
                     </h4>
                     {timesSeen(card) > 1 && (
                       <span
-                        className="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded border border-red-800/70 bg-red-950/50 text-red-300"
+                        className="shrink-0 text-[11px] font-mono px-1.5 py-0.5 rounded border border-red-800/70 bg-red-950/50 text-red-300"
                         title={t('monitor.cards.timesSeenTitle', {
                           count: timesSeen(card),
                           share:
@@ -685,11 +685,11 @@ ${report}`);
                     const h = historyOf(card);
                     if (!h || !history || history.view.earlier_sessions === 0) return null;
                     return h.new ? (
-                      <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono" title={t('monitor.cards.newTitle', { sessions: history.view.earlier_sessions })}>
+                      <span className="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono" title={t('monitor.cards.newTitle', { sessions: history.view.earlier_sessions })}>
                         {t('monitor.cards.newChip')}
                       </span>
                     ) : (
-                      <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-mono" title={t('monitor.cards.seenTitle', { count: h.sessions_seen, sessions: history.view.earlier_sessions, first: dayOf(h.first_seen), last: dayOf(h.last_seen) })}>
+                      <span className="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-mono" title={t('monitor.cards.seenTitle', { count: h.sessions_seen, sessions: history.view.earlier_sessions, first: dayOf(h.first_seen), last: dayOf(h.last_seen) })}>
                         {t('monitor.cards.seenChip', { count: h.sessions_seen, first: dayOf(h.first_seen) })}
                       </span>
                     );
@@ -697,7 +697,7 @@ ${report}`);
                   {(card.mod_name ?? modFromStack(card)) && (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <span
-                        className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-300"
+                        className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-300"
                         title={
                           card.mod_name ? t('monitor.cards.modOnLine') : t('monitor.cards.modInStack')
                         }
@@ -705,7 +705,7 @@ ${report}`);
                         {card.mod_name ?? modFromStack(card)}
                       </span>
                       {card.own_mod && (
-                        <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-emerald-700/70 text-emerald-300" title={t('monitor.cards.ownChipTitle')}>
+                        <span className="text-[11px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-emerald-700/70 text-emerald-300" title={t('monitor.cards.ownChipTitle')}>
                           {t('monitor.cards.ownChip')}
                         </span>
                       )}
@@ -713,7 +713,7 @@ ${report}`);
                         <button
                           type="button"
                           onClick={() => void handleOpenOwnFile(card)}
-                          className="text-[10px] px-1.5 py-0.5 rounded border border-emerald-700/60 text-emerald-200 hover:bg-emerald-950/40 cursor-pointer flex items-center gap-1"
+                          className="text-[11px] px-1.5 py-0.5 rounded border border-emerald-700/60 text-emerald-200 hover:bg-emerald-950/40 cursor-pointer flex items-center gap-1"
                           title={card.own_file}
                         >
                           <Code2 className="w-3 h-3" aria-hidden="true" />
@@ -723,7 +723,7 @@ ${report}`);
                       {(card.called_from?.length ?? 0) > 0 && (
                         /* The stack the game printed before the error: who called into it. */
                         <span
-                          className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-slate-700 text-slate-300"
+                          className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-slate-700 text-slate-300"
                           title={t('monitor.cards.calledFromTitle', { mod: card.mod_name ?? '', mods: card.called_from!.join(', ') })}
                         >
                           {t('monitor.cards.calledFrom', { mods: card.called_from!.join(', ') })}
@@ -737,7 +737,7 @@ ${report}`);
                             type="button"
                             onClick={() => void handleRemoveCopy(card)}
                             disabled={fixing === card.id}
-                            className="text-[10px] px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-200 hover:bg-amber-950/40 cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                            className="text-[11px] px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-200 hover:bg-amber-950/40 cursor-pointer flex items-center gap-1 disabled:opacity-50"
                             title={t('monitor.fixes.removeCopyTitle', {
                               file: fileNamed(card),
                               package: card.mod_name!.slice(STUDIO_PACKAGE_PREFIX.length),
@@ -770,7 +770,7 @@ ${report}`);
                             else onPatchMod(modId, fileNamed(card), null);
                           }}
                           disabled={fixing === card.id || (!!knownFix(card) && gameRunning)}
-                          className="text-[10px] px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-200 hover:bg-amber-950/40 cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="text-[11px] px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-200 hover:bg-amber-950/40 cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                           title={
                             knownFix(card) && gameRunning
                               ? t('monitor.fixes.closeGameFirst')
@@ -804,26 +804,26 @@ ${report}`);
                           ? t('monitor.fixes.packageCopyOrphan', { copyDate: state.copy_date })
                           : null;
                         return text ? (
-                          <div className="basis-full text-[10px] text-amber-200 bg-amber-950/30 border border-amber-800/40 rounded px-2 py-1 leading-relaxed">
+                          <div className="basis-full text-xs text-amber-200 bg-amber-950/30 border border-amber-800/40 rounded px-2 py-1 leading-relaxed">
                             {text}
                           </div>
                         ) : null;
                       })()}
                       {fixNotes[card.id] && (
-                        <div className="basis-full text-[10px] text-amber-200 bg-amber-950/40 border border-amber-800/50 rounded px-2 py-1 leading-relaxed">
+                        <div className="basis-full text-xs text-amber-200 bg-amber-950/40 border border-amber-800/50 rounded px-2 py-1 leading-relaxed">
                           {fixNotes[card.id]}
                         </div>
                       )}
                       {/* Not for the player's own mod, nor for a require that came to nothing: there is nothing to switch off for. */}
                       {/* A server's mod goes off in its own list, in Servers: not in the profile. */}
                       {card.log && !card.own_mod && !requireOptional(card) && !(card.mod_name ?? '').startsWith(STUDIO_PACKAGE_PREFIX) && (
-                        <span className="text-[10px] text-slate-400">{t('monitor.fixes.serverListElsewhere', { server: card.log_name ?? cardsFrom ?? '-' })}</span>
+                        <span className="text-[11px] text-slate-300">{t('monitor.fixes.serverListElsewhere', { server: card.log_name ?? cardsFrom ?? '-' })}</span>
                       )}
                       {onSwitchOffMod && !card.log && !card.own_mod && !requireOptional(card) && !(card.mod_name ?? '').startsWith(STUDIO_PACKAGE_PREFIX) && card.code !== 'ui_draw_reload' && (
                         <button
                           type="button"
                           onClick={() => onSwitchOffMod((card.mod_name ?? modFromStack(card))!)}
-                          className="text-[10px] px-1.5 py-0.5 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                          className="text-[11px] px-1.5 py-0.5 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
                           title={t('monitor.fixes.switchOffTitle', { mod: card.mod_name ?? modFromStack(card) })}
                         >
                           {t('monitor.fixes.switchOff')}
@@ -831,13 +831,13 @@ ${report}`);
                       )}
                     </div>
                   )}
-                  <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                  <p className="text-[13px] text-slate-300 mt-1 leading-relaxed">
                     {cardText(card, 'explanation')}
                   </p>
                 </div>
               </div>
 
-              <div className="bg-slate-900 p-2.5 rounded-lg font-mono text-[11px] text-red-300 border border-slate-800 select-text">
+              <div className="bg-slate-900 p-2.5 rounded-lg font-mono text-xs text-red-300 border border-slate-800 select-text">
                 <div className="text-[10px] text-slate-500 uppercase tracking-wider mb-1">{t('monitor.cards.logSnippet')}</div>
                 <div className="truncate">{card.raw_error}</div>
               </div>
@@ -849,10 +849,10 @@ ${report}`);
                 if (!answer) return null;
                 const picked = pickedFor(card);
                 return (
-                  <div className="px-2.5 py-2 rounded-lg bg-slate-900/80 border border-slate-800 text-[11px] text-slate-300 leading-relaxed space-y-1">
+                  <div className="px-2.5 py-2 rounded-lg bg-slate-900/80 border border-slate-800 text-[13px] text-slate-200 leading-relaxed space-y-1">
                     <div>{requireText(card, answer)}</div>
                     {picked && picked.tied && !picked.best.same_path && (
-                      <div className="font-mono text-[10px] text-emerald-300">
+                      <div className="font-mono text-[11px] text-emerald-300">
                         {answer.wanted} &rarr; {picked.best.module_path}
                       </div>
                     )}
@@ -871,7 +871,7 @@ ${report}`);
                     <span>{t('monitor.fixes.openMerger')}</span>
                   </button>
                   {shimNotes[card.id] && (
-                    <div className="text-[11px] text-sky-200 bg-sky-950/40 border border-sky-800/50 rounded-lg px-2.5 py-1.5 leading-relaxed">
+                    <div className="text-[12.5px] text-sky-200 bg-sky-950/40 border border-sky-800/50 rounded-lg px-2.5 py-1.5 leading-relaxed">
                       {shimNotes[card.id]}
                     </div>
                   )}
@@ -879,7 +879,7 @@ ${report}`);
               ) : card.mod_name || card.recommended_action ? (
                 /* What the card itself says to do. "The shim covers this" only when it says nothing:
                    it used to be the default, and the game's own door code (no Lua on its path) got it. */
-                <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-400">
+                <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[12.5px] text-slate-300">
                   {/* "Switch it off to see" and "its author" are not said of a mod the player is making. */}
                   {card.own_mod && (card.code ?? '').startsWith('mod_named')
                     ? card.source_file && card.line_number != null
@@ -888,7 +888,7 @@ ${report}`);
                     : cardText(card, 'action')}
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-[11px] text-emerald-300">
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-[12.5px] text-emerald-300">
                   <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
                   <span>{t('monitor.fixes.shimCovers')}</span>
                 </div>

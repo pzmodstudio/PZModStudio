@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Heart, Loader2, Users } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, Eye, EyeOff, Heart, Images, Loader2, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ModInfo, WorkshopItemDetails } from '../../types';
 import { TauriService } from '../../services/tauri';
@@ -17,6 +17,18 @@ interface ModWorkshopPageProps {
   onOpenInBrowser?: (workshopId: string) => void;
 }
 
+/** Where the pictures go on the page: the player's choice, kept on this PC. */
+type GalleryPlace = 'top' | 'bottom' | 'hidden';
+const GALLERY_KEY = 'pzms_workshop_gallery';
+const readGalleryPlace = (): GalleryPlace => {
+  try {
+    const v = localStorage.getItem(GALLERY_KEY);
+    return v === 'bottom' || v === 'hidden' ? v : 'top';
+  } catch {
+    return 'top';
+  }
+};
+
 /**
  * The selected mod's Workshop page inside the Mod List, so its page need not be opened: pictures
  * and videos, the numbers (subscribers, favourites, size, dates), categories, required items (an
@@ -27,6 +39,15 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
   const { t } = useTranslation();
   const [data, setData] = useState<WorkshopItemDetails | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [galleryPlace, setGalleryPlaceState] = useState<GalleryPlace>(readGalleryPlace);
+  const setGalleryPlace = (p: GalleryPlace) => {
+    setGalleryPlaceState(p);
+    try {
+      localStorage.setItem(GALLERY_KEY, p);
+    } catch {
+      /* not kept: the choice lasts this session */
+    }
+  };
   useEffect(() => {
     let cancelled = false;
     setData(null);
@@ -55,6 +76,38 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
       </div>
     ) : null;
 
+  const pictureCount = images.length + (data?.videos.length ?? 0);
+  const galleryButton = (onClick: () => void, Icon: typeof Eye, label: string) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-700 text-[10.5px] text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer transition"
+    >
+      <Icon className="w-3 h-3" />
+      {label}
+    </button>
+  );
+  // The pictures with a bar to hide them or move them under the description.
+  const gallery =
+    pictureCount > 0 ? (
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold text-slate-400 mr-auto">
+            <Images className="w-3 h-3" />
+            {t('inspector.workshop.pictures', { count: pictureCount })}
+          </span>
+          {galleryPlace !== 'hidden' &&
+            (galleryPlace === 'top'
+              ? galleryButton(() => setGalleryPlace('bottom'), ArrowDownToLine, t('inspector.workshop.picturesBelow'))
+              : galleryButton(() => setGalleryPlace('top'), ArrowUpToLine, t('inspector.workshop.picturesAbove')))}
+          {galleryPlace === 'hidden'
+            ? galleryButton(() => setGalleryPlace('top'), Eye, t('inspector.workshop.picturesShow'))
+            : galleryButton(() => setGalleryPlace('hidden'), EyeOff, t('inspector.workshop.picturesHide'))}
+        </div>
+        {galleryPlace !== 'hidden' && <Gallery images={images} videos={data?.videos} />}
+      </div>
+    ) : null;
+
   return (
     <div className="flex flex-col gap-3">
       {view === 'comments' ? (
@@ -67,7 +120,7 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
             </span>
           )}
           {state === 'failed' && <p className="text-[11px] text-amber-300/90">{t('inspector.workshop.failed')}</p>}
-          {images.length > 0 || (data?.videos.length ?? 0) > 0 ? <Gallery images={images} videos={data?.videos} /> : null}
+          {galleryPlace !== 'bottom' && gallery}
           {item && (
             <div className="grid grid-cols-3 gap-1.5">
               {stat(t('browse.detail.subscribers'), <span className="inline-flex items-center gap-1"><Users className="w-3 h-3" />{formatCount(item.subscriptions)}</span>)}
@@ -114,6 +167,7 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
               <Description source={data?.description} fallback={fallback || item?.summary} title={item?.title} />
             </div>
           )}
+          {galleryPlace === 'bottom' && gallery}
         </>
       )}
     </div>

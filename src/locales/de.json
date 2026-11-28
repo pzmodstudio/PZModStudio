@@ -2318,7 +2318,12 @@
       "author": "Autor",
       "required": "Benötigte Artikel ({{count}})",
       "requiredHave": "Installiert: klicken, um zu ihrer Zeile zu springen",
-      "requiredMissing": "Hast du nicht: klicken, um sie in Mods finden zu sehen"
+      "requiredMissing": "Hast du nicht: klicken, um sie in Mods finden zu sehen",
+      "pictures": "Bilder ({{count}})",
+      "picturesBelow": "Unter die Beschreibung",
+      "picturesAbove": "Wieder nach oben",
+      "picturesHide": "Ausblenden",
+      "picturesShow": "Anzeigen"
     },
     "tabs": {
       "studio": "Studio",
@@ -2666,6 +2671,7 @@
       "disabled": "Aus",
       "launch": "Dedizierten Server starten ({{name}})",
       "stop": "Dedizierten Server stoppen",
+      "stopping": "Wird gestoppt: Welt wird gespeichert und geschlossen…",
       "restart": "Neu starten",
       "zombieBuddyAgent": "Java-Mods: dieser Server führt ZombieBuddy, also startet er mit dessen Agent (-agentlib:zbNative=policy=deny-new), wenn sein Startordner zbNative.dll hat. Nur Jars, die auf diesem PC schon erlaubt sind, laden; ein Server kann das Fenster von ZombieBuddy nicht zeigen. Mods & Abgleich sagt, welche noch nicht erlaubt sind und wann der Agent fehlt."
     },
