@@ -149,7 +149,7 @@ function rowFrame(row: {
     ? 'bg-amber-950/20 hover:bg-amber-950/30'
     : row.enabled
     ? 'bg-slate-900/90 hover:bg-slate-800/80'
-    : 'bg-slate-950/40 opacity-60 hover:opacity-100';
+    : 'bg-slate-950/40 opacity-80 hover:opacity-100';
   return `${border} ${left} ${background}`;
 }
 
@@ -511,8 +511,6 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
       (m) => m.mod_id !== STUDIO_LINK_MOD_ID && (showEveryMod || inActiveProfile.has(m.mod_id) || m.enabled)
     );
   }, [mods, activeProfile, showEveryMod, inActiveProfile]);
-  /** The mod in the inspector: the one picked (none until one is). */
-  const selectedMod = scopeMods.find((m) => m.mod_id === selectedModId) ?? null;
   /** Workshop items installed in all, whichever profile: what Steam calls your subscribed items. */
   const libraryWorkshopItems = useMemo(
     () => new Set(mods.filter((m) => m.workshop_id && m.workshop_id !== '9999999999' && !m.mod_id.startsWith('Z_PZModStudio_')).map((m) => m.workshop_id)).size,
@@ -567,6 +565,9 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
   const [dismissedOrphans, setDismissedOrphans] = useState<string>('');
   /** "Show them" of the banner: only the mods no profile lists, until cleared. */
   const [onlyOrphans, setOnlyOrphans] = useState(false);
+  /** The mod in the inspector: the one picked (none until one is), from the rows on show: the
+   *  mods in no profile are out of the profile's scope but shown on their own. */
+  const selectedMod = (onlyOrphans ? orphanMods : scopeMods).find((m) => m.mod_id === selectedModId) ?? null;
   // Once every such mod joined a profile there is nothing left to show: the filter ends with the
   // banner instead of leaving an empty list.
   useEffect(() => {

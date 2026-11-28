@@ -1,8 +1,19 @@
 {
- "latest": "1.12.4",
- "count": 43,
- "built": "2026-11-22",
+ "latest": "1.12.5",
+ "count": 44,
+ "built": "2026-11-28",
  "releases": [
+  {
+   "version": "1.12.5",
+   "date": "2026-11-28",
+   "notes": [
+    "Mod List: the Workshop page pictures can be hidden or moved below the description",
+    "Easier to read: larger, lighter text on the Monitor error cards",
+    "Mod List: mods that are off are easier to read",
+    "Mod List: a mod in no profile shows its details when picked",
+    "Servers: Stop shows it is working until the server has saved and closed"
+   ]
+  },
   {
    "version": "1.12.4",
    "date": "2026-11-22",
@@ -130,24 +141,6 @@
     "Servers: says when a server closed by itself, and why",
     "Monitor: names a Java mod left out at boot above the cards",
     "Mod Health: notes about one mod version end when the mod updates"
-   ]
-  },
-  {
-   "version": "1.8.6",
-   "date": "2026-11-16",
-   "notes": [
-    "Mod Health: names a Java mod left out at boot and the mods it took down",
-    "Mod Health: one line verdict and the one thing to do first",
-    "Mod Health: an Audit tab sorting every mod (broken, choose, unneeded, keep)",
-    "Mod Health: mods that cancel another mod's change to the game",
-    "Mod Health: mods whose author changed their id, with the one to switch to",
-    "Mod Health: opens without checking again; says what changed since",
-    "Doctor: answers 'what is wrong' step by step",
-    "Merger: asks which version to keep; publishes only what you decided",
-    "Profiles: photos to compare a profile before and after",
-    "Collections: a profile per collection, with download progress",
-    "What's New: mark updates as seen; finds every updated mod",
-    "Faster first check on long lists"
    ]
   }
  ]

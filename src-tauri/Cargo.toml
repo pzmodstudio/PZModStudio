@@ -1,6 +1,6 @@
 [package]
 name = "pz-mod-studio"
-version = "1.12.4"
+version = "1.12.5"
 description = "Project Zomboid Mod Studio"
 authors = ["Pichu6"]
 license = "MIT"

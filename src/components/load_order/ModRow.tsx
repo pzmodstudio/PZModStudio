@@ -189,7 +189,7 @@ export const ModRowBody: React.FC<ModRowBodyProps> = ({
 
     <div className="flex-1 min-w-0 flex flex-col gap-0.5">
       <div className="flex items-center gap-1.5 min-w-0">
-        <span className={`truncate min-w-0 ${mod.enabled ? 'font-bold text-slate-100' : 'font-medium text-slate-400/80'}`} title={mod.name}>
+        <span className={`truncate min-w-0 ${mod.enabled ? 'font-bold text-slate-100' : 'font-medium text-slate-300'}`} title={mod.name}>
           {mod.name}
         </span>
         {isFavorite && <Star className="w-3 h-3 shrink-0 text-amber-400 fill-amber-400" aria-label="In Favorites" />}
@@ -200,7 +200,7 @@ export const ModRowBody: React.FC<ModRowBodyProps> = ({
       </div>
 
       <div className="flex items-start gap-2 min-w-0">
-        <div className={`text-[10px] font-mono flex items-center gap-2 min-w-[4rem] flex-1 pt-0.5 ${mod.enabled ? 'text-emerald-500/80' : 'text-slate-600'}`}>
+        <div className={`text-[10px] font-mono flex items-center gap-2 min-w-[4rem] flex-1 pt-0.5 ${mod.enabled ? 'text-emerald-500/80' : 'text-slate-500'}`}>
           {!simple && (
             <span className={`truncate ${note ? 'shrink-0 max-w-[45%]' : 'min-w-0'}`} title={mod.mod_id}>
               ID: {mod.mod_id}

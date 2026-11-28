@@ -2318,7 +2318,12 @@
       "author": "作者",
       "required": "必需项目（{{count}}）",
       "requiredHave": "已安装：点击跳到它所在的行",
-      "requiredMissing": "你没有它：点击在“探索模组”中查看"
+      "requiredMissing": "你没有它：点击在“探索模组”中查看",
+      "pictures": "图片（{{count}}）",
+      "picturesBelow": "放到描述下方",
+      "picturesAbove": "放回顶部",
+      "picturesHide": "隐藏",
+      "picturesShow": "显示"
     },
     "tabs": {
       "studio": "Studio",
@@ -2666,6 +2671,7 @@
       "disabled": "禁用",
       "launch": "启动专用服务器（{{name}}）",
       "stop": "停止专用服务器",
+      "stopping": "正在停止：保存世界并关闭…",
       "restart": "重启",
       "zombieBuddyAgent": "Java 模组：这个服务器列出了 ZombieBuddy，所以当它的启动文件夹中有 zbNative.dll 时，会带着它的代理（-agentlib:zbNative=policy=deny-new）启动。只有在这台电脑上已授权的 jar 会加载；服务器无法显示 ZombieBuddy 的窗口。“模组与同步”会显示哪些尚未授权，以及何时缺少代理。"
     },

@@ -27,6 +27,7 @@ import {
   Ban,
   Send,
   Activity,
+  Loader2,
 } from 'lucide-react';
 import {
   ModInfo,
@@ -87,6 +88,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
   const [selectedRam, setSelectedRam] = useState<number>(4);
   const [isNoSteam, setIsNoSteam] = useState<boolean>(false);
   const [isLaunching, setIsLaunching] = useState<boolean>(false);
+  // Stop waits for the server to save and close (up to 90 s), so the button says so meanwhile.
+  const [isStopping, setIsStopping] = useState<boolean>(false);
   // A server seen running: the card says how it was started, and the next start begins the same.
   const runningPid = serverStatus.is_running ? serverStatus.pid : null;
   const runningNoSteam = serverStatus.is_running && serverStatus.nosteam != null ? Boolean(serverStatus.nosteam) : null;
@@ -351,14 +354,17 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
   };
 
   const handleStopDedicatedServer = async () => {
-    if (!paths.user_zomboid_dir) return;
+    if (!paths.user_zomboid_dir || isStopping) return;
     stoppedByUser.current = true;
+    setIsStopping(true);
     try {
       await TauriService.stopDedicatedServer(paths.user_zomboid_dir, serverStatus.pid || undefined);
       setStatusMessage(t('servers.status.stopped'));
       await refreshServerStatusAndPlayers();
     } catch (err: any) {
       alert(t('servers.status.errorStop', { error: explainError(err) }));
+    } finally {
+      setIsStopping(false);
     }
   };
 
@@ -845,7 +851,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                     {!serverStatus.is_running ? (
                       <button
                         onClick={handleLaunchDedicatedServer}
-                        disabled={isLaunching}
+                        disabled={isLaunching || isStopping}
                         className="flex-1 w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2"
                       >
                         <Play className="w-4 h-4 fill-white" />
@@ -855,14 +861,17 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                       <>
                         <button
                           onClick={handleStopDedicatedServer}
-                          className="flex-1 w-full py-3.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2"
+                          disabled={isStopping}
+                          aria-busy={isStopping}
+                          className="flex-1 w-full py-3.5 bg-rose-600 hover:bg-rose-500 disabled:bg-rose-900 disabled:text-rose-200 disabled:cursor-wait disabled:hover:bg-rose-900 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2"
                         >
-                          <Square className="w-4 h-4 fill-white" />
-                          <span>{t('servers.host.stop')}</span>
+                          {isStopping ? <Loader2 className="w-4 h-4 animate-spin" /> : <Square className="w-4 h-4 fill-white" />}
+                          <span>{isStopping ? t('servers.host.stopping') : t('servers.host.stop')}</span>
                         </button>
                         <button
                           onClick={handleRestartDedicatedServer}
-                          className="px-5 py-3.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2"
+                          disabled={isStopping}
+                          className="px-5 py-3.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2"
                         >
                           <RotateCw className="w-4 h-4" />
                           <span>{t('servers.host.restart')}</span>
