@@ -1,0 +1,195 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Lock, MoreHorizontal } from 'lucide-react';
+import type { ThemeId } from '../../theme/appearance';
+import { Button, Heading } from '../../theme/ui';
+import { CARD_SIZES, CardSize, FRAMES, FrameId } from './hubWidgets';
+import type { CardLook } from './hubLayout';
+import { useContextMenu } from '../common/ContextMenu';
+import { hubCardMenu } from '../common/frameMenus';
+import { LIGHT_FACE_MIN_ALPHA, deviceVars, isDeviceFrame, isLightDevice } from '../../theme/deviceFrames';
+import { DeviceDeco } from '../common/DeviceDeco';
+
+const INK: FrameId[] = ['paper', 'folder', 'clip'];
+
+export interface CardControls {
+  setSize: (size: CardSize) => void;
+  setLook: (look: CardLook) => void;
+  resetLook: () => void;
+  step: (dir: -1 | 1) => void;
+  remove: () => void;
+  dragStart: () => void;
+  drop: (after: boolean) => void;
+}
+
+interface HubCardProps {
+  id: string;
+  title: string;
+  icon?: React.ElementType;
+  right?: React.ReactNode;
+  size: CardSize;
+  look: CardLook;
+  themeFrame: FrameId;
+  theme: ThemeId;
+  locked: boolean;
+  controls: CardControls;
+  dragging: boolean;
+  children: React.ReactNode;
+}
+
+/** One card of the Hub: its frame, its ⋯ menu (size, frame, transparency, place), face down without a profile. */
+export const HubCard: React.FC<HubCardProps> = ({ id, title, icon: Icon, right, size, look, themeFrame, theme, locked, controls, dragging, children }) => {
+  const { t } = useTranslation();
+  const showMenu = useContextMenu();
+  const [open, setOpen] = useState(false);
+  const [drop, setDrop] = useState<'before' | 'after' | null>(null);
+  // Only the heading picks the card up: text in a note or a field selects as usual.
+  const grab = useRef(false);
+  const popRef = useRef<HTMLDivElement>(null);
+  const frame: FrameId = locked ? '' : (look.frame ?? themeFrame);
+  // A light face (table radio, parchment) never thinner than this: its dark ink must read.
+  const alpha = isLightDevice(frame) ? Math.max(LIGHT_FACE_MIN_ALPHA, look.alpha ?? 1) : (look.alpha ?? 1);
+  const device = isDeviceFrame(frame);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (popRef.current && !popRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  const frameClass = frame === '' ? 'pz-panel pz-surface-glass hub-frame-glass' : `hub-frame-${frame}${device ? ' pz-device' : ''}${INK.includes(frame) || isLightDevice(frame) ? ' hub-ink' : ''}`;
+  const side = (e: React.DragEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX > r.left + r.width / 2 ? 'after' : 'before';
+  };
+
+  return (
+    <div
+      className={`hub-slot hub-size-${size}${dragging ? ' hub-dragging' : ''}${drop ? ` hub-drop-${drop}` : ''}`}
+      data-frame={frame}
+      draggable={!open}
+      onContextMenu={(e) => showMenu(e, hubCardMenu(t, { onLook: () => setOpen(true), onStep: controls.step, onRemove: controls.remove }), { label: title, icon: Icon })}
+      onDragEnd={() => (grab.current = false)}
+      onDragStart={(e) => {
+        if (!grab.current) {
+          e.preventDefault();
+          return;
+        }
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', id);
+        controls.dragStart();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDrop(side(e));
+      }}
+      onDragLeave={() => setDrop(null)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDrop(null);
+        controls.drop(side(e) === 'after');
+      }}
+    >
+      <section
+        aria-label={title}
+        data-label={t(`hub.tab.${id}`)}
+        className={`hub-card ${frameClass}${locked ? ' is-locked' : ''}`}
+        style={{ '--hub-alpha': alpha, ...(device ? deviceVars(frame) : {}) } as React.CSSProperties}
+        data-device={device ? frame : undefined}
+      >
+        {device && !locked && <DeviceDeco frame={frame} />}
+        {locked ? (
+          <div className="hub-locked">
+            {theme === 'survival' ? (
+              <span className="hub-secret">{t('hub.locked.secret')}</span>
+            ) : (
+              <span className="flex items-center gap-2 text-sm font-bold text-slate-300">
+                <Lock className="w-4 h-4" aria-hidden="true" /> {title}
+              </span>
+            )}
+            <span className="text-[11px] text-slate-400">{t('hub.locked.hint')}</span>
+          </div>
+        ) : (
+          <>
+            <div onMouseDown={() => (grab.current = true)} onMouseUp={() => (grab.current = false)} className="cursor-grab" title={t('hub.menu.dragHint')}>
+            <Heading as="h2" className="text-[11px] mb-3 pr-8" right={right}>
+              {Icon && <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+              <span className="truncate">{title}</span>
+            </Heading>
+            </div>
+            {children}
+          </>
+        )}
+      </section>
+      <button
+        type="button"
+        className="hub-menu-btn"
+        aria-expanded={open}
+        aria-label={t('hub.menu.title', { card: title })}
+        title={t('hub.menu.title', { card: title })}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+      </button>
+      {open && (
+        <div ref={popRef} className="hub-pop" role="dialog" aria-label={t('hub.menu.title', { card: title })}>
+          <b className="text-[12px]">{t('hub.menu.look')}</b>
+          {!locked && (
+            <>
+              <label>
+                {t('hub.menu.frame')}
+                <select className="pz-input px-2 py-1 text-xs" value={look.frame ?? themeFrame} onChange={(e) => controls.setLook({ ...look, frame: e.target.value as FrameId })}>
+                  {FRAMES.map((f) => (
+                    <option key={f || 'glass'} value={f}>
+                      {t(`hub.frame.${f || (theme === 'survival' ? 'glass' : 'plain')}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('hub.menu.alpha', { pct: Math.round(alpha * 100) })}
+                <input type="range" min={0.15} max={1} step={0.05} value={alpha} onChange={(e) => controls.setLook({ ...look, alpha: Number(e.target.value) })} />
+              </label>
+            </>
+          )}
+          <label>
+            {t('hub.menu.size')}
+            <select className="pz-input px-2 py-1 text-xs" value={size} onChange={(e) => controls.setSize(e.target.value as CardSize)}>
+              {CARD_SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`hub.size.${s}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" onClick={() => controls.step(-1)}>{t('hub.menu.earlier')}</Button>
+            <Button size="sm" onClick={() => controls.step(1)}>{t('hub.menu.later')}</Button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(look.frame !== undefined || look.alpha !== undefined) && (
+              <Button size="sm" onClick={controls.resetLook}>{t('hub.menu.asTheme')}</Button>
+            )}
+            <Button
+              size="sm"
+              onClick={() => {
+                setOpen(false);
+                controls.remove();
+              }}
+            >
+              {t('hub.menu.remove')}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

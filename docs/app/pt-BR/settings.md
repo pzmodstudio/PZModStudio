@@ -4,17 +4,17 @@ As Configurações do App são onde você diz ao Studio onde ficam o seu jogo e 
 
 ## Simples e Completo
 
-O cartão no topo, **Quanto do Studio mostrar**, escolhe uma de duas visões. A mesma chave está sempre no pé da barra da esquerda, em **Visão**. Mudar isso nunca apaga nem desativa nada: só mostra ou esconde telas, e você pode ir e voltar quando quiser.
+O cartão no topo, [Quanto do Studio mostrar](ui:settings.mode), escolhe uma de duas visões. A mesma chave está sempre no pé da barra da esquerda, em [Visão](ui:shell.view). Mudar isso nunca apaga nem desativa nada: só mostra ou esconde telas, e você pode ir e voltar quando quiser.
 
-- **Simples** mostra o que você precisa para jogar com mods:
-  - **Início**: o perfil em uso, **Jogar**, **Continuar** (o seu último jogo com este perfil, quando você tiver um) e a checagem numa linha só: verde quando não há nada a fazer, vermelha com **Ver o que fazer** quando algo precisa ser consertado antes.
+- [Simples](ui:settings.mode.simple) mostra o que você precisa para jogar com mods:
+  - **Início**, o [Hub](help:hub): em cima o perfil em uso, **Jogar**, **Continuar** (o seu último jogo com este perfil, quando você tiver um) e a checagem numa linha só: verde quando não há nada a fazer, vermelha com **Ver o que fazer** quando algo precisa ser consertado antes. Embaixo, um painel menor de cartões.
   - **Perfis**, **Lista de Mods**, **Explorar Mods**, **Saves** e **Diagnóstico**.
   - A **Lista de Mods** deixa você ativar e desativar mods, ordená-los (à mão ou com **Ordenar automático**), buscar e filtrar por ativados, desativados e com problema. Cada mod é marcado em vermelho, em palavras simples, só pelo que precisa de conserto, com o botão dele ao lado. Grupos, notas, predefinições, os outros filtros e os tempos de carregamento ficam no Completo.
   - O **Diagnóstico** abre direto no que você precisa resolver, cada um com um botão. As sugestões opcionais (o jogo funciona sem elas) e o que é só bom saber ou já está resolvido são contados abaixo da lista, sem aparecer; **Mostrar tudo (Completo)** os mostra. **Corrigir N problema(s) automaticamente** conta e corrige só as linhas da lista que você vê: as sugestões escondidas não são mexidas.
-  - Aqui, as Configurações mantêm as abas **Caminhos das pastas**, **Alertas** e **O app**.
-- **Completo** é o Studio inteiro: todas as telas na barra lateral (Central de Monitoramento, Novidades, Mapas, Mesclador de Mods, Servidores, Desenvolvedor), todas as abas do Diagnóstico e todas as abas das Configurações.
+  - Aqui, as Configurações mantêm as abas [Caminhos das pastas](ui:settings.tab.paths), [Alertas](ui:settings.tab.alerts), [O app](ui:settings.tab.app) e [Aparência](ui:settings.tab.look).
+- [Completo](ui:settings.mode.advanced) é o Studio inteiro: todas as telas na barra lateral (Central de Monitoramento, Novidades, Mapas, Mesclador de Mods, Servidores, Desenvolvedor), todas as abas do Diagnóstico e todas as abas das Configurações.
 
-Uma instalação nova começa no **Simples**, com boas-vindas em três passos: onde o seu jogo foi encontrado, criar ou escolher um perfil, jogar. Se o Studio já foi usado neste PC, ele começa no **Completo**, como sempre foi, e na primeira vez uma linha no topo oferece experimentar o Simples: **Experimentar o Simples** ou **Não, obrigado**. Ela aparece uma vez só, e nunca se você já escolheu uma visão. A escolha fica lembrada neste PC.
+Uma instalação nova começa no **Simples**, com o tour de boas-vindas (veja [PZ Mod Studio](help:index)). Se o Studio já foi usado neste PC, ele começa no **Completo**, como sempre foi, e na primeira vez uma linha no topo oferece experimentar o Simples: **Experimentar o Simples** ou **Não, obrigado**. Ela aparece uma vez só, e nunca se você já escolheu uma visão. A escolha fica lembrada neste PC.
 
 Um link de outra tela ainda pode abrir uma tela que o Simples esconde (os passos do Doutor, por exemplo); ela aparece na barra lateral enquanto estiver aberta.
 
@@ -22,16 +22,17 @@ Um link de outra tela ainda pode abrir uma tela que o Simples esconde (os passos
 
 A tela tem abas no topo, lado a lado:
 
-- **Caminhos das pastas**: onde estão o jogo, a Oficina, a sua pasta Zomboid e a lista de mods.
-- **Alertas**: quais avisos o Studio mostra para você.
-- **O app**: como o Studio inicia, a janela dele e o botão de fechar, o idioma, lembrar como o jogo inicia, a tela de Mods do jogo, procurar versões novas e tradução.
-- **Avançado**: o diagnóstico do app, os recursos de desenvolvedor e, com eles, os mods Java que você permitiu no ZombieBuddy.
-- **Correções da Build 42**: o que o shim de compatibilidade da Build 42 cobre, com uma chave por mod que ele corrige.
-- **Servidor de agentes MCP**: só aparece com **Recursos de desenvolvedor** ligado.
+- [Caminhos das pastas](ui:settings.tab.paths): onde estão o jogo, a Oficina, a sua pasta Zomboid e a lista de mods.
+- [Alertas](ui:settings.tab.alerts): quais avisos o Studio mostra para você.
+- [O app](ui:settings.tab.app): como o Studio inicia, a janela dele e o botão de fechar, o menu do botão direito, o idioma, lembrar como o jogo inicia, a tela de Mods do jogo, procurar versões novas, tradução, versões anteriores de mods e os atalhos de teclado.
+- [Aparência](ui:settings.tab.look): o tema, o fundo, os painéis, o texto, os layouts de trabalho e a barra de tarefas.
+- [Avançado](ui:settings.tab.advanced): o diagnóstico do app, os recursos de desenvolvedor e, com eles, os mods Java que você permitiu no ZombieBuddy.
+- [Correções da Build 42](ui:settings.tab.shim): o que o shim de compatibilidade da Build 42 cobre, com uma chave por mod que ele corrige.
+- [Servidor de agentes MCP](ui:settings.tab.mcp): só aparece com **Recursos de desenvolvedor** ligado.
 
 ## Pastas
 
-Clique em **Detectar pastas** para o Studio achar tudo sozinho. Para definir uma pasta à mão, clique em **Procurar...** ao lado dela. Uma nota **Salvo.** confirma a mudança.
+Clique em [Detectar pastas](ui:settings.paths.autodetect) para o Studio achar tudo sozinho. Para definir uma pasta à mão, clique em **Procurar...** ao lado dela. Uma nota **Salvo.** confirma a mudança.
 
 - **Pasta de instalação do Project Zomboid**: a pasta com o `ProjectZomboid64.exe`. Mostra **Jogo encontrado** quando a pasta está certa, e **O Studio não encontra o jogo aqui** quando não está. Instalações da Steam, da GOG e manuais funcionam.
 - **Pasta da Oficina Steam (opcional se não usa Steam)**: onde a Steam baixa os mods da Oficina (`workshop/content/108600`). Deixe vazio se você joga pela GOG ou coloca mods em `Zomboid/mods` à mão.
@@ -42,7 +43,7 @@ Sem uma pasta do jogo válida, telas como o Mesclador de Mods pedem para você v
 
 ## Avisos
 
-Em **Notificações e avisos do sistema** você pode silenciar ou trazer de volta três mensagens:
+Em [Notificações e avisos do sistema](ui:settings.alerts.notifications) você pode silenciar ou trazer de volta três mensagens:
 
 - **Aviso ao iniciar sobre conflitos de mods não mesclados**: o aviso antes de iniciar quando os seus mods ativos compartilham arquivos que nenhum pacote de mescla ativo mescla (ou mescla a partir de versões antigas dos mods).
 - **Aviso ao iniciar sobre mods que definem as mesmas coisas**: o aviso antes de iniciar quando dois mods ativos definem o mesmo item, receita ou texto de jeitos diferentes e nenhum pacote decide qual fica. Nada quebra: vence o que carrega por último.
@@ -52,13 +53,20 @@ Cada uma tem **Silenciar aviso** / **Restaurar aviso** (ou **Silenciar notifica�
 
 ## Como o Studio inicia e a janela dele
 
-- **O que deve abrir quando o Studio inicia?**: **Tela de perfis (início)** (recomendado) mostra o gerenciador de perfis; **Abrir direto o último perfil** carrega o último perfil ativo e abre a Lista de Mods.
+- [O que deve abrir quando o Studio inicia?](ui:settings.app.start):
+  - **Voltar ao Hub (padrão)**: o [Hub](help:hub) abre sempre, com ou sem perfil.
+  - **Um módulo de um perfil**: abre direto numa tela de um **Perfil** (**O ativo**, ou um pelo nome) e um **Módulo**. Escolher um perfil pelo nome faz o Studio trocar a lista de mods do seu jogo para ele ao abrir, como Ativar faz em Perfis. Ele não troca com o jogo rodando, nem quando isso mudaria o arquivo de inicialização do jogo (isso espera o seu OK em Perfis). Quando não dá para abrir lá (nenhum perfil ativo, o perfil não existe mais, o jogo está rodando, essa tela está escondida nesta visão), o Hub abre com uma linha dizendo por quê.
+  - As escolhas antigas foram mantidas: **Tela de perfis** virou Perfis com o perfil ativo, **Abrir direto o último perfil** a Lista de Mods com o perfil ativo.
 - **Abrir a janela como eu deixei**: mesmo tamanho, lugar e monitor, maximizada ou em tela cheia se estava assim. Se aquele monitor não existir mais, ela abre no principal.
 - **O botão de fechar (X)**: **Fecha o Studio** o encerra (o jogo continua rodando se estiver aberto). **Deixa na bandeja, perto do relógio** esconde a janela e o Studio continua de olho no jogo (backups quando você sai, o perfil na tela de Mods do jogo). Clique no ícone da bandeja para abri-lo de novo; o menu dele tem **Sair**.
 
+## Menu do botão direito
+
+[Menu do clique direito](ui:settings.app.menuStyle): **Lista** (o menu de sempre, o padrão) ou **Radial** (um anel em volta do ponteiro: segure o botão direito, mova em direção a uma ação e solte). Os dois oferecem as mesmas ações; pelo teclado (Shift+F10 ou a tecla Menu) sempre abre a lista. Mais em [Seu espaço de trabalho](help:workspace).
+
 ## Idioma
 
-Escolha o idioma do app em **Idioma**: English, Español, Português (Brasil), Français, Deutsch, Русский ou 简体中文. Uma linha que falta num idioma aparece em inglês. As mensagens do próprio jogo (erros, avisos, as linhas de log do Monitor) ficam como o jogo as escreve.
+Escolha o idioma do app em [Idioma](ui:settings.app.language): English, Español, Português (Brasil), Français, Deutsch, Русский ou 简体中文. Uma linha que falta num idioma aparece em inglês. As mensagens do próprio jogo (erros, avisos, as linhas de log do Monitor) ficam como o jogo as escreve.
 
 ## Início do jogo e a tela de Mods do jogo
 
@@ -72,6 +80,14 @@ Escolha o idioma do app em **Idioma**: English, Español, Português (Brasil), F
 ## Versões anteriores de mods
 
 - **Guardar versões anteriores dos mods** (o app pergunta na primeira vez, dizendo quanto espaço usaria e em qual disco; nada é guardado antes de você responder): a Steam não guarda versões antigas de um mod da Oficina. O Studio guarda uma cópia da versão instalada de cada mod da Oficina que um perfil usa, em `Zomboid/PZModStudio_Versions`, antes que a Steam a substitua; **Versões…** da Lista de Mods coloca uma de volta. **Até** define o espaço que elas podem ocupar (10 GB no começo; um limite que você escolheu fica como você escolheu); cada arquivo é guardado uma vez só, então uma versão depois de uma atualização custa só o que mudou. Passando do limite, as versões anteriores mais antigas vão embora primeiro, depois as cópias de mods que não estão no perfil ativo; as versões guardadas à mão ficam. Seja qual for o limite, o Studio nunca enche o disco: uma rodada sempre deixa 15% do tamanho do disco livre, e quando é isso que segura o depósito o cartão diz **Limitado pelo espaço livre em D:** (com o limite que vale por enquanto). **Pasta** mostra onde ficam as cópias e quanto ocupam; **Escolher pasta…** as move, por exemplo para outro disco: cada arquivo é copiado e conferido com o original, e só então a pasta antiga é removida (no mesmo disco, ela só é renomeada). Uma pasta que já tem outros arquivos ganha uma pasta `PZModStudio_Versions` dentro dela. Mover é recusado com o jogo rodando ou durante uma rodada, e para a raiz de um disco, a pasta da Oficina da Steam, a pasta do jogo, `Zomboid/mods` e `Zomboid/Saves`. A linha abaixo diz quanto está sendo usado e quantos dos seus mods da Oficina estão cobertos; os mods que ficaram sem cópia por falta de espaço são citados. **Guardar agora** roda uma rodada na hora (ela também roda sozinha um pouco depois que o Studio inicia e sempre que a Steam atualiza algo). Nada é feito com o jogo rodando, e a pasta da Oficina só é lida.
+
+## Atalhos de teclado
+
+[Atalhos de teclado](ui:settings.app.shortcuts) lista todas as teclas a que o app responde, só para leitura: a mesma lista da página de ajuda [Atalhos de teclado](help:shortcuts).
+
+## Aparência
+
+A aba [Aparência](ui:settings.tab.look): o [tema](ui:settings.look.theme), o [texto](ui:settings.look.text), o [fundo](ui:settings.look.background), os [painéis](ui:settings.look.panels) e [menos efeitos](ui:settings.look.effects), explicados em [Como o Studio aparece](help:look); os [layouts de trabalho](ui:settings.look.layouts) e a [barra de tarefas](ui:settings.look.taskbar), explicados em [Seu espaço de trabalho](help:workspace). Tudo isso fica guardado só neste PC.
 
 ## Diagnóstico
 

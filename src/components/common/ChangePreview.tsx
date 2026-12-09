@@ -47,7 +47,7 @@ export const ChangePreview: React.FC<ChangePreviewProps> = ({ title, blurb, sect
   const shown = sections.filter((s) => s.rows.length > 0);
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="pz-dialog bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-100">{title}</h3>
@@ -91,7 +91,7 @@ export const ChangePreview: React.FC<ChangePreviewProps> = ({ title, blurb, sect
               {secondary.label}
             </button>
           )}
-          <button type="button" onClick={primary.onClick} autoFocus className="px-3 py-1.5 rounded-md bg-emerald-700/80 hover:bg-emerald-600 text-xs font-semibold text-emerald-50 cursor-pointer">
+          <button type="button" onClick={primary.onClick} autoFocus className="pz-go-s px-3 py-1.5 rounded-md bg-emerald-700/80 hover:bg-emerald-600 text-xs font-semibold text-emerald-50 cursor-pointer">
             {primary.label}
           </button>
         </div>

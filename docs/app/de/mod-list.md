@@ -5,8 +5,8 @@ Deine installierten Mods: welche an sind und in welcher Reihenfolge das Spiel si
 ## Was du siehst
 
 - Die Kopfzeile zählt Workshop-Artikel, Mods, **aktive** Mods sowie Karten-, Bibliotheks- und Skript-Mods. Rote und gelbe Zähler (**Abhängigkeiten fehlen**, **Abhängigkeiten aus**, **Unverträglichkeit**, **Reihenfolge**) erscheinen, wenn es ein Problem gibt; klick auf einen, um durch diese Mods zu springen.
-- Die Werkzeugleiste: Suche, Filter, Gruppen und die Knöpfe **Alle aktivieren** / **Alle deaktivieren**.
-- Die Liste. Der grüne Balken oben (**LÄDT ZUERST**) ist der Platz für Bibliotheken; der gelbe Balken unten (**LÄDT ZULETZT**) ist der Platz, an dem eine Mod jede Datei gewinnt, die sich zwei Mods teilen.
+- Die Werkzeugleiste behält nur, was du immer benutzt: [Suche](ui:modlist.search), [Alle / An / Aus](ui:modlist.filters), die Sortierung, [Auto-Sortierung](ui:modlist.autosort), [Rückgängig](ui:modlist.undo) / [Wiederholen](ui:modlist.redo) und die Knöpfe [Alle aktivieren](ui:modlist.enableAll) / [Alle deaktivieren](ui:modlist.disableAll). Der Rest steht unter [Mehr Filter](ui:modlist.more). Einfach hat seine eigene kurze Werkzeugleiste.
+- Die Liste. Der grüne Balken oben ([LÄDT ZUERST](ui:modlist.loadsFirst)) ist der Platz für Bibliotheken; der gelbe Balken unten ([LÄDT ZULETZT](ui:modlist.loadsLast)) ist der Platz, an dem eine Mod jede Datei gewinnt, die sich zwei Mods teilen.
 - Rechts das Feld der gewählten Mod (leer, bis du auf eine klickst). Mehr dazu unten, unter **Das Feld rechts**.
 
 ## Das Feld rechts
@@ -34,7 +34,7 @@ Die Nummer in jeder Zeile ist der Platz der Mod unter den Mods, die **an** sind:
 - Klick auf das Kästchen einer Zeile, oder Rechtsklick und **Einschalten** / **Ausschalten** wählen.
 - Braucht eine Mod andere Mods, listet ein Fenster auf, was mit ihr angeht (und was mit ihr ausgeht). Wähle **Alle N aktivieren** oder **Nur ...** für diese eine Mod allein.
 - **Alle aktivieren** und **Alle deaktivieren** wirken nur auf die gerade gezeigten Zeilen (nach Suche und Filtern) und fragen vorher.
-- **Rückgängig** / **Wiederholen** (die Pfeile daneben, oder Strg+Z / Strg+Y) gehen durch die hier gemachten Änderungen zurück und vor: Verschieben, Ziehen, Schalten, Sortieren. Jedes Profil hat seine eigenen, auch nach dem Schließen der App.
+- [Rückgängig](ui:modlist.undo) / [Wiederholen](ui:modlist.redo) (die Pfeile daneben, oder Strg+Z / Strg+Y) gehen durch die hier gemachten Änderungen zurück und vor: Verschieben, Ziehen, Schalten, Sortieren. Jedes Profil hat seine eigenen, auch nach dem Schließen der App.
 - Strg+Klick wählt mehrere Mods, Umschalt+Klick einen Bereich, Esc lässt sie los. Rechtsklick auf die gewählten: anschalten oder ausschalten, aus dem Profil nehmen oder ihre Workshop-Artikel deabonnieren.
 - Ein offenes Entwurfspaket aus dem Mod-Merger lässt sich erst anschalten, wenn es gepackt ist.
 
@@ -43,11 +43,13 @@ Die Nummer in jeder Zeile ist der Platz der Mod unter den Mods, die **an** sind:
 - Zieh eine Zeile an ihrer Nummer und lass sie über oder unter einer anderen Zeile los. Versteckte Zeilen dazwischen werden berücksichtigt.
 - Die Pfeilknöpfe rechts: ganz nach oben, eins hoch, eins runter, ganz nach unten. Hoch und runter tauschen mit der nächsten Mod der vollen Liste, die auch eine ausgeschaltete Mod sein kann.
 - **Pos. #**: Gib eine Nummer ein und drück **Los** oder Enter. Die Mod geht an diesen Platz unter den Mods, die an sind.
-- **Abhängigkeiten auto-sortieren**: setzt jede Mod hinter das, was sie benötigt, und hinter ihre `loadModAfter`-Mods, vor ihre `loadModBefore`-Mods und hinter die Mods, die deine eigenen Regeln nennen. Alles andere behält deine Reihenfolge; Pakete von PZ Mod Studio kommen ans Ende. Ein Fenster sagt, wie viele Mods verschoben wurden, mit **Rückgängig**.
+- [Abhängigkeiten auto-sortieren](ui:modlist.autosort): setzt jede Mod hinter das, was sie benötigt, und hinter ihre `loadModAfter`-Mods, vor ihre `loadModBefore`-Mods und hinter die Mods, die deine eigenen Regeln nennen. Alles andere behält deine Reihenfolge; Pakete von PZ Mod Studio kommen ans Ende. Ein Fenster sagt, wie viele Mods verschoben wurden, mit **Rückgängig**.
 
 ## Mods finden
 
 - Das Suchfeld findet den Namen, die Mod-ID, die Workshop-ID und deine Notizen.
+- [Mehr Filter](ui:modlist.more) öffnet eine zweite Reihe mit den seltener genutzten Bedienelementen: den anderen Filter-Reitern, den Gruppen, der Herkunft, dem Tag, **Mods des Profils** / **Alle installierten**, den gespeicherten Listen, den früheren Listen und Aktualisieren. Sie merkt sich, ob du sie offen gelassen hast, und zählt die Filter, die darin gesetzt sind. Ein dort gesetzter Filter erscheint auch als Chip, mit × zum Zurücksetzen, solange die Reihe zu ist.
+- [Wählen, welche Bedienelemente zu sehen sind](ui:modlist.controls) (der Knopf mit der Checkliste): Angehakte Bedienelemente bleiben in der Werkzeugleiste, die anderen kommen unter **Mehr Filter**. Nichts wird entfernt; **Zurück zum Standard** stellt sie zurück, wie sie anfangs waren.
 - Die Filterknöpfe: **Alle**, **An**, **Aus**, **Favoriten**, **Aktualisiert**, **Probleme**, **Karten**, **Bibliotheken**, **Lädt nicht**. Jeder zeigt seine Anzahl.
 - Darunter: **Sortieren: Ladereihenfolge**, **Sortieren: Name**, **Sortieren: neueste Installationen** oder **Sortieren: älteste Installationen** (danach, wann jede Mod installiert wurde: wann ihr Ordner erstellt wurde; bei einer Workshop-Mod der erste Download, den Updates nicht ändern; jede Zeile zeigt das Datum, und nicht installierte Mods kommen ans Ende), das Menü **Gruppen**, eine deiner Gruppen, die Quelle (**Steam Workshop**, **Deine Workshop-Uploads**, **Von Hand installiert**, **Kompatible Kopien**...), ein Tag (Fehler oder Warnungen in der letzten Sitzung, langsam beim Laden, schwer für das Spiel, ein Problem der Diagnose) und **Mods des Profils** / **Alle installierten**.
 - Der Mods-Bildschirm des Spiels (Mod Studio Link) hat dieselben Filter in derselben Reihenfolge. Aktualisiert, Bibliotheken, die Gruppe, die Quelle und das Tag brauchen PZ Mod Studio; ohne es sagt das Spiel das dort, wo sie wären.
@@ -69,7 +71,7 @@ Mit aktivem Profil zeigt die Liste die Mods dieses Profils. Der Knopf **Mods des
 
 ## Das Rechtsklick-Menü
 
-**Aktivieren/Deaktivieren**, **Zum Profil hinzufügen** / **Aus dem Profil nehmen** (herausnehmen schaltet sie auch aus), **Ganz nach oben**, **Ganz nach unten**, **In Mods finden öffnen** (**In Mods finden suchen** für eine nicht installierte Mod), **Ihren Ordner öffnen**, **Notiz hinzufügen…** (**Notiz bearbeiten…**, sobald sie eine hat), **Gruppen…**, **Laderegeln…**, **Diese Version behalten**, **Versionen…**, **Favorit**, **Zu einer Liste…**, **Zu einem Profil…**, **Mod-ID kopieren** und **Workshop-Artikel deabonnieren** (Steam löscht ihre Dateien; andere Mods im selben Artikel gehen mit).
+**In einem Fenster öffnen** (die Details der Mod als Fenster, das von Bildschirm zu Bildschirm offen bleibt; ein Doppelklick auf die Zeile macht dasselbe), **Diagnose** (siehe [Diagnose](help:health)), **An die Leiste anheften**, **Aktivieren/Deaktivieren**, **Zum Profil hinzufügen** / **Aus dem Profil nehmen** (herausnehmen schaltet sie auch aus), **Ganz nach oben**, **Ganz nach unten**, **In Mods finden öffnen** (**In Mods finden suchen** für eine nicht installierte Mod), **Ihren Ordner öffnen**, **Notiz hinzufügen…** (**Notiz bearbeiten…**, sobald sie eine hat), **Gruppen…**, **Laderegeln…**, **Diese Version behalten**, **Versionen…**, **Favorit**, **Zu einer Liste…**, **Zu einem Profil…**, **Mod-ID kopieren** und **Workshop-Artikel deabonnieren** (Steam löscht ihre Dateien; andere Mods im selben Artikel gehen mit).
 
 - **Laderegeln…**: Leg fest, dass eine Mod nach einer anderen laden muss (Dinge, die du beim Spielen herausgefunden hast). Die Auto-Sortierung folgt der Regel, und die Diagnose warnt, wenn die Liste sie bricht. Um deine Reihenfolge an jemand anderen weiterzugeben, exportiere eine Voreinstellung: Sie enthält die Liste in der Reihenfolge, die deine Regeln ihr gegeben haben.
 ## Zu einer früheren Version zurückgehen

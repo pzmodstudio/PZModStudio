@@ -51,9 +51,9 @@ export const BackendErrorToasts: React.FC = () => {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-96 max-w-[calc(100vw-2rem)]" role="status" aria-live="assertive">
+    <div style={{ bottom: 'calc(1rem + var(--pz-taskbar-bottom, 0px))' }} className="fixed right-4 z-[100] flex flex-col gap-2 w-96 max-w-[calc(100vw-2rem)]" role="status" aria-live="assertive">
       {toasts.map((item) => item.notice ? (
-        <div key={item.id} role="status" className="flex items-start gap-3 p-3 rounded-lg border border-emerald-500/40 bg-emerald-950/90 text-emerald-100 shadow-lg">
+        <div key={item.id} role="status" className="pz-toast flex items-start gap-3 p-3 rounded-lg border border-emerald-500/40 bg-emerald-950/90 text-emerald-100 shadow-lg">
           <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
           <div className="flex-1 min-w-0 text-[11px] break-words">{item.message}</div>
           <button
@@ -66,7 +66,7 @@ export const BackendErrorToasts: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div key={item.id} role="alert" className="flex items-start gap-3 p-3 rounded-lg border border-red-500/40 bg-red-950/90 text-red-100 shadow-lg">
+        <div key={item.id} role="alert" className="pz-toast flex items-start gap-3 p-3 rounded-lg border border-red-500/40 bg-red-950/90 text-red-100 shadow-lg">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-red-400" aria-hidden="true" />
           <div className="flex-1 min-w-0">
             <div className="text-xs font-bold">{t('backend.failed', { action: t(`backend.actions.${item.action}`, { defaultValue: item.action }) })}</div>

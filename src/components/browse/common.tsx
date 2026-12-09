@@ -1,9 +1,13 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Copy, ExternalLink, Plus, Trash2 } from 'lucide-react';
-import { WorkshopInstallState, WorkshopItem } from '../../types';
+import { AppWindow, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus, Stethoscope, Trash2 } from 'lucide-react';
+import { DownloadOrigin, WorkshopInstallState, WorkshopItem } from '../../types';
+import { DownloadBadge, GroupDownloadBadge } from '../common/DownloadBadge';
 import type { MenuItem } from '../common/ContextMenu';
 import type { KeepActions } from '../common/keep';
 import { TauriService } from '../../services/tauri';
+import { pinMenuItem } from '../../services/pins';
+import { openModDiagnosis } from '../../services/modFocus';
+import { openWorkshopWindow } from '../windows/open';
 
 export const PAGE_SIZE = 24;
 export const SCROLL_ID = 'browse-scroll';
@@ -82,7 +86,7 @@ export const workshopItemMenu = (
   item: WorkshopItem,
   installedIds: string[],
   steamReady: boolean,
-  onSubscribe: (ids: string[], subscribe: boolean) => Promise<void>,
+  onSubscribe: (ids: string[], subscribe: boolean, origin?: DownloadOrigin) => Promise<void>,
   keep?: KeepActions
 ): MenuItem[] => {
   const installed = installedIds.length > 0;
@@ -90,17 +94,31 @@ export const workshopItemMenu = (
     {
       label: installed ? i18next.t('browse.workshop.unsubscribe') : i18next.t('browse.workshop.subscribe'),
       icon: installed ? Trash2 : Plus,
+      slot: 'S',
       onSelect: () => void onSubscribe([item.workshop_id], !installed).catch(() => undefined),
       disabled: !steamReady,
       disabledReason: i18next.t('browse.workshop.steamNotRunning'),
     },
-    { label: i18next.t('browse.workshop.openPage'), icon: ExternalLink, separatorBefore: true,
+    // N opens it, in a window of its own; its diagnosis takes the ring's history direction (NW); E stays "go to" (the Workshop page).
+    { label: i18next.t('windows.openInWindow'), icon: AppWindow, slot: 'N', onSelect: () => openWorkshopWindow('workshop', item.workshop_id, item.title, item.preview_url) },
+    { label: i18next.t('modDiagnosis.menu'), icon: Stethoscope, slot: 'NW', separatorBefore: true, title: i18next.t('modDiagnosis.menuTitle'),
+      onSelect: () => openModDiagnosis({ kind: 'workshop', id: item.workshop_id }, item.title) },
+    { label: i18next.t('browse.workshop.openPage'), icon: ExternalLink, slot: 'E',
       onSelect: () => TauriService.openExternalUrl(item.page_url) },
-    { label: i18next.t('browse.workshop.copyLink'), icon: Copy, onSelect: () => navigator.clipboard.writeText(item.page_url) },
+    { label: i18next.t('browse.workshop.copyLink'), icon: Copy, slot: 'NE', onSelect: () => navigator.clipboard.writeText(item.page_url) },
     { label: i18next.t('browse.workshop.copyId'), icon: Copy, onSelect: () => navigator.clipboard.writeText(item.workshop_id) },
     ...(keep ? keep.menuItems({ workshop_id: item.workshop_id, name: item.title, installedModIds: installedIds }) : []),
+    pinMenuItem(workshopPin(item)),
   ];
 };
+
+/** A Workshop item as a pin of the modules column: its detail page in Explore. */
+export const workshopPin = (item: WorkshopItem) => ({
+  kind: item.is_collection ? ('collection' as const) : ('workshop' as const),
+  id: item.workshop_id,
+  name: item.title || item.workshop_id,
+  ...(item.preview_url?.startsWith('https://') ? { img: item.preview_url } : {}),
+});
 
 const HOVER_DELAY_MS = 350;
 const HOVER_WIDTH = 340;
@@ -118,7 +136,7 @@ const HoverPanel: React.FC<{ rect: DOMRect; hover: CardHover }> = ({ rect, hover
   return (
     <div
       role="tooltip"
-      className="fixed z-50 pointer-events-none rounded-lg border border-slate-600 bg-slate-800/95 shadow-2xl p-3 space-y-2 animate-fade-in"
+      className="pz-float fixed z-50 pointer-events-none rounded-lg border border-slate-600 bg-slate-800/95 shadow-2xl p-3 space-y-2 animate-fade-in"
       style={{ left, top, width: HOVER_WIDTH }}
     >
       <div className="text-sm font-bold text-slate-100 leading-snug">{hover.title}</div>
@@ -148,7 +166,12 @@ export const ModCard: React.FC<{
   onContextMenu?: (e: React.MouseEvent) => void;
   /** The description panel shown while the pointer rests on the card. */
   hover?: CardHover | null;
-}> = ({ image, title, subtitle, chips, stats, summary, onOpen, onContextMenu, hover }) => {
+  /** Its Workshop item (or a collection's items): their download shows on the picture while Steam fetches it. */
+  workshopId?: string | null;
+  groupIds?: string[];
+  /** Its star (Favorites), on the picture's corner. */
+  star?: React.ReactNode;
+}> = ({ image, title, subtitle, chips, stats, summary, onOpen, onContextMenu, hover, workshopId, groupIds, star }) => {
   const [hoverRect, setHoverRect] = React.useState<DOMRect | null>(null);
   const timer = React.useRef<number | null>(null);
   const clear = () => {
@@ -158,6 +181,7 @@ export const ModCard: React.FC<{
   };
   React.useEffect(() => clear, []);
   return (
+  <div className="relative flex min-w-0">
   <button
     type="button"
     onClick={(e) => {
@@ -177,7 +201,7 @@ export const ModCard: React.FC<{
     onMouseLeave={clear}
     onWheel={() => hoverRect && clear()}
     disabled={!onOpen}
-    className="group text-left flex flex-col rounded-lg border border-slate-800 bg-slate-900/60 overflow-hidden hover:border-slate-600 hover:bg-slate-900 transition cursor-pointer disabled:cursor-default"
+    className="pz-card-flat group flex-1 min-w-0 text-left flex flex-col rounded-lg border border-slate-800 bg-slate-900/60 overflow-hidden hover:border-slate-600 hover:bg-slate-900 transition cursor-pointer disabled:cursor-default"
   >
     <div className="relative aspect-[16/9] bg-slate-950 overflow-hidden">
       {image ? (
@@ -185,7 +209,12 @@ export const ModCard: React.FC<{
       ) : (
         <div className="w-full h-full flex items-center justify-center text-slate-700 text-[11px]">{i18next.t('browse.chips.noImage')}</div>
       )}
-      {chips && <div className="absolute top-1.5 left-1.5 right-1.5 flex flex-wrap gap-1 [&>span]:bg-slate-950/85">{chips}</div>}
+      {chips && <div className={`absolute top-1.5 left-1.5 ${star ? 'right-9' : 'right-1.5'} flex flex-wrap gap-1 [&>span]:bg-slate-950/85`}>{chips}</div>}
+      {(workshopId || groupIds) && (
+        <div className="absolute bottom-1.5 left-1.5 right-1.5 flex">
+          {workshopId ? <DownloadBadge workshopId={workshopId} interactive={false} /> : <GroupDownloadBadge workshopIds={groupIds ?? []} interactive={false} />}
+        </div>
+      )}
     </div>
     <div className="flex flex-col gap-1 p-2.5 flex-1 min-w-0 w-full">
       <h3 className="text-xs font-bold text-slate-100 leading-snug line-clamp-2">{title}</h3>
@@ -195,6 +224,8 @@ export const ModCard: React.FC<{
     </div>
     {hover && hoverRect && <HoverPanel rect={hoverRect} hover={hover} />}
   </button>
+  {star && <div className="absolute top-1.5 right-1.5 rounded-md bg-slate-950/85">{star}</div>}
+  </div>
   );
 };
 
@@ -220,7 +251,7 @@ export const Pagination: React.FC<{ page: number; pageCount: number; onPage: (pa
   const btn = 'min-w-[30px] h-[30px] px-2 rounded-md text-[11px] font-bold font-mono border cursor-pointer disabled:opacity-40 disabled:cursor-default';
   return (
     <nav className="flex flex-wrap items-center justify-center gap-1 py-2" aria-label={i18next.t('browse.chips.pages')}>
-      <button type="button" className={`${btn} border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800`} onClick={() => go(page - 1)} disabled={disabled || page <= 1} aria-label={i18next.t('browse.chips.previous')}>
+      <button type="button" className={`pz-seg ${btn} border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800`} onClick={() => go(page - 1)} disabled={disabled || page <= 1} aria-label={i18next.t('browse.chips.previous')}>
         <ChevronLeft className="w-3.5 h-3.5" />
       </button>
       {pages.map((p, i) =>
@@ -228,12 +259,12 @@ export const Pagination: React.FC<{ page: number; pageCount: number; onPage: (pa
           <span key={`g${i}`} className="px-1 text-slate-600 text-xs">…</span>
         ) : (
           <button key={p} type="button" onClick={() => go(p)} disabled={disabled} aria-current={p === page ? 'page' : undefined}
-            className={`${btn} ${p === page ? 'border-emerald-600 bg-emerald-900/50 text-emerald-200' : 'border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800'}`}>
+            className={`pz-seg ${btn} ${p === page ? 'border-emerald-600 bg-emerald-900/50 text-emerald-200' : 'border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800'}`}>
             {p}
           </button>
         )
       )}
-      <button type="button" className={`${btn} border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800`} onClick={() => go(page + 1)} disabled={disabled || page >= pageCount} aria-label={i18next.t('browse.chips.next')}>
+      <button type="button" className={`pz-seg ${btn} border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800`} onClick={() => go(page + 1)} disabled={disabled || page >= pageCount} aria-label={i18next.t('browse.chips.next')}>
         <ChevronRight className="w-3.5 h-3.5" />
       </button>
     </nav>
@@ -252,7 +283,7 @@ export const CategoryBar: React.FC<{
       const active = c.name === value;
       return (
         <button key={c.name || 'all'} type="button" onClick={() => onChange(c.name)} aria-pressed={active}
-          className={`px-2 py-0.5 rounded-full text-[11px] border cursor-pointer transition ${active ? accent : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-700'}`}>
+          className={`pz-seg px-2 py-0.5 rounded-full text-[11px] border cursor-pointer transition ${active ? accent : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-700'}`}>
           {c.name || i18next.t('browse.chips.all')}
           {'count' in c && c.count !== undefined && <span className="ml-1 font-mono text-[10px] opacity-60">{c.count}</span>}
         </button>
@@ -267,4 +298,11 @@ export const Toolbar: React.FC<{ children: React.ReactNode; onSubmit: () => void
   </form>
 );
 
-export const selectClass = 'px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 cursor-pointer disabled:opacity-50';
+/** The search box and filter rows, held under the top bar while the results scroll (BrowseModule sets --browse-bar-h). */
+export const StickyFilters: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="pz-bar sticky z-[9] -mx-6 px-6 py-2 -mt-2 flex flex-col gap-3 bg-slate-950/95 backdrop-blur border-b border-slate-800/60" style={{ top: 'var(--browse-bar-h, 0px)' }}>
+    {children}
+  </div>
+);
+
+export const selectClass = 'pz-input-s px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 cursor-pointer disabled:opacity-50';

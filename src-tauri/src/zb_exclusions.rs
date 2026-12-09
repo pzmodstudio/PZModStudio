@@ -119,11 +119,21 @@ pub fn analyze(log: &str, packages: impl Fn(&str) -> Vec<String>) -> Vec<Exclude
 /// Whether ZombieBuddy put a jar of the mod in folder `folder` (`...\mods\<folder>\...`) on the
 /// classpath in this log: its Java loaded in that session.
 pub fn java_loaded(log: &str, folder: &str) -> bool {
+    java_loaded_in(&classpath_entries(log), folder)
+}
+
+/// Every jar the log says ZombieBuddy put on the classpath, lower case with backslashes: read
+/// once per log, then asked per mod with `java_loaded_in` (a server log runs to tens of MB).
+pub fn classpath_entries(log: &str) -> Vec<String> {
+    log.lines().filter_map(|l| after(l, "[ZB] added to classpath: ")).map(|p| p.to_ascii_lowercase().replace('/', "\\")).collect()
+}
+
+pub fn java_loaded_in(classpath: &[String], folder: &str) -> bool {
     if folder.is_empty() {
         return false;
     }
     let needle = format!("\\mods\\{}\\", folder.to_ascii_lowercase());
-    log.lines().filter_map(|l| after(l, "[ZB] added to classpath: ")).any(|p| p.to_ascii_lowercase().replace('/', "\\").contains(&needle))
+    classpath.iter().any(|p| p.contains(&needle))
 }
 
 #[cfg(test)]

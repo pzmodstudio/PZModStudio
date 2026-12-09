@@ -84,3 +84,23 @@ What the Studio does with it: Auto-Sort follows `load_after`; Diagnostics and th
 when two mods of an `incompatible` pair are both on, when a known issue is not yet handled (with
 its fix beside it), and when a mod this build cannot load has a `successor`; the Browse page shows
 the registry before anything is installed. The player's own rules win over the index.
+
+## Fichas: a mod's knowledge sheet
+
+A registry may carry a `ficha` (src-tauri/src/rules/ficha.rs): what the Studio knows about the
+mod, each fact as `{ value, prov }` or with its own `prov`, where `prov.by` says where it comes
+from, most trusted first: `measured` (the Studio's analysers read the mod's files, on `build`),
+`seen_in_sessions` (the game's logs, `count` sessions), `studio_verified`, `author` (mod.info),
+`workshop` (Steam), `imported` (an open dataset: `source` and `licence`), `reported_by_users`
+(the item's public Workshop thread: `source` is the thread, `count` the different players). It
+holds what the mod is and adds, build bands, what the author declared, conflicts measured against
+other mods (same function, file, Java method or class, item, tiledef), the multiplayer verdicts,
+Java and map facts, known issues with a `lifecycle`, and `signals`: what players say, counted,
+never their names or their words beyond a few of an error. Only issues the Studio saw itself (5+
+sessions, measured, tested) reach Diagnostics; signals never do. The check refuses a ficha with a
+fact without provenance, a signal that is not players' word, an import without its licence, or a
+path or home folder anywhere in it.
+
+`node scripts/mod-fichas.js --mods A,B --out <folder> [--steam] [--prerelease 42.23]` writes
+fichas from the Studio's own analysers (the MCP server) over the installed Workshop mods; see its
+header. `node --test scripts/mod-fichas.test.js` tests it.

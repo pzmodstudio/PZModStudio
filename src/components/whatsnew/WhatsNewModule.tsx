@@ -6,7 +6,16 @@ import i18next from 'i18next';
 import { Archive, Check, ExternalLink, Loader2, Newspaper, RefreshCw } from 'lucide-react';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
-import { AuthorLink, UpdatedItem, WhatsNew } from '../../types';
+import { AuthorLink, BrainInsight, KeptVersion, UpdatedItem, WhatsNew } from '../../types';
+import { useUpdateCycle } from './cycle/useUpdateCycle';
+import { GameCycles } from './cycle/GameCycles';
+import { ModCycle } from './cycle/ModCycle';
+import { CycleApi } from './cycle/cycleApi';
+import { modEventKey, skipMark, skippedIn } from './cycle/cycle';
+import { shipsFor } from './cycle/cycle';
+import { useGameBuilds } from '../builds/useGameBuilds';
+import { PageHeader } from '../../theme/ui';
+import { TONE } from '../../theme/ui-browse';
 import { SEEN_EVENT, markSeen, readSeen, unmarkSeen, updateKey } from '../../utils/seenUpdates';
 
 interface WhatsNewModuleProps {
@@ -33,6 +42,29 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
   const [reading, setReading] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [kept, setKept] = useState<Set<string>>(new Set());
+  // The game's own updates go through the same cycle as the mods': its builds on top.
+  const cycle = useUpdateCycle(paths, true);
+  const { view: builds } = useGameBuilds(paths, true, 30000, 3000);
+  const [keptVersions, setKeptVersions] = useState<KeptVersion[]>([]);
+  const [insights, setInsights] = useState<BrainInsight[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const readSide = useCallback(() => {
+    void TauriService.listKeptVersions(paths).then(setKeptVersions);
+    void TauriService.brainOverview(paths).then((o) => {
+      setInsights(o?.insights ?? []);
+      setNames(o?.names ?? {});
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paths.user_zomboid_dir, paths.workshop_dir]);
+  useEffect(() => readSide(), [readSide, changeRev]);
+  // While a pre-release is prepared, readiness is read again when the mods change: "3 -> 7 ready".
+  const readinessKnown = !!cycle.view?.readiness && !!cycle.view?.cycles.some((c) => c.kind === 'pre_release');
+  const readCycle = cycle.read;
+  useEffect(() => {
+    if (!readinessKnown) return;
+    void CycleApi.readiness(paths).then(() => readCycle()).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readinessKnown, changeRev]);
 
   const since = useMemo(() => {
     const now = Math.floor(Date.now() / 1000);
@@ -105,6 +137,11 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
   }, [pictureKey]);
   const items = (data?.items ?? []).filter((i) => !onlyActive || i.active).map((item, n) => ({ item, n })).sort((a, b) => Number(seenAtLoad.has(updateKey(a.item))) - Number(seenAtLoad.has(updateKey(b.item))) || a.n - b.n).map((x) => x.item);
   const unseen = items.filter((i) => !isSeen(i));
+  const nameOf = (id: string) => names[id] ?? data?.items.find((i) => i.mod_ids.includes(id))?.title ?? id;
+  const afterChange = () => {
+    readSide();
+    void cycle.read();
+  };
   const unread = items.filter((i) => i.notes_error === 'later' || i.notes_error === 'busy').length;
 
   /** A local mod's changelog entries are read: it leaves the list until a new one comes. */
@@ -130,20 +167,20 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Newspaper className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-        <h1 className="text-base font-bold text-slate-100">{t('whatsNew.title')}</h1>
+      <PageHeader icon={<Newspaper className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('whatsNew.title')}>
         <span className="flex-1 min-w-[260px] text-[11px] text-slate-400 leading-relaxed">{t('whatsNew.blurb')}</span>
-        <button onClick={() => void load()} disabled={reading} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-50 cursor-pointer" aria-label={t('whatsNew.refresh')}>
+        <button onClick={() => void load()} disabled={reading} className="pz-pill-s flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-50 cursor-pointer" aria-label={t('whatsNew.refresh')}>
           <RefreshCw className={`w-3.5 h-3.5 ${reading ? 'animate-spin' : ''}`} />
         </button>
-      </div>
+      </PageHeader>
+
+      <GameCycles view={cycle.view} builds={builds} paths={paths} nameOf={nameOf} onChanged={() => void cycle.read()} />
 
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <div role="tablist" className="flex rounded-md border border-slate-700 overflow-hidden">
+        <div role="tablist" className="pz-seg-group flex rounded-md border border-slate-700 overflow-hidden">
           {(['last', 'week', 'month'] as Period[]).map((p) => (
             <button key={p} role="tab" aria-selected={period === p} onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 cursor-pointer ${period === p ? 'bg-emerald-800/60 text-emerald-50' : 'text-slate-300 hover:bg-slate-800'}`}>
+              className={`pz-seg px-3 py-1.5 cursor-pointer ${period === p ? 'bg-emerald-800/60 text-emerald-50' : 'text-slate-300 hover:bg-slate-800'}`}>
               {/* With the time: a session earlier today read as "since today" when only the date showed */}
               {p === 'last' ? t('whatsNew.sinceLast', { date: when(data?.last_played) || '?' }) : t(`whatsNew.period.${p}`)}
             </button>
@@ -155,25 +192,25 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
         </label>
         <span className="text-slate-500">{t('whatsNew.count', { count: items.length })}</span>
         {unseen.length > 0 && (
-          <button onClick={() => markSeen(unseen.map(updateKey))} className="px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer" title={t('whatsNew.seen.allTitle')}>
+          <button onClick={() => markSeen(unseen.map(updateKey))} className="pz-pill-s px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer" title={t('whatsNew.seen.allTitle')}>
             {t('whatsNew.seen.all', { count: unseen.length })}
           </button>
         )}
         {reading && <span className="flex items-center gap-1 text-sky-300"><Loader2 className="w-3.5 h-3.5 animate-spin" />{t('whatsNew.readingNotes')}</span>}
         {!reading && unread > 0 && (
-          <button onClick={() => void load()} className="px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">{t('whatsNew.readMore', { count: unread })}</button>
+          <button onClick={() => void load()} className="pz-pill-s px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">{t('whatsNew.readMore', { count: unread })}</button>
         )}
       </div>
 
       {notice && (
-        <div className={`rounded-md border px-3 py-2 text-xs ${notice.tone === 'ok' ? 'border-emerald-700/60 bg-emerald-950/40 text-emerald-200' : 'border-red-700/60 bg-red-950/40 text-red-200'}`}>{notice.text}</div>
+        <div className={`pz-card ${notice.tone === 'ok' ? TONE.green : TONE.red} rounded-md border px-3 py-2 text-xs ${notice.tone === 'ok' ? 'border-emerald-700/60 bg-emerald-950/40 text-emerald-200' : 'border-red-700/60 bg-red-950/40 text-red-200'}`}>{notice.text}</div>
       )}
 
       {data && items.length === 0 && (
         <div className="p-8 text-center text-slate-500 text-xs space-y-2">
           <div>{period === 'last' && data.last_played ? t('whatsNew.emptySinceLast', { when: when(data.last_played) }) : t('whatsNew.empty')}</div>
           {period === 'last' && (
-            <button onClick={() => setPeriod('week')} className="px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">{t('whatsNew.period.week')}</button>
+            <button onClick={() => setPeriod('week')} className="pz-pill-s px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">{t('whatsNew.period.week')}</button>
           )}
         </div>
       )}
@@ -181,7 +218,7 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
       <div className="space-y-3">
         {items.map((item) => {
           return (
-            <div key={item.workshop_id} className={`rounded-lg border bg-slate-900/70 p-4 border-slate-800 ${isSeen(item) ? 'opacity-60' : ''}`}>
+            <div key={item.workshop_id} className={`pz-card rounded-lg border bg-slate-900/70 p-4 border-slate-800 ${isSeen(item) ? 'opacity-60' : ''}`}>
               <div className="flex items-start gap-3">
                 <div className="w-16 h-16 shrink-0 rounded-lg border border-slate-800 bg-slate-950 overflow-hidden flex items-center justify-center">
                   {pictures.get(item.workshop_id) ? (
@@ -194,9 +231,12 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
                   <div className="text-sm font-semibold text-slate-100">{item.title}</div>
                   <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                     {item.pending ? (
-                      <span className="px-1.5 py-0.5 rounded border border-amber-600/60 text-amber-300">{t('whatsNew.pending')}</span>
+                      <span className="pz-stamp-s px-1.5 py-0.5 rounded border border-amber-600/60 text-amber-300">{t('whatsNew.pending')}</span>
                     ) : (
                       <span className="px-1.5 py-0.5 rounded border border-slate-700 text-slate-300">{t('whatsNew.updatedOn', { date: day(item.installed_time) })}</span>
+                    )}
+                    {shipsFor(item, cycle.view?.readiness ?? null) && (
+                      <span className="pz-stamp-s px-1.5 py-0.5 rounded border border-emerald-600/60 text-emerald-300" title={t('whatsNew.cycle.shipsTitle')}>{t('whatsNew.cycle.ships', { target: shipsFor(item, cycle.view?.readiness ?? null) })}</span>
                     )}
                     {item.local && <span className="px-1.5 py-0.5 rounded border border-sky-700/60 text-sky-300">{t('whatsNew.localMod')}</span>}
                     {item.read_in_game && <span className="px-1.5 py-0.5 rounded border border-slate-700 text-slate-400" title={t('whatsNew.readInGameTitle')}>{t('whatsNew.readInGame')}</span>}
@@ -212,36 +252,41 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
                   {isSeen(item) ? (
                     <button onClick={() => unmarkSeen(updateKey(item))} title={t('whatsNew.seen.undoTitle')}
-                      className="flex items-center gap-1 px-2 py-1 rounded border border-emerald-800/60 text-[11px] text-emerald-300 hover:bg-slate-800 cursor-pointer">
+                      className="pz-pill-s flex items-center gap-1 px-2 py-1 rounded border border-emerald-800/60 text-[11px] text-emerald-300 hover:bg-slate-800 cursor-pointer">
                       <Check className="w-3 h-3" />{t('whatsNew.seen.done')}
                     </button>
                   ) : (
                     <button onClick={() => markSeen([updateKey(item)])} title={t('whatsNew.seen.oneTitle')}
-                      className="flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer">
+                      className="pz-pill-s flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer">
                       <Check className="w-3 h-3" />{t('whatsNew.seen.one')}
                     </button>
                   )}
                   {item.local ? (
                     <button onClick={() => void markRead(item)}
-                      className="flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer">
+                      className="pz-pill-s flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer">
                       {t('whatsNew.markRead')}
                     </button>
                   ) : (
                     <button onClick={() => TauriService.openExternalUrl(`https://steamcommunity.com/sharedfiles/filedetails/changelog/${item.workshop_id}`)}
-                      className="flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer">
+                      className="pz-pill-s flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer">
                       <ExternalLink className="w-3 h-3" />{t('whatsNew.allNotes')}
                     </button>
                   )}
                   {item.pending && (
                     <button onClick={() => void keep(item)} disabled={kept.has(item.workshop_id)} title={t('whatsNew.keepTitle')}
-                      className="flex items-center gap-1 px-2 py-1 rounded bg-sky-800/60 hover:bg-sky-700/70 text-[11px] text-sky-50 disabled:opacity-50 cursor-pointer">
+                      className="pz-go-s flex items-center gap-1 px-2 py-1 rounded bg-sky-800/60 hover:bg-sky-700/70 text-[11px] text-sky-50 disabled:opacity-50 cursor-pointer">
                       <Archive className="w-3 h-3" />{kept.has(item.workshop_id) ? t('whatsNew.kept') : t('whatsNew.keep')}
                     </button>
                   )}
                 </div>
               </div>
+              {!item.local && (
+                <ModCycle item={item} kept={keptVersions} seen={isSeen(item)} lastPlayed={data?.last_played ?? null} insights={insights} paths={paths} gameRunning={!!cycle.view?.game_running} onChanged={afterChange}
+                  skipped={skippedIn(cycle.view?.facts.marks, modEventKey(item))}
+                  onSkip={(step, on) => CycleApi.mark(paths, modEventKey(item), skipMark(step), on).then(() => cycle.read())} />
+              )}
               {(item.renamed_in_list ?? []).length > 0 && (
-                <div className="mt-3 rounded border border-red-800/60 bg-red-950/30 px-3 py-2 text-xs text-red-200">
+                <div className={`pz-card ${TONE.red} mt-3 rounded border border-red-800/60 bg-red-950/30 px-3 py-2 text-xs text-red-200`}>
                   {t(item.renamed_copy ? 'whatsNew.renamedCopy' : 'whatsNew.renamed', { old: item.renamed_in_list!.join(', '), now: item.mod_ids.join(', ') })}
                 </div>
               )}

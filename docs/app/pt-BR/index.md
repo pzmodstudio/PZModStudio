@@ -1,29 +1,45 @@
 # PZ Mod Studio
 
-O PZ Mod Studio é um gerenciador de mods gratuito para Project Zomboid no Windows e no Linux. Ele guarda os seus mods em perfis, faz backup dos seus saves, verifica a sua lista de mods do jeito que o jogo a lê e ajuda você a consertar o que quebra. Clique em "?" em qualquer tela para ver a página de ajuda dela.
+O PZ Mod Studio é um gerenciador de mods gratuito para Project Zomboid no Windows e no Linux. Ele guarda os seus mods em perfis, faz backup dos seus saves, verifica a sua lista de mods do jeito que o jogo a lê e ajuda você a consertar o que quebra. Clique em ["?"](ui:shell.help) em qualquer tela para ver a página de ajuda dela.
 
-Na primeira vez que você abre o Studio aparece um **tour de boas-vindas**: um cartão no canto inferior direito que passa por todas as telas, com a tela de verdade atrás e o botão dela aceso na barra lateral, junto com o que o Studio já sabe da sua instalação (as pastas que encontrou, os seus perfis, os problemas da sua lista). Avance com **Próximo** ou com as setas do teclado; o X fecha. Para ver de novo, abra a ajuda ("?") e clique em **Mostrar o tour de boas-vindas de novo**.
+Na primeira vez que você abre o Studio aparece um **tour de boas-vindas** curto sobre o app de verdade: algumas janelas centralizadas que iluminam cada parte de que falam (seu perfil, Jogar, Diagnóstico, a coluna de módulos, e Configurações > Aparência, onde você experimenta um tema e um texto maior e fica com ele ou volta atrás) e terminam em **Primeiros passos**, um cartão do Hub com o que ainda falta (as pastas do jogo e do Zomboid, a Steam, um perfil, um visual seu) e um botão para cada item; ele some sozinho quando tudo estiver feito, ou com o X. Avance com **Próximo** ou com as setas; **Pular** ou Esc fecham o tour. Para ver de novo, abra a ajuda ("?") e clique em **Mostrar de novo o tour de boas-vindas**. O que mudou desde a última versão: [Novidades da 2.0](help:new-in-2).
 
 ## As telas
 
-A barra lateral lista as telas em **Módulos do Studio**. As telas com cadeado precisam de um perfil ativo antes: crie ou ative um em Perfis.
+A barra lateral lista as telas em [Módulos do Studio](ui:shell.modules). As telas com cadeado precisam de um [perfil ativo](ui:shell.profile) antes: crie ou ative um em Perfis.
 
+- **Início**: o [Hub](help:hub), onde o Studio abre: os seus mods, perfis, pastas, espaço em disco e as notícias do jogo num só painel.
 - **Perfis**: listas de mods com nome; crie, troque entre elas com um clique, compartilhe como arquivos `.pzpack`.
 - **Saves**: os seus saves e os backups deles; faça um, guarde um ou restaure um.
 - **Central de Monitoramento**: inicie o jogo e leia o log dele, com um cartão por erro e o mod de onde ele veio.
 - **Lista de Mods**: ative e desative mods e defina a ordem de carregamento, com filtros, grupos, notas e desfazer.
-- **Novidades**: os seus mods da Oficina atualizados desde a última vez que você jogou, com as notas de alteração e um aviso quando uma atualização pode quebrar saves.
+- **Novidades**: os seus mods da Oficina atualizados desde a última vez que você jogou, com as notas de alteração e um aviso quando uma atualização pode quebrar saves, e cada atualização do jogo ou de um mod como uma lista de passos.
 - **Diagnóstico**: o que o app sabe sobre os seus mods (verificados do jeito que o jogo os lê: requisitos faltando ou desativados, ordem errada, mods incompatíveis, mods que a sua build não carrega, com correções), sobre o jogo (memória, CPU, inicialização, quadros, disco) e sobre o servidor rodando no seu PC, com o Doutor na página inicial.
 - **Explorar Mods**: busque na Oficina Steam, inscreva-se, mantenha as suas próprias listas e instale mods baixados de outros lugares.
+- **Downloads**: cada mod da Oficina que a Steam está baixando, uma linha por mod, com de onde veio, quanto falta e por que um falhou.
 - **Mapas**: as células de cada mod de mapa por cima do mundo do jogo, e onde dois mods de mapa brigam pelas mesmas células.
 - **Mesclador de Mods**: quando dois mods mudam o mesmo arquivo, combine-os num pacote de patch que carrega por último.
 - **Desenvolvedor**: para quem faz mods: verifique os arquivos Lua e de script de um mod antes do jogo, e inicie o jogo só com esse mod ativado. Só aparece com **Recursos de desenvolvedor** ligado nas Configurações do App.
 - **Servidores**: hospede e gerencie um servidor dedicado e mantenha os mods dele em dia com os seus.
-- **Configurações do App**: onde ficam o seu jogo e os seus mods, quais avisos você vê e outras opções.
+- [Configurações do App](ui:shell.settings): onde ficam o seu jogo e os seus mods, quais avisos você vê e outras opções.
+
+## Mais ajuda
+
+- [O Hub](help:hub): o painel de abertura, os Primeiros passos e as notícias do jogo.
+- [Estável e pre-release](help:builds): manter a build estável, testar a pre-release e escolher a build na hora de jogar.
+- [Seu espaço de trabalho](help:workspace): a coluna de módulos, a barra de tarefas e os fixados, as janelas dentro do app, os layouts de trabalho, a busca rápida e o menu do botão direito.
+- [Como o Studio aparece](help:look): temas, o seu fundo, painéis e texto.
+- [Atalhos de teclado](help:shortcuts).
+- [Novidades da 2.0](help:new-in-2).
+
+## Busca rápida
+
+- **Ctrl+F**: a [busca rápida](ui:shell.search). Digite o nome, id, id da Workshop ou autor de um mod, um perfil, um save, um servidor, uma das suas listas, uma tela, uma opção ("idioma", "tema", "texto grande") ou um tópico de ajuda. **↑ ↓** movem, **Enter** abre (uma opção se acende onde está), **Tab** pula para o próximo grupo, **Esc** fecha. Com a caixa vazia ela mostra o que você abriu por último. Só o que é seguro roda na hora (Jogar, Verificar de novo); o que mudaria sua lista só abre a tela dele. Nos editores de código do Mesclador e do Desenvolvedor, Ctrl+F é a busca do próprio editor; no log do Monitor vai para a caixa de busca do log.
+- Todas as outras teclas, agrupadas por onde funcionam: [Atalhos de teclado](help:shortcuts) (também em Configurações › O app).
 
 ## Iniciando o jogo
 
-O botão verde no canto superior direito inicia o Project Zomboid com a sua lista de mods. A seta ao lado abre o menu:
+[O botão verde no canto superior direito](ui:shell.play) inicia o Project Zomboid com a sua lista de mods. A seta ao lado abre o menu:
 
 - **Modos de início**: com depuração (`-debug`, a Central de Monitoramento acompanha o log ao vivo) ou o jogo normal, cada um em tela cheia ou em janela.
 - **Para onde**: **Menu principal**, como sempre, ou **Personalizado…**, que abre **Início personalizado** para ir direto a algum lugar:
@@ -31,7 +47,7 @@ O botão verde no canto superior direito inicia o Project Zomboid com a sua list
   - **Um servidor**: os seus servidores guardados. Entra como **Entrar** em Servidores, com a senha guardada e o seu nome de usuário; o jogo carrega os mods do servidor.
   - **Como** escolhe o modo de início. **Escolher** o define como o destino do botão; **Escolher e iniciar** também inicia o jogo. **Voltar ao menu principal** o limpa.
 
-Com um destino escolhido, o botão diz qual é (**Jogar: (save)** ou **Entrar: (servidor)**) e o lembra, como o modo, enquanto **Lembrar como o jogo inicia** estiver ligado nas Configurações.
+Com um destino escolhido, o botão diz qual é ([Jogar: (save)](ui:shell.play) ou **Entrar: (servidor)**) e o lembra, como o modo, enquanto **Lembrar como o jogo inicia** estiver ligado nas Configurações.
 
 ## O mod Studio Link no jogo
 

@@ -310,6 +310,7 @@ pub fn as_merger_conflicts(conflicts: &[TranslationConflict], drafts: &std::coll
                 collisions: Vec::new(),
                 strategy,
                 auto_mergeable: false,
+                on_purpose: false,
             }
         })
         .collect()

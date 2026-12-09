@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import i18next from '../i18n';
-import { backendSays, explainError } from './tauri';
+import { BISECT_LIST_HELD, backendSays, explainError } from './tauri';
 
 describe('backendSays', () => {
   beforeAll(async () => {
@@ -39,6 +39,14 @@ describe('backendSays', () => {
     expect(backendSays('Cannot move MyMod away (is the game or a server using it?): busy')).toBe(
       'Cannot move MyMod away (is the game or a server using it?): busy',
     );
+  });
+
+  it('says why a search for the guilty mod holds the profiles', () => {
+    expect(backendSays('A search for the guilty mod is running: stop the search before switching profile.')).toMatch(/^Hay una búsqueda del mod culpable en curso: detenela/);
+    expect(backendSays(BISECT_LIST_HELD)).toMatch(/^Hay una búsqueda del mod culpable en curso: la lista de mods/);
+    expect(
+      backendSays('The search for the guilty mod was started on the profile "Main: B42": switch back to it to answer or stop the search.'),
+    ).toBe('La búsqueda del mod culpable empezó en el perfil "Main: B42": volvé a ese perfil para responderla o detenerla.');
   });
 
   it('leaves an unknown text as it came', () => {

@@ -7,7 +7,7 @@ describe('how sure a finding is', () => {
   });
   it('what the log showed is seen', () => {
     expect(certaintyOf({ code: 'floods_console' })).toBe('seen');
-    expect(certaintyOf({ code: 'community_known_issue', params: { seenKey: 'verified_on' } })).toBe('seen');
+    expect(certaintyOf({ code: 'community_known_issue', params: { seenKey: 'verified_on' } })).toBe('verified');
     expect(certaintyOf({ code: 'function_overridden', params: { checkedKey: 'fo_seen', certain: 'load' } })).toBe('seen');
   });
   it('a function cut made while the files load is a rule; one made later stays a suspicion', () => {

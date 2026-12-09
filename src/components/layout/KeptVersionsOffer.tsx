@@ -72,7 +72,7 @@ export const KeptVersionsOffer: React.FC<{ paths: StudioPathsUI }> = ({ paths })
         </span>
       </div>
       <button type="button" disabled={busy} onClick={() => void answer(true)}
-        className="px-3 py-1 rounded-md font-bold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer disabled:opacity-60">
+        className="pz-go-s px-3 py-1 rounded-md font-bold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer disabled:opacity-60">
         {t('keptOffer.yes', { disk })}
       </button>
       <button type="button" disabled={busy} onClick={() => void elsewhere()}

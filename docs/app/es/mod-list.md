@@ -5,8 +5,8 @@ Tus mods instalados: cuáles están prendidos y en qué orden los carga el juego
 ## Qué ves
 
 - El encabezado cuenta ítems del Workshop, mods, mods **activos**, y mods de mapa, librerías y mods de script. Cuando hay un problema aparecen contadores rojos y ámbar (**Dependencias faltantes**, **Dependencias apagadas**, **Incompatibilidad**, **Orden de la lista**); hacé clic en uno para recorrer esos mods.
-- La barra de herramientas: buscador, filtros, grupos y los botones **Activar todo** / **Apagar todo**.
-- La lista. La barra verde de arriba (**CARGA PRIMERO**) es donde van las librerías; la barra ámbar de abajo (**CARGA ÚLTIMO**) es donde un mod gana cualquier archivo que compartan dos mods.
+- La barra de herramientas deja solo lo que usás siempre: el [buscador](ui:modlist.search), [Todos / Activos / Desactivados](ui:modlist.filters), el orden, [Ordenar dependencias](ui:modlist.autosort), [deshacer](ui:modlist.undo) / [rehacer](ui:modlist.redo) y los botones [Activar todo](ui:modlist.enableAll) / [Apagar todo](ui:modlist.disableAll). El resto está en [Más filtros](ui:modlist.more). Simple tiene su propia barra corta.
+- La lista. La barra verde de arriba ([CARGA PRIMERO](ui:modlist.loadsFirst)) es donde van las librerías; la barra ámbar de abajo ([CARGA ÚLTIMO](ui:modlist.loadsLast)) es donde un mod gana cualquier archivo que compartan dos mods.
 - A la derecha, el panel del mod que elegiste (vacío hasta que hacés clic en uno). Más abajo, en **El panel de la derecha**.
 
 ## El panel de la derecha
@@ -34,7 +34,7 @@ El número de cada fila es el lugar del mod entre los mods **prendidos**: el ord
 - Hacé clic en el cuadrado de la fila, o clic derecho y elegí **Activar** / **Desactivar**.
 - Cuando un mod necesita otros, una ventana muestra lo que se prende con él (y lo que se apaga con él). Elegí **Prender los N**, o **Solo ...** para ese mod solo.
 - **Activar todo** y **Apagar todo** actúan solo sobre las filas que se ven ahora (después del buscador y los filtros), y preguntan antes.
-- **Deshacer** / **Rehacer** (las flechas al lado, o Ctrl+Z / Ctrl+Y) van para atrás y para adelante por los cambios hechos acá: movimientos, arrastres, activar o apagar, ordenar. Cada perfil tiene los suyos, también después de cerrar la app.
+- [Deshacer](ui:modlist.undo) / [Rehacer](ui:modlist.redo) (las flechas al lado, o Ctrl+Z / Ctrl+Y) van para atrás y para adelante por los cambios hechos acá: movimientos, arrastres, activar o apagar, ordenar. Cada perfil tiene los suyos, también después de cerrar la app.
 - Ctrl+clic elige varios mods, Shift+clic elige un rango, Esc los suelta. Clic derecho sobre los elegidos: activarlos o apagarlos, sacarlos del perfil, o desuscribirte de sus ítems del Workshop.
 - Un paquete abierto en borrador en el Fusionador no se puede prender hasta empaquetarlo.
 
@@ -43,11 +43,13 @@ El número de cada fila es el lugar del mod entre los mods **prendidos**: el ord
 - Arrastrá una fila desde su número y soltala arriba o abajo de otra. Las filas ocultas en el medio se respetan.
 - Los botones de flechas a la derecha: mover al principio, subir uno, bajar uno, mover al final. Subir y bajar intercambian con el mod de al lado en la lista completa, que puede ser uno apagado.
 - **Pos #**: escribí un número y tocá **Ir** o Enter. El mod va a ese lugar entre los mods prendidos.
-- **Ordenar dependencias**: pone cada mod después de lo que requiere y de sus `loadModAfter`, antes de sus `loadModBefore`, y después de los mods que digan tus propias reglas. Todo lo demás conserva tu orden; los paquetes de PZ Mod Studio van al final. Una ventana dice cuántos mods se movieron, con **Deshacer**.
+- [Ordenar dependencias](ui:modlist.autosort): pone cada mod después de lo que requiere y de sus `loadModAfter`, antes de sus `loadModBefore`, y después de los mods que digan tus propias reglas. Todo lo demás conserva tu orden; los paquetes de PZ Mod Studio van al final. Una ventana dice cuántos mods se movieron, con **Deshacer**.
 
 ## Encontrar mods
 
 - El buscador busca en el nombre, el ID del mod, el ID del Workshop y tus notas.
+- [Más filtros](ui:modlist.more) abre una segunda fila con los controles que se usan menos: las otras pestañas de filtro, los grupos, el origen, la etiqueta, **Mods del perfil** / **Todos los instalados**, las listas guardadas, las listas anteriores y actualizar. Recuerda si la dejaste abierta, y cuenta los filtros puestos adentro. Un filtro puesto ahí también se muestra como una etiqueta, con × para quitarlo, mientras la fila está cerrada.
+- [Elegir qué controles mostrar](ui:modlist.controls) (el botón de la lista con tildes): los controles tildados quedan en la barra de herramientas, los demás van a **Más filtros**. No se quita nada; **Volver a lo predeterminado** los deja como venían.
 - Los botones de filtro: **Todos**, **Activos**, **Desactivados**, **Favoritos**, **Actualizados**, **Problemas**, **Mapas**, **Librerías**, **No cargan**. Cada uno muestra su cantidad.
 - Debajo: **Orden: de carga**, **Orden: nombre**, **Orden: instalados más nuevos** u **Orden: instalados más viejos** (por cuándo se instaló cada mod: cuando se creó su carpeta; para uno del Workshop, la primera descarga, que las actualizaciones no cambian; cada fila muestra la fecha y los que no están instalados van al final), el menú de **Grupos**, uno de tus grupos, el origen (**Steam Workshop**, **Tus subidas al Workshop**, **Instalados a mano**, **Copias compatibles**...), una etiqueta (errores o avisos de la última sesión, carga lenta, pesado para el juego, un problema de Diagnóstico) y **Mods del perfil** / **Todos los instalados**.
 - La pantalla de Mods del juego (mod Studio Link) tiene los mismos filtros en el mismo orden. Actualizados, Librerías, el grupo, el origen y la etiqueta necesitan PZ Mod Studio; sin la app, el juego lo dice donde irían.
@@ -69,7 +71,7 @@ Con un perfil activo, la lista muestra los mods de ese perfil. El botón **Mods 
 
 ## El menú del clic derecho
 
-**Activar/Desactivar**, **Agregar al perfil** / **Sacar del perfil** (sacarlo también lo apaga), **Mover al principio**, **Mover al final**, **Abrir en Explorar mods** (**Buscarlo en Explorar mods** para un mod que no está instalado), **Abrir su carpeta**, **Agregar una nota…** (**Editar la nota…** cuando ya tiene una), **Grupos…**, **Reglas de orden de carga…**, **Guardar esta versión**, **Versiones…**, **Favorito**, **Agregar a una lista…**, **Agregar a un perfil…**, **Copiar el id del mod** y **Desuscribirse de su ítem del Workshop** (Steam borra sus archivos; los otros mods del mismo ítem se van también).
+**Abrir en una ventana** (los detalles del mod como una ventana que queda abierta de pantalla en pantalla; doble clic en la fila hace lo mismo), **Diagnóstico** (mirá [Diagnóstico](help:health)), **Fijar en la barra**, **Activar/Desactivar**, **Agregar al perfil** / **Sacar del perfil** (sacarlo también lo apaga), **Mover al principio**, **Mover al final**, **Abrir en Explorar mods** (**Buscarlo en Explorar mods** para un mod que no está instalado), **Abrir su carpeta**, **Agregar una nota…** (**Editar la nota…** cuando ya tiene una), **Grupos…**, **Reglas de orden de carga…**, **Guardar esta versión**, **Versiones…**, **Favorito**, **Agregar a una lista…**, **Agregar a un perfil…**, **Copiar el id del mod** y **Desuscribirse de su ítem del Workshop** (Steam borra sus archivos; los otros mods del mismo ítem se van también).
 
 - **Reglas de orden de carga…**: decí que un mod debe cargar después de otro (lo que descubriste jugando). Ordenar sigue la regla y Diagnóstico avisa cuando la lista la rompe. Para pasarle tu orden a otra persona, exportá un preset: lleva la lista en el orden que le dieron tus reglas.
 ## Volver a una versión anterior
@@ -82,7 +84,7 @@ Steam no guarda versiones viejas de un mod del Workshop: una actualización reem
 - El panel del mod avisa cuando hay una versión anterior guardada o una en uso, con un botón **Versiones…**.
 - **Guardar esta versión** (Completo) guarda a mano el mod tal como está hoy: el límite de espacio nunca la borra.
 
-Las copias están en `Zomboid/PZModStudio_Versions`, o en la carpeta elegida en Ajustes, App (**Elegir carpeta…**, otro disco por ejemplo). Cada archivo se guarda una sola vez, así que una versión después de una actualización ocupa solo lo que cambió. El límite (10 GB al principio; al disco siempre le queda libre el 15% de su tamaño) y el interruptor están en Ajustes, App; pasado el límite se van primero las versiones anteriores más viejas, después las copias de mods que no están en el perfil activo. Las copias hechas antes (`Zomboid/PZModStudio_Snapshots`) se siguen listando.
+Las copias están en `Zomboid/PZModStudio_Versions`, o en la carpeta elegida en Configuración > La app (**Elegir carpeta…**, otro disco por ejemplo). Cada archivo se guarda una sola vez, así que una versión después de una actualización ocupa solo lo que cambió. El límite (10 GB al principio; al disco siempre le queda libre el 15% de su tamaño) y el interruptor están en Configuración > La app; pasado el límite se van primero las versiones anteriores más viejas, después las copias de mods que no están en el perfil activo. Las copias hechas antes (`Zomboid/PZModStudio_Snapshots`) se siguen listando.
 
 ## Etiquetas de las filas
 

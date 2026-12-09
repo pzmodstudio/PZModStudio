@@ -1,6 +1,6 @@
 [package]
 name = "pz-mod-studio"
-version = "1.12.5"
+version = "2.0.0"
 description = "Project Zomboid Mod Studio"
 authors = ["Pichu6"]
 license = "MIT"
@@ -42,6 +42,8 @@ sevenz-rust = "0.6"
 # Self-update: the release's signed checksums (ed25519) and the zip's SHA-256.
 ed25519-dalek = "2"
 sha2 = "0.10"
+# The operating system's random numbers (passwords the Studio makes); already in the tree.
+getrandom = "0.3"
 # Kept versions of mods: each stored file deflated (already a dependency of zip).
 flate2 = "1.1"
 rusqlite = { version = "0.32", features = ["bundled"] }

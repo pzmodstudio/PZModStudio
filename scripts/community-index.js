@@ -46,6 +46,62 @@ function shimPatchNames() {
   return names;
 }
 
+/**
+ * A mod's knowledge sheet (`ficha`, src-tauri/src/rules/ficha.rs): every fact says where it comes
+ * from, players' words are signals with their thread and count, an imported fact names its source
+ * and licence, and nothing personal (a path, a home folder) is in it.
+ */
+export const PROV_BY = new Set(['measured', 'seen_in_sessions', 'studio_verified', 'author', 'workshop', 'imported', 'reported_by_users']);
+const PERSONAL = /(^|[^A-Za-z0-9])[A-Za-z]:[\\/]|[\\/](users|home)[\\/]|appdata/i;
+
+export function fichaProblems(ficha) {
+  const p = [];
+  if (!ficha || typeof ficha !== 'object' || Array.isArray(ficha)) return ['ficha must be an object'];
+  const provProblem = (prov, where) => {
+    if (!prov || !PROV_BY.has(prov.by)) return `${where}: prov.by must be one of ${[...PROV_BY].join(', ')}`;
+    if (prov.by === 'imported' && !(prov.source && prov.licence)) return `${where}: an imported fact names its source and licence`;
+    if (prov.by === 'reported_by_users' && !(prov.source && /^https:\/\//.test(prov.source))) return `${where}: what players said links to the thread (source)`;
+    if (prov.by === 'seen_in_sessions' && !Number.isInteger(prov.count)) return `${where}: say in how many sessions (count)`;
+    if (prov.date !== undefined && !DATE.test(prov.date)) return `${where}: prov.date must be YYYY-MM-DD`;
+    return null;
+  };
+  // Every fact ({ value, prov }) and every list entry carries its provenance.
+  const facts = ['name', 'authors', 'workshop_ids', 'same_item', 'kind', 'adds', 'declared', 'java', 'map', 'api', 'security', 'workshop', 'required_by'];
+  for (const key of facts) {
+    if (ficha[key] === undefined) continue;
+    if (!ficha[key] || !('value' in ficha[key])) p.push(`ficha.${key}: a fact is { value, prov }`);
+    const e = provProblem(ficha[key]?.prov, `ficha.${key}`);
+    if (e) p.push(e);
+  }
+  for (const key of ['aliases', 'builds', 'conflicts', 'mp', 'issues', 'signals']) {
+    const list = ficha[key];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) {
+      p.push(`ficha.${key} must be a list`);
+      continue;
+    }
+    list.forEach((entry, i) => {
+      const e = provProblem(entry?.prov, `${key}[${i}]`);
+      if (e) p.push(`ficha.${e}`);
+      if (key === 'signals' && entry?.prov?.by !== 'reported_by_users') p.push(`ficha.signals[${i}]: a signal is what players said (reported_by_users)`);
+      if (key === 'signals' && !Number.isInteger(entry?.reporters)) p.push(`ficha.signals[${i}]: reporters is how many different players`);
+      if (key === 'issues' && !(entry?.title ?? '').trim()) p.push(`ficha.issues[${i}]: title is missing`);
+    });
+  }
+  if (ficha.successor !== undefined) {
+    const e = provProblem(ficha.successor?.prov, 'successor');
+    if (e) p.push(`ficha.${e}`);
+  }
+  const personal = (function find(v) {
+    if (typeof v === 'string') return PERSONAL.test(v) ? v : null;
+    if (Array.isArray(v)) return v.map(find).find(Boolean) ?? null;
+    if (v && typeof v === 'object') return Object.entries(v).map(([k, x]) => (PERSONAL.test(k) ? k : find(x))).find(Boolean) ?? null;
+    return null;
+  })(ficha);
+  if (personal) p.push(`ficha: something personal in it ("${personal.slice(0, 40)}"): no paths or home folders`);
+  return p;
+}
+
 function problemsOf(registry, fileName, patches, reportDir) {
   const p = [];
   const str = (v) => typeof v === 'string' && v.trim().length > 0;
@@ -86,6 +142,8 @@ function problemsOf(registry, fileName, patches, reportDir) {
     if (!/^\d+\.\d+/.test(registry.unneeded.since ?? '')) p.push('unneeded: since must be a build like 42.22');
     if (registry.unneeded.by !== undefined && !str(registry.unneeded.by)) p.push('unneeded: by is a mod id');
   }
+  if (registry.workshop_ids !== undefined && !(Array.isArray(registry.workshop_ids) && registry.workshop_ids.every((w) => /^\d+$/.test(w)))) p.push('workshop_ids must be a list of Workshop numbers');
+  if (registry.ficha !== undefined) p.push(...fichaProblems(registry.ficha));
   const issues = registry.issues ?? [];
   if (!Array.isArray(issues)) p.push('issues must be a list');
   else issues.forEach((issue, i) => {
@@ -93,6 +151,10 @@ function problemsOf(registry, fileName, patches, reportDir) {
     if (!str(issue.title)) p.push(`${what}: title is missing`);
     if (issue.line !== undefined && !Number.isInteger(issue.line)) p.push(`${what}: line must be a number`);
     if (issue.mod_versions !== undefined && !(Array.isArray(issue.mod_versions) && issue.mod_versions.length > 0 && issue.mod_versions.every(str))) p.push(`${what}: mod_versions is a list of the mod's modversion= values it is about`);
+    if (issue.builds !== undefined && !(Array.isArray(issue.builds) && issue.builds.length > 0 && issue.builds.every((b) => BUILD.test(b)))) p.push(`${what}: builds is a list of game builds like 42.22`);
+    if (issue.with !== undefined && !(Array.isArray(issue.with) && issue.with.every((w) => w && str(w.id)
+      && (w.versions === undefined || (Array.isArray(w.versions) && w.versions.every(str)))
+      && (w.order === undefined || w.order === 'after' || w.order === 'before')))) p.push(`${what}: with is a list of { id, versions?, order?: "after" | "before" }`);
     if (issue.file !== undefined && (!str(issue.file) || issue.file.startsWith('/') || issue.file.includes('..'))) p.push(`${what}: file is a path from the mod's root (media/lua/...)`);
     const fix = issue.fix ?? { kind: 'none' };
     if (!FIX_KINDS.has(fix.kind)) p.push(`${what}: fix.kind must be one of ${[...FIX_KINDS].join(', ')}`);
@@ -211,4 +273,4 @@ function main() {
   }
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

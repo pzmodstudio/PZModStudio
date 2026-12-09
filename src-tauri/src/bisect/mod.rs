@@ -110,6 +110,13 @@ pub struct BisectSession {
     /// list is never tried on its own.
     #[serde(default)]
     pub hi_seen: bool,
+    /// The profile that was active when the hunt started: the trials are its list, so the hunt is
+    /// answered and stopped only with it active, and no other profile is switched on meanwhile.
+    /// None for a hunt written by an older Studio.
+    #[serde(default)]
+    pub profile_id: Option<String>,
+    #[serde(default)]
+    pub profile_name: Option<String>,
 }
 
 /// How a hunt starts: what this PC already suspects, whether the problem shows every time, and
@@ -273,6 +280,27 @@ fn save(user_zomboid_dir: &str, session: &BisectSession) -> Result<(), String> {
     crate::load_order::ini_parser::atomic_write(&path, text).map_err(|e| format!("Cannot write {}: {}", path.display(), e))
 }
 
+/// The hunt going on in this Zomboid folder, if there is one: read as it is on disk, without
+/// looking at the log (cheap enough for every profile write to ask).
+pub fn running(z_dir: &Path) -> Option<BisectSession> {
+    let text = std::fs::read_to_string(z_dir.join("PZModStudio_Bisect.json")).ok()?;
+    serde_json::from_str::<BisectSession>(&text).ok().filter(|s| s.phase != BisectPhase::Done)
+}
+
+/// A hunt is answered and stopped with the profile it started on active: its trials are that
+/// profile's list. A profile that is gone no longer holds it back.
+fn check_profile(user_zomboid_dir: &str, session: &BisectSession) -> Result<(), String> {
+    let Some(id) = session.profile_id.as_deref() else { return Ok(()) };
+    let active = crate::instance_manager::active_profile(user_zomboid_dir).map(|(a, _)| a);
+    if active.as_deref() == Some(id) || !crate::instance_manager::profile_exists(user_zomboid_dir, id) {
+        return Ok(());
+    }
+    Err(format!(
+        "The search for the guilty mod was started on the profile \"{}\": switch back to it to answer or stop the search.",
+        session.profile_name.as_deref().unwrap_or(id)
+    ))
+}
+
 fn forget(user_zomboid_dir: &str) {
     let _ = std::fs::remove_file(session_path(user_zomboid_dir));
 }
@@ -422,7 +450,13 @@ pub fn start_with(mod_list_ini_path: &str, user_zomboid_dir: &str, mods: &[Bisec
         gone_once: false,
         empty_check: None,
         hi_seen: false,
+        profile_id: None,
+        profile_name: None,
     };
+    if let Some((id, name)) = crate::instance_manager::active_profile(user_zomboid_dir) {
+        session.profile_id = Some(id);
+        session.profile_name = Some(name);
+    }
     next_trial(&mut session);
 
     // The session (with the list to put back) is on disk before the list is touched.
@@ -449,6 +483,7 @@ fn upgrade(session: &mut BisectSession) {
 /// Takes the player's answer, narrows the suspects and switches the next trial on.
 pub fn answer(mod_list_ini_path: &str, user_zomboid_dir: &str, still_happens: bool) -> Result<BisectSession, String> {
     let mut session = load(user_zomboid_dir).ok_or_else(|| "There is no hunt in progress to answer.".to_string())?;
+    check_profile(user_zomboid_dir, &session)?;
     session.suggested = None;
     if session.phase == BisectPhase::Done {
         return Ok(session);
@@ -551,6 +586,7 @@ pub fn stop(
 ) -> Result<Vec<String>, String> {
     let session = load(user_zomboid_dir)
         .ok_or_else(|| "There is no hunt in progress to stop.".to_string())?;
+    check_profile(user_zomboid_dir, &session)?;
     let restored: Vec<String> = session
         .original_active
         .iter()
@@ -782,6 +818,8 @@ mod tests {
             gone_once: false,
             empty_check: None,
             hi_seen: false,
+            profile_id: None,
+            profile_name: None,
         };
         assert_eq!(suggest(&s, "...
 ERROR: attempted index: getDuration of non-table

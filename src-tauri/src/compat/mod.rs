@@ -395,6 +395,7 @@ pub fn make_compatible_copy_with_index(
     replace_existing: bool,
     index: &[(String, crate::sandbox::requires::ModuleCandidate)],
 ) -> Result<CompatResult, String> {
+    crate::game_builds::judged::guard_mods_write(user_zomboid_dir)?;
     let zomboid = get_existing_user_zomboid_dirs(user_zomboid_dir)
         .into_iter()
         .next()
@@ -405,6 +406,7 @@ pub fn make_compatible_copy_with_index(
         return Err("This mod is already in Zomboid/mods; edit it there instead of copying it.".to_string());
     }
 
+    let mut moved_aside: Option<PathBuf> = None;
     if dest.exists() {
         let is_compat = matches!(origins::load(&zomboid).get(&folder).map(|r| &r.origin), Some(ModOrigin::Compat { .. }));
         // A plain copy of this same mod (made by hand, or by the Studio for a server without
@@ -440,20 +442,15 @@ pub fn make_compatible_copy_with_index(
                 ),
             }
         })?;
+        moved_aside = Some(backup);
     }
 
-    crate::mod_install::copy_tree(source_root, &dest).map_err(|e| {
-        let _ = fs::remove_dir_all(&dest);
-        format!("Copying the mod failed: {}", e)
-    })?;
-
-    let result = adapt(&dest, game_version, index);
-    let (changes, warnings, mod_id) = match result {
+    let made = crate::mod_install::copy_tree(source_root, &dest)
+        .map_err(|e| format!("Copying the mod failed: {}", e))
+        .and_then(|_| adapt(&dest, game_version, index));
+    let (changes, warnings, mod_id) = match made {
         Ok(v) => v,
-        Err(e) => {
-            let _ = fs::remove_dir_all(&dest);
-            return Err(e);
-        }
+        Err(e) => return Err(format!("{}{}", e, put_back(&dest, moved_aside.as_deref()))),
     };
 
     origins::record(
@@ -463,6 +460,18 @@ pub fn make_compatible_copy_with_index(
     )?;
 
     Ok(CompatResult { mod_id, folder, destination: dest.to_string_lossy().to_string(), changes, warnings })
+}
+
+/// A new copy that failed: the partial one goes, and the copy it replaced comes back. Says so.
+fn put_back(dest: &Path, moved_aside: Option<&Path>) -> String {
+    let _ = fs::remove_dir_all(dest);
+    match moved_aside {
+        None => String::new(),
+        Some(old) => match fs::rename(old, dest) {
+            Ok(()) => " The earlier compatible copy is back in place.".to_string(),
+            Err(e) => format!(" The earlier copy could not be put back ({}): it is in {}; move it back into Zomboid/mods by hand.", e, old.display()),
+        },
+    }
 }
 
 /// `.../Translate/EN/ItemName_EN.txt` -> `.../Translate/EN/ItemName.json`: the Build 42 file for
@@ -902,13 +911,24 @@ pub fn author_suggestion(catalog: &crate::catalog::ModCatalog, user_zomboid_dir:
     let copy = PathBuf::from(&local.root_dir);
     let folder = copy.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let all = origins::load(&zomboid);
-    let Some(ModOrigin::Compat { workshop_id, source_dir, changes: why }) = all.get(&folder).map(|r| &r.origin) else {
+    let Some((ModOrigin::Compat { workshop_id, source_dir, changes: why }, made_at)) = all.get(&folder).map(|r| (&r.origin, &r.installed_at)) else {
         return Err(format!("{} is not a compatible copy made by the Studio: there is nothing to compare.", folder));
     };
     let original = Path::new(source_dir);
     if !original.is_dir() {
         return Err(format!("The original of {} is no longer at {}: subscribe to it again to compare.", mod_id, source_dir));
     }
+    // Compared with files the author changed since, every line they changed would read as advice
+    // to put the old one back.
+    let made = chrono::DateTime::parse_from_rfc3339(made_at).map(|t| t.timestamp().max(0) as u64).unwrap_or(0);
+    if made == 0 || changed_after(original, made + 60) {
+        return Err(format!(
+            "The original of {} changed after the copy was made (an update by its author): make the compatible copy again before writing a note.",
+            mod_id
+        ));
+    }
+    // "Loads here" only when a session of this PC loaded the mod after the copy was made.
+    let played = played_since(&crate::rules::learned::load(&zomboid), mod_id, made);
     let (changes, added) = copy_differences(original, &copy);
     // Only what is true for everyone on this build: a `require` that was pointed at a file of
     // another mod of this player's list depends on that list, and is left out.
@@ -923,9 +943,11 @@ pub fn author_suggestion(catalog: &crate::catalog::ModCatalog, user_zomboid_dir:
     let mut out = String::new();
     out.push_str(&format!("Suggestion for {} ({}{}{}) on Project Zomboid {}\n\n", local.name, mod_id, version, item, build));
     out.push_str(&format!(
-        "Hi! On Project Zomboid {} this mod gave me trouble as published. I tried the changes below on a local copy and with them it runs here, so I am passing them on as a suggestion with the working example, in case they are useful. Your published files were not touched.\n\n",
-        build
+        "Hi! On Project Zomboid {} this mod gave me trouble as published. I made the changes below on a local copy{}, so I am passing them on as a suggestion, in case they are useful. Your published files were not touched.\n\n",
+        build,
+        if played { " and with them the game loads it here" } else { " (not played with yet)" }
     ));
+    let (heading, label) = if played { ("What loads here", "loads here:  ") } else { ("What I changed", "my copy:     ") };
     if !why.is_empty() {
         out.push_str("What I tried on my copy:\n");
         for w in why {
@@ -934,7 +956,7 @@ pub fn author_suggestion(catalog: &crate::catalog::ModCatalog, user_zomboid_dir:
         out.push('\n');
     }
     if !changes.is_empty() {
-        out.push_str(&format!("What works here ({} place(s) in {} file(s)):\n\n", changes.len(), files.len()));
+        out.push_str(&format!("{} ({} place(s) in {} file(s)):\n\n", heading, changes.len(), files.len()));
         const SHOWN: usize = 40;
         for c in changes.iter().take(SHOWN) {
             out.push_str(&format!("{}, line {}\n", c.file, c.line));
@@ -942,10 +964,10 @@ pub fn author_suggestion(catalog: &crate::catalog::ModCatalog, user_zomboid_dir:
                 out.push_str(&format!("  as published: {}\n", l));
             }
             for l in &c.working {
-                out.push_str(&format!("  works here:   {}\n", l));
+                out.push_str(&format!("  {} {}\n", label, l));
             }
             if c.working.is_empty() {
-                out.push_str("  works here:   (line left out)\n");
+                out.push_str(&format!("  {} (line left out)\n", label));
             }
             out.push('\n');
         }
@@ -958,6 +980,19 @@ pub fn author_suggestion(catalog: &crate::catalog::ModCatalog, user_zomboid_dir:
     }
     out.push_str("Only what kept the mod from loading was looked at; I have not tested everything the mod does. Made with PZ Mod Studio by comparing the mod with the installed game.\n");
     Ok(out)
+}
+
+/// Whether a file under `dir` was written after `since` (unix seconds).
+fn changed_after(dir: &Path, since: u64) -> bool {
+    walkdir::WalkDir::new(dir).into_iter().flatten().filter(|e| e.file_type().is_file()).any(|e| {
+        e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).is_some_and(|d| d.as_secs() > since)
+    })
+}
+
+/// Whether a game session this PC learned from loaded `mod_id` at or after `since`.
+fn played_since(learned: &crate::rules::learned::Learned, mod_id: &str, since: u64) -> bool {
+    let Some(at) = learned.ids.iter().position(|i| i == mod_id) else { return false };
+    learned.sessions.iter().any(|s| s.started >= since && s.loaded.contains(&(at as u32)))
 }
 
 /// Takes a mod that lives only as a folder in `Zomboid/mods` (put there by hand, or a copy) out of
@@ -1013,6 +1048,43 @@ pub fn remove_compatible_copy(user_zomboid_dir: &str, folder: &str) -> Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The note says "loads here" only after a session loaded the mod since the copy was made,
+    /// and an original changed since the copy is caught.
+    #[test]
+    fn the_author_note_claims_only_what_a_session_showed() {
+        let mut learned = crate::rules::learned::Learned::default();
+        learned.ids = vec!["Other".into(), "Mine".into()];
+        learned.sessions.push(crate::rules::learned::LearnedSession { started: 100, loaded: vec![1], ..Default::default() });
+        assert!(played_since(&learned, "Mine", 50));
+        assert!(!played_since(&learned, "Mine", 200), "loaded before the copy was made");
+        assert!(!played_since(&learned, "Gone", 0));
+        let d = std::env::temp_dir().join(format!("pzms-compat-changed-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(d.join("media")).unwrap();
+        fs::write(d.join("media").join("a.lua"), "x").unwrap();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        assert!(changed_after(&d, now - 3600));
+        assert!(!changed_after(&d, now + 3600));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_failed_replace_puts_the_earlier_copy_back() {
+        let d = std::env::temp_dir().join(format!("pzms-compat-putback-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        let (dest, old) = (d.join("mods").join("M"), d.join("backups").join("M-1"));
+        fs::create_dir_all(&dest).unwrap();
+        fs::write(dest.join("half.lua"), "partial").unwrap();
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("mod.info"), "id=M").unwrap();
+        let said = put_back(&dest, Some(&old));
+        assert!(said.contains("back in place"), "{}", said);
+        assert!(dest.join("mod.info").is_file() && !dest.join("half.lua").exists() && !old.exists());
+        assert_eq!(put_back(&dest, None), "");
+        assert!(!dest.exists(), "with nothing replaced the partial copy just goes");
+        let _ = fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn the_differences_of_a_copy_are_its_changed_lines_and_added_files() {

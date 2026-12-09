@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PageGuide } from '../common/PageGuide';
+import { JudgedBuildBar } from '../builds/JudgedBuildBar';
+import { judgedShown } from '../builds/judged';
+import { ModStar } from '../common/Starred';
 import { Activity, ArrowRight, ClipboardList, CheckCircle2, ChevronDown, ChevronRight, Film, Gamepad2, GitMerge, HardDrive, HeartPulse, ListChecks, Loader2, MemoryStick, MessageSquare, RefreshCw, Rocket, Server, ShieldCheck, Stethoscope, Timer, Wand2, X } from 'lucide-react';
 import { AutoMergeResult, CompatResult, HealthFix, HealthIssue, HealthReport, IssueState, ModInfo, CatalogModSummary } from '../../types';
 import { STATE_ORDER, STATE_STYLE, UNDO_ACTIONS, issueStateOf, scopeOfIssue, SCOPE_CHIP } from '../../utils/issueState';
@@ -7,6 +9,7 @@ import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, reportBackendError } from '../../services/tauri';
 import { loadCommunityIndex } from '../../services/communityIndex';
 import { applyFix } from '../../utils/healthFix';
+import { fixNoteOf, rememberFixes, runAndRemember } from '../../utils/fixMemory';
 import { enableWithRequirements } from '../../utils/planner';
 import { healthVerdict, inDoFirstOrder } from '../../utils/healthVerdict';
 import type { HealthChanges } from '../../utils/healthChanges';
@@ -31,6 +34,9 @@ import { DiskPanel } from './DiskPanel';
 import { useUiMode } from '../../hooks/useUiMode';
 import { fixShownIn, setUiMode, simpleFindings } from '../../utils/uiMode';
 import { YOUR_CALL_CODES, safeFixPlan } from '../../utils/fixAll';
+import { Panel } from '../../theme/ui';
+import { useHelpReveal } from '../common/helpPlaces';
+import { STATE_TONE, TONE } from '../../theme/ui-browse';
 
 /** Two mods that cannot run together: in Simple the row offers to switch off either one. */
 const PICK_ONE_CODES = new Set(['incompatible', 'community_incompatible']);
@@ -54,7 +60,8 @@ interface HealthModuleProps {
   /** Opens the Mod Merger on this conflicting file. */
   onOpenMerger: (relativePath: string) => void;
   /** Rebuild a patch package for the list as it is now (the Merger's Update patch). */
-  onUpdatePatch?: (packageFolderName: string) => Promise<boolean>;
+  /** Resolves to the package published (the active profile's own when that one was built for another profile), or false. */
+  onUpdatePatch?: (packageFolderName: string) => Promise<string | false>;
   /** Opens a Workshop item / a Workshop search in Explore Mods. */
   onOpenInBrowser?: (workshopId: string) => void;
   onSearchInBrowser?: (text: string) => void;
@@ -361,23 +368,28 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [compatBusy, mergeBusy]);
 
-  const mergeFiles = async (relativePaths: string[]) => {
-    if (relativePaths.length === 0) return;
+  // Each disk fix says whether it was applied (true) or cancelled / failed (false), and calls
+  // `started` once its question was answered yes: the fix memory notes only what really happened.
+  const mergeFiles = async (relativePaths: string[]): Promise<boolean> => {
+    if (relativePaths.length === 0) return false;
     setMergeBusy(true);
     try {
       const result = await TauriService.autoMergeConflicts(paths, relativePaths);
       setMergeResult(result);
       onModsChanged(); // the package may be new or re-enabled
       onRecheck();
+      return true;
     } catch (err) {
       reportBackendError('Merging conflicting files', err);
+      return false;
     } finally {
       setMergeBusy(false);
     }
   };
 
-  const makeCompatibleCopy = async (modId: string) => {
+  const makeCompatibleCopy = async (modId: string, started?: () => void): Promise<boolean> => {
     setCompatBusy(true);
+    started?.();
     try {
       let result: CompatResult;
       try {
@@ -385,10 +397,10 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       } catch (err) {
         const text = String(err);
         if (text.includes('earlier compatible copy')) {
-          if (!confirm(t('health.freshCopy', { mod: modId }))) return;
+          if (!confirm(t('health.freshCopy', { mod: modId }))) return false;
         } else if (text.includes('as a copy of the same mod')) {
           // A copy made by hand or for a server: the compatible copy is that mod, adapted.
-          if (!confirm(t('health.replaceSameModCopy', { mod: nameOf(modId) }))) return;
+          if (!confirm(t('health.replaceSameModCopy', { mod: nameOf(modId) }))) return false;
         } else {
           throw err;
         }
@@ -397,50 +409,56 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       setCompatResult(result);
       onModsChanged();
       onRecheck(); // same mod id, so the list length may not change: check again explicitly
+      return true;
     } catch (err) {
       reportBackendError('Making a compatible copy', err);
+      return false;
     } finally {
       setCompatBusy(false);
     }
   };
 
-  const removeCompatibleCopy = async (folder: string) => {
-    if (!confirm(t('health.removeCopyConfirm', { folder }))) return;
+  const removeCompatibleCopy = async (folder: string, started?: () => void): Promise<boolean> => {
+    if (!confirm(t('health.removeCopyConfirm', { folder }))) return false;
+    started?.();
     try {
       await TauriService.removeCompatibleCopy(paths, folder);
       setCompatResult(null);
       say(t('health.copyRemovedDone', { folder }));
       onModsChanged();
       onRecheck();
+      return true;
     } catch (err) {
       reportBackendError('Removing the compatible copy', err);
+      return false;
     }
   };
 
-  /** Copies of Workshop mods made by hand in Zomboid/mods: the Studio keeps them (a marker each). */
-  const adoptCopies = async (folders: string[]) => {
-    let kept = 0;
+  /** Copies of Workshop mods made by hand in Zomboid/mods: the Studio keeps them (a marker each). The folders kept. */
+  const adoptCopies = async (folders: string[]): Promise<string[]> => {
+    const kept: string[] = [];
     for (const folder of folders) {
       try {
         await TauriService.adoptWorkshopCopy(paths, folder);
-        kept += 1;
+        kept.push(folder);
       } catch (err) {
         reportBackendError('Keeping the copy', err);
       }
     }
-    if (kept > 0) say(t('health.copiesAdoptedDone', { count: kept }));
+    if (kept.length > 0) say(t('health.copiesAdoptedDone', { count: kept.length }));
     onRecheck();
+    return kept;
   };
 
-  /** The Studio's copies a Workshop update outgrew, copied again. */
-  const recopyAll = async (modIds: string[]) => {
+  /** The Studio's copies a Workshop update outgrew, copied again. The mods copied. */
+  const recopyAll = async (modIds: string[]): Promise<string[]> => {
     setCompatBusy(true);
-    let copied = 0;
+    const copied: string[] = [];
     try {
       for (const id of modIds) {
         try {
           await TauriService.recopyWorkshop(paths, id);
-          copied += 1;
+          copied.push(id);
         } catch (err) {
           reportBackendError('Copying the mod again', err);
         }
@@ -448,38 +466,44 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     } finally {
       setCompatBusy(false);
     }
-    if (copied > 0) say(t('health.recopiedDone', { count: copied }));
+    if (copied.length > 0) say(t('health.recopiedDone', { count: copied.length }));
     onModsChanged();
     onRecheck();
+    return copied;
   };
 
-  /** Several copies the originals no longer need, in one go (one question for all). */
-  const removeCompatibleCopies = async (folders: string[]) => {
-    if (!confirm(t('health.removeCopiesConfirm', { count: folders.length, folders: folders.join(', ') }))) return;
-    let removed = 0;
+  /** Several copies the originals no longer need, in one go (one question for all). The folders removed; null when cancelled. */
+  const removeCompatibleCopies = async (folders: string[], started?: () => void): Promise<string[] | null> => {
+    if (!confirm(t('health.removeCopiesConfirm', { count: folders.length, folders: folders.join(', ') }))) return null;
+    started?.();
+    const removed: string[] = [];
     for (const folder of folders) {
       try {
         await TauriService.removeCompatibleCopy(paths, folder);
-        removed += 1;
+        removed.push(folder);
       } catch (err) {
         reportBackendError('Removing the compatible copy', err);
       }
     }
     setCompatResult(null);
-    if (removed > 0) say(t('health.copiesRemovedDone', { count: removed }));
+    if (removed.length > 0) say(t('health.copiesRemovedDone', { count: removed.length }));
     onModsChanged();
     onRecheck();
+    return removed;
   };
 
   /** Takes a mod file's copy out of the package; the game reads the mod's own file again. */
-  const removeFromPackage = async (pkg: string, relativePath: string) => {
-    if (!confirm(t('health.removeFromPackageConfirm', { file: relativePath, package: pkg.replace(/^Z_PZModStudio_/, '') }))) return;
+  const removeFromPackage = async (pkg: string, relativePath: string, started?: () => void): Promise<boolean> => {
+    if (!confirm(t('health.removeFromPackageConfirm', { file: relativePath, package: pkg.replace(/^Z_PZModStudio_/, '') }))) return false;
+    started?.();
     try {
       await TauriService.removeFileFromPackage(paths, pkg, relativePath);
       onModsChanged();
       onRecheck();
+      return true;
     } catch (err) {
       reportBackendError('Removing the file from the package', err);
+      return false;
     }
   };
 
@@ -501,6 +525,14 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     setPending((prev) => {
       const next = new Map(prev);
       issues.forEach((i) => next.set(issueKey(i), { saw: checking, at: Date.now() }));
+      return next;
+    });
+  /** A fix cancelled or failed: its row gets its button back. */
+  const unmarkPending = (issues: HealthIssue[]) =>
+    setPending((prev) => {
+      if (!issues.some((i) => prev.has(issueKey(i)))) return prev;
+      const next = new Map(prev);
+      issues.forEach((i) => next.delete(issueKey(i)));
       return next;
     });
   const isPending = (i: HealthIssue) => pending.has(issueKey(i));
@@ -564,7 +596,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   /** How sure the finding is (seen in the log / the game's rule / a suspicion), as a small chip. */
   const certaintyChip = (issue: HealthIssue) => {
     const c = certaintyOf(issue);
-    const tone = c === 'seen' ? 'border-red-700/70 text-red-300' : c === 'rule' ? 'border-slate-600 text-slate-300' : 'border-violet-700/60 text-violet-300';
+    const tone = c === 'seen' ? 'border-red-700/70 text-red-300' : c === 'verified' ? 'border-amber-700/70 text-amber-300' : c === 'rule' ? 'border-slate-600 text-slate-300' : 'border-violet-700/60 text-violet-300';
     return (
       <span className={`shrink-0 text-[9px] font-bold uppercase tracking-wide px-1.5 py-px rounded border ${tone}`} title={t(`health.certainty.${c}.title`)}>
         {t(`health.certainty.${c}.word`)}
@@ -582,17 +614,24 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   };
 
   const handleFix = (fix: HealthFix, issue?: HealthIssue) => {
-    // What changes something gets its row marked; opening a page or the Merger does not.
+    // What changes something gets its row marked once it starts; opening a page or the Merger does not.
     const opensOnly = fix.action === 'open_in_merger' || fix.action === 'open_workshop_page' || fix.action === 'subscribe_workshop' || fix.action === 'keep_version';
-    // The brain remembers the fix, and the sessions after it say whether the mod's error stopped.
-    const fixMod = ('mod_id' in fix && typeof fix.mod_id === 'string' ? fix.mod_id : null) ?? issue?.mod_id ?? null;
-    if (!opensOnly && fix.action !== 'dismiss_known_issue' && fixMod && issue) {
-      const learnedKey = issue.code === 'learned_issue' ? issue.fixes.find((f) => f.action === 'dismiss_known_issue') : undefined;
-      void TauriService.brainNoteFix(paths, fixMod, fix.action, issue.code, learnedKey && 'title' in learnedKey ? learnedKey.title : null);
-    }
-    if (!opensOnly && fix.action !== 'disable_mod' && issue) markPending([issue]);
+    // The brain remembers the fix once it was applied (not when cancelled or failed), and the
+    // sessions after it say whether the mod's error stopped.
+    const hooks = {
+      started: () => {
+        if (!opensOnly && issue) markPending([issue]);
+      },
+      notApplied: () => {
+        if (issue) unmarkPending([issue]);
+      },
+    };
+    const run = (go: (started: () => void) => boolean | Promise<boolean>) => void runAndRemember(paths, [fixNoteOf(fix, issue)], go, hooks);
     if (fix.action === 'merge_files') {
-      mergeFiles(fix.relative_paths);
+      run((started) => {
+        started();
+        return mergeFiles(fix.relative_paths);
+      });
       return;
     }
     if (fix.action === 'open_in_merger') {
@@ -600,58 +639,72 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       return;
     }
     if (fix.action === 'make_compatible_copy') {
-      makeCompatibleCopy(fix.mod_id);
+      run((started) => makeCompatibleCopy(fix.mod_id, started));
       return;
     }
     if (fix.action === 'remove_compatible_copy') {
-      removeCompatibleCopy(fix.folder);
+      run((started) => removeCompatibleCopy(fix.folder, started));
       return;
     }
     if (fix.action === 'remove_from_package') {
-      void removeFromPackage(fix.package, fix.relative_path);
+      run((started) => removeFromPackage(fix.package, fix.relative_path, started));
       return;
     }
     if (fix.action === 'adopt_workshop_copy') {
-      void adoptCopies([fix.folder]);
+      run(async (started) => {
+        started();
+        return (await adoptCopies([fix.folder])).length > 0;
+      });
       return;
     }
     if (fix.action === 'recopy_workshop') {
-      void recopyAll([fix.mod_id]);
+      run(async (started) => {
+        started();
+        return (await recopyAll([fix.mod_id])).length > 0;
+      });
       return;
     }
     if (fix.action === 'update_package') {
       // The Merger's Update patch: rescan for the list as it is now and publish (what waits for a
       // choice stays out, and the Merger says which).
-      void (async () => {
-        const ok = onUpdatePatch ? await onUpdatePatch(fix.package) : false;
-        say(ok ? t('health.packageUpdated', { name: nameOf(fix.package) }) : t('health.packageUpdateFailed'));
+      run(async (started) => {
+        started();
+        const folder = onUpdatePatch ? await onUpdatePatch(fix.package) : false;
+        say(folder ? t('health.packageUpdated', { name: nameOf(folder) }) : t('health.packageUpdateFailed'));
         onRecheck();
-      })();
+        return !!folder;
+      });
       return;
     }
     if (fix.action === 'dismiss_known_issue') {
-      void (async () => {
+      run(async (started) => {
+        started();
         try {
           await TauriService.dismissIndexIssue(paths, fix.mod_id, fix.title);
           void loadCommunityIndex(paths, true);
           say(t('health.dismissedDone', { name: nameOf(fix.mod_id) }));
           onRecheck();
+          return true;
         } catch {
           // Already shown by TauriService.
+          return false;
         }
-      })();
+      });
       return;
     }
     if (fix.action === 'enable_shim_patch') {
-      void (async () => {
+      run(async (started) => {
+        started();
         try {
           const written = await TauriService.setShimPatch(paths.user_zomboid_dir, fix.name, true);
           say(t('health.shimOnDone', { name: fix.name, count: written }));
           onRecheck();
+          return true;
         } catch {
           // Already shown by TauriService.
+          return false;
         }
-      })();
+      });
       return;
     }
     if (fix.action === 'keep_version') {
@@ -681,46 +734,54 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       );
       return;
     }
-    if (fix.action === 'disable_mod') {
-      const name = mods.find((m) => m.mod_id === fix.mod_id)?.name ?? fix.mod_id;
-      if (!confirm(t('health.confirmDisable', { name }))) return;
-      if (issue) markPending([issue]);
-    }
-    const next = applyFix(mods, fix);
-    if (!next) return;
-    onApplyModList(next);
-    if (fix.action === 'move_before') {
-      const moved = nameOf(fix.mod_id);
-      const anchor = nameOf(fix.before);
-      say(issue && YOUR_CALL_CODES.has(issue.code) ? t('health.nowUsesVersion', { anchor, moved }) : t('health.nowLoadsBefore', { moved, anchor }));
-    } else if (fix.action === 'enable_mod') {
-      say(t('health.switchedOn', { name: nameOf(fix.mod_id) }));
-    } else if (fix.action === 'disable_mod') {
-      say(t('health.switchedOff', { name: nameOf(fix.mod_id) }));
-    } else if (fix.action === 'remove_from_list') {
-      say(t('health.outOfList', { entry: fix.entry }));
-    } else if (fix.action === 'replace_in_list') {
-      say(t('health.replaced', { name: nameOf(fix.mod_id), entry: fix.entry }));
-    }
+    // A list fix: switch on or off, move, take out, replace.
+    run((started) => {
+      if (fix.action === 'disable_mod') {
+        const name = mods.find((m) => m.mod_id === fix.mod_id)?.name ?? fix.mod_id;
+        if (!confirm(t('health.confirmDisable', { name }))) return false;
+      }
+      const next = applyFix(mods, fix);
+      if (!next) return false;
+      started();
+      onApplyModList(next);
+      if (fix.action === 'move_before') {
+        const moved = nameOf(fix.mod_id);
+        const anchor = nameOf(fix.before);
+        say(issue && YOUR_CALL_CODES.has(issue.code) ? t('health.nowUsesVersion', { anchor, moved }) : t('health.nowLoadsBefore', { moved, anchor }));
+      } else if (fix.action === 'enable_mod') {
+        say(t('health.switchedOn', { name: nameOf(fix.mod_id) }));
+      } else if (fix.action === 'disable_mod') {
+        say(t('health.switchedOff', { name: nameOf(fix.mod_id) }));
+      } else if (fix.action === 'remove_from_list') {
+        say(t('health.outOfList', { entry: fix.entry }));
+      } else if (fix.action === 'replace_in_list') {
+        say(t('health.replaced', { name: nameOf(fix.mod_id), entry: fix.entry }));
+      }
+      return true;
+    });
   };
 
+  /** The fix memory's notes for list fixes, each with the row it came from. */
+  const notesFor = (list: HealthFix[], issues: HealthIssue[]) => list.map((f) => fixNoteOf(f, issues.find((i) => i.fixes.includes(f)) ?? (issues.length === 1 ? issues[0] : undefined)));
+
   const handleFixes = (list: HealthFix[], issues: HealthIssue[] = []) => {
-    markPending(issues);
     let next = mods;
-    let applied = 0;
+    const applied: HealthFix[] = [];
     for (const fix of list) {
       const after = applyFix(next, fix);
       if (after) {
         next = after;
-        applied += 1;
+        applied.push(fix);
       }
     }
     if (next === mods) {
       say(t('health.nothingChanged'));
       return;
     }
+    markPending(issues);
     onApplyModList(next);
-    say(t('health.changesMade', { count: applied }));
+    rememberFixes(paths, notesFor(applied, issues));
+    say(t('health.changesMade', { count: applied.length }));
   };
 
   /** The name the Mod List shows for a mod id. */
@@ -771,6 +832,9 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       if (!confirm(t('health.confirmFixAll', { what: what.join(t('health.and')) }))) return;
       markPending(issues);
       onApplyModList(next);
+      // Remembered: each switch-on that left the mod on and each move made.
+      const on = new Set(next.filter((m) => m.enabled).map((m) => m.mod_id));
+      rememberFixes(paths, notesFor(fixes.filter((f) => (f.action === 'enable_mod' ? on.has(f.mod_id) && !wasOn.has(f.mod_id) : f.action === 'move_before')), issues));
       say(t('health.changesMade', { count: turnedOn + moving }));
       return;
     }
@@ -839,6 +903,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     }
     pickTab(last && SECTION_TABS[sec].includes(last) ? last : SECTION_TABS[sec][0]);
   };
+  useHelpReveal('HEALTH', (sub) => pickTab(sub as HealthTab));
   useEffect(() => {
     if (!focusTab) return;
     pickTab(focusTab);
@@ -942,12 +1007,12 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         key={key}
         data-issue-key={issueKey(issue)}
         data-issue-code={`${issue.code}|${issue.mod_id ?? ''}`}
-        className={`flex items-start gap-3 p-3 rounded-lg border ${style.card} ${litKey === issueKey(issue) ? 'ring-2 ring-cyan-400 shadow-lg shadow-cyan-900/50' : ''} ${isPending(issue) ? 'opacity-60' : ''}`}
+        className={`pz-card ${STATE_TONE[state]} flex items-start gap-3 p-3 rounded-lg border ${style.card} ${litKey === issueKey(issue) ? 'ring-2 ring-cyan-400 shadow-lg shadow-cyan-900/50' : ''} ${isPending(issue) ? 'opacity-60' : ''}`}
       >
         <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span>
+            <span className={`pz-stamp-s shrink-0 text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span>
             {!simple && scopeChip(issue.code, issue.own_mod)}
             {!simple && certaintyChip(issue)}
             {issue.mod_id && (
@@ -956,6 +1021,10 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                 {!simple && nameOf(issue.mod_id) !== issue.mod_id && <span className="ml-1.5 text-[10px] font-mono font-normal text-slate-500">{issue.mod_id}</span>}
               </span>
             )}
+            {(() => {
+              const m = issue.mod_id && !issue.mod_id.startsWith('Z_PZModStudio_') ? mods.find((x) => x.mod_id === issue.mod_id && !x.not_installed) : undefined;
+              return m ? <ModStar userZomboidDir={paths.user_zomboid_dir} mod={m} /> : null;
+            })()}
           </div>
           <RichText text={shownText(issue)} mods={modWords} foldAt={320} className="text-xs text-slate-300 leading-relaxed" />
           {primary && (
@@ -1025,7 +1094,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             type="button"
             onClick={() => takeOffServer(issue.mod_id!)}
             disabled={serverBusy}
-            className="shrink-0 px-2 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white border border-sky-600 cursor-pointer disabled:opacity-60"
+            className="pz-go-s shrink-0 px-2 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white border border-sky-600 cursor-pointer disabled:opacity-60"
           >
             {t('health.list.takeOff')}
           </button>
@@ -1047,8 +1116,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                     quiet
                       ? 'px-2 py-1 rounded text-[11px] text-slate-400 hover:text-slate-200 border border-slate-700/70 hover:bg-slate-800/60 cursor-pointer'
                       : fix === primary && (state === 'act' || state === 'recommended')
-                      ? 'px-2 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white border border-sky-600 cursor-pointer'
-                      : 'px-2 py-1 rounded text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer'
+                      ? 'pz-go-s px-2 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white border border-sky-600 cursor-pointer'
+                      : 'pz-pill-s px-2 py-1 rounded text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer'
                   }
                 >
                   {quiet ? t('health.undoPrefix', { what: labelOf(issue, fix) }) : labelOf(issue, fix)}
@@ -1082,12 +1151,12 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       return (
         <div
           key={key}
-          className={`flex items-start gap-3 p-3 rounded-lg border ${style.card} ${issues.some((i) => litKey === issueKey(i)) ? 'ring-2 ring-cyan-400' : ''}`}
+          className={`pz-card ${STATE_TONE[state]} flex items-start gap-3 p-3 rounded-lg border ${style.card} ${issues.some((i) => litKey === issueKey(i)) ? 'ring-2 ring-cyan-400' : ''}`}
         >
           <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span>
+              <span className={`pz-stamp-s shrink-0 text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span>
               {scopeChip(code, issues.every((i) => i.own_mod))}
               <span className="text-[12.5px] font-bold text-slate-100 truncate">{nameOf(modId)}</span>
             </div>
@@ -1133,8 +1202,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                   title={t(effectKey(fix))}
                   className={
                     n === 0
-                      ? 'px-2 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white border border-sky-600 cursor-pointer'
-                      : 'px-2 py-1 rounded text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer'
+                      ? 'pz-go-s px-2 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white border border-sky-600 cursor-pointer'
+                      : 'pz-pill-s px-2 py-1 rounded text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer'
                   }
                 >
                   {labelOf(issues[0], fix)}
@@ -1150,10 +1219,10 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       // folded, under one sentence that says what an overlap is and is not.
       const kind = issues[0].params?.variant === 'class' ? 'class' : 'method';
       return (
-        <div key={key} className={`flex items-start gap-3 p-3 rounded-lg border ${style.card} ${issues.some((i) => litKey === issueKey(i)) ? 'ring-2 ring-cyan-400' : ''}`}>
+        <div key={key} className={`pz-card ${STATE_TONE[state]} flex items-start gap-3 p-3 rounded-lg border ${style.card} ${issues.some((i) => litKey === issueKey(i)) ? 'ring-2 ring-cyan-400' : ''}`}>
           <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
           <div className="flex-1 min-w-0">
-            <span className={`text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span> {scopeChip(code)}
+            <span className={`pz-stamp-s inline-block text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span> {scopeChip(code)}
             <div className="text-[12.5px] font-bold text-slate-100">{t(`health.group.java_patch_overlap.${kind}Title`, { count: issues.length })}</div>
             <div className="text-xs text-slate-300 leading-relaxed">{t(`health.group.java_patch_overlap.${kind}Body`)}</div>
             <details className="mt-1.5">
@@ -1185,10 +1254,18 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     const bulkFixes = bulkAction ? issues.flatMap((i) => i.fixes.filter((f) => f.action === bulkAction)) : [];
     const folders = bulkFixes.flatMap((f) => (f.action === 'remove_compatible_copy' || f.action === 'adopt_workshop_copy' ? [f.folder] : []));
     const runBulk = () => {
-      markPending(issues);
-      if (bulkAction === 'remove_compatible_copy') void removeCompatibleCopies(folders);
-      else if (bulkAction === 'adopt_workshop_copy') void adoptCopies(folders);
-      else if (bulkAction === 'recopy_workshop') void recopyAll(bulkFixes.flatMap((f) => (f.action === 'recopy_workshop' ? [f.mod_id] : [])));
+      // Remembered for the rows whose copy really went, was kept or was copied again.
+      const remember = (done: string[] | null) => {
+        if (done === null) return unmarkPending(issues);
+        const of = (f: HealthFix) => (f.action === 'recopy_workshop' ? f.mod_id : f.action === 'remove_compatible_copy' || f.action === 'adopt_workshop_copy' ? f.folder : '');
+        rememberFixes(paths, notesFor(bulkFixes.filter((f) => done.includes(of(f))), issues));
+      };
+      if (bulkAction === 'remove_compatible_copy') void removeCompatibleCopies(folders, () => markPending(issues)).then(remember);
+      else {
+        markPending(issues);
+        if (bulkAction === 'adopt_workshop_copy') void adoptCopies(folders).then(remember);
+        else if (bulkAction === 'recopy_workshop') void recopyAll(bulkFixes.flatMap((f) => (f.action === 'recopy_workshop' ? [f.mod_id] : []))).then(remember);
+      }
     };
     const firstFix = bulkFixes[0];
     const bulk = bulkAction !== null;
@@ -1196,11 +1273,11 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       <div
         key={key}
         data-issue-key={bulk ? issueKey(issues[0]) : undefined}
-        className={`flex items-start gap-3 p-3 rounded-lg border ${style.card} ${bulk && issues.some((i) => litKey === issueKey(i)) ? 'ring-2 ring-cyan-400' : ''}`}
+        className={`pz-card ${STATE_TONE[state]} flex items-start gap-3 p-3 rounded-lg border ${style.card} ${bulk && issues.some((i) => litKey === issueKey(i)) ? 'ring-2 ring-cyan-400' : ''}`}
       >
         <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
         <div className="flex-1 min-w-0">
-          <span className={`text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span> {scopeChip(code)}
+          <span className={`pz-stamp-s inline-block text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span> {scopeChip(code)}
           <div className="text-[12.5px] font-bold text-slate-100">{t(`health.group.${code}.title`, { count: issues.length })}</div>
           <div className="text-xs text-slate-300 leading-relaxed">{t(`health.group.${code}.body`)}</div>
           {bulk ? (
@@ -1265,7 +1342,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             type="button"
             onClick={runBulk}
             disabled={compatBusy}
-            className="px-2 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white border border-sky-600 cursor-pointer shrink-0 disabled:opacity-60"
+            className="pz-go-s px-2 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white border border-sky-600 cursor-pointer shrink-0 disabled:opacity-60"
           >
             {t(`health.group.${code}.button`, { count: bulkFixes.length })}
           </button>
@@ -1298,7 +1375,23 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
           role="tab"
           aria-selected={active}
           onClick={() => pickTab(id)}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-t-lg border border-b-0 -mb-px cursor-pointer ${
+          data-help={
+            (
+              {
+                problems: 'health.tab.problems',
+                conflicts: 'health.tab.conflicts',
+                security: 'health.tab.security',
+                audit: 'health.tab.audit',
+                modtime: 'health.tab.modtime',
+                live: 'health.tab.live',
+                memory: 'health.tab.memory',
+                boot: 'health.tab.boot',
+                frames: 'health.tab.frames',
+                disk: 'health.tab.disk',
+              } as Partial<Record<HealthTab, string>>
+            )[id]
+          }
+          className={`pz-tab-s flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-t-lg border border-b-0 -mb-px cursor-pointer ${
             active ? 'bg-slate-900 border-slate-700 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -1313,15 +1406,19 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+      <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
           <HeartPulse className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-          <h1 className="text-base font-bold text-slate-100" title={t('health.blurb')}>{t('health.title')}</h1>
+          <h1 className="pz-page-title text-base font-bold text-slate-100" title={t('health.blurb')}>{t('health.title')}</h1>
               {report && (
                 <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
-                  <span className="px-2 py-0.5 rounded border border-slate-700 text-slate-300">
-                    {t('health.gameBuild', { build: report.game_version ?? t('health.unknown') })}
-                  </span>
+                  {judgedShown(report.judged) ? (
+                    <JudgedBuildBar judged={report.judged} onChanged={onRecheck} />
+                  ) : (
+                    <span className="px-2 py-0.5 rounded border border-slate-700 text-slate-300">
+                      {t('health.gameBuild', { build: report.game_version ?? t('health.unknown') })}
+                    </span>
+                  )}
                   <span className="px-2 py-0.5 rounded border border-slate-700 text-slate-300">{t('health.activeCount', { count: report.active_count })}</span>
                   {!simple && report.community && report.community.mods > 0 && (
                     <span
@@ -1367,10 +1464,11 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             </span>
             <button
               type="button"
+              data-help="health.recheck"
               onClick={onRecheck}
               disabled={checking}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-60 shrink-0 ${
-                changesSaid && !checking ? 'bg-sky-700 hover:bg-sky-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                changesSaid && !checking ? 'pz-go-s bg-sky-700 hover:bg-sky-600 text-white' : 'pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200'
               }`}
             >
               {checking ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -1381,7 +1479,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         <div className="h-0.5 bg-transparent overflow-hidden" aria-hidden="true">
           {checking && <div className="h-full w-1/3 rounded-full bg-sky-400 animate-indeterminate" />}
         </div>
-      </div>
+      </Panel>
 
       {/* The parts: front page, mods, the game, the server */}
       <div role="tablist" className="flex flex-wrap items-center gap-1.5">
@@ -1396,7 +1494,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               role="tab"
               aria-selected={active}
               onClick={() => openSection(sec)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold border cursor-pointer transition ${
+              data-help={{ home: 'health.part.overview', mods: 'health.part.mods', game: 'health.part.game', server: 'health.part.server' }[sec]}
+              className={`pz-seg flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold border cursor-pointer transition ${
                 active ? 'bg-sky-900/40 border-sky-600 text-sky-100' : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:text-slate-200 hover:border-slate-600'
               }`}
             >
@@ -1422,7 +1521,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                 key={target.kind === 'profile' ? '-profile' : target.name}
                 type="button"
                 onClick={() => setListTarget(target)}
-                className={`px-2.5 py-1 rounded-full border cursor-pointer ${on ? 'bg-sky-800 border-sky-600 text-white font-bold' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`}
+                aria-pressed={on}
+                className={`pz-seg px-2.5 py-1 rounded-full border cursor-pointer ${on ? 'bg-sky-800 border-sky-600 text-white font-bold' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`}
               >
                 {target.kind === 'profile' ? t('health.list.profile', { name: profileName ?? '-' }) : t('health.list.server', { name: target.name })}
               </button>
@@ -1431,7 +1531,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         </div>
       )}
       {onServer && (
-        <div className="rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-[11px] text-slate-300 leading-relaxed">
+        <div className="pz-note pz-surface-paper rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-[11px] text-slate-300 leading-relaxed">
           {t('health.list.serverNote', { name: listTarget.name, count: serverIds?.length ?? 0 })}
           {serverDiff && (
             <div className="mt-2 flex flex-wrap items-start gap-2">
@@ -1455,7 +1555,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                   type="button"
                   onClick={writeProfileToServer}
                   disabled={serverBusy}
-                  className="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-60"
+                  className="pz-go-s shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-60"
                 >
                   {serverBusy && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
                   {t('health.list.writeProfile', { profileName: profileName ?? '-' })}
@@ -1470,7 +1570,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       {verdict && !(simple && verdict.level !== 'act') && (
         <div
           role="status"
-          className={`rounded-lg border px-4 py-2 ${
+          className={`pz-card ${verdict.level === 'act' ? TONE.red : verdict.level === 'recommended' ? TONE.amber : TONE.green} rounded-lg border px-4 py-2 ${
             verdict.level === 'act' ? STATE_STYLE.act.card : verdict.level === 'recommended' ? STATE_STYLE.recommended.card : STATE_STYLE.handled.card
           }`}
         >
@@ -1512,7 +1612,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                     <button
                       type="button"
                       onClick={() => setOwnFocus(verdict.next)}
-                      className="shrink-0 px-2.5 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer"
+                      className="pz-go-s shrink-0 px-2.5 py-1 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer"
                     >
                       {t('health.verdict.go')}
                     </button>
@@ -1525,9 +1625,9 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       )}
 
       {!onServer && variantsOn.off.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-800/60 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-100">
+        <div className={`pz-card ${TONE.amber} flex flex-wrap items-center gap-2 rounded-lg border border-amber-800/60 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-100`}>
           <span className="flex-1 min-w-[240px]">{t('health.variants.line', { count: variantsOn.off.length, items: variantsOn.choices.length })}</span>
-          <button type="button" onClick={keepOneVariant} className="px-2.5 py-1 rounded font-bold bg-amber-700 hover:bg-amber-600 text-white cursor-pointer">
+          <button type="button" onClick={keepOneVariant} className="pz-go-s px-2.5 py-1 rounded font-bold bg-amber-700 hover:bg-amber-600 text-white cursor-pointer">
             {t('health.variants.button')}
           </button>
         </div>
@@ -1536,8 +1636,6 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       {!onServer && profileId && !simple && (
         <ProfilePhotos paths={paths} profile={{ id: profileId, name: profileName ?? profileId }} mods={mods} catalog={catalog} report={report} nameOf={nameOf} />
       )}
-
-      <PageGuide page="health" />
 
       {renderSubTabs()}
 
@@ -1548,7 +1646,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             <button
               type="button"
               onClick={handleFixAllSafe}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shrink-0"
+              data-help="health.fixAll"
+              className="pz-go-s flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shrink-0"
               title={simple ? t('simple.health.fixAllTitle') : t('health.fixAllTitle')}
             >
               <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1560,7 +1659,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               type="button"
               onClick={() => mergeFiles(mergeablePaths)}
               disabled={mergeBusy}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer disabled:opacity-60 shrink-0"
+              className="pz-go-s flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer disabled:opacity-60 shrink-0"
               title={t('health.mergeAllTitle')}
             >
               <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1571,17 +1670,17 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       )}
 
       {compatBusy && (
-        <div className="flex items-center gap-2 p-3 rounded-lg border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
+        <div className="pz-card flex items-center gap-2 p-3 rounded-lg border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t('health.makingCopy')}
         </div>
       )}
       {mergeBusy && (
-        <div className="flex items-center gap-2 p-3 rounded-lg border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
+        <div className="pz-card flex items-center gap-2 p-3 rounded-lg border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t('health.merging')}
         </div>
       )}
       {mergeResult && (
-        <div className="flex flex-col gap-2 p-4 rounded-xl border border-indigo-800/60 bg-indigo-950/20 text-xs">
+        <div className={`pz-card ${TONE.violet} flex flex-col gap-2 p-4 rounded-xl border border-indigo-800/60 bg-indigo-950/20 text-xs`}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-indigo-200 font-bold">
               <CheckCircle2 className="w-4 h-4 text-indigo-300" aria-hidden="true" />
@@ -1613,7 +1712,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         </div>
       )}
       {compatResult && (
-        <div className="flex flex-col gap-2 p-4 rounded-xl border border-emerald-800/60 bg-emerald-950/20 text-xs">
+        <div className={`pz-card ${TONE.green} flex flex-col gap-2 p-4 rounded-xl border border-emerald-800/60 bg-emerald-950/20 text-xs`}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-emerald-200 font-bold">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
@@ -1651,7 +1750,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       )}
 
       {done && (
-        <div className="flex items-start gap-2 px-4 py-3 rounded-lg border border-emerald-700/70 bg-emerald-950/40 text-emerald-100 text-xs">
+        <div className={`pz-card ${TONE.green} flex items-start gap-2 px-4 py-3 rounded-lg border border-emerald-700/70 bg-emerald-950/40 text-emerald-100 text-xs`}>
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
           <div className="flex-1 min-w-0">
             <div className="font-bold">{done}</div>
@@ -1665,7 +1764,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
 
       {/* The first check of a list has nothing to show yet: say it is under way, not an empty list. */}
       {!report && checking && isListTab(tab) && (
-        <div role="status" className="flex items-center gap-3 p-5 rounded-xl border border-sky-900/60 bg-sky-950/20 text-sky-100 text-sm">
+        <div role="status" className={`pz-card ${TONE.sky} flex items-center gap-3 p-5 rounded-xl border border-sky-900/60 bg-sky-950/20 text-sky-100 text-sm`}>
           <Loader2 className="w-5 h-5 animate-spin text-sky-300 shrink-0" aria-hidden="true" />
           <div>
             <div className="font-bold">{t('health.firstCheck.title')}</div>
@@ -1676,13 +1775,13 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
 
       {/* On the first tab, an "in order" verdict above already says it: the same green line twice reads as noise. */}
       {simple && report && isListTab(tab) && simpleList.shown.length === 0 && (
-        <div className="flex items-center gap-3 p-5 rounded-xl border border-emerald-800/60 bg-emerald-950/30 text-emerald-200 text-sm">
+        <div className={`pz-card ${TONE.green} flex items-center gap-3 p-5 rounded-xl border border-emerald-800/60 bg-emerald-950/30 text-emerald-200 text-sm`}>
           <CheckCircle2 className="w-5 h-5 text-emerald-400" aria-hidden="true" />
           {t('simple.health.nothingToAct')}
         </div>
       )}
       {!simple && report && isListTab(tab) && toDo(byTab[tab]).length === 0 && !(tab === 'problems' && verdict?.level === 'ok') && (
-        <div className="flex items-center gap-3 p-5 rounded-xl border border-emerald-800/60 bg-emerald-950/30 text-emerald-200 text-sm">
+        <div className={`pz-card ${TONE.green} flex items-center gap-3 p-5 rounded-xl border border-emerald-800/60 bg-emerald-950/30 text-emerald-200 text-sm`}>
           <CheckCircle2 className="w-5 h-5 text-emerald-400" aria-hidden="true" />
           {tab === 'problems' ? t('health.noProblems', { count: report.active_count }) : t(`health.tabs.${tab}Empty`)}
         </div>
@@ -1700,7 +1799,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               type="button"
               onClick={() => toggleSection(key, sec.state)}
               aria-expanded={!folded}
-              className={`flex items-start gap-2 text-left px-3 py-2 rounded-lg border cursor-pointer ${style.card} hover:brightness-125`}
+              className={`pz-card-flat ${STATE_TONE[sec.state]} flex items-start gap-2 text-left px-3 py-2 rounded-lg border cursor-pointer ${style.card} hover:brightness-125`}
             >
               {folded ? <ChevronRight className="w-4 h-4 mt-0.5 text-slate-400 shrink-0" aria-hidden="true" /> : <ChevronDown className="w-4 h-4 mt-0.5 text-slate-400 shrink-0" aria-hidden="true" />}
               <StateIcon className={`w-4 h-4 mt-0.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
@@ -1723,7 +1822,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         );
       })}
       {simple && report && isListTab(tab) && (simpleList.optional > 0 || simpleList.nothingToDo > 0) && (
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg border border-slate-800 bg-slate-900/50 text-[11px] text-slate-400">
+        <div className="pz-card flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg border border-slate-800 bg-slate-900/50 text-[11px] text-slate-400">
           <span className="flex-1 min-w-[240px]">
             {[
               simpleList.optional > 0 && t('simple.health.optionalHidden', { count: simpleList.optional }),
@@ -1732,7 +1831,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               .filter(Boolean)
               .join(' ')}
           </span>
-          <button type="button" onClick={() => setUiMode('advanced')} className="px-2.5 py-1 rounded border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer">
+          <button type="button" onClick={() => setUiMode('advanced')} className="pz-pill-s px-2.5 py-1 rounded border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer">
             {t('simple.health.showAll')}
           </button>
         </div>

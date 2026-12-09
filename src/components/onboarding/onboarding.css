@@ -1,0 +1,345 @@
+/* The welcome tour: a centred window over the real app (glass and a paper note in Survival, plain in Classic). */
+.pz-tour-block {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: transparent;
+  transition: background-color 0.2s ease;
+}
+.pz-tour-block.is-dim {
+  background: var(--pz-spot-dim, rgb(2 6 23 / 0.7));
+}
+
+.pz-tour {
+  position: fixed;
+  left: 50%;
+  z-index: 85;
+  width: min(460px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 14px;
+  border-radius: 14px;
+  color: #e2e8f0;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  transition: top 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  font-family: var(--pz-font-ui, inherit);
+}
+[data-theme="survival"] .pz-tour {
+  color: #f3ead2;
+  background: rgb(30 24 12 / 0.78);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid rgb(245 185 66 / 0.5);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45), 0 24px 60px rgb(0 0 0 / 0.6), 0 0 42px rgb(245 185 66 / 0.16);
+}
+
+.pz-tour-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pz-tour-eyebrow {
+  flex: 1;
+  font: 700 10px/1 var(--pz-font-mono, monospace);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #34d399;
+}
+[data-theme="survival"] .pz-tour-eyebrow {
+  color: #f5b942;
+}
+.pz-tour-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.pz-tour-skip:hover,
+.pz-tour-skip:focus-visible {
+  color: #e2e8f0;
+  background: rgb(255 255 255 / 0.08);
+  outline: none;
+}
+
+.pz-tour-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 14px;
+  align-items: center;
+  animation: pz-tour-in 0.28s ease-out;
+}
+.pz-tour-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #34d399;
+  background: rgb(52 211 153 / 0.12);
+  border: 1px solid rgb(52 211 153 / 0.35);
+}
+[data-theme="survival"] .pz-tour-icon {
+  color: #f5b942;
+  background: rgb(245 185 66 / 0.12);
+  border-color: rgb(245 185 66 / 0.4);
+  border-radius: 50%;
+}
+.pz-tour-note h2 {
+  margin: 0;
+  font: 700 18px/1.2 var(--pz-heading-font, inherit);
+  color: #f1f5f9;
+}
+/* Survival: the headline is a note taped to the glass. */
+[data-theme="survival"] .pz-tour-note {
+  position: relative;
+  justify-self: start;
+  padding: 10px 14px 9px;
+  background: #efe6cc;
+  border-radius: 4px;
+  rotate: -1.2deg;
+  box-shadow: 0 2px 0 rgb(120 110 80 / 0.8), 0 10px 22px rgb(0 0 0 / 0.35);
+}
+[data-theme="survival"] .pz-tour-note::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: calc(50% - 28px);
+  width: 56px;
+  height: 16px;
+  background: rgb(235 220 160 / 0.75);
+  transform: rotate(-4deg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+[data-theme="survival"] .pz-tour-note h2 {
+  color: #2b2619;
+  font-variation-settings: "wdth" 80;
+  letter-spacing: 0.01em;
+}
+.pz-tour-text {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+[data-theme="survival"] .pz-tour-text {
+  color: #e9dfc4;
+}
+
+/* The first step opens with the languages, big, each in its own words. */
+.pz-tour-langs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 6px;
+}
+.pz-tour-langs button,
+.pz-tour-try-opts button {
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid rgb(148 163 184 / 0.35);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.pz-tour-langs button:hover,
+.pz-tour-try-opts button:hover {
+  background: rgb(255 255 255 / 0.07);
+}
+.pz-tour-langs button[aria-pressed="true"],
+.pz-tour-try-opts button[aria-checked="true"] {
+  border-color: #34d399;
+  color: #a7f3d0;
+  background: rgb(52 211 153 / 0.12);
+}
+[data-theme="survival"] .pz-tour-langs button[aria-pressed="true"],
+[data-theme="survival"] .pz-tour-try-opts button[aria-checked="true"] {
+  border-color: #f5b942;
+  color: #fde7b0;
+  background: rgb(245 185 66 / 0.14);
+}
+
+/* The look step: two tries, each kept or put back. */
+.pz-tour-wide {
+  grid-column: 1 / -1;
+}
+.pz-tour-try {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pz-tour-try-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pz-tour-try-label {
+  font: 700 10px/1 var(--pz-font-mono, monospace);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.pz-tour-try-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pz-tour-try-opts button {
+  font-size: 12px;
+  padding: 5px 11px;
+}
+.pz-tour-try-keep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pz-tour-try-keep button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.pz-tour-try-keep button:hover {
+  background: rgb(255 255 255 / 0.07);
+}
+.pz-tour-try-keep .is-keep {
+  font-weight: 700;
+  color: #fff;
+  background: #059669;
+}
+.pz-tour-try-keep .is-keep:hover {
+  background: #10b981;
+}
+[data-theme="survival"] .pz-tour-try-keep .is-keep {
+  color: #2a1d05;
+  background: #f5b942;
+}
+.pz-tour-try-more {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+[data-theme="survival"] .pz-tour-try-label,
+[data-theme="survival"] .pz-tour-try-more {
+  color: #bcb08c;
+}
+
+.pz-tour-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(148 163 184 / 0.18);
+}
+.pz-tour-dots {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+}
+.pz-tour-dots button {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(148 163 184 / 0.35);
+  cursor: pointer;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.pz-tour-dots button.is-past {
+  background: rgb(52 211 153 / 0.5);
+}
+.pz-tour-dots button.is-on {
+  width: 22px;
+  background: #34d399;
+}
+[data-theme="survival"] .pz-tour-dots button.is-past {
+  background: rgb(245 185 66 / 0.5);
+}
+[data-theme="survival"] .pz-tour-dots button.is-on {
+  background: #f5b942;
+}
+.pz-tour-back,
+.pz-tour-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pz-tour-back {
+  color: #cbd5e1;
+}
+.pz-tour-back:hover {
+  background: rgb(255 255 255 / 0.07);
+}
+.pz-tour-back:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.pz-tour-next {
+  font-weight: 700;
+  color: #fff;
+  background: #059669;
+}
+.pz-tour-next:hover {
+  background: #10b981;
+}
+[data-theme="survival"] .pz-tour-next {
+  color: #2a1d05;
+  background: #f5b942;
+  box-shadow: inset 0 -2px 0 rgb(120 80 10 / 0.45);
+}
+[data-theme="survival"] .pz-tour-next:hover {
+  background: #f7c95e;
+}
+.pz-tour :focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+[data-theme="survival"] .pz-tour :focus-visible {
+  outline-color: #f5b942;
+}
+
+@keyframes pz-tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+[data-effects="reduced"] .pz-tour,
+[data-effects="reduced"] .pz-tour-block,
+[data-effects="reduced"] .pz-tour-dots button {
+  transition: none;
+}
+[data-effects="reduced"] .pz-tour-body {
+  animation: none;
+}
+[data-effects="reduced"] .pz-tour {
+  backdrop-filter: none;
+}
+[data-theme="survival"][data-effects="reduced"] .pz-tour {
+  background: rgb(30 24 12 / 0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-tour,
+  .pz-tour-block,
+  .pz-tour-dots button {
+    transition: none;
+  }
+  .pz-tour-body {
+    animation: none;
+  }
+}

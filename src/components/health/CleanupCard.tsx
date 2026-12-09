@@ -73,7 +73,7 @@ export const CleanupCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
           type="button"
           onClick={() => void clearCache()}
           disabled={busy !== null || info.cache_bytes === 0}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {busy === 'cache' ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Eraser className="w-3.5 h-3.5" aria-hidden="true" />}
           {t('cleanup.cacheButton')}
@@ -88,7 +88,7 @@ export const CleanupCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
             type="button"
             onClick={() => void removeSecond()}
             disabled={busy !== null}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-red-800/70 text-xs text-red-200 hover:bg-red-950/50 cursor-pointer disabled:opacity-40"
+            className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-red-800/70 text-xs text-red-200 hover:bg-red-950/50 cursor-pointer disabled:opacity-40"
           >
             {busy === 'second' ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
             {t('cleanup.secondButton')}

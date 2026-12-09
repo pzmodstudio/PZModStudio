@@ -56,19 +56,23 @@ pub fn load(zomboid_dir: &Path) -> BTreeMap<String, OriginRecord> {
         .unwrap_or_default()
 }
 
+/// What is on disk, to be changed: an error while the file cannot be read, never "nothing".
+fn load_for_write(zomboid_dir: &Path) -> Result<BTreeMap<String, OriginRecord>, String> {
+    crate::load_order::ini_parser::read_json_for_write(&origins_path(zomboid_dir))
+}
+
 /// Removes the record of a folder (e.g. a compatible copy that was removed).
 pub fn forget(zomboid_dir: &Path, folder: &str) -> Result<(), String> {
-    let mut all = load(zomboid_dir);
+    let mut all = load_for_write(zomboid_dir)?;
     if all.remove(folder).is_none() {
         return Ok(());
     }
-    let text = serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?;
-    fs::write(origins_path(zomboid_dir), text).map_err(|e| e.to_string())
+    save(zomboid_dir, &all)
 }
 
 /// Records the origin of freshly installed folders (replacing any older record for them).
 pub fn record(zomboid_dir: &Path, folders: &[String], origin: &ModOrigin) -> Result<(), String> {
-    let mut all = load(zomboid_dir);
+    let mut all = load_for_write(zomboid_dir)?;
     let installed_at = chrono::Local::now().to_rfc3339();
     for folder in folders {
         all.insert(folder.clone(), OriginRecord { origin: origin.clone(), installed_at: installed_at.clone() });
@@ -79,7 +83,7 @@ pub fn record(zomboid_dir: &Path, folders: &[String], origin: &ModOrigin) -> Res
 /// Changes records in place (e.g. a kept version's store moved to another folder): `change` gets
 /// each folder and its record and says whether it changed it. Written only when one did.
 pub fn update(zomboid_dir: &Path, mut change: impl FnMut(&str, &mut OriginRecord) -> bool) -> Result<(), String> {
-    let mut all = load(zomboid_dir);
+    let mut all = load_for_write(zomboid_dir)?;
     let mut changed = false;
     for (folder, record) in all.iter_mut() {
         changed |= change(folder, record);
@@ -90,9 +94,7 @@ pub fn update(zomboid_dir: &Path, mut change: impl FnMut(&str, &mut OriginRecord
 fn save(zomboid_dir: &Path, all: &BTreeMap<String, OriginRecord>) -> Result<(), String> {
     let text = serde_json::to_string_pretty(all).map_err(|e| e.to_string())?;
     let path = origins_path(zomboid_dir);
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text).map_err(|e| format!("Cannot write {}: {}", tmp.display(), e))?;
-    fs::rename(&tmp, &path).map_err(|e| format!("Cannot write {}: {}", path.display(), e))
+    crate::load_order::ini_parser::atomic_write(&path, text).map_err(|e| format!("Cannot write {}: {}", path.display(), e))
 }
 
 #[cfg(test)]
@@ -111,6 +113,18 @@ mod tests {
         let all = load(&dir);
         assert_eq!(all["A"].origin, nexus);
         assert!(matches!(all["B"].origin, ModOrigin::Manual { .. }), "a newer install replaces the record");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_that_does_not_read_is_never_written_over() {
+        let dir = std::env::temp_dir().join(format!("pzms-origins-bad-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(origins_path(&dir), "{ \"A\": ").unwrap();
+        assert!(record(&dir, &["B".into()], &ModOrigin::Manual { file_name: None }).is_err());
+        assert!(forget(&dir, "A").is_err());
+        assert_eq!(fs::read_to_string(origins_path(&dir)).unwrap(), "{ \"A\": ");
         let _ = fs::remove_dir_all(&dir);
     }
 }

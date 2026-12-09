@@ -4,17 +4,17 @@ Les Paramètres de l'app, c'est là que vous dites au Studio où se trouvent vot
 
 ## Simple et Complète
 
-La carte en haut, **Quelle part du Studio afficher**, choisit l'une des deux vues. Le même interrupteur est toujours en bas de la barre de gauche, sous **Vue**. En changer ne supprime ni ne désactive jamais rien : cela ne fait qu'afficher ou masquer des écrans, et vous pouvez aller et venir quand vous voulez.
+La carte en haut, [Quelle part du Studio afficher](ui:settings.mode), choisit l'une des deux vues. Le même interrupteur est toujours en bas de la barre de gauche, sous [Vue](ui:shell.view). En changer ne supprime ni ne désactive jamais rien : cela ne fait qu'afficher ou masquer des écrans, et vous pouvez aller et venir quand vous voulez.
 
-- **Simple** montre ce dont vous avez besoin pour jouer avec des mods :
-  - **Accueil** : le profil utilisé, **Jouer**, **Continuer** (votre dernière partie avec ce profil, dès que vous en avez une) et le bilan en une ligne : vert quand il n'y a rien à faire, rouge avec **Voir quoi faire** quand quelque chose doit d'abord être corrigé.
+- [Simple](ui:settings.mode.simple) montre ce dont vous avez besoin pour jouer avec des mods :
+  - **Accueil**, le [Hub](help:hub) : en haut le profil utilisé, **Jouer**, **Continuer** (votre dernière partie avec ce profil, dès que vous en avez une) et le bilan en une ligne : vert quand il n'y a rien à faire, rouge avec **Voir quoi faire** quand quelque chose doit d'abord être corrigé. En dessous, un tableau de cartes plus petit.
   - **Profils**, **Liste des mods**, **Parcourir les mods**, **Sauvegardes** et **Diagnostic**.
   - La **Liste des mods** permet d'activer et de désactiver des mods, de les ordonner (à la main ou avec **Tri automatique**), de chercher, et de filtrer par activés, désactivés et avec un problème. Chaque mod n'est marqué en rouge, en mots simples, que pour ce qui doit être corrigé, avec son bouton à côté. Les groupes, notes, préréglages, les autres filtres et les temps de chargement restent dans la vue Complète.
   - **Diagnostic** s'ouvre directement sur ce sur quoi vous devez agir, chacun avec un bouton. Les suggestions facultatives (le jeu fonctionne sans elles) et ce qui est seulement bon à savoir ou déjà corrigé sont comptés sous la liste, pas affichés ; **Tout afficher (Complète)** les montre. **Corriger N problème(s) automatiquement** compte et corrige seulement les lignes de la liste que vous voyez : les suggestions masquées sont laissées de côté.
-  - Ici, les Paramètres gardent les onglets **Chemins des dossiers**, **Alertes** et **L'app**.
-- **Complète**, c'est tout le Studio : chaque écran de la barre latérale (Centre de surveillance, Nouveautés, Cartes, Fusion de mods, Serveurs, Développeur), chaque onglet du Diagnostic et chaque onglet des Paramètres.
+  - Ici, les Paramètres gardent les onglets [Chemins des dossiers](ui:settings.tab.paths), [Alertes](ui:settings.tab.alerts), [L'app](ui:settings.tab.app) et [Apparence](ui:settings.tab.look).
+- [Complète](ui:settings.mode.advanced), c'est tout le Studio : chaque écran de la barre latérale (Centre de surveillance, Nouveautés, Cartes, Fusion de mods, Serveurs, Développeur), chaque onglet du Diagnostic et chaque onglet des Paramètres.
 
-Une nouvelle installation commence en **Simple**, avec un accueil en trois étapes : où votre jeu a été trouvé, créer ou choisir un profil, jouer. Si le Studio a déjà été utilisé sur ce PC, il commence en **Complète**, comme il a toujours été, et la première fois une ligne en haut propose d'essayer Simple : **Essayer Simple** ou **Non merci**. Elle ne s'affiche qu'une fois, et jamais si vous avez déjà choisi une vue. Le choix est retenu sur ce PC.
+Une nouvelle installation commence en **Simple**, avec la visite de bienvenue (voir [PZ Mod Studio](help:index)). Si le Studio a déjà été utilisé sur ce PC, il commence en **Complète**, comme il a toujours été, et la première fois une ligne en haut propose d'essayer Simple : **Essayer Simple** ou **Non merci**. Elle ne s'affiche qu'une fois, et jamais si vous avez déjà choisi une vue. Le choix est retenu sur ce PC.
 
 Un lien depuis un autre écran peut quand même ouvrir un écran que Simple masque (les étapes du Docteur, par exemple) ; il apparaît dans la barre latérale tant qu'il est ouvert.
 
@@ -22,16 +22,17 @@ Un lien depuis un autre écran peut quand même ouvrir un écran que Simple masq
 
 L'écran a des onglets en haut, côte à côte :
 
-- **Chemins des dossiers** : où se trouvent le jeu, le Workshop, votre dossier Zomboid et la liste de mods.
-- **Alertes** : quels avertissements le Studio vous montre.
-- **L'app** : comment le Studio démarre, sa fenêtre et son bouton de fermeture, la langue, retenir comment le jeu se lance, l'écran Mods du jeu, la recherche de nouvelles versions et la traduction.
-- **Avancé** : le diagnostic de l'app, les fonctions pour développeurs et, avec elles, les mods Java que vous avez autorisés dans ZombieBuddy.
-- **Correctifs Build 42** : ce que couvre le shim de compatibilité Build 42, avec un interrupteur par mod qu'il corrige.
-- **Serveur d'agents MCP** : affiché seulement avec **Fonctions pour développeurs** activé.
+- [Chemins des dossiers](ui:settings.tab.paths) : où se trouvent le jeu, le Workshop, votre dossier Zomboid et la liste de mods.
+- [Alertes](ui:settings.tab.alerts) : quels avertissements le Studio vous montre.
+- [L'app](ui:settings.tab.app) : comment le Studio démarre, sa fenêtre et son bouton de fermeture, le menu du clic droit, la langue, retenir comment le jeu se lance, l'écran Mods du jeu, la recherche de nouvelles versions, la traduction, les anciennes versions des mods et les raccourcis clavier.
+- [Apparence](ui:settings.tab.look) : le thème, le fond, les panneaux, le texte, les dispositions de travail et la barre des tâches.
+- [Avancé](ui:settings.tab.advanced) : le diagnostic de l'app, les fonctions pour développeurs et, avec elles, les mods Java que vous avez autorisés dans ZombieBuddy.
+- [Correctifs Build 42](ui:settings.tab.shim) : ce que couvre le shim de compatibilité Build 42, avec un interrupteur par mod qu'il corrige.
+- [Serveur d'agents MCP](ui:settings.tab.mcp) : affiché seulement avec **Fonctions pour développeurs** activé.
 
 ## Dossiers
 
-Appuyez sur **Détecter les chemins** pour laisser le Studio tout trouver tout seul. Pour définir un dossier à la main, appuyez sur **Parcourir...** à côté. Une note **Enregistré.** confirme la modification.
+Appuyez sur [Détecter les chemins](ui:settings.paths.autodetect) pour laisser le Studio tout trouver tout seul. Pour définir un dossier à la main, appuyez sur **Parcourir...** à côté. Une note **Enregistré.** confirme la modification.
 
 - **Dossier d'installation de Project Zomboid** : le dossier qui contient `ProjectZomboid64.exe`. Il affiche **Jeu trouvé** quand le dossier est bon, et **Le Studio ne trouve pas le jeu ici** quand il ne l'est pas. Les installations Steam, GOG et manuelles fonctionnent toutes.
 - **Dossier du Steam Workshop (facultatif sans Steam)** : l'endroit où Steam télécharge les mods du Workshop (`workshop/content/108600`). Laissez-le vide si vous jouez sur GOG ou mettez les mods dans `Zomboid/mods` à la main.
@@ -42,7 +43,7 @@ Sans dossier du jeu valide, des écrans comme la Fusion de mods vous demandent d
 
 ## Avertissements
 
-Sous **Notifications et avertissements**, vous pouvez masquer ou rétablir trois messages :
+Sous [Notifications et avertissements](ui:settings.alerts.notifications), vous pouvez masquer ou rétablir trois messages :
 
 - **Avertissement au lancement sur les conflits de mods non fusionnés** : l'avertissement avant le lancement quand vos mods actifs partagent des fichiers qu'aucun paquet de fusion actif ne fusionne (ou fusionne à partir d'anciennes versions des mods).
 - **Avis au lancement sur les mods qui définissent les mêmes choses** : l'avis avant le lancement quand deux mods actifs définissent différemment le même objet, la même recette ou le même texte et qu'aucun paquet ne décide lequel reste. Rien ne casse : celui qui se charge en dernier l'emporte.
@@ -52,13 +53,20 @@ Chacun a **Masquer l'avertissement** / **Rétablir l'avertissement** (ou **Masqu
 
 ## Le démarrage du Studio et sa fenêtre
 
-- **Que doit ouvrir le Studio au démarrage ?** : **Écran des profils (accueil)** (recommandé) montre le gestionnaire de profils ; **Ouvrir directement le dernier profil** charge le dernier profil actif et ouvre la Liste des mods.
+- [Que doit ouvrir le Studio au démarrage ?](ui:settings.app.start) :
+  - **Revenir au Hub (par défaut)** : le [Hub](help:hub) s'ouvre à chaque fois, avec ou sans profil.
+  - **Un module d'un profil** : ouvre directement un écran d'un **Profil** (**Le profil actif**, ou un profil choisi par son nom) et d'un **Module**. Choisir un profil par son nom fait passer la liste de mods du jeu sur ce profil à l'ouverture du Studio, comme Activer dans Profils. Le changement ne se fait pas pendant que le jeu tourne, ni quand il modifierait le fichier de lancement du jeu (cela attend votre accord dans Profils). Quand il ne peut pas s'ouvrir là (aucun profil actif, le profil n'existe plus, le jeu tourne, cet écran est masqué dans cette vue), le Hub s'ouvre avec une ligne qui dit pourquoi.
+  - Les anciens choix ont été repris : **Écran des profils** est devenu Profils avec le profil actif, **Ouvrir directement le dernier profil** la Liste des mods avec le profil actif.
 - **Ouvrir la fenêtre comme je l'ai laissée** : même taille, même place et même écran, agrandie ou en plein écran si elle l'était. Si cet écran n'est plus là, elle s'ouvre sur l'écran principal.
 - **Le bouton fermer (X)** : **Ferme le Studio** le quitte (le jeu continue de tourner s'il est ouvert). **Le garde dans la zone de notification, près de l'horloge** masque la fenêtre et le Studio continue de surveiller le jeu (copies de secours quand vous quittez, le profil dans l'écran Mods du jeu). Cliquez sur l'icône de la zone de notification pour le rouvrir ; son menu a **Quitter**.
 
+## Menu du clic droit
+
+[Menu du clic droit](ui:settings.app.menuStyle) : **Liste** (le menu habituel, par défaut) ou **Radial** (un anneau autour du pointeur : maintenez le bouton droit, allez vers une action et relâchez). Les deux proposent les mêmes actions ; au clavier (Maj+F10 ou la touche Menu), c'est toujours la liste qui s'ouvre. Plus d'informations dans [Votre espace de travail](help:workspace).
+
 ## Langue
 
-Choisissez la langue de l'app sous **Langue** : English, Español, Português (Brasil), Français, Deutsch, Русский ou 简体中文. Une ligne qui manque dans une langue s'affiche en anglais. Les messages du jeu lui-même (erreurs, avertissements, les lignes du journal du Centre de surveillance) restent tels que le jeu les écrit.
+Choisissez la langue de l'app sous [Langue](ui:settings.app.language) : English, Español, Português (Brasil), Français, Deutsch, Русский ou 简体中文. Une ligne qui manque dans une langue s'affiche en anglais. Les messages du jeu lui-même (erreurs, avertissements, les lignes du journal du Centre de surveillance) restent tels que le jeu les écrit.
 
 ## Le lancement du jeu et l'écran Mods du jeu
 
@@ -71,7 +79,15 @@ Choisissez la langue de l'app sous **Langue** : English, Español, Português (B
 
 ## Anciennes versions des mods
 
-- **Garder les anciennes versions des mods** (l'app le demande la première fois, en disant la place que cela prendrait et sur quel disque ; rien n'est gardé avant votre réponse) : Steam ne garde pas les anciennes versions d'un mod du Workshop. Le Studio garde une copie de la version installée de chaque mod du Workshop qu'un profil utilise, dans `Zomboid/PZModStudio_Versions`, avant que Steam ne la remplace ; **Versions…** dans la Liste des mods en remet une. **Jusqu'à** fixe la place qu'elles peuvent prendre (10 Go au départ ; une limite que vous avez choisie reste comme vous l'avez choisie) ; chaque fichier n'est gardé qu'une fois, donc une version après une mise à jour ne coûte que ce qui a changé. Au-delà de la limite, les versions précédentes les plus anciennes partent d'abord, puis les copies des mods qui ne sont pas dans le profil actif ; les versions gardées à la main restent. Quelle que soit la limite, le Studio ne remplit jamais le disque : chaque passage laisse toujours libres 15 % de la taille du disque, et quand c'est cela qui freine la réserve, la carte dit **Limité par l'espace libre sur D:** (avec la limite qui s'applique pour l'instant). **Dossier** montre où sont les copies et combien elles prennent ; **Choisir un dossier…** les déplace, par exemple vers un autre disque : chaque fichier est copié et vérifié par rapport à l'original, et seulement ensuite l'ancien dossier est supprimé (sur le même disque, il est simplement renommé). Un dossier qui contient déjà d'autres fichiers reçoit un dossier `PZModStudio_Versions` à l'intérieur. Le déplacement est refusé pendant que le jeu tourne ou qu'un passage est en cours, et pour la racine d'un disque, le dossier du Workshop de Steam, le dossier du jeu, `Zomboid/mods` et `Zomboid/Saves`. La ligne en dessous dit combien de place est utilisée et combien de vos mods du Workshop sont couverts ; les mods laissés sans copie faute de place sont nommés. **Garder maintenant** lance un passage tout de suite (il se lance aussi tout seul peu après le démarrage du Studio et chaque fois que Steam met quelque chose à jour). Rien n'est fait pendant que le jeu tourne, et le dossier du Workshop n'est que lu.
+- **Garder les anciennes versions des mods** (l'app le demande la première fois, en disant la place que cela prendrait et sur quel disque ; rien n'est gardé avant votre réponse) : Steam ne garde pas les anciennes versions d'un mod du Workshop. Le Studio garde une copie de la version installée de chaque mod du Workshop qu'un profil utilise, dans `Zomboid/PZModStudio_Versions`, avant que Steam ne la remplace ; **Versions…** dans la Liste des mods en remet une. **Jusqu'à** fixe la place qu'elles peuvent prendre (10 Go au départ ; une limite que vous avez choisie reste comme vous l'avez choisie) ; chaque fichier n'est gardé qu'une fois, donc une version après une mise à jour ne coûte que ce qui a changé. Au-delà de la limite, les versions précédentes les plus anciennes partent d'abord, puis les copies des mods qui ne sont pas dans le profil actif ; les versions conservées à la main restent. Quelle que soit la limite, le Studio ne remplit jamais le disque : chaque passage laisse toujours libres 15 % de la taille du disque, et quand c'est cela qui freine la réserve, la carte dit **Limité par l'espace libre sur D:** (avec la limite qui s'applique pour l'instant). **Dossier** montre où sont les copies et combien elles prennent ; **Choisir un dossier…** les déplace, par exemple vers un autre disque : chaque fichier est copié et vérifié par rapport à l'original, et seulement ensuite l'ancien dossier est supprimé (sur le même disque, il est simplement renommé). Un dossier qui contient déjà d'autres fichiers reçoit un dossier `PZModStudio_Versions` à l'intérieur. Le déplacement est refusé pendant que le jeu tourne ou qu'un passage est en cours, et pour la racine d'un disque, le dossier du Workshop de Steam, le dossier du jeu, `Zomboid/mods` et `Zomboid/Saves`. La ligne en dessous dit combien de place est utilisée et combien de vos mods du Workshop sont couverts ; les mods laissés sans copie faute de place sont nommés. **Garder maintenant** lance un passage tout de suite (il se lance aussi tout seul peu après le démarrage du Studio et chaque fois que Steam met quelque chose à jour). Rien n'est fait pendant que le jeu tourne, et le dossier du Workshop n'est que lu.
+
+## Raccourcis clavier
+
+[Raccourcis clavier](ui:settings.app.shortcuts) liste chaque touche à laquelle l'app répond, en lecture seule : la même liste que la page d'aide [Raccourcis clavier](help:shortcuts).
+
+## Apparence
+
+L'onglet [Apparence](ui:settings.tab.look) : le [thème](ui:settings.look.theme), le [texte](ui:settings.look.text), le [fond](ui:settings.look.background), les [panneaux](ui:settings.look.panels) et [moins d'effets](ui:settings.look.effects), expliqués dans [L'apparence du Studio](help:look) ; les [dispositions de travail](ui:settings.look.layouts) et la [barre des tâches](ui:settings.look.taskbar), expliquées dans [Votre espace de travail](help:workspace). Tout cela est gardé sur ce PC seulement.
 
 ## Diagnostic
 

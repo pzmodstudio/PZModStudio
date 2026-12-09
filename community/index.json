@@ -28,6 +28,18 @@
           "status": "verified",
           "mod_versions": [
             "1.1.7"
+          ],
+          "with": [
+            {
+              "id": "Viewpoint",
+              "versions": [
+                "0.1.7"
+              ],
+              "order": "after"
+            }
+          ],
+          "builds": [
+            "42.22"
           ]
         }
       ]
@@ -146,6 +158,9 @@
           "status": "verified",
           "mod_versions": [
             "2.4.0"
+          ],
+          "builds": [
+            "42.22"
           ]
         }
       ]
@@ -172,7 +187,10 @@
           "build": "42.22",
           "date": "2026-11-17",
           "source": "PZ Mod Studio, game log: in 17 of 19 sessions with the mod on 42.22.2 (2026-11-12 to 17), copy installed 2026-10-28 (no modversion)",
-          "status": "verified"
+          "status": "verified",
+          "builds": [
+            "42.22"
+          ]
         }
       ]
     },
@@ -273,6 +291,9 @@
           "status": "verified",
           "mod_versions": [
             "1.4.6"
+          ],
+          "builds": [
+            "42.22"
           ]
         }
       ]

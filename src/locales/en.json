@@ -92,7 +92,21 @@
     "missing": "# Help\n\nThis screen has no help page yet.",
     "allScreens": "All screens",
     "thisScreen": "This screen",
-    "close": "Close the help"
+    "close": "Close the help",
+    "minimise": "Minimise the help to a tab",
+    "restore": "Show the help again",
+    "detach": "Float the help as a window",
+    "dock": "Dock the help on the right",
+    "move": "Move the help window (arrow keys)",
+    "resize": "Resize the help window (arrow keys)",
+    "spot": {
+      "onScreen": "On the {{place}} screen.",
+      "inTab": "In the {{place}} tab.",
+      "clickToOpen": "Click to open it.",
+      "complete": "Only in the Complete view.",
+      "gameRunning": "Shown only while the game runs.",
+      "notNow": "Not on screen right now."
+    }
   },
   "nav": {
     "modules": "Studio Modules",
@@ -104,11 +118,139 @@
     "health": "Diagnostics",
     "maps": "Maps",
     "browse": "Browse Mods",
+    "downloads": "Downloads",
     "merger": "Mod Merger",
     "developer": "Developer",
     "servers": "Servers",
     "settings": "App Settings",
-    "locked": "You must activate or create a profile first"
+    "locked": "You must activate or create a profile first",
+    "collapse": "Collapse the modules column to its icons",
+    "expand": "Expand the modules column",
+    "resizeTitle": "Drag to make the modules column wider or narrower; drag it to the left edge to leave only the icons. Arrow keys work too. Double-click for the default width.",
+    "resizeLabel": "Resize the modules column",
+    "viewSwitch": "{{label}}: {{current}}. Click for {{other}}.",
+    "custom": {
+      "customize": "Customize the column",
+      "rowHint": "Drag to move it. Right-click: move, look, hide.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "look": "Look…",
+      "hide": "Hide (goes to More)",
+      "show": "Show in the column",
+      "more": "More ({{count}})",
+      "iconsOnly": "Show icons only",
+      "showNames": "Show icons and names",
+      "reset": "Back to default (all modules: order, looks, pictures, view)",
+      "pickerTitle": "{{module}}: look",
+      "icon": "Icon",
+      "colour": "Colour",
+      "iconN": "Icon {{n}}",
+      "lookReset": "Back to default (this module)",
+      "close": "Close",
+      "colors": {
+        "none": "No colour",
+        "red": "Red",
+        "amber": "Amber",
+        "lime": "Lime",
+        "teal": "Teal",
+        "sky": "Sky blue",
+        "violet": "Violet",
+        "pink": "Pink"
+      },
+      "moveLeft": "Move left",
+      "moveRight": "Move right",
+      "picture": "Picture",
+      "picturePick": "Pick a picture…",
+      "pictureChange": "Change picture…",
+      "pictureRemove": "Remove",
+      "pictureWhere": "A copy goes to {{path}} (the file you pick stays where it is).",
+      "pictureKept": "Kept at {{path}}",
+      "size": "Tile size",
+      "sizeNames": {
+        "s": "Small",
+        "m": "Medium",
+        "l": "Large"
+      },
+      "sizes": {
+        "grid": {
+          "s": "One square",
+          "m": "Two squares wide",
+          "l": "Two by two"
+        },
+        "banner": {
+          "s": "Low banner",
+          "m": "Normal banner",
+          "l": "Tall banner"
+        }
+      },
+      "sizeOnlyTiles": "Shown only in the column's Grid and Banner views (right-click the column > Column view). Here every module takes the same space.",
+      "showCount": "Show its count (a dot stays when off)",
+      "toBar": "Move to the bar",
+      "toColumn": "Move to the column",
+      "showBar": "Show in the bar",
+      "dropToBar": "Drop here: to the bar",
+      "lookScreen": "This screen's background and panels, and its icon and colour"
+    },
+    "pins": {
+      "title": "Pinned",
+      "hint": "Shortcuts you pinned. Right-click a mod, profile, save, server or Workshop page and choose “Pin to the column”.",
+      "empty": "Right-click a mod, profile, save or server and choose “Pin to the column”.",
+      "pin": "Pin to the column",
+      "unpin": "Remove from the column",
+      "open": "Open",
+      "gone": "No longer here",
+      "goneHint": "No longer here (removed, renamed or uninstalled). Right-click or Delete to take it off the column.",
+      "rowHint": "Click: open it. Drag or Alt+Up/Down to move it. Right-click: move, remove.",
+      "favorites": "Favorites",
+      "showFavorites": "show this profile's favorites",
+      "hideFavorites": "hide this profile's favorites",
+      "kind": {
+        "mod": "Mod",
+        "profile": "Profile",
+        "save": "Save",
+        "server": "Your server",
+        "join": "Server to join",
+        "collection": "Workshop collection",
+        "workshop": "Workshop page",
+        "module": "Screen"
+      },
+      "pinBar": "Pin to the bar",
+      "unpinBar": "Remove from the bar",
+      "emptyBar": "Right-click a mod, profile, save or server and choose “Pin to the bar”. A screen of the column: “Move to the bar”.",
+      "goneHintBar": "No longer here (removed, renamed or uninstalled). Right-click or Delete to take it off the bar.",
+      "rowHintBar": "Click: open it. Drag or Alt+Left/Right to move it. Right-click: move, remove.",
+      "moveLeft": "Move left",
+      "moveRight": "Move right"
+    },
+    "views": {
+      "title": "Column view",
+      "list": "List (icon and name)",
+      "icons": "Icons only",
+      "grid2": "Grid, 2 per row",
+      "grid3": "Grid, 3 per row",
+      "banner": "Banner",
+      "hint": "Right-click a module for its icon, colour, picture, size and count.",
+      "notHere": "This layout has no column with names: pick Column or one of yours to change the view."
+    },
+    "screen": {
+      "title": "Its screen",
+      "background": "Screen background",
+      "bg": {
+        "app": "As the app",
+        "color": "Colour",
+        "image": "Picture"
+      },
+      "colorN": "Colour {{n}}",
+      "colorOwn": "Own",
+      "blur": "Blur ({{px}} px)",
+      "dim": "Darkness ({{pct}}%)",
+      "panelsOwn": "Its own panel transparency",
+      "panels": "Panels {{pct}}% solid",
+      "colorDarkened": "This colour was darkened so text stays readable.",
+      "dimRaised": "Darkness raised to {{pct}}% so text stays readable.",
+      "panelsRaised": "Panels raised to {{pct}}% solid so text stays readable.",
+      "reset": "Screen as the app"
+    }
   },
   "header": {
     "tagline": "Project Zomboid • Build 42+ Suite",
@@ -173,7 +315,14 @@
       "saveFailed": "Could not ask for the save {{name}}",
       "serverFailed": "Could not join {{name}}"
     },
-    "play": "Play"
+    "play": "Play",
+    "measure": {
+      "section": "📊 Measuring",
+      "title": "Measure which mods take the most time",
+      "on": "On: it measures once you are in a save. Click to turn it off.",
+      "off": "Off. Click to turn it on before playing.",
+      "running": "It cannot change while the game is open: close it first."
+    }
   },
   "settings": {
     "tabAlerts": "Alerts",
@@ -229,14 +378,7 @@
     "restoreNotification": "Restore Notification",
     "silenceNotification": "Silence Notification",
     "startup": "Remember how PZ Mod Studio starts",
-    "profilesScreen": "Profiles Screen",
-    "lastProfile": "Last Active Profile",
     "startupQuestion": "What should open when the Studio starts?",
-    "profilesStart": "Profiles Screen (Start)",
-    "recommended": "Recommended",
-    "profilesStartBlurb": "Shows the profile manager so you can choose or activate the combination you are going to work with.",
-    "openLast": "Open Last Profile Directly",
-    "openLastBlurb": "Loads the previous active profile and takes you directly to the mod list.",
     "rememberMode": "Remember how the game starts",
     "rememberModeBlurb": "The Launch button starts on the mode you used last time (Debug, Windowed, Normal...). Off: it always starts on Debug Mode (Fullscreen), the recommended one.",
     "updateCheck": "Check for new versions of PZ Mod Studio",
@@ -263,7 +405,7 @@
       "clearConfirm": "Delete the {{count}} kept translation(s)? The next Translate sends the text out again."
     },
     "developer": "Developer features",
-    "developerBlurb": "Shows the Developer screen, the multiplayer test in Servers, the MCP agent server, which lets an AI assistant drive the Studio, and the companion mod that runs commands inside the game. Nothing a player needs; leave it off unless you are building with it.",
+    "developerBlurb": "Shows the Developer screen, the two-player multiplayer test in Servers, the MCP agent server, which lets an AI assistant drive the Studio, and the companion mod that runs commands inside the game. Nothing a player needs; leave it off unless you are building with it.",
     "shimTitle": "Build 42 compatibility patch",
     "shimBlurb": "Many Build 41 mods call things Build 42 renamed or removed, and crash. The Studio ships one shim that patches those calls at runtime, and writes it into every patch package you build. Parts 1 to 6 are all or nothing: they guard the game's own code and need nothing from you beyond a patch package being active. Part 7 patches particular mods, and each of those has a switch below.",
     "whatItCovers": "What it covers",
@@ -381,6 +523,40 @@
       "limited": "Limited by free space on {{disk}}: up to {{cap}} for now ({{free}} free; the Studio always leaves {{reserve}}, 15% of the drive, free). Free some space or choose a folder on another drive.",
       "limitedRound": "The last round was limited by free space on {{disk}}.",
       "notDecided": "Off until you answer the question at the top of the window: nothing is kept yet."
+    },
+    "tabLook": "Appearance",
+    "startAt": {
+      "hub": "Back to the Hub (default)",
+      "hubBlurb": "The Hub opens every time: your profiles, mods, folders, disk space and the Doctor on one board, with or without a profile.",
+      "hubChip": "The Hub",
+      "module": "A profile's module",
+      "moduleBlurb": "Opens straight on one screen. Screens work on a profile, so this choice always carries one.",
+      "profile": "Profile",
+      "moduleLabel": "Module",
+      "activeOne": "The active one",
+      "gone": "{{name}} (no longer exists)",
+      "hiddenNote": "{{module}} (not shown in this view)",
+      "hiddenWarn": "This module is not shown in the view you use now (Simple, or Developer without the developer options): the Studio opens on the Hub until it is.",
+      "switchWarn": "Choosing {{name}} makes the Studio switch your game's mod list to that profile when it opens, as Activate does in Profiles. It does not switch while the game is running, or when that would change the game's launch file (that waits for your OK in Profiles).",
+      "switching": "Switching on {{name}}...",
+      "close": "Close",
+      "why": {
+        "noActive": "The Hub opened instead of {{module}}: no profile is active. Switch one on in Profiles.",
+        "hidden": "The Hub opened instead of {{module}}: that module is not shown in this view.",
+        "profileGone": "The Hub opened instead of {{module}}: the profile {{name}} chosen in Settings > The app no longer exists.",
+        "gameRunning": "The Hub opened instead of {{module}}: the game is running, so {{name}} was not switched on.",
+        "launchFile": "The Hub opened instead of {{module}}: switching on {{name}} changes the game's launch file (Java mods), which needs your OK. Switch it on in Profiles.",
+        "failed": "The Hub opened instead of {{module}}: {{name}} could not be switched on ({{error}})."
+      }
+    },
+    "menuStyle": {
+      "title": "Right-click menu",
+      "blurb": "How the menu looks when you right-click a mod, a profile, a save or a server. Both offer the same actions.",
+      "list": "List",
+      "listBlurb": "The usual menu: every action one under the other. The default.",
+      "radial": "Radial",
+      "radialBlurb": "A ring around the pointer: hold the right button, move toward an action and let go, or click once and pick. Each direction means the same everywhere: up opens, down switches on or off, right goes to the folder or page, left organises, bottom right removes. The rest is under More…",
+      "keyboard": "From the keyboard (Shift+F10 or the Menu key) the list always opens."
     }
   },
   "profiles": {
@@ -467,11 +643,12 @@
     "nothingToShare": "This profile has no mods switched on, so there would be nothing to share.",
     "pzpackFilter": "PZ Mod Studio profile (.pzpack)",
     "savedTo": "Profile '{{name}}' saved to {{path}}. Send that file to anyone.",
+    "savedWithFixes": " It carries {{count}} fix(es) of this PC (compatible copies, patched jars) as recipes: the other player's Studio repeats them on their own copies.",
     "saveError": "The profile could not be saved: {{error}}",
     "confirmDelete": "Delete profile '{{name}}'?",
-    "confirmDeletePackages": "Delete the {{count}} patch package(s) this profile uses as well?\n\n{{list}}\n\nThey hold merges made for this profile's mods. If you pick the same mods again later, the Studio works the compatibility out again from what is installed then.\n\nCancel keeps them.",
+    "confirmDeletePackages": "Delete the {{count}} patch package(s) this profile uses as well?\n\n{{list}}\n\nThey hold merges made for this profile's mods, and any file you put in a package by hand or a decision you saved in the Merger. They go to the Studio's bin (Diagnostics > Disk > The Studio's copies), where you can put them back.\n\nCancel keeps them.",
     "packageDeleteError": "{{folder}} could not be deleted: {{error}}",
-    "deletedWithPackages": "Profile '{{name}}' and its {{count}} patch package(s) deleted.",
+    "deletedWithPackages": "Profile '{{name}}' deleted; its {{count}} patch package(s) are in the Studio's bin (Diagnostics > Disk > The Studio's copies).",
     "deleted": "Profile '{{name}}' deleted.",
     "deleteError": "Error deleting profile: {{error}}",
     "launchFile": {
@@ -524,7 +701,13 @@
       "leftSharedTitle": "When a profile is isolated the app copies the game options and mod settings, except a file over 20 MB or a folder over 50 MB that is not a game setting: that one is used the same by every profile."
     },
     "loading": "Reading your profiles…",
-    "createdNotActive": "Profile '{{name}}' created. It is not on yet: switch it on from its card when you want it."
+    "createdNotActive": "Profile '{{name}}' created. It is not on yet: switch it on from its card when you want it.",
+    "disk": {
+      "size": "{{size}} on disk",
+      "title": "What the {{folders}} folders of the mods it has on take (measured in the Hub or Diagnostics > Disk)",
+      "notMeasured": "size not measured",
+      "notMeasuredTitle": "Measure the disk in the Hub (Collection) or in Diagnostics > Disk to see what its mods take."
+    }
   },
   "modList": {
     "empty": {
@@ -546,7 +729,7 @@
     "incompatibility": "Incompatibility",
     "cycleOrder": "Click to cycle through mods with incorrect load order",
     "listOrder": "List Order",
-    "refreshTitle": "Re-scan Workshop directory for newly subscribed/unsubscribed mods",
+    "refreshTitle": "Read everything again: newly subscribed or removed mods, and profiles, notes and groups changed outside the app",
     "refresh": "Refresh",
     "searchPlaceholder": "Search mod name, ID, workshop...",
     "onlyProfileTitle": "Show only what the profile {{name}} uses",
@@ -601,7 +784,7 @@
         "hint": "Changed on the Workshop since you last played, or waiting to download"
       },
       "favourites": {
-        "label": "Favourites",
+        "label": "Favorites",
         "hint": "The ones you starred"
       }
     },
@@ -663,7 +846,9 @@
       "switchOff": "Switch off",
       "addNote": "Add a note…",
       "editNote": "Edit the note…",
-      "groups": "Groups…"
+      "groups": "Groups…",
+      "order": "Order…",
+      "listsProfiles": "Lists and profiles…"
     },
     "row": {
       "noteHead": "Your note",
@@ -747,6 +932,7 @@
         "security_executable": "Ships program files",
         "security_script": "Ships scripts",
         "security_java": "Java that reaches out",
+        "security_java_unreadable": "Java not checked",
         "java_patch_overlap": "Java on the same class as another mod",
         "security_lua": "Unusual Lua calls",
         "compatible_copy": "Compatible copy",
@@ -779,6 +965,8 @@
         "java_link_broken": "Java older than this build",
         "game_folder_changed": "The game's folder changed",
         "file_conflict": "Same file as another mod",
+        "file_conflict_on_purpose": "Replaces its base mod's file",
+        "file_conflict_on_purpose_stale": "Merge no longer needed",
         "file_conflict_stale": "File merge out of date",
         "kept_version_in_use": "Kept version in use",
         "require_spaced": "Space in its requirements"
@@ -894,7 +1082,7 @@
       "all": "All",
       "enabled": "On",
       "disabled": "Off",
-      "favourites": "Favourites",
+      "favourites": "Favorites",
       "updated": "Updated",
       "problems": "Problems",
       "maps": "Maps",
@@ -944,6 +1132,33 @@
       "rule": "{{mod}} goes after {{other}}: your own rule.",
       "index": "{{mod}} goes after {{other}}: the Studio's mod index says so.",
       "package": "{{mod}} goes last: it is a Studio package and must load after the mods it fixes."
+    },
+    "fold": {
+      "title": "The less used controls: open or closed is remembered",
+      "more": "More filters",
+      "choose": "Choose which controls to show",
+      "chooseHint": "Ticked: in the toolbar. Not ticked: under More filters. Nothing is removed.",
+      "reset": "Back to default",
+      "chipsLabel": "Filters set under More filters:",
+      "clearChip": "Clear {{name}}",
+      "controls": {
+        "search": "Search",
+        "stateTabs": "All / On / Off",
+        "sort": "Sort",
+        "autoSort": "Auto-Sort",
+        "undo": "Undo / redo",
+        "enableAll": "Enable / disable all",
+        "moreTabs": "More tabs (favorites, updated, problems, maps…)",
+        "groupBy": "Group by",
+        "groupFilter": "Group filter",
+        "source": "Origin",
+        "tags": "Tag",
+        "profileOnly": "Profile's mods / everything",
+        "presets": "List presets",
+        "history": "Earlier lists",
+        "refresh": "Refresh"
+      },
+      "tab": "Tab"
     }
   },
   "health": {
@@ -1023,6 +1238,10 @@
       "seen": {
         "word": "Seen in the log",
         "title": "The game wrote it in its log this session (or the Studio verified it in the game): it really happens."
+      },
+      "verified": {
+        "word": "Verified by the Studio",
+        "title": "The Studio saw it happen in the game, with these versions, on its own test PC. Not seen in your log yet."
       },
       "rule": {
         "word": "Game rule",
@@ -1552,7 +1771,12 @@
       "showCollection": "Show the collection",
       "tryAgain": "Try again",
       "viaSteam": "Search with Steam",
-      "viaSteamTitle": "Searches through Steam instead of the Workshop page: exact numbers (subscribers, favourites, size), 50 a page. While it searches, Steam shows you playing Project Zomboid for a moment. With the game open, or for collections, the page is used."
+      "viaSteamTitle": "Searches through Steam instead of the Workshop page: exact numbers (subscribers, favorites, size), 50 a page. While it searches, Steam shows you playing Project Zomboid for a moment. With the game open, or for collections, the page is used.",
+      "perPage": "Mods per page",
+      "perPageOption": "{{count}} a page",
+      "perPageTitle": "How many mods a page shows. Steam's Workshop serves 9, 18 or 30 a page; 60 and 90 are two or three of its pages, read one after another.",
+      "perPageSteam": "50 a page (Steam)",
+      "perPageSteamTitle": "Searching through the Steam client: Steam gives 50 a page and no other size. Untick \"Search with Steam\" to choose."
     },
     "nexus": {
       "searchPlaceholder": "Search Nexus Mods (words in the mod name)",
@@ -1773,6 +1997,7 @@
     }
   },
   "merger": {
+    "publishedInstead": "{{other}} was built for another profile, so it was left as it is: this profile's own package, {{folder}}, was published instead.",
     "title": "Mod Merger",
     "outOfDate_one": "Your patch is out of date: 1 thing changed since you published it (a mod updated or the list changed). Updating rebuilds it for your list as it is now; what you already decided stays.",
     "outOfDate_other": "Your patch is out of date: {{count}} things changed since you published it (mods updated or the list changed). Updating rebuilds it for your list as it is now; what you already decided stays.",
@@ -1812,6 +2037,7 @@
     },
     "editor": {
       "askFirst": "{{mods}} change the same lines of this file differently, so they cannot simply add up. Choose which one to keep (\"Only …\"); merging them is the last option. Until you choose, this file stays out of the package and the game uses the last loaded mod's.",
+      "onPurpose": "Replaced on purpose: nothing to do. {{winner}} requires {{others}} and replaces this file of theirs on purpose, so the game uses {{winner}}'s copy, as its author meant. It stays out of the package: merging would bring back what the patch took out.",
       "whatToRead": "What should the game read?",
       "yourOwnEdit": "Your own edit",
       "result": "Merge Result (Master Patch)",
@@ -1935,7 +2161,7 @@
       "bridgeRename": "The Live Bridge mod is an official system module and cannot be renamed.",
       "updated": "Package updated to \"{{name}}\".",
       "bridgeDelete": "The Live Bridge mod is a protected official system module and cannot be deleted.",
-      "deleteConfirm": "Are you sure you want to delete the package \"{{name}}\" from disk?",
+      "deleteConfirm": "Delete the package \"{{name}}\"?\n\nIt leaves the mod list and goes to the Studio's bin (Diagnostics > Disk > The Studio's copies), with everything inside it: the merges, the files you put in by hand and the decisions you saved in the Merger. You can put it back from there.",
       "deleted": "Package \"{{name}}\" deleted.",
       "pzmergeFilter": "PZ Mod Studio Merged Package (.pzmerge)",
       "exported": "✨ Package successfully saved at: {{path}}",
@@ -1962,7 +2188,9 @@
       "unsaved": "You have edits here that are not saved. Leave them behind?",
       "noLongerConflict": "{{path}} is no longer a conflict.",
       "notReadFile": "{{file}} is not a file this build reads from the mod; pick one.",
-      "jsonUnreadable": "The text in the editor or the mod's is not valid JSON, so their keys cannot be joined. Pick one of the versions above, or fix it in the editor."
+      "jsonUnreadable": "The text in the editor or the mod's is not valid JSON, so their keys cannot be joined. Pick one of the versions above, or fix it in the editor.",
+      "deletedToBin": "Package \"{{name}}\" is in the Studio's bin: put it back from Diagnostics > Disk > The Studio's copies.",
+      "deletedToRecycle": "Package \"{{name}}\" is in the Recycle Bin: you can restore it from there."
     },
     "choices": {
       "mergeAnyway": "Merge anyway (advanced)",
@@ -2033,6 +2261,8 @@
       "resolved": "Resolved",
       "autoMerged": "Auto-Merged",
       "needsReview": "Needs Review",
+      "onPurpose": "Replaced on purpose",
+      "onPurposeTitle": "The mod whose copy the game uses requires the others that ship this file: it replaces their copy on purpose. Nothing to merge, nothing to do.",
       "notPatched": "Not patched",
       "notPatchedTitle": "A file of one mod only: it collides with nothing. Edit it and Save puts it in the package; an unchanged copy is not saved.",
       "collidingFile": "Colliding File:",
@@ -2121,6 +2351,9 @@
       "bisectNothingToHalve": "There is nothing to halve: {{on}} of the {{total}} switched-on mods are required by another one, so they stay on in every trial. Switch more mods on, or test the remaining one by hand.",
       "bisectNoHuntAnswer": "There is no hunt in progress to answer.",
       "bisectNoHuntStop": "There is no hunt in progress to stop.",
+      "bisectSwitchHeld": "A search for the guilty mod is running: stop the search before switching profile.",
+      "bisectListHeld": "A search for the guilty mod is running: the mod list stays as the search set it until you stop the search.",
+      "bisectOtherProfile": "The search for the guilty mod was started on the profile \"{{name}}\": switch back to it to answer or stop the search.",
       "bisectPair": "{{mod}} on its own does not do it. Two mods together are doing this, and halving the list cannot separate a pair. Switch your list back on and try switching off {{mod}} together with whichever mod changes the same thing.",
       "bisectNoSuspect": "No mod under suspicion is doing it. It is either one of the mods that had to stay on because another mod requires it, something outside the mod list (the game itself, a save, your settings), or it does not happen every time.",
       "cannotWrite": "Cannot write {{what}}: {{why}}",
@@ -2250,6 +2483,19 @@
     "ready": "B41 & B42 Ready"
   },
   "presets": {
+    "fixesTitle": "Fixes from the sender's PC ({{count}})",
+    "fixesBlurb": "What their PC did to these mods so they work, repeated here on your own copies: a compatible copy is made from your copy, a patched jar gets only the changed bytes, and only if your jar is exactly the one that was patched. The Workshop folder is not touched; the mods themselves never travel.",
+    "fixJar": "patched jar",
+    "fixCopy": "compatible copy",
+    "fixesApply": "Apply these fixes",
+    "fixesApplying": "Applying…",
+    "fixesError": "The fixes could not be applied: {{error}}",
+    "fixStatus": {
+      "applied": "Done.",
+      "already": "Already here.",
+      "skipped": "Not done:",
+      "failed": "Failed:"
+    },
     "needName": "Please enter a name for the preset.",
     "saved": "✨ Preset '{{name}}' saved successfully.",
     "applied": "✨ Preset '{{name}}' applied to the game.",
@@ -2828,7 +3074,50 @@
       "secondOutdated_one": "Update player 2 ({{count}} thing out of date)",
       "secondOutdated_other": "Update player 2 ({{count}} things out of date)",
       "restart": "Restart",
-      "restartTitle": "Closes this game and opens it again with the same account and automation; the server and the other game keep running."
+      "restartTitle": "Closes this game and opens it again with the same account and automation; the server and the other game keep running.",
+      "whatOne": "Starts this server and opens a game joined to it, to test mods in multiplayer without another PC. It runs with Steam, like a real server (the Workshop mods are downloaded). The game shows the server's connect window: type an account name and a password (a new name makes an account). A test with two players is a developer option (Settings > Developer features).",
+      "onePlayer": "1 (with Steam)",
+      "twoPlayers": "2 (without Steam, developer)",
+      "p2": {
+        "title": "Player 2's own folder",
+        "devOnly": "developer option, optional",
+        "why": "Two games on one PC need two Zomboid folders. Nothing is made until you press the button below; then the Studio makes this folder:",
+        "whyExists": "Player 2 plays from this folder, so its options, saves and logs do not mix with yours.",
+        "where": "Where",
+        "inside": "What goes in",
+        "insideText": "options.ini (a copy of yours, the first time), the Studio Link, and the server's {{n}} mods as copies.",
+        "insideLinks": "{{links}} of them are linked instead (mods in development: about 0 B).",
+        "now": "Takes now",
+        "update": "Bringing it up to date",
+        "takes": "Space it takes",
+        "takesText": "{{size}}, measured from the mods to copy ({{n}})",
+        "free": "Free space",
+        "freeText": "{{free}} free on {{disk}}",
+        "notMeasured": "not measured",
+        "noRoom": "There is not enough free space on that drive for the copies.",
+        "removeLater": "You can remove it here whenever you want: it goes to the Recycle Bin (links to your mods in development are taken out first), and the next 2-player test makes it again.",
+        "create": "Create player 2's folder ({{size}})",
+        "updateButton": "Bring player 2 up to date ({{size}})",
+        "remove": "Remove player 2's folder ({{size}})",
+        "removeRunning": "Stop the test first."
+      },
+      "admin": {
+        "title": "Who is admin, and where the passwords are",
+        "p1": "Player 1 signs in as \"admin\", the server's admin account, with the admin password the Studio keeps for this server.",
+        "p1None": "Player 1 signs in as \"admin\" only when the Studio keeps this server's admin password: start the server once from Host & Launcher with an admin password. Until then player 1 uses a test account (jugador1).",
+        "password": "That password is the one typed in Host & Launcher the last time this server was started with one (an assistant over MCP may give it in a file instead). The Studio keeps it in Windows Credential Manager and never shows it.",
+        "p2": "Player 2 signs in as \"jugador2\" with a password the Studio makes once and keeps in Windows Credential Manager. Tick \"Player 2 an admin too\" to make it admin over RCON. Its login file is in Zomboid2/Lua.",
+        "loginFile": "To sign in, each game gets a login file in its own folder (Zomboid/Lua/PZModStudio_MpLogin.txt). The Studio Link deletes it once it has connected, and the Studio deletes it when a game closes or the test ends."
+      },
+      "places": {
+        "title": "Where things live for this test",
+        "server_ini": "Server settings (Zomboid/Server, .ini)",
+        "server_log": "Server log (server-console.txt)",
+        "second": "Player 2's folder (Zomboid2)",
+        "second_mods": "Player 2's mods (copies and links)",
+        "notYet": "not there yet",
+        "modsLine": "{{size}} · {{copies}} copies, {{links}} links"
+      }
     },
     "options": {
       "loading": "Reading the options...",
@@ -2971,7 +3260,10 @@
         "signature": "SteamCMD was not run: {{detail}}",
         "bad_steamcmd": "That is not a steamcmd.exe.",
         "steamcmd_missing_linux": "SteamCMD is not on this PC. Install it from your distribution (the steamcmd package) or Valve's steamcmd_linux.tar.gz, then point the Studio at its steamcmd.sh."
-      }
+      },
+      "branchGone": "Steam no longer lists it",
+      "branchGoneHelp": "Steam no longer has a branch called \"{{branch}}\": pick one from the list.",
+      "branchesUnknown": "Steam's list of branches was not found on this PC; only the stable is offered."
     }
   },
   "developer": {
@@ -3177,7 +3469,7 @@
       "problems": "{{problems}} problem(s) in {{files}} file(s)",
       "counts": "{{lua}} Lua, {{scripts}} script files checked",
       "clean": "No syntax errors in the Lua, no unbalanced block in the scripts. What the game does with them is the Monitor's to say.",
-      "openTitle": "Opens the file at this line in VS Code when it is installed, else in the file's own program"
+      "openTitle": "Opens the file at this line in VS Code when it is installed, else in Notepad; a program file is only shown in its folder"
     },
     "note": {
       "opened": "Opened in {{where}}."
@@ -3256,7 +3548,9 @@
       "fromFile": "[PZ Monitor Center] This game was not started by the app: its console.txt is shown (refreshed every 2 seconds).",
       "nothingRunning": "No game or server is open. The live consoles show up on their own when one starts. To read the last session, use \"Open the last session\" or the + button to pick another log.",
       "openLastSession": "Open the last session",
-      "openLastSessionTitle": "Opens console.txt, the log of the last time the game was open, in a tab of its own"
+      "openLastSessionTitle": "Opens console.txt, the log of the last time the game was open, in a tab of its own",
+      "prereleaseTab": "🟠 Pre-release (Zomboid_prerelease)",
+      "prereleaseEmpty": "The pre-release has not written its console yet (Zomboid_prerelease/console.txt)."
     },
     "launch": {
       "setupTitle": "Setup Required: Game Directory",
@@ -3282,6 +3576,9 @@
     },
     "cards": {
       "mdFilter": "Markdown (.md)",
+      "noticeFound": "This is the error the game showed you, lit up below. The card says what to do, or that there is nothing to do.",
+      "noticeFoundMany": "This is the error the game showed you, lit up below. The game counted {{count}} errors: the others are among the cards here too. Each card says what to do, or that there is nothing to do.",
+      "noticeMissing": "The game showed an error the Monitor has no card for: \"{{message}}\". Its lines are in the log on the left.",
       "savedTo": "Saved to {{path}}",
       "reportCopied": "Report copied to the clipboard",
       "heading": "ERRORS AND WARNINGS",
@@ -3375,7 +3672,7 @@
       "start": "Start halving the list",
       "confirming": "One mod is left: <b class=\"text-cyan-300\">{{mod}}</b>, and it is the only suspect switched on. Play, then say whether it still happens.",
       "trial": "<b class=\"text-cyan-300\">{{trial}}</b> of <b class=\"text-slate-200\">{{candidates}}</b> suspects are switched on, plus the {{alwaysOn}} mods another mod requires. Play the way you did when it happened, then answer.",
-      "owns": "The hunt owns the mod list until it ends: switching mods on or off in the Mod List while it runs makes the next answer mean nothing.",
+      "owns": "The hunt owns the mod list until it ends: while it runs, the Mod List cannot be changed and no other profile can be switched on, and Play launches the trial. Stop the hunt to change them.",
       "saveOwnList": "A saved game loads with its own mod list, not the trial's: start a new game for each trial. If you load an old one, the Studio Link says which mods it brings back that the trial switched off; taking them out changes that save (a backup is kept).",
       "showTrial": "Show the {{count}} mods on trial",
       "hideTrial": "Hide the {{count}} mods on trial",
@@ -3421,9 +3718,18 @@
       "nowhereOff": "No module called {{wanted}} is in the game or in the mods you have switched on. {{owner}}, which you have installed and switched off, has it at that path.",
       "movedUnrelated": "A module of that name is in {{owner}}, at {{path}} (in {{phase}}/), not at {{wanted}}. Neither mod asks for the other, so it may be a different module with the same name: nothing is fixed from here."
     },
+    "resize": {
+      "splitTitle": "Drag to give the log or the cards more room. Arrow keys work too. Double-click for the default size.",
+      "splitLabel": "Resize the log and the cards",
+      "liveTitle": "Drag to make the Live panel taller or shorter. Arrow keys work too. Double-click for the default size.",
+      "liveLabel": "Resize the Live panel"
+    },
     "live": {
       "title": "Live",
       "badge": "game running",
+      "details": "Details",
+      "detailsShow": "Show FPS and memory over the last minutes, the mods' Lua time and the session's errors (remembered)",
+      "detailsHide": "Hide the details (remembered)",
       "chartWaiting": "The line starts once the game has been running for a few seconds.",
       "minutesAgo_one": "{{count}} min ago",
       "minutesAgo_other": "{{count}} min ago",
@@ -3454,9 +3760,16 @@
       "msPerS": "{{ms}} ms/s",
       "luaHow": "From the Studio profiler: every mod event handler clocked. Its own sampling: {{cost}} ms/s for {{handlers}} handlers.",
       "luaNone": "No mod's Lua ran in the last 10 s.",
-      "profilerOff": "Mods' Lua time is not measured: the Studio profiler is off, and nothing is timed without it. Turn it on and it runs from the next start of the game (it goes first in the mod list, and in the save you played last).",
-      "profilerNext": "The profiler is on for the next start: close the game and start it again to see which mods take the most time.",
-      "profilerTurnOn": "Turn it on for the next start",
+      "profilerOff": "Mods' Lua time is not measured: measuring is off. Turn it on and it measures from the next time you open the game.",
+      "profilerTurnOn": "Turn measuring on",
+      "profilerWaiting": "The profiler loaded with this game: it starts measuring once you are in a game (a save loaded), and the mods that take the most time show here.",
+      "profilerRuns": "The profiler runs in this game: the mods that take the most time show here within a few seconds.",
+      "profilerNotInGame": "Not measured in this game: the profiler is not running in it, though measuring is on in the mod list. Either the game was opened before it was switched on, or this save loaded its own mod list without it.",
+      "profilerNotSeen": "Measuring is on in the mod list, but nothing shows the profiler in this game yet (its log has no line of it). If the game was opened before measuring was switched on, it measures from the next time you open it.",
+      "profilerPending": "Pending: it turns on by itself as soon as you close the game (with the app open).",
+      "badgeClosed": "game closed",
+      "closedProfilerOff": "Measure which mods take the most time: turn measuring on and it starts when you open the game. It is also in the Play button's menu.",
+      "closedProfilerOn": "Measuring is on: once you open the game and enter a save, the mods that take the most time show here.",
       "errorsTitle": "Lua errors this session",
       "errorsCount_one": "{{count}} Lua error, by mod:",
       "errorsCount_other": "{{count}} Lua errors, by mod:",
@@ -3473,9 +3786,12 @@
       "duplicate_entry": "{{mod}} is in the active list more than once",
       "missing_mod_similar": "{{mod}} is not installed. Mod ids are case-sensitive: did you mean {{similar}}?",
       "missing_mod_gone": "{{mod}} is enabled but not installed (unsubscribed or deleted)",
+      "missing_mod_gone_near": "{{mod}} is enabled but not installed (unsubscribed or deleted). A mod with a similar id is installed, {{name}} ({{near}}); it may or may not be the same mod.",
       "not_for_build_some": "{{mod}} has no files for game build {{build}} (it has: {{folders}}). The game will not load it.",
       "not_for_build_none": "{{mod}} has no files for game build {{build}} (it has: nothing usable{{folders}}). The game will not load it.",
       "outside_version_range": "{{mod}} supports game versions {{min}} to {{max}}; you have {{build}}. The game will not load it.",
+      "outside_version_range_newer": "{{mod}} needs game version {{min}} or newer; you have {{build}}. The game will not load it until the game is updated: update the game, or wait for that version.",
+      "tiledef_clash": "{{mods}} file their tiles under the same number, {{number}}. The game loads {{winner}}'s sheet ({{winnerFile}}) and skips the other: the tiles of {{losers}} are missing in the game (walls, floors or furniture). Keep one of them on, or ask an author to change the number.",
       "invalid_mod_info": "{{mod}}: {{reason}}",
       "missing_dependency_similar": "{{mod}} requires {{dep}}, which is not installed (an installed mod is called {{similar}}: ids are case-sensitive)",
       "missing_dependency_plain": "{{mod}} requires {{dep}}, which is not installed",
@@ -3493,6 +3809,7 @@
       "security_executable": "{{mod}} ships {{count}} program file(s): {{files}}{{more}}. A program in a mod runs with your rights, outside the game's Lua; keep the mod only if you trust its author. Nothing here says the file is harmful.",
       "security_script": "{{mod}} ships {{count}} script(s): {{files}}{{more}}. A script in a mod folder runs only if you run it yourself (these are usually the author's build helpers); nothing to do unless you open them.",
       "security_java": "{{mod}} carries Java code that can {{rules}} ({{where}}{{more}}). Build 42 runs a mod's Java with your rights, through ZombieBuddy, which asks before loading a new jar. Many mods do this for good reasons; keep the mod only if you trust its author.",
+      "security_java_unreadable": "{{mod}}'s Java ({{files}}) could not be read, so it was not checked: not checked, which is not the same as clean. Nothing to do.",
       "java_patch_overlap_method": "{{mods}} each carry Java that changes the method {{methods}} of {{class}}. Whether they clash depends on what each patch does, which the Studio cannot tell from the jar: patches that add code to a method stack, one after the other.{{replace}}{{byCode}} Nothing to do unless this part of the game misbehaves; then try without one of them.",
       "java_patch_overlap_methods": "{{mods}} each carry Java that changes the methods {{methods}} of {{class}}. Whether they clash depends on what each patch does, which the Studio cannot tell from the jar: patches that add code to a method stack, one after the other.{{replace}}{{byCode}} Nothing to do unless this part of the game misbehaves; then try without one of them.",
       "java_patch_overlap_class": "{{mods}} each carry Java that changes {{class}}, in different methods ({{detail}}). Neither changes the method the other changes; whether they get along still depends on what each does.{{byCode}} Nothing to do.",
@@ -3512,6 +3829,8 @@
       "script_definition_conflict_more": "{{left}} more things, across {{pairs}} other pairs of mods, have a property two mods set differently. Whichever mod loads last decides each one.",
       "translation": "{{losers}} and {{winner}} name {{what}} differently in {{lang}} ({{category}}).{{example}} The game reads every mod's translations and keeps the last loaded, so {{winner}}'s words show today.{{settled}}",
       "file_conflict": "{{others}} and {{winner}} both ship {{path}}. Without a merge the game only uses {{winner}}'s copy, so {{others}}'s version is ignored. {{how}}{{checked}}",
+      "file_conflict_on_purpose": "{{winner}} replaces {{others}}'s {{path}} on purpose (it requires it): the game uses its copy, as its author meant. Nothing to do.",
+      "file_conflict_on_purpose_stale": "{{package}} still carries a merge of {{path}}, but {{winner}} replaces {{others}}'s copy on purpose (it requires it), so the merge is no longer needed, and {{mods}} changed since. Take the file out of the package: the game then uses {{winner}}'s own copy.",
       "community_unneeded": "{{mod}} is no longer needed from build {{since}}, per the notes the Studio ships with: {{who}}{{note}}. {{safe}}",
       "function_overridden": "{{winner}} replaces the game's {{function}} ({{place}}) after {{cut}} changed it, so that change never runs. {{how}}{{checked}}",
       "file_conflict_stale": "{{path}} was merged, but {{mods}} changed since. Merge it again so the package matches the current versions.",
@@ -3578,10 +3897,15 @@
       "api_missing": "{{mod}} calls {{count}} things this build of the game does not have, by name: {{names}}{{moreNames}} ({{file}}:{{line}}{{more}}). If that code runs, it fails there; a mod that fails on every frame fills the log. The check goes by name only: a name made while the game runs is not seen.{{tail}}",
       "api_missing_one": "{{mod}} calls something this build of the game does not have, by name: {{names}}{{moreNames}} ({{file}}:{{line}}{{more}}). If that code runs, it fails there; a mod that fails on every frame fills the log. The check goes by name only: a name made while the game runs is not seen.{{tail}}",
       "function_overridden_mod": "{{winner}} replaces {{owner}}'s {{function}} ({{place}}) after {{cut}} changed it, so that change never runs. {{how}}{{checked}}",
+      "function_overridden_own": "{{winner}} defines its own {{function}} again ({{place}}) after {{cut}} changed it, so that change never runs. {{how}}{{checked}}",
       "function_overridden_reset": "{{winner}} makes {{table}} new ({{place}}) after {{cut}} changed {{function}} on it, which wipes that change. {{how}}{{checked}}",
       "function_seen_other": "In the running game, the version of {{function}} that runs is {{actual}}'s ({{place}}), not {{expected}}'s as their files suggest: a mod sets it later than its files show (from a function or an event of its own). Nothing to do unless something of {{expected}} seems missing in the game.",
       "function_overridden_mod_many": "{{winner}} replaces {{count}} functions of {{owner}} ({{examples}}...) after {{cut}} changed them, so those changes never run. {{how}}",
-      "java_link_broken": "{{mod}}'s Java uses {{count}} thing(s) this build of the game no longer has: {{examples}}{{more}}. That code fails when it runs, often as the game starts or a save loads.{{patch}} If the Monitor shows it failing, look for an update of {{mod}} or turn it off. If the game runs fine with it, that part is not used (or the mod checks before using it) and there is nothing to do.",
+      "function_overridden_own_many": "{{winner}} defines {{count}} of its own functions again ({{examples}}...) after {{cut}} changed them, so those changes never run. {{how}}",
+      "java_link_broken": "{{mod}}'s Java uses {{count}} thing(s) this build of the game no longer has: {{examples}}{{more}}. That code fails when it runs, often as the game starts or a save loads.{{patch}} If the Monitor shows it failing, look for an update of {{mod}} or turn it off. If the game runs fine with it, that part is not used (or the mod checks before using it) and there is nothing to do.{{clean}}",
+      "java_link_broken_failed": "{{mod}}'s Java uses {{count}} thing(s) this build of the game no longer has: {{examples}}{{more}}, and it failed in {{failed}} of your {{on}} session(s) with this version, last on {{when}}: {{error}}. Look for an update of {{mod}} or turn it off.",
+      "java_link_broken_fixed": "{{mod}}'s Java uses {{count}} thing(s) this build of the game no longer has ({{examples}}{{more}}), but {{fixers}} patches the classes that use them while the game loads: your last session with it ({{when}}) logged that fix and no failure. Nothing to do while {{fixers}} stays on.",
+      "java_link_broken_failed_before": "{{mod}}'s Java uses {{count}} thing(s) this build of the game no longer has: {{examples}}{{more}}. It failed in {{failed}} of your sessions with this version, last on {{when}} ({{error}}), and not in the {{quiet}} sessions in a save since then. Nothing to do unless the Monitor shows it failing again.",
       "game_folder_changed": "While the game ran (session that ended {{when}}), {{count}} file(s) of the game's own folder changed: {{files}}. The game never writes there itself: a Java mod, a mod's helper program or another tool did. If you did not install or update something there yourself, look at which mod could have.",
       "kept_version_in_use": "{{mod}} runs from the version kept on {{kept}} that you put back in Zomboid/mods; the Workshop version is ignored meanwhile. It counts when the game is started from the Studio (from Steam it needs the launch option -modfolders mods,workshop,steam). Nothing to do while the newer one gives trouble; once its author fixes it, \"Back to the Workshop version\" takes the copy out.",
       "kept_version_in_use_newer": "{{mod}} runs from the version kept on {{kept}} that you put back in Zomboid/mods; the Workshop version (modversion {{workshop}}) is ignored meanwhile. It counts when the game is started from the Studio (from Steam it needs the launch option -modfolders mods,workshop,steam). Nothing to do while the newer one gives trouble; once its author fixes it, \"Back to the Workshop version\" takes the copy out.",
@@ -3594,8 +3918,15 @@
       "lua_concat_long": "tried to join text with a value that does not exist (nil)",
       "lua_index": "used {{name}} of something that is not there",
       "lua_index_long": "asked for {{name}} of something that does not exist (nil)",
-      "lua_call": "called {{name}}, which does not exist",
-      "lua_call_long": "called {{name}}, a function that does not exist: renamed or removed by a game update, or part of a mod that is not loaded",
+      "lua_call": "called something that does not exist, inside {{name}}",
+      "lua_call_long": "called a function or method that does not exist (nil) inside {{name}}: the line says which call",
+      "lua_call_in": "called something that does not exist, inside {{name}}",
+      "lua_call_in_long": "called a function or method that does not exist (nil) inside {{name}}{{at}}: the line says which call; a function renamed or removed by an update, or part of a mod that is not loaded, are the usual reasons",
+      "lua_at": " ({{at}})",
+      "lua_once": "once",
+      "lua_times": "{{times}} times",
+      "lua_vanilla_map": ": the game labels it Vanilla, but {{file}} is a file the game runs from a map's folder, so it is most likely a mod's, the one whose map has {{file}}",
+      "lua_vanilla_chunk": ": the game labels it Vanilla, but it is code a mod built while running (shown under the name {{file}}), so it is most likely a mod's; the mods it was called from are the first to look at",
       "lua_arith": "did math with a value that is not there",
       "lua_arith_long": "did math with a value that does not exist (nil)",
       "lua_compare": "compared a value that is not there",
@@ -3675,12 +4006,14 @@
       "un_required": "But {{requiredBy}} require it: keep it while they are on.",
       "fo_move": "Loading {{winner}} before {{before}} fixes it: they then build on its version instead of being lost.",
       "fo_choose": "Only {{winner}}'s version stays. If nothing of {{cut}} seems missing in the game, there is nothing to do; if something is, keep only one of the two on.",
+      "fo_on_purpose": "{{winner}} requires {{cut}} and replaces its version on purpose: nothing to do.",
       "fc_manual": "They change the same lines differently: choose in the Mod Merger.",
       "a_file": "a file",
       "api_more_names": " and {{moreNames}} more",
       "api_tail_java": " This mod ships Java, which can give Lua names this check cannot read: it may be nothing. Nothing to do unless you see this mod fail in the game.",
       "api_tail_none": " Nothing to do now: no error from this mod is in the log. If something of this mod stops working, switch it off or tell its author; the mend goes in the mod's own file, the Studio cannot make it.",
       "api_tail_errors": " The last session's log has {{exceptions}} errors from this mod: the Monitor shows them. What to do: switch the mod off, or keep it and wait for its author to update it; the Studio cannot mend it.",
+      "api_tail_other": " The last session's log has {{exceptions}} errors from this mod, none at these names or places: they are something else (the Monitor shows them). Nothing to do for this row unless something of this mod stops working.",
       "text_whose_mod_one": "It is in {{mod}}'s translation files.",
       "text_whose_mod_many": "They are in {{mod}}'s translation files.",
       "text_whose_none_one": "The Studio did not find it in the texts of the mods you have on; it can be the game's own.",
@@ -3690,6 +4023,8 @@
       "fo_the_game": "the game itself",
       "jl_more": " and {{more}} more",
       "jl_patch": " Some are what its patches change: ZombieBuddy skips a patch whose target is gone, so that change does not happen.",
+      "jl_clean": " No failure from it in {{clean}} of your sessions with this version so far (that is not proof: that code may not have run yet).",
+      "jl_clean_many": " Its Java loaded in {{clean}} of your sessions in a save with this version and the game logged no failure from it: that part is most likely never used, so there is nothing to do unless the Monitor shows it failing.",
       "fc_seen": " The game's log of its last session confirms it.",
       "fc_seen_other": " But the game's log of its last session says it used {{seenWinner}}'s copy."
     },
@@ -3698,6 +4033,11 @@
         "title": "{{mod}}: {{lua}}",
         "explanation": "{{mod}} {{luaLong}}{{place}}. What it was doing at that moment stopped; the game carried on. The game's words: {{words}}",
         "action": "If something of {{mod}} does not work in game, this is the likely reason. It is a mistake in the mod's own code: tell its author (Save report writes the note, with the file and the line). Switching {{mod}} off tells whether it is the cause."
+      },
+      "lua_failure": {
+        "title": "A script {{lua}}",
+        "explanation": "A script {{luaLong}}{{place}}, {{times}} this session. No mod is named on its line or on the frame it failed in{{vanilla}}. What it was doing stopped each time; the game carried on. The game's words: {{words}}",
+        "action": "Nothing to do unless something misbehaves in game. The file and the line on this card say where to look; Save report shows the lines around it."
       },
       "mod_named_warning_recursive_require": {
         "title": "{{mod}}'s files ask for each other in a loop",
@@ -3833,6 +4173,26 @@
         "title": "{{count}} texts have a placeholder and were given no value",
         "explanation": "{{count}} translated texts have a placeholder (%1, %s) and the code that asked for them passed no value. The game shows each text with the placeholder still in it and carries on. The texts: {{keys}}{{more}}. {{whose}}",
         "action": "Nothing to do to play. Save report names the first key and, when a mod ships it, the mod and the file."
+      },
+      "option_text_one": {
+        "title": "{{mod}}: option labels with a % the game cannot format",
+        "explanation": "The game's Options > Mods page writes every mod option label through Java's text formatting, where % starts a placeholder. {{mod}} gives {{labelCount}} labels as plain text with a bare % ({{labels}}{{more}}). Each one made the game fail at {{where}}, in its own code, so the log names no mod there: {{count}} errors ({{seen}}), the same as these labels give. The game logged each one and went on.",
+        "action": "Nothing to do to play. The fix is for its author: write %% for each percent sign in those labels (in the translation text too, if a label becomes a translation key). Save report has the log lines and each label with its file and line."
+      },
+      "option_text_many": {
+        "title": "{{count}} errors from mod option labels with a % the game cannot format",
+        "explanation": "The game's Options > Mods page writes every mod option label through Java's text formatting, where % starts a placeholder. These mods give labels as plain text with a bare %: {{mod}}. Their {{labelCount}} labels ({{labels}}{{more}}) made the game fail at {{where}}, in its own code, so the log names no mod there: {{count}} errors ({{seen}}), the same as these labels give. The game logged each one and went on.",
+        "action": "Nothing to do to play. The fix is for their authors: write %% for each percent sign in those labels (in the translation text too, if a label becomes a translation key). Save report has the log lines and each label with its file and line."
+      },
+      "option_text_unnamed": {
+        "title": "{{count}} errors from a mod option label with a % (no mod named)",
+        "explanation": "The game failed {{count}} times at {{where}} writing a mod option label through Java's text formatting ({{seen}}): a label given as plain text with a % that is not written %%. The log names no mod. Labels like that are in {{mod}} ({{labels}}{{more}}), but they do not give these errors one for one, so the Studio names no mod. The game logged each one and went on.",
+        "action": "Nothing to do to play. Save report has the log lines, for the author of the mod behind them."
+      },
+      "option_text_none": {
+        "title": "{{count}} errors from a mod option label with a % (no mod named)",
+        "explanation": "The game failed {{count}} times at {{where}} writing a mod option label through Java's text formatting ({{seen}}): a label given as plain text with a % that is not written %%. The log names no mod, and the Studio did not find such a label in the Lua of the mods you have on (a label made in code cannot be read without running it). The game logged each one and went on.",
+        "action": "Nothing to do to play. Save report has the log lines, for the author of the mod behind them."
       },
       "java_patch_failed": {
         "title": "A Java patch to {{short}} could not be applied",
@@ -4179,6 +4539,228 @@
     "period": {
       "week": "Last 7 days",
       "month": "Last 30 days"
+    },
+    "cycle": {
+      "reading": "Reading…",
+      "stamp": {
+        "done": "Done",
+        "now": "Now",
+        "waiting": "Waiting",
+        "todo": "To do",
+        "blocked": "Can't",
+        "unknown": "Unknown",
+        "skipped": "Skipped"
+      },
+      "kind": {
+        "pre_release": "{{version}} pre-release is out",
+        "stable": "{{version}} is now stable",
+        "game_update": "Your game updated to {{version}}"
+      },
+      "phase": {
+        "prepare": "Protect what works first",
+        "during": "Trying the pre-release",
+        "after": "After the update",
+        "protected": "Ready for when it becomes stable"
+      },
+      "progress": "{{done}} of {{total}} steps done",
+      "step": {
+        "freeze": "Freeze the stable",
+        "ready": "Which mods are ready?",
+        "keep": "Keep today's mod versions",
+        "switch": "Switch branch in Steam",
+        "play": "Play the pre-release",
+        "update": "Steam updates the game",
+        "doctor": "Update the Doctor",
+        "summary": "After the update",
+        "clean": "Clean up",
+        "data": "Its own data folder"
+      },
+      "why": {
+        "freeze": "A copy of the stable build beside Steam's, so you can keep playing your saves on it whatever Steam installs. Recommended first.",
+        "ready": "Each active mod read with the new build's own rules: which load, which ship a folder for it, which would be left out.",
+        "keep": "Today's version of every active Workshop mod in the version store, so an update for the new build never leaves you without the one that works now.",
+        "switch": "Steam itself moves the game to the pre-release: the steps, and Steam's download followed here.",
+        "play": "Starts the pre-release with its own data folder: its saves never mix with your stable ones.",
+        "update": "What to do now that the pre-release is the stable build.",
+        "doctor": "Compares the game's code with the build before, checks your mods' calls against the new one and stops the index rules made for the old build. Learning starts clean on the new build.",
+        "summary": "Your own sessions before and after: which mods broke, which fixed themselves, which did not change.",
+        "clean": "What the update left behind and may go now, with the space each frees. Nothing goes without asking.",
+        "data": "A data folder only for the pre-release, so its saves never mix with your stable ones. It can be made now, without switching branch."
+      },
+      "reason": {
+        "steam_moved": "Steam already moved to the pre-release: a copy of the stable can no longer be made from it.",
+        "downloading": "Steam is downloading it.",
+        "steam_will_update": "Steam will update the game to this build.",
+        "on_pre_release": "Your game is on the pre-release: choose stable again in Steam (Properties, Betas: None) to follow it.",
+        "after_update": "Once the game is on this build.",
+        "play_once": "Play once on this build: the summary comes from your own sessions.",
+        "no_steam": "Steam's record of the game was not found: the switch cannot be followed.",
+        "data_ready": "Its data folder is ready.",
+        "needs_switch": "Steam has to be on the pre-release branch first."
+      },
+      "action": {
+        "freeze": "Freeze my stable",
+        "ready": "Check my mods",
+        "readyAgain": "Check again",
+        "readyDetails": "See each mod",
+        "switch": "Show me how in Steam",
+        "data": "Prepare its data folder",
+        "play": "Play the pre-release",
+        "openSteam": "Open Steam",
+        "doctor": "Update the Doctor",
+        "clean": "See what can go",
+        "close": "Done with this",
+        "tryIt": "Try it",
+        "notNow": "Not now",
+        "showAgain": "Show it again"
+      },
+      "ready": {
+        "first": "{{now}} of {{total}} mods ready for {{target}}.",
+        "delta": "{{before}} → {{now}} of {{total}} mods ready for {{target}} since {{when}}.",
+        "newly": "Now ready: {{list}}",
+        "lost": "No longer ready: {{list}}",
+        "checked": "Checked {{when}}"
+      },
+      "keep": {
+        "none": "Every active Workshop mod already has today's version kept.",
+        "plan": "Workshop items to keep: {{count}}, about {{size}}, in {{folder}} ({{free}} free there). Files already kept are not copied again.",
+        "go": "Keep {{count}} ({{size}})",
+        "progress": "Keeping {{done}} of {{total}}: {{name}}",
+        "failed": "Could not keep {{name}}: {{error}}"
+      },
+      "advice": {
+        "keep_frozen": "Mods not ready for {{version}}: {{count}}. Keep playing your frozen stable until they are; Play's menu picks it.",
+        "freeze_now": "Mods not ready for {{version}}: {{count}}, and Steam has not updated your game yet. Freeze your stable now to keep playing it.",
+        "move_on": "Your mods are ready for {{version}}: let Steam update and go on.",
+        "move_on_careful": "Mods not ready for {{version}}: {{count}}, and the game is already updated. Diagnostics and the kept mod versions are your way back.",
+        "unknown": "Not known how ready your mods are for {{version}}: readiness was not read for it."
+      },
+      "doctor": {
+        "running": "Comparing the game's code and checking your mods…",
+        "code": "Game code {{from}} → {{to}}: {{changed}} files changed, {{added}} added, {{removed}} removed; functions removed: {{fRemoved}}, changed: {{fChanged}}.",
+        "noFrom": "No earlier build of the game's code was kept on this PC: nothing to compare with.",
+        "removedFns": "Functions removed:",
+        "copies": "Mods with their own copy of a game file this update changed: {{count}}",
+        "copy": "{{mod}}: {{file}} ({{change}})",
+        "change": {
+          "removed": "removed by the game",
+          "changed": "changed by the game"
+        },
+        "api": "Mods calling something this build does not have ({{count}}):",
+        "apiNone": "No active mod calls anything this build lacks.",
+        "apiError": "The mods' calls could not be checked: {{error}}",
+        "rules": "Known issues of the Studio's index made for the build before, no longer applied: {{count}}.",
+        "learned": "Learning on {{to}} starts clean: sessions read on it so far: {{count}}."
+      },
+      "after": {
+        "sessions": "Sessions compared: {{after}} on {{to}}, {{before}} on {{from}}.",
+        "broke": "Broke with the update: {{list}}",
+        "fixed": "Fixed by themselves: {{list}}",
+        "still": "Still failing: {{list}}",
+        "quiet": "Without errors on either build: {{count}}.",
+        "notPlayed": "Not played on {{to}} yet: {{count}}."
+      },
+      "clean": {
+        "reading": "Measuring…",
+        "none": "Nothing left to clean.",
+        "frozen": "Frozen stable {{label}}",
+        "data": "The pre-release's data folder (saves: {{saves}})",
+        "kept": "Kept version: {{label}}",
+        "upTo": "up to {{size}}",
+        "remove": "Remove",
+        "frozenConfirm": "Move the frozen build {{label}} ({{size}}) to the Recycle Bin (or to the Studio's bin when the Recycle Bin cannot take it)? Nothing is deleted for good.",
+        "dataConfirm": "Move the pre-release's data folder ({{size}}, saves: {{saves}}) to the Recycle Bin?",
+        "keptConfirm": "Delete the kept version {{label}} for good? It cannot be undone.",
+        "done": "Nothing more to clean",
+        "gone": "Removed."
+      },
+      "play": {
+        "started": "Starting the pre-release with its own data folder.",
+        "none": "The pre-release is not among the builds Play can start yet."
+      },
+      "notice": {
+        "pre_release": "{{version}} pre-release is out: What's new has the steps to protect what works, whether you try it or not.",
+        "stable": "{{version}} is now stable: What's new says what to do.",
+        "game_update": "Your game updated to {{version}}: What's new says what to do."
+      },
+      "ships": "Ships {{target}}",
+      "shipsTitle": "This update brings a folder for the build you are getting ready for.",
+      "hub": {
+        "open": "Open in What's new",
+        "line": "{{title}} · {{done}} of {{total}} steps",
+        "ready": "{{title}} · ready for when it becomes stable"
+      },
+      "mod": {
+        "step": {
+          "new": "New",
+          "protect": "Protect",
+          "review": "Review",
+          "decide": "Decide",
+          "learn": "Learn",
+          "clean": "Clean"
+        },
+        "reason": {
+          "too_late": "Updated before a version was kept",
+          "went_back": "Using the kept version",
+          "new_one": "Using the new version",
+          "error_began": "The Doctor saw an error begin with this update",
+          "play_once": "Play once with it"
+        },
+        "action": {
+          "back": "Go back to the version kept {{when}}",
+          "toNew": "Use the new version",
+          "clean": "Remove older kept versions ({{count}})",
+          "cleanConfirm": "Delete older kept versions of {{name}} for good ({{count}})? The newest one stays."
+        },
+        "skipped": {
+          "protect": "No copy of the version before this update to go back to.",
+          "review": "This update's notes stay unread.",
+          "decide": "The installed version stays as it is.",
+          "learn": "The Doctor's word after a session is not shown for this update.",
+          "clean": "Older kept versions stay on disk."
+        }
+      },
+      "group": {
+        "protect": "Protect what works (recommended)",
+        "protectWhy": "For everyone, whether you try the pre-release or not: a way back if an update breaks your game, and something to compare with when it becomes stable.",
+        "protectDone": "Ready for when it becomes stable: nothing else to do now.",
+        "try": "Try the pre-release (optional)",
+        "tryWhy": "Switch branch in Steam, give it its own data folder and play. Only if you want to.",
+        "hidden": "Hidden for this pre-release."
+      },
+      "skip": {
+        "action": "Skip this step",
+        "undo": "Undo"
+      },
+      "skipped": {
+        "freeze": "No frozen stable to go back to if the update breaks your game.",
+        "ready": "No reading of which mods are ready: the advice when it becomes stable will not know it.",
+        "keep": "No earlier mod versions here to go back to if an update breaks one.",
+        "switch": "Steam stays on your build: the pre-release is not installed.",
+        "data": "No data folder of its own for the pre-release.",
+        "play": "The pre-release is not played from here.",
+        "update": "The Studio stops following Steam's update to this build.",
+        "doctor": "The Doctor keeps the old build in mind: changed game code and missing calls go unreported.",
+        "summary": "No before-and-after of your mods on this build.",
+        "clean": "What the update left stays on disk."
+      },
+      "protected": {
+        "title": "From the pre-release",
+        "skippedTag": "(you skipped it)",
+        "freeze": {
+          "used": "Your frozen stable {{detail}} is there: keep playing it from Play's menu while your mods catch up.",
+          "none": "No frozen stable from before this build: there is no older build to go back to. Next best: freeze your stable now if Steam has not updated yet; otherwise the kept mod versions are your way back."
+        },
+        "ready": {
+          "used": "Readiness read during the pre-release ({{detail}} ready) is what the advice below uses.",
+          "usedPlain": "Readiness read during the pre-release is what the advice below uses.",
+          "none": "Readiness was not read during the pre-release: which mods were ready cannot be told. Next best: update the Doctor once the game is on this build; it checks every active mod."
+        },
+        "keep": {
+          "used": "Today's mod versions were kept during the pre-release: a mod an update breaks can go back to them.",
+          "none": "Mod versions were not kept during the pre-release: a mod an update breaks has no earlier version here. Next best: keep the versions installed now, before your mods update."
+        }
+      }
     }
   },
   "maps": {
@@ -4513,7 +5095,8 @@
       "game": "the game",
       "workshop": "the Workshop mods",
       "zomboid": "the Zomboid folder (local mods, saves, backups)",
-      "versions": "the kept versions of mods"
+      "versions": "the kept versions of mods",
+      "second": "player 2's folder"
     },
     "folder": {
       "game": "The game (its install folder)",
@@ -4529,7 +5112,9 @@
       "gameArchive": "The game's code of each build (to compare after an update)",
       "profilePhotos": "Profile photos (Diagnostics; deleted from Settings)",
       "gameLogs": "Game logs (Zomboid/Logs)",
-      "versions": "Earlier versions of mods"
+      "versions": "Earlier versions of mods",
+      "second": "Player 2's folder (multiplayer test)",
+      "studioBin": "The Studio's bin"
     },
     "how": "A mod counts as used when a profile has it (on, or as part of the profile), the game's active list has it, a save's mod list (mods.txt) names it, or a kept server loaded it the last time you joined. Nothing goes to the Recycle Bin while the game is open.",
     "idleSum_one": "{{size}} in {{count}} off everywhere",
@@ -4538,182 +5123,64 @@
     "keptOffBy": "off in {{names}}"
   },
   "welcome": {
-    "title": "Welcome",
-    "progress": "{{n}} of {{total}}",
-    "skip": "Close the tour",
-    "back": "Back",
-    "next": "Next",
-    "done": "Get started",
     "again": "Show the welcome tour again",
-    "language": "Language:",
-    "notFound": "Not found: pick it with Browse... in Settings",
-    "lockedHere": "This screen opens once you have an active profile (Profiles step).",
-    "paths": {
-      "game": "Game folder",
-      "workshop": "Steam Workshop mods",
-      "zomboid": "Your Zomboid folder (saves, local mods, logs)",
-      "mods_one": "{{count}} installed mod found.",
-      "mods_other": "{{count}} installed mods found."
-    },
-    "profileActive_one": "Active profile: {{name}} ({{count}} profile saved).",
-    "profileActive_other": "Active profile: {{name}} ({{count}} profiles saved).",
-    "profileNone": "No profile is active yet. Make one on the left: \"What is on now\" starts it with the mods you already use. Until then the other screens stay locked.",
-    "healthClean_one": "I checked your active list ({{count}} mod): no problems.",
-    "healthClean_other": "I checked your active list ({{count}} mods): no problems.",
-    "healthFound": "I checked your active list ({{count}} mods): {{errors}} serious problem(s) and {{warnings}} warning(s). They are on the Problems tab, with their fix.",
-    "steps": {
+    "tour": {
+      "eyebrow": "Welcome · {{n}} of {{total}}",
+      "skip": "Skip",
+      "back": "Back",
+      "next": "Next",
+      "done": "Get started",
+      "letsGo": "Let's go",
+      "goTo": "Step {{n}}: {{title}}",
+      "language": "Language",
       "welcome": {
-        "title": "Welcome to PZ Mod Studio",
-        "body": "A mod manager for Project Zomboid that also fixes what breaks. This tour walks through every screen with the real screen behind it; go on with Next or the arrow keys, and close it whenever you like.",
-        "points": [
-          "What the Studio changes (the game's mod list, your saves, launch files) it backs up first.",
-          "It never deletes anything without asking, and what it removes goes to the Recycle Bin or can be undone.",
-          "It does not change your mods' files: fixes go into a package of its own that loads last."
-        ]
+        "title": "Your mods, in order and ready to control",
+        "body": "Welcome to PZ Mod Studio. This is the Hub, where everything starts. Give it one minute and you'll know your way around."
       },
-      "folders": {
-        "title": "Your folders",
-        "body": "First things first: where the game is and where your mods are. The Studio finds them itself. If one says \"Not found\", pick it with the Browse... button on the Settings screen behind this card.",
-        "points": [
-          "The game folder is where ProjectZomboid64.exe is.",
-          "The Workshop folder is where Steam downloads the mods you subscribe to.",
-          "The Zomboid folder (in your user folder) holds saves, local mods and the game's logs."
-        ]
-      },
-      "profiles": {
-        "title": "Profiles",
-        "body": "A profile is a named mod list: which mods belong to it, which are on, and their load order. Switch between them with one click and the game starts with those mods.",
-        "points": [
-          "One profile per play style or per server: each with its own mods and saves.",
-          "Turning a profile on writes its mods into the list the game reads (default.txt).",
-          "Share a profile as a .pzpack file; whoever opens it subscribes to what they lack."
-        ]
-      },
-      "modList": {
-        "title": "Mod List",
-        "body": "Your installed mods: switch them on and off and order them. Every change is saved at once to the active profile and the game's list.",
-        "points": [
-          "Every problem Diagnostics finds shows as a chip on the row, with the fix beside it.",
-          "\"Auto-Sort Dependencies\" puts each mod after what it needs, the way the game does.",
-          "Filters, groups, notes, right-click and undo for big lists."
-        ]
-      },
-      "health": {
-        "title": "Diagnostics",
-        "body": "What the app knows about your mods, the game and the server, in three parts, with a step-by-step guide on the front page for when you do not know where to start.",
-        "points": [
-          "Mods: checks your list with the game's own rules. Problems: missing or switched-off requirements, wrong order, mods your build can't load, incompatible pairs. Many are fixed with one button.",
-          "Conflicts: two mods shipping the same file or item; merge them or pick one.",
-          "Game: what it uses now (memory, CPU, which screen it is on), its memory limit, how long it takes to start, frames and disk. Server: the server running on this PC and, during a multiplayer test, its players."
-        ]
-      },
-      "monitor": {
-        "title": "Monitor Center",
-        "body": "Start the game from here and read its log as it runs. Every error becomes a card naming the mod behind it and what you can do.",
-        "points": [
-          "Red cards for exceptions, amber for warnings the game carried on through.",
-          "Many cards carry the fix (an old require path, patching a file) or a report to hand to the author.",
-          "\"Find the mod that does it\" halves the list, tests and repeats until it finds the culprit."
-        ]
-      },
-      "saves": {
-        "title": "Saves",
-        "body": "Your saves, by profile, and their backups. The Studio backs a save up when you leave it, before it loads with changed mods, and before another one is restored.",
-        "points": [
-          "Restore puts a save back to a backup, keeping the current one first so it can be undone.",
-          "A line says when a save's mods changed since its last session, or when one is not installed.",
-          "Servers' saves show with their address and the profile you joined with."
-        ]
-      },
-      "whatsNew": {
-        "title": "What's New",
-        "body": "Workshop mods updated since you last played, with their change notes. Read it before loading a running save.",
-        "points": [
-          "It shows each update's change notes, to read before you load a save.",
-          "You can keep a mod's version before it updates and go back to it."
-        ]
-      },
-      "browse": {
-        "title": "Browse Mods",
-        "body": "Search the Steam Workshop and Nexus Mods without leaving the Studio, subscribe, and make your own lists.",
-        "points": [
-          "Subscribing also offers what the mod needs.",
-          "Workshop collections: see which ones you lack and make a profile from them.",
-          "Install a .zip or folder you downloaded elsewhere (Nexus, GitHub, Discord)."
-        ]
-      },
-      "maps": {
-        "title": "Maps",
-        "body": "The game's world with all your map mods on top: which part of Knox Country each one changes and where two fight over the same ground.",
-        "points": []
-      },
-      "merger": {
-        "title": "Mod Merger",
-        "body": "When two mods change the same file, the game uses only one. Combine them here, or patch a bug in a mod's file, without touching the mod.",
-        "points": [
-          "Your choices go into a package of your own that loads last, so the game reads your version.",
-          "Safe cases merge by themselves from Diagnostics; you come here for the rest."
-        ]
-      },
-      "servers": {
-        "title": "Servers",
-        "body": "Three tabs: Public servers, My servers and Host a server of your own.",
-        "points": [
-          "Join: find servers, see which mods they load and join; make a profile from a server's mods.",
-          "Host: run a dedicated server from this PC with your mods in sync, players, quick settings and Discord."
-        ]
-      },
-      "link": {
-        "title": "The Studio Link mod, inside the game",
-        "body": "A small mod the Studio installs and keeps on in every profile. It is the app's part inside the game.",
-        "points": [
-          "The game's MODS button opens its own Mods screen, with the active profile, search and filters.",
-          "It warns before loading a save whose mods changed, and asks for the backup.",
-          "On a server the game loads only the server's mods, so the Link does not run there."
-        ]
-      },
-      "settings": {
-        "title": "Settings",
-        "body": "Folders, language, notices, how the Studio starts, app updates, and the Build 42 fixes.",
-        "points": [
-          "Options are saved as soon as you change them.",
-          "Developer features are switched on here."
-        ]
-      },
-      "developer": {
-        "title": "For mod makers",
-        "body": "With \"Developer features\" on in Settings, the Developer screen shows, and the MCP tab for connecting AI agents.",
-        "points": [
-          "Make a new mod, check every Lua and script file of it before the game does.",
-          "Start the game with only that mod and reload its Lua while the game runs.",
-          "Multiplayer check: calls that on a server have to go through the server."
-        ]
-      },
-      "help": {
-        "title": "If you get stuck",
-        "body": "Click \"?\" at the bottom right (or F1) on any screen for its help page. This tour opens from there too.",
-        "points": [
-          "Monitor cards and Diagnostics rows have \"Copy for an assistant\": paste it into any AI chat and it has everything needed.",
-          "Start with Diagnostics: if it is clean, your list loads."
-        ]
-      },
-      "simpleProfiles": {
-        "title": "Make or choose a profile",
-        "body": "A profile is your list of mods: which are on and in what order. Make one (it can start with the mods you have on now) or switch one on. The game starts with its mods.",
-        "points": [
-          "You can have several: one per play style or per server.",
-          "Your saves are kept: switching profiles does not delete anything."
-        ]
+      "profile": {
+        "title": "One profile per way of playing",
+        "body": "A profile is your list of mods with its order. Its name lives up here: switch between them without losing a thing."
       },
       "play": {
-        "title": "Play",
-        "body": "Home has the Play button and, once you have played, Continue for your last game. The check-up tells you in one line whether there is something to fix first.",
-        "points": [
-          "Green: nothing to do, just play.",
-          "Red: press \"See what to do\"; each problem has one button that fixes it.",
-          "You are in Simple mode. For every tool, switch to Complete at the foot of the left bar or in Settings."
-        ]
+        "title": "Play, and the Studio does the rest",
+        "body": "This button starts Project Zomboid with your active profile, the right order and every fix in place."
+      },
+      "health": {
+        "title": "A check-up before every game",
+        "body": "Diagnostics looks over your mods with the game's own rules and tells you if anything needs doing. Most days: nothing."
+      },
+      "modules": {
+        "title": "Everything else, one click away",
+        "body": "Mods, saves, the Workshop, servers: it all lives in this column. Lost? Press ? or F1 and the help shows you around."
+      },
+      "look": {
+        "title": "Your Studio, your way",
+        "body": "Two themes, your own background, and text the way it reads best for you: size, bold, contrast and colour, if reading is hard or you like it darker. Try it right here:",
+        "theme": "Theme",
+        "size": "Text size",
+        "keep": "Keep it",
+        "backTo": "Back to {{name}}",
+        "more": "Many more combinations wait in {{where}}: background, glass, bold, contrast, text colour. Play around: everything goes back."
+      },
+      "firstSteps": {
+        "title": "Last stop: your first steps",
+        "body": "This card shows what is still missing to get the most out of the Studio. Each item has its button right there. Shall we?"
+      },
+      "ready": {
+        "title": "You're all set",
+        "body": "Whenever you need it, ? or F1 opens the help. This tour lives there too."
       }
+    },
+    "changed": {
+      "title": "Welcome to PZ Mod Studio 2.0",
+      "hub": "The app now opens on the **Hub**: your mods, profiles, folders and space at a glance.",
+      "look": "Make it yours: themes, bigger or bolder text and work layouts in **Settings > Appearance**.",
+      "search": "**Ctrl+F** finds anything: a mod, a save, a setting, a help page.",
+      "builds": "Play the **stable and the pre-release** side by side; **What's new** walks you through each update.",
+      "kept": "Your mods, profiles and saves are exactly as you left them.",
+      "see": "Show me",
+      "later": "Later",
+      "more": "What's new in 2.0"
     }
   },
   "launch": {
@@ -4752,6 +5219,68 @@
     "done": "Steam finished downloading {{name}}. The mod list has it now.",
     "failed": "Steam could not download {{name}}: {{result}}"
   },
+  "downloads": {
+    "title": "Downloads",
+    "blurb": "What Steam is downloading for Project Zomboid, one row per mod: where it came from, how far it is, and what went wrong. Steam decides the order.",
+    "counts": "{{active}} downloading · {{waiting}} waiting · {{failed}} failed · {{installed}} finished",
+    "removeAll": "Remove all ({{count}})",
+    "removeAllTitle": "Unsubscribes every mod here that is still waiting or downloading: Steam stops and deletes what arrived. Updates of mods you already have are left alone.",
+    "removeAllConfirm": "Remove the {{count}} mods still waiting or downloading? Steam unsubscribes them and deletes what arrived. You can subscribe again in Explore Mods.",
+    "clear": "Clear finished",
+    "clearTitle": "Takes the finished and failed rows off this page. Nothing changes in Steam.",
+    "steamClosed": "Steam is not running: nothing downloads until you start it.",
+    "howPause": "Pause and resume: Steam does not let other programs pause a download, one or all. To pause everything, use Steam itself (Steam > Downloads).",
+    "howOrder": "\"Download next\" asks Steam to fetch that mod before the rest; Steam still decides the real order. \"Remove\" unsubscribes the mod, so Steam stops and deletes what arrived.",
+    "reading": "Reading what Steam is downloading...",
+    "empty": "Nothing is downloading. Mods you subscribe to in Explore Mods, a collection or a profile show here while Steam fetches them.",
+    "update": "Update",
+    "from": "From: {{origin}}",
+    "jobShared": "· Steam counts this together with {{count}} more",
+    "askedNext": "Asked to go next. Steam decides when.",
+    "next": "Download next",
+    "nextTitle": "Asks Steam to download this one before the rest (Steam decides the real order)",
+    "remove": "Remove",
+    "removeTitle": "Unsubscribes this mod: Steam stops downloading it and deletes what arrived",
+    "removeConfirm": "Remove {{name}}? Steam unsubscribes it and deletes what arrived. You can subscribe again in Explore Mods.",
+    "removeFailed": "Steam did not remove {{count}}: {{reason}}",
+    "removed": "Removed: {{count}}. Steam stops downloading them.",
+    "hide": "Hide",
+    "hideTitle": "Takes this row off the page. Nothing changes in Steam.",
+    "nextDone": "Steam was asked to download {{name}} next.",
+    "nextNotTaken": "Steam did not take {{name}}: it may already be on its way, or it is no longer subscribed.",
+    "goTo": "Go to downloads",
+    "state": {
+      "waiting": "Waiting",
+      "downloading": "Downloading",
+      "installing": "Installing",
+      "installed": "Installed",
+      "failed": "Failed"
+    },
+    "origin": {
+      "collectionProfile": "collection {{collection}}, new profile {{profile}}",
+      "collectionProfileSame": "collection {{collection}}, new profile of the same name",
+      "profile": "profile {{profile}}",
+      "collection": "collection {{collection}}",
+      "list": "shared list {{list}}",
+      "explore": "Explore Mods",
+      "steam": "Steam (outside the app)",
+      "andOthers": "{{origin}} (+{{count}} more)"
+    },
+    "why": {
+      "unknown": "Steam did not say why.",
+      "denied": "Steam refused it: the mod is private, hidden or was removed by its author.",
+      "gone": "Steam says this mod no longer exists (removed or private).",
+      "disk": "Steam could not write it to disk ({{why}}). Check the free space on the drive Steam uses.",
+      "steam": "Steam said: {{why}}"
+    },
+    "badge": {
+      "open": "Click to see it in Downloads"
+    },
+    "group": {
+      "downloading": "Downloading: {{count}}",
+      "waiting": "Waiting to download: {{count}}"
+    }
+  },
   "guide": {
     "title": "What this screen is",
     "whatIsThis": "What is this screen for?",
@@ -4776,6 +5305,69 @@
       "what": "Tools for people who make mods: check a mod's files, see whether it uses things your game build does not have, test it alone, translate it and upload it to the Workshop.",
       "who": "If you just play, no. It is for making or fixing a mod.",
       "touches": "Checking files, the build check and Multiplayer only read. \"Start the game with only this mod\" changes your list while the game is open and puts it back when it closes. \"New mod\" makes a folder in Zomboid/mods."
+    },
+    "home": {
+      "what": "The front page of the Simple view: the profile in use, Play, Continue (your last game with this profile) and a one-line check-up of your list: green when there is nothing to do, red when something needs fixing first.",
+      "who": "Yes, if you use the Simple view: for most players, pressing Play here is all it takes.",
+      "touches": "Looking changes nothing. Play starts the game with the active profile's mods, and Continue also loads that save once the game reaches the main menu.",
+      "flow": "It opens when the Studio starts in Simple. To see every screen, switch to Complete under View, at the foot of the left bar."
+    },
+    "profiles": {
+      "what": "A profile is a named mod list: which mods, which of them are on, and their order. Here you make profiles, switch between them with one click, share them and delete them.",
+      "who": "Yes: most screens stay locked until a profile is active. One is enough; make more if you play with different sets of mods.",
+      "touches": "\"Activate (1-Click)\" writes the profile's list into Zomboid/mods/default.txt, the file the game reads. Profiles are kept in Zomboid/PZModStudio_Profiles; a deleted one goes to PZModStudio_Backups/profiles. \"Isolate this profile\" gives it its own saves and options by moving folders, never deleting them."
+    },
+    "saves": {
+      "what": "Your saves and their backups. The Studio backs a save up by itself when it is most at risk (when you leave it, before it loads with changed mods); here you make one, keep one for good, or put one back.",
+      "who": "Yes, if you have a game you care about. Come here when a save breaks or before a big change of mods.",
+      "touches": "Backups are zip files in Zomboid/PZModStudio_SaveBackups. \"Restore\" first backs up the save as it is now, so it can be undone; removing a backup cannot. Restoring, and adding mods or maps to a save, need the game closed."
+    },
+    "monitor": {
+      "what": "The game's log as it is written, with each error turned into a card that names the mod the game blamed and what you can do. It also has \"Find the mod that does it\", for problems the log does not name.",
+      "who": "When something goes wrong: errors, a crash, a freeze. If the game plays fine, you don't need it.",
+      "touches": "Reading changes nothing. A card's fixes go into your Studio package (Z_PZModStudio_…), not into the mod, and \"Switch it off\" changes your list. \"Find the mod that does it\" switches mods on and off by itself and puts your list back when it ends."
+    },
+    "modList": {
+      "what": "Your installed mods: which ones are on and the order the game loads them in, with search, filters, groups, notes and undo.",
+      "who": "Yes: this is where you switch mods on and off. \"Auto-Sort Dependencies\" sets a working order for you.",
+      "touches": "Every change is saved at once into the active profile and Zomboid/mods/default.txt. \"Undo\" and \"Earlier lists\" take it back. Unsubscribing (right click) has Steam delete the mod's files."
+    },
+    "whatsNew": {
+      "what": "Your Workshop mods updated since you last played, and the updates still waiting in Steam, each with its change notes.",
+      "who": "Optional, but worth a look before loading a save in progress, so an update that breaks saves does not catch you by surprise.",
+      "touches": "Reading changes nothing. \"Keep the version I have\" copies the mod as it is now, before Steam replaces it, so you can go back to it if the update breaks your save."
+    },
+    "browse": {
+      "what": "Where you find new mods: search the Steam Workshop and Nexus Mods, look through what you already have, keep your own lists, and install mods you downloaded yourself.",
+      "who": "When you want new mods. Subscribing needs the Steam client running.",
+      "touches": "\"Subscribe\" and \"Unsubscribe\" go through Steam, which downloads or deletes the files. Installing a downloaded mod (\"Install .zip / .7z\") puts it in Zomboid/mods; an older copy goes to PZModStudio_Backups/mods. Searching and your lists change nothing in the game.",
+      "flow": "A new mod does not switch itself on: turn it on in the Mod List."
+    },
+    "downloads": {
+      "what": "Every Workshop mod Steam is downloading for Project Zomboid, one row each: where it came from, how far it is, and why it failed if it did.",
+      "who": "Only when you subscribe to many mods at once (a collection, a shared list) and want to follow them. Otherwise you can ignore it.",
+      "touches": "Watching changes nothing. \"Remove\" unsubscribes the mod and Steam deletes what arrived; \"Hide\" and \"Clear finished\" only tidy the page. Pausing is only possible in Steam itself."
+    },
+    "maps": {
+      "what": "The game's world with every installed map mod's cells drawn on top, so you see which part each map replaces and where two map mods fight over the same ground.",
+      "who": "Only if you use map mods. A red warning (two maps that are on share cells) is worth a look.",
+      "touches": "Nothing, except \"Turn off\", which switches a mod off after asking. The map pictures are kept in Zomboid/PZModStudio_Cache/maps so the screen opens faster."
+    },
+    "servers": {
+      "what": "Multiplayer: find a server and join it (Public servers, My servers), or run your own dedicated server from this PC (Host a server), with its settings, mods, players and restarts.",
+      "who": "Only for multiplayer. If you play alone, you don't need it.",
+      "touches": "\"Join\" starts the game, and the server's mods go into the profile you join with. Hosting makes and changes the server's files in Zomboid/Server (backed up first in PZModStudio_Backups) and starts it. Passwords are kept in Windows' credential store, never in a file. The multiplayer test with two players (a developer option) makes a second Zomboid folder, Zomboid2, beside yours, only when you press its button, and says first what it takes."
+    },
+    "settings": {
+      "what": "Where your game and mods live, and how the Studio behaves: Simple or Complete view, language, window, warnings, updates and a few extras.",
+      "who": "Only if the Studio did not find your game or Zomboid folder (\"Auto-Detect Paths\" finds them by itself), or you want to change how it looks and behaves.",
+      "touches": "Most choices stay inside the Studio. A few reach the disk: the \"Build 42 fixes\" switches are written into your Studio packages, \"Keep earlier versions of mods\" stores copies (in Zomboid/PZModStudio_Versions or the folder you choose), and an update replaces the Studio itself when you ask for it."
+    },
+    "hub": {
+      "what": "Where the Studio opens: what is on your PC (mods, folders, disk space, Steam) and, with a profile, your week, the Doctor and your favorites, as cards you arrange.",
+      "who": "Yes. Glance at it when you open the Studio; every number opens the screen it comes from.",
+      "touches": "Looking changes nothing. Measuring reads your folders. The cards' layout, look, notes and calendar are kept on this PC only.",
+      "flow": "It opens when the Studio starts (Settings, App, can open another screen). Move a card by dragging its title; ⋯ changes its frame, transparency and size."
     }
   },
   "fixReach": {
@@ -4953,7 +5545,10 @@
       "update_package": "Rebuilding the package",
       "recopy_workshop": "Copying it again",
       "remove_from_package": "Taking the file out of the package",
-      "adopt_workshop_copy": "Using the Workshop copy"
+      "adopt_workshop_copy": "Using the Workshop copy",
+      "fix_require_path": "Fixing the path it asks for",
+      "merge_files": "Merging its files",
+      "remove_compatible_copy": "Removing the compatible copy"
     },
     "prelaunch": {
       "head": "Careful: {{bad}} of the last {{of}} sessions with this mod list went badly (the last on {{last}}).",
@@ -5171,7 +5766,8 @@
       "fixNot": "A fix was not enough: the next step is switching that mod off until its author updates it.",
       "switchedOff": "{{mod}} switches itself off, so it does nothing on this build: switching it off shortens the list and loses nothing.",
       "culpritStrong": "It is strong: try a session with {{mod}} off; if it works, it is it.",
-      "culpritCheck": "It is a lead, not proof: try a session with {{mod}} off, or hunt it by halves to confirm."
+      "culpritCheck": "It is a lead, not proof: try a session with {{mod}} off, or hunt it by halves to confirm.",
+      "culpritTied": "Switching one of them off would not say which: hunting by halves tests them apart."
     },
     "hello2": "Hi. I have read {{sessions}} sessions of {{build}} on this PC. {{status}} How can I help?",
     "hello3": "Here I am: {{sessions}} sessions of {{build}} read. {{status}} Ask me anything.",
@@ -5188,6 +5784,7 @@
     "weekChanges": "What changed since before: {{changes}}.",
     "culpritNone": "I find no mod that shows up more in the sessions that went badly than in the others: either very few went badly, or all with nearly the same list. If something happens and the log names nobody, we can hunt it by halves.",
     "culpritLine": "{{mod}}: with it {{withBad}} of {{with}} sessions went badly; without it, {{withoutBad}} of {{without}} ({{sure}}).",
+    "culpritLineTied": "{{mods}} (always on together, so the logs cannot tell them apart): with them {{withBad}} of {{with}} sessions went badly; without them, {{withoutBad}} of {{without}} ({{sure}}).",
     "culprit": "The one that shows up most when something goes wrong: {{line}}",
     "huntNone": "There is no hunt going on.",
     "huntDone": "The hunt ended: it is {{mod}}.",
@@ -5360,6 +5957,7 @@
     },
     "issueText": {
       "outside_version_range": "{{mod}} is not made for your version of the game ({{build}}): as it is, the game does not load it.",
+      "outside_version_range_newer": "{{mod}} is made for a newer version of the game than yours ({{build}}): it loads once the game is updated.",
       "not_for_build": "{{mod}} is not made for your version of the game ({{build}}): as it is, the game does not load it.",
       "dependency_not_enabled": "{{mod}} needs {{dep}}, which you have installed but switched off.",
       "missing_dependency_plain": "{{mod}} needs {{dep}}, which you do not have installed.",
@@ -5378,5 +5976,1172 @@
     "elsewhere": "Yes, in another folder…",
     "no": "No, thanks",
     "noTitle": "You can switch it on later in Settings, The app."
+  },
+  "starred": {
+    "title": "Favorites",
+    "hint": "The mods you starred that this profile has. The star is the same in every profile and in the game. Click one to open it in the Mod List.",
+    "starOff": "Star it: keep it at hand, at the top of the Mod List and in the sidebar",
+    "openInList": "Click: open it in the Mod List",
+    "openAll": "Open all your Favorites in Browse Mods > My lists",
+    "elsewhere_one": "+{{count}} in other profiles or not installed",
+    "elsewhere_other": "+{{count}} in other profiles or not installed",
+    "state": {
+      "on": "on in this profile",
+      "off": "off in this profile"
+    }
+  },
+  "liveStrip": {
+    "title": "The game is running. Click to see it all in the Monitor's Live panel.",
+    "playing": "In a game",
+    "open": "Game open",
+    "playingTip": "The game is running and a save is loaded. These numbers update every 2 seconds.",
+    "openTip": "The game is open, in its menu or loading. FPS and errors show once you are in a save (Studio Link 1.20 or newer).",
+    "fps": "{{fps}} FPS",
+    "fpsTip": "Frames per second: how smooth the game runs. 30 or more feels smooth; under 20 it stutters. The little line is the last minutes.",
+    "worst": "longest frame {{ms}} ms",
+    "worstTip": "The longest single frame of the last 10 seconds. Over 100 ms you may notice a short freeze; over 250 ms it clearly hangs.",
+    "heap": "Java {{used}} / {{max}} GB",
+    "heapTip": "Memory the game's Java uses, against the limit it was given. Near the limit the game stops to clean up and can run out of memory; Diagnostics > Game > Memory raises the limit.",
+    "ram": "Memory {{gb}} GB",
+    "ramTip": "Memory the whole game process uses. The PC has {{free}} of {{total}} GB free.",
+    "cpu": "CPU {{pct}}%",
+    "cpuTip": "Share of the processor the game uses now.",
+    "errors_one": "{{count}} Lua error",
+    "errors_other": "{{count}} Lua errors",
+    "errorsNone": "No Lua errors",
+    "errorsTip": "Lua errors the game logged this session. They usually come from a mod: the Monitor shows which one and what to do.",
+    "top": "Slowest mod: {{name}} {{ms}} ms/s",
+    "topTip": "From the Studio profiler: the mod whose code took the most time in the last 10 seconds, in milliseconds per second of play. Under 2 ms/s is nothing to worry about.",
+    "more": "Monitor"
+  },
+  "appearance": {
+    "title": "How the Studio looks",
+    "blurb": "Only on this PC. Changes show at once.",
+    "theme": "Theme",
+    "theme_survival": "Survival glass",
+    "theme_survival_blurb": "Warm glass panels over a background you can change, gold buttons, paper notes.",
+    "theme_classic": "Classic",
+    "theme_classic_blurb": "The dark blue look the Studio always had.",
+    "onlySurvival": "The background and the panels below are part of Survival glass.",
+    "background": "Background",
+    "backgroundDefault": "Dusk gradient (the default)",
+    "backgroundOwn": "Your picture",
+    "backgroundBlurb": "A copy of the picture is kept in the app's folder; the file you chose is not touched.",
+    "pick": "Choose a picture…",
+    "pickFilter": "Pictures",
+    "pickError": "That picture could not be used: {{error}}",
+    "resetBackground": "Back to the gradient",
+    "blur": "Blur",
+    "dim": "Darkness",
+    "dimFloor": "Never below {{pct}}% with these panels, so text stays readable.",
+    "panels": "Panels",
+    "paperAs": "Notes on paper",
+    "paperAs_paper": "Paper",
+    "paperAs_glass": "Glass",
+    "glassClear": "Glass: more see-through",
+    "paperClear": "Paper: more see-through",
+    "effects": "Fewer effects",
+    "effectsBlurb": "No blur and nothing blinking: lighter on older PCs. Also on when Windows asks for less transparency.",
+    "resetAll": "Reset the look",
+    "text": "Text",
+    "textBlurb": "Make text bigger, bolder, brighter or calmer. Whatever you pick, body text keeps a contrast of at least 4.5:1 against its panel.",
+    "textPreview": "Your mods, your saves, your server: this is how text reads now.",
+    "textPreviewSmall": "Small notes and hints look like this.",
+    "textRatio": "Contrast {{ratio}}:1 (at least {{min}}:1)",
+    "textGroup_size": "Size and spacing",
+    "textGroup_weight": "Weight and contrast",
+    "textGroup_color": "Colour",
+    "textDefault": "Default",
+    "textReset": "Text back to default",
+    "textSize": "Text size",
+    "textSizeFit": "This window fits up to {{pct}}%: more would make the screens smaller than the smallest window the app allows ({{size}}). Make the window bigger for more.",
+    "textLine": "Line spacing",
+    "textWeight": "Weight",
+    "textWeight_normal": "Normal",
+    "textWeight_bold": "Bold",
+    "textContrast": "Contrast",
+    "textContrast_normal": "Normal",
+    "textContrast_high": "High: brighter text, darker panels",
+    "textColor": "Text colour",
+    "textColor_default": "Theme's own",
+    "textColor_white": "White",
+    "textColor_warm": "Warm",
+    "textColor_cool": "Cool",
+    "textColor_soft": "Soft (dimmer)",
+    "textOpacity": "Text opacity",
+    "textClamped": "Kept at {{pct}}% so text stays readable (at least {{min}}:1)."
+  },
+  "hub": {
+    "card": {
+      "collection": "Your collection",
+      "accounts": "Accounts",
+      "week": "Your week with the Studio",
+      "profiles": "Profiles",
+      "favorites": "Favorites",
+      "folders": "Your folders",
+      "servers": "Servers",
+      "doctor": "The Doctor",
+      "live": "Live",
+      "notes": "Notes",
+      "calendar": "Calendar",
+      "calculator": "Calculator",
+      "mcp": "MCP server",
+      "console": "Last console lines",
+      "news": "Game news",
+      "builds": "Stable and pre-release"
+    },
+    "tab": {
+      "collection": "INVENTORY",
+      "accounts": "ACCOUNTS",
+      "week": "LOGBOOK",
+      "profiles": "FILES",
+      "favorites": "COLLECTION",
+      "folders": "PLACES",
+      "servers": "RADIO",
+      "doctor": "DIAGNOSIS",
+      "live": "LIVE",
+      "notes": "NOTES",
+      "calendar": "DAYS",
+      "calculator": "NUMBERS",
+      "mcp": "AGENTS",
+      "console": "LOG"
+    },
+    "locked": {
+      "secret": "SECRET",
+      "hint": "Create or choose a profile to see it"
+    },
+    "menu": {
+      "title": "Look of the card \"{{card}}\"",
+      "look": "This card",
+      "frame": "Frame",
+      "alpha": "Transparency ({{pct}}% solid)",
+      "size": "Size",
+      "earlier": "← Earlier",
+      "later": "Later →",
+      "asTheme": "As the theme",
+      "remove": "Take this card off",
+      "dragHint": "Drag the card by its title to move it"
+    },
+    "frame": {
+      "glass": "Glass",
+      "plain": "Plain panel",
+      "paper": "Paper",
+      "folder": "Folder",
+      "clip": "Clipboard",
+      "crt": "Old beige monitor",
+      "radio": "Radio",
+      "tv": "Walnut TV",
+      "crate": "Radio in a crate",
+      "metal": "Steel monitor",
+      "tableradio": "Table radio",
+      "terminal": "Field terminal",
+      "mirror": "Crystal mirror",
+      "parchment": "Parchment",
+      "device": "The theme's device"
+    },
+    "size": {
+      "s": "Small",
+      "m": "Medium",
+      "l": "Wide",
+      "xl": "Full width"
+    },
+    "add": {
+      "button": "Add a card",
+      "hint": "Cards move by dragging their title; ⋯ on each one changes its look and size. Right-click the background to add one.",
+      "allOn": "Every card is already on the board"
+    },
+    "hello": {
+      "title": "Your Zomboid today",
+      "welcome": "Welcome to PZ Mod Studio",
+      "profile": "Active profile \"{{name}}\" · {{count}} mods on",
+      "act_one": "{{count}} finding needs you",
+      "act_other": "{{count}} findings need you",
+      "noAct": "nothing that needs you",
+      "found": "This is what we found on your PC. Create or choose a profile to start."
+    },
+    "gate": {
+      "title": "A profile is missing to start",
+      "text": "A profile is a list of mods with a name. Make one from the mods the game has on now, from a Workshop collection, or from scratch. Until then the other screens stay locked.",
+      "fromGame": "Use the game's list ({{count}} on)",
+      "fromCollection": "From a Workshop collection",
+      "fromScratch": "From scratch",
+      "choose": "Choose a profile ({{count}})",
+      "linkLabel": "The collection's Workshop link",
+      "makeFromLink": "Make the profile",
+      "linkHint": "Paste the collection's link. The profile gets the mods of it you already have; the rest can be subscribed in Explore Mods.",
+      "notCollection": "That link is not a Workshop collection."
+    },
+    "collection": {
+      "onDisk": "mods on your PC",
+      "active": "on in this profile",
+      "bytes": "they take on disk",
+      "measuring": "Measuring your mod folders…",
+      "failed": "The folders could not be measured.",
+      "notMeasured": "Not measured yet",
+      "free": "{{size}} could be freed",
+      "freeTip_one": "{{count}} folder nothing plays with: see it in Diagnostics, Disk",
+      "freeTip_other": "{{count}} folders nothing plays with: see them in Diagnostics, Disk",
+      "seg": {
+        "inUse": "In use",
+        "idle": "Only kept off",
+        "unused": "Used by nothing",
+        "versions": "Earlier versions kept",
+        "inUseTip": "On in a profile, a save, a server or the game’s list",
+        "idleTip": "A profile keeps them switched off; nothing plays with them",
+        "unusedTip": "In no profile, save, server or the game’s list",
+        "versionsTip": "Versions of mods the Studio kept from before an update"
+      },
+      "measuredAt": "Measured at {{time}}",
+      "again": "Measure again",
+      "measure": "Measure",
+      "where": {
+        "mods": "Workshop {{workshop}} · Zomboid/mods {{local}}",
+        "uploads": "your uploads {{size}}",
+        "free": "{{free}} free on {{disk}}",
+        "freeUnknown": "free space on {{disk}} not measured"
+      },
+      "copies": "The Studio's copies: {{size}}",
+      "copiesLink": "The Studio's copies",
+      "copiesTip": "Frozen builds, kept versions, backups: what each takes and how to delete it"
+    },
+    "folders": {
+      "waiting": "Measured with your collection…",
+      "studio": "The Studio's own folders (backups, cache, logs)",
+      "disk": "Disk {{disk}}: {{free}} free of {{total}}"
+    },
+    "accounts": {
+      "steamOn": "running",
+      "steamOff": "not running",
+      "steamHow": "Start Steam and sign in to download and update mods.",
+      "checking": "checking…",
+      "ai": "AI assistant",
+      "aiShort": "AI",
+      "aiComing": "Coming in a later version of the Studio."
+    },
+    "week": {
+      "reading": "Reading this PC's sessions…",
+      "none": "No games in the last 7 days.",
+      "tape": "Last 7 days · {{count}} games · {{hours}} played",
+      "sentence_one": "In the last 7 days you played {{count}} game ({{hours}}).",
+      "sentence_other": "In the last 7 days you played {{count}} games ({{hours}}).",
+      "sentenceErrors_one": "The Studio saw {{count}} new error.",
+      "sentenceErrors_other": "The Studio saw {{count}} new errors.",
+      "sentenceFixes_one": "Of {{count}} fix applied, {{worked}} worked.",
+      "sentenceFixes_other": "Of {{count}} fixes applied, {{worked}} worked.",
+      "played": "Games played",
+      "playedSub_one": "{{count}} went badly",
+      "playedSub_other": "{{count}} went badly",
+      "seen": "New errors seen",
+      "seenSub": "blamed on a mod in the log",
+      "learned": "Learned by the Doctor",
+      "learnedSub": "errors it now knows",
+      "fixes": "Fixes applied",
+      "fixesSub": "from Diagnostics",
+      "ofN": "{{n}} of {{of}}",
+      "worked": "Worked",
+      "workedSub": "{{no}} did not · {{wait}} waiting",
+      "crashes": "Crashes",
+      "crashesSub": "Java's own crash reports"
+    },
+    "profiles": {
+      "none": "No profiles yet.",
+      "active": "active",
+      "never": "not played from the Studio",
+      "lastGame": "Last game on this PC:",
+      "ended": {
+        "ok": "Ended well",
+        "bad": "Went badly",
+        "cut": "Cut off"
+      },
+      "disk": "{{n}} mods on · {{size}}"
+    },
+    "favorites": {
+      "none": "No favorites in this profile: star a mod in the Mod List.",
+      "count_one": "{{count}} in this profile",
+      "count_other": "{{count}} in this profile",
+      "on": "on",
+      "off": "off",
+      "kind": {
+        "map": "Map",
+        "library": "Library",
+        "vehicle": "Vehicles",
+        "mod": "Mod"
+      }
+    },
+    "servers": {
+      "reading": "Reading your servers…",
+      "none": "No servers on this PC yet.",
+      "running": "running",
+      "off": "off",
+      "mods_one": "{{count}} mod",
+      "mods_other": "{{count}} mods"
+    },
+    "doctor": {
+      "reading": "Reading what the Doctor learned…",
+      "ask": "Ask the Doctor"
+    },
+    "live": {
+      "state": "Game",
+      "worst": "Slowest frame",
+      "errors": "Errors this session"
+    },
+    "notes": {
+      "title": "Notes",
+      "placeholder": "Anything to remember: a mod to try, a seed, a server address…"
+    },
+    "calendar": {
+      "prev": "Previous month",
+      "next": "Next month"
+    },
+    "calculator": {
+      "title": "Calculator",
+      "invalid": "Numbers and + − × ÷ % ( ) only"
+    },
+    "mcp": {
+      "how": "Your AI app starts this program when it needs it (over stdio), so the Studio cannot see whether one is connected right now.",
+      "settings": "Set it up in Settings, MCP →"
+    },
+    "console": {
+      "none": "No console.txt yet: it appears once the game has run."
+    },
+    "firstSteps": {
+      "title": "First steps",
+      "progress": "{{done}} of {{total}}",
+      "hide": "Hide",
+      "hideTitle": "Hide this card for good.",
+      "stamp": "Ready",
+      "optional": "optional",
+      "choose": "Choose it",
+      "checkAgain": "Check again",
+      "makeProfile": "Create one",
+      "pickProfile": "Choose one",
+      "chooseLook": "Choose",
+      "game": {
+        "done": "Game folder found",
+        "todo": "Find the game folder",
+        "hint": "Where Project Zomboid is installed."
+      },
+      "zomboid": {
+        "done": "Zomboid folder found",
+        "todo": "Find your Zomboid folder",
+        "hint": "Your saves, local mods and logs."
+      },
+      "steam": {
+        "done": "Steam is open",
+        "todo": "Open Steam and sign in",
+        "hint": "To download and update mods from the Workshop.",
+        "checking": "Checking Steam…"
+      },
+      "profile": {
+        "done": "Profile on: {{name}}",
+        "todo": "Create your first profile",
+        "pick": "Turn a profile on",
+        "hint": "Your list of mods, with its order."
+      },
+      "look": {
+        "done": "Look chosen",
+        "todo": "Choose your look",
+        "hint": "A theme and, if you like, a background of your own."
+      }
+    },
+    "news": {
+      "reading": "Reading the game's news…",
+      "failed": "The news could not be read.",
+      "stable": "stable",
+      "preRelease": "pre-release",
+      "unknown": "unknown",
+      "build": "build {{id}}",
+      "noPre": "none now (same build as stable)",
+      "upToDate": "up to date",
+      "behind": "Steam has a newer build for it",
+      "stableLabel": "Stable",
+      "preLabel": "Pre-release",
+      "yourGame": "Your game",
+      "fromNewsOnly": "Versions from the news only: SteamCMD is not on this PC, so build numbers are unknown.",
+      "readMore": "Read more in your web browser",
+      "none": "No news yet.",
+      "refresh": "Refresh",
+      "checking": "Checking…",
+      "offline": "Offline: no news saved yet.",
+      "offlineSince": "Offline: showing the news from {{date}}",
+      "checked": "Checked {{when}}",
+      "event": {
+        "pre": "New pre-release {{version}} ({{branch}}): your game is {{installed}} {{installedBranch}}",
+        "stableUpdate": "{{version}} is now stable: Steam will update your game",
+        "stable": "{{version}} is now stable",
+        "updated": "Your game updated to {{version}}"
+      }
+    }
+  },
+  "contextMenu": {
+    "label": "Actions",
+    "more": "More…",
+    "back": "Back",
+    "all": "The rest ({{count}})",
+    "unavailable": "Not available now"
+  },
+  "taskbar": {
+    "title": "Taskbar",
+    "tray": "What is going on",
+    "more": "More pins ({{count}})",
+    "cancel": "Cancel",
+    "notices": "Notices of this session",
+    "noticesUnread_one": "{{count}} new notice",
+    "noticesUnread_other": "{{count}} new notices",
+    "noticesTitle": "Notices of this session",
+    "noticesNone": "Nothing yet.",
+    "clear": "Clear",
+    "downloadClick": "Click: Downloads. Right-click: more.",
+    "stopWaiting": "Stop waiting",
+    "uses": "Uses {{gb}} GB of memory · {{cpu}}% CPU",
+    "game": "Project Zomboid is running",
+    "gameBuild": "Project Zomboid {{build}} is running",
+    "gameClick": "Click: Monitor > Live",
+    "server": "Your server is running",
+    "serverNamed": "Your server “{{name}}” is running",
+    "serverClick": "Click: Servers",
+    "settings": {
+      "title": "Taskbar",
+      "blurb": "A bar along the window’s edge: your pins and the active profile’s favorites on the left, and on the right what is going on (a download, the game, your server, notices). The modules column keeps only the modules.",
+      "on": "Bar on",
+      "onBlurb": "Pins and favorites in a row, status at the right. The default.",
+      "off": "Bar off",
+      "offBlurb": "The pins go back under the modules; downloads show in a box at the bottom as before.",
+      "position": "Where",
+      "bottom": "Bottom",
+      "bottomBlurb": "Along the bottom edge, like Windows. The default.",
+      "top": "Top",
+      "topBlurb": "Under the top bar.",
+      "autoHide": "Hide it until the pointer reaches the edge",
+      "autoHideBlurb": "The screens take its room. While a download or a copy runs, a thin line at the edge shows its progress; the bar comes in when the pointer touches the edge or the keyboard reaches it."
+    }
+  },
+  "quickSearch": {
+    "title": "Quick search",
+    "placeholder": "Search mods, saves, settings, screens, help…",
+    "button": "Search",
+    "buttonTitle": "Quick search: mods, profiles, saves, servers, settings, screens and help (Ctrl+F)",
+    "typeToSearch": "Type to search",
+    "nothing": "Nothing found for “{{q}}”",
+    "on": "On",
+    "off": "Off",
+    "active": "Active profile",
+    "items": "Items: {{count}}",
+    "doctor": "Ask the Doctor",
+    "kind": {
+      "recent": "Recent",
+      "suggested": "Suggested",
+      "action": "Actions",
+      "module": "Screens",
+      "setting": "Settings",
+      "mod": "Mods",
+      "profile": "Profiles",
+      "save": "Saves",
+      "server": "Your servers",
+      "join": "Servers you join",
+      "list": "Your lists",
+      "collection": "Workshop collections",
+      "help": "Help"
+    },
+    "hint": {
+      "play": "Starts the game, as the Play button does",
+      "recheck": "Checks your list again; nothing is changed",
+      "opensScreen": "Opens {{place}}: nothing changes until you press it there"
+    },
+    "keys": {
+      "move": "move",
+      "open": "open",
+      "group": "next group",
+      "close": "close"
+    },
+    "kw": {
+      "mode": "view, simple, complete, advanced",
+      "paths": "folders, directories, paths",
+      "look": "appearance, look",
+      "alerts": "notifications, warnings",
+      "start": "startup, start screen, open at",
+      "menu": "right click, context menu, radial",
+      "language": "language, locale",
+      "updates": "update, new version",
+      "kept": "versions, rollback, backup",
+      "theme": "theme, colors, dark, survival, classic",
+      "text": "text size, bigger text, large text, font, contrast",
+      "effects": "animations, motion, blur, reduced motion",
+      "developer": "developer, mod maker, dev",
+      "play": "launch, start game, run",
+      "recheck": "check, diagnostics, refresh, scan",
+      "autosort": "sort, order, load order",
+      "doctor": "doctor, help me, problems",
+      "tour": "welcome, tutorial, tour"
+    }
+  },
+  "builds": {
+    "title": "Stable and pre-release",
+    "blurb": "Play the stable build and the pre-release side by side. The Studio keeps a frozen copy of the build you want to keep, Steam's install takes the other one, and each build has its own data folder so saves never mix.",
+    "close": "Close",
+    "reading": "Reading the builds…",
+    "stable": "stable",
+    "buildId": "build {{id}}",
+    "now": {
+      "steamStable": "Steam's install: {{version}}, stable.",
+      "steamPre": "Steam's install: {{version}}, branch {{branch}}.",
+      "noSteam": "Steam's record of the game was not found: the game folder may not be a Steam install."
+    },
+    "choice": {
+      "steam": {
+        "stable": "Stable (Steam)",
+        "pre": "Pre-release {{version}} (Steam)",
+        "other": "{{branch}} {{version}} (Steam)"
+      },
+      "frozen": {
+        "stable": "Stable (frozen {{version}})",
+        "pre": "Pre-release (frozen {{version}})",
+        "other": "{{branch}} (frozen {{version}})"
+      },
+      "steamcmd": {
+        "stable": "Stable {{version}} (SteamCMD copy)",
+        "pre": "Pre-release {{version}} (SteamCMD copy)",
+        "other": "{{branch}} {{version}} (SteamCMD copy)"
+      }
+    },
+    "data": {
+      "normal": "uses your Zomboid folder",
+      "own": "its own data folder: {{dir}}",
+      "ownShort": "its own data folder (your saves stay apart)",
+      "title": "The pre-release's own data folder",
+      "blurb": "The pre-release runs with a separate folder for saves, options, logs and its mod list. A 42.23 save cannot open in 42.22, and a 42.22 save opened in 42.23 is converted for good, so the two never share one.",
+      "where": "Where:",
+      "sizeNow": "It takes {{size}} now.",
+      "new": "It does not exist yet.",
+      "empty": "It is there and empty.",
+      "willTake": "Making it takes {{size}} (the mods copied into it; saves come later as you play).",
+      "free": "Free on that drive: {{free}}.",
+      "list": "Its mod list: {{count}} mods of your active profile.",
+      "leftOut": "Left out ({{count}}), the pre-release would not load them: {{names}}",
+      "link": "Linked (your mods in development, nothing copied): {{names}}",
+      "copy": "Copied from your Zomboid/mods ({{count}}, {{size}}): {{names}}",
+      "skipCompat": "Not carried: compatible copies made for the stable build ({{names}}). The pre-release reads their Workshop originals.",
+      "kept": "{{count}} already there, kept as they are.",
+      "saves": "Workshop mods are read from Steam's folder as always. Nothing in your Zomboid folder is changed.",
+      "update": "Bring it up to date",
+      "make": "Make the folder",
+      "done": "Ready. Play can start the pre-release now.",
+      "useInstead": "Use a new folder inside it: {{dir}}",
+      "leftOutHead": "Left out ({{count}}), the pre-release would not load them:",
+      "linkHead": "Linked ({{count}}), your mods in development, nothing copied:",
+      "copyHead": "Copied from your Zomboid/mods ({{count}}, {{size}}):",
+      "skipCompatHead": "Not carried ({{count}}): compatible copies made for the stable build. The pre-release reads their Workshop originals."
+    },
+    "freeze": {
+      "title": "Freeze my stable",
+      "blurb": "A copy of the build Steam has now, kept by the Studio. Steam's install is only read, never changed.",
+      "copying": "Copying {{version}}: {{done}} of {{total}} files (each one checked).",
+      "cancel": "Cancel",
+      "failed": "The copy failed and was removed: {{error}}",
+      "cancelled": "Cancelled: the half-made copy was removed.",
+      "fallbacks": "{{count}} files could not be shared with Steam's install and were copied instead.",
+      "start": "Freeze my stable ({{version}})…",
+      "startOther": "Freeze this build ({{version}})…",
+      "where": "Where:",
+      "pick": "Choose another place",
+      "default": "Back to the suggested place",
+      "measured": "Measured now: {{files}} files, {{size}} (without Steam's own steamapps folder). Free on that drive: {{free}}.",
+      "full": "Copy everything: {{size}}. The copy stands on its own.",
+      "best": "(best)",
+      "noRoom": "not enough free space",
+      "linked": "Share the unchanged files with Steam's install (NTFS hardlinks): the copy itself takes {{size}}. Files the game or mods edit are always real copies. If Steam ever wrote a shared file in place, the Studio notices before Play.",
+      "linkedOtherDrive": "Sharing files with Steam's install is only possible on the same drive as the game. Pick a place on that drive to have it.",
+      "appidAdded": "steam_appid.txt is missing in the game folder: the copy gets one, so the game starts from the copy and not from Steam's install.",
+      "noRoomAny": "Not enough free space there for either way. Pick a place on a drive with more room, or free some space.",
+      "go": "Make the copy",
+      "notNow": "Not now"
+    },
+    "frozen": {
+      "name": "Frozen {{which}} {{version}}",
+      "size": "{{size}}",
+      "sizeLinked": "{{size}} of its own, {{shared}} shared with Steam's install",
+      "behind": "Frozen {{version}}: Steam's {{which}} is now {{now}}.",
+      "behindShort": "Steam's is now {{now}}",
+      "refreshHow": "Refresh makes a new copy of Steam's build; then you can remove this one.",
+      "refreshLater": "To refresh it, switch Steam back to {{which}} first; then Refresh appears here.",
+      "refresh": "Refresh (freeze the newer one)",
+      "check": "Check the copy",
+      "checking": "Checking…",
+      "checkOk": "The copy is as it was frozen.",
+      "checkChanged": "{{count}} files changed since freezing (first: {{first}}). Freeze again from Steam's install when it has this build, or remove this copy.",
+      "remove": "Remove",
+      "removeConfirm": "Remove the frozen {{version}} ({{dir}})? It goes to the Recycle Bin, or to the Studio's bin on the same drive when the Recycle Bin cannot take it: nothing is deleted for good, and its {{size}} are freed once you delete it there. Steam's install and your saves are not touched."
+    },
+    "switch": {
+      "title": "Switch Steam to {{branch}}",
+      "backTitle": "Back to the stable in Steam",
+      "namesUnknown": "Steam's list of branches was not found on this PC: use the name Steam shows in the list.",
+      "frozenOk": "Your stable is frozen.",
+      "freezeFirst": "Freeze your stable first (above): switching makes Steam download the other build over it.",
+      "openSteam": "Open Steam.",
+      "openSteamButton": "Open Steam",
+      "properties": "In the Library, right-click Project Zomboid > Properties > Betas (\"Game versions & betas\").",
+      "pick": "In the list, choose \"{{branch}}\".",
+      "none": "None",
+      "waiting": "The Studio is watching Steam's record: the change shows here as soon as Steam starts.",
+      "downloading": "Steam is downloading: {{percent}}% of {{size}}.",
+      "downloadingNoSize": "Steam is downloading the build.",
+      "doneStable": "Done: Steam has the stable again.",
+      "donePre": "Done: Steam has the pre-release ({{version}}). Play shows it now.",
+      "record": "Steam's record: chosen {{chosen}}, on disk {{mounted}}, build {{build}}"
+    },
+    "ready": {
+      "title": "Ready for {{to}}?",
+      "titleAny": "Ready for the pre-release?",
+      "blurb": "Each mod of your active profile, read with the game's own rules for the pre-release (its version folders and versionMin/versionMax).",
+      "check": "Check",
+      "summary": "From {{from}} to {{to}}: {{ships}} ship a folder for it, {{blocked}} blocked, {{down}} taken down with them, {{same}} load as now, {{unknown}} unknown.",
+      "group": {
+        "blocked": "Blocked ({{count}})",
+        "taken_down": "Taken down by a blocked mod ({{count}})",
+        "ships_folder": "Ship a folder for it ({{count}})",
+        "unknown": "Unknown ({{count}})",
+        "same": "No specific folder: load as now ({{count}})"
+      },
+      "why": {
+        "ships": "its author made a {{folder}} folder.",
+        "max": "versionMax {{max}}: the pre-release does not load it.",
+        "takes": "Takes down: {{names}}.",
+        "noFolder": "no folder this build reads.",
+        "by": "requires {{name}}, which is blocked.",
+        "not_installed": "not installed.",
+        "invalid_mod_info": "its mod.info is not valid.",
+        "off_now": "does not load on the stable build either.",
+        "same": "the same files as now; its code may still call something the new build changed.",
+        "takesHead": "Takes down:"
+      }
+    },
+    "steamcmd": {
+      "title": "Advanced: the pre-release by SteamCMD, Steam's install untouched",
+      "what": "SteamCMD, Valve's command-line Steam, downloads the pre-release into a folder of its own. Steam's install stays on the stable, so you do not need to switch branches or freeze anything. You update that copy yourself the same way.",
+      "account": "It needs your own Steam account: SteamCMD opens in its own window and you type your account name, password and Steam Guard code there. The Studio never sees them. Close SteamCMD before you play.",
+      "ready": "ready ({{version}})",
+      "notReady": "not finished yet",
+      "empty": "nothing downloaded yet",
+      "missing": "SteamCMD is not on this PC.",
+      "getIt": "Get SteamCMD…",
+      "downloadAsk": "Download SteamCMD from Valve (about 3 MB, steamcmd.zip from steamcdn-a.akamaihd.net; its Valve signature is checked) into the Studio's own folder?",
+      "downloading": "Downloading…",
+      "downloadYes": "Yes, download it",
+      "folder": "Folder:",
+      "size": "Steam downloads a whole build (several GB; SteamCMD shows the size when it starts).",
+      "open": "Open SteamCMD",
+      "type": "Type these in SteamCMD's window, one at a time:",
+      "after": "When it says the app is fully installed, it shows here and in Play."
+    },
+    "picker": {
+      "section": "Game build",
+      "ready": "Ready for {{to}}?",
+      "manage": "Stable and pre-release…"
+    },
+    "launch": {
+      "wrong": "The build that ran is not the one chosen: its Java was {{seen}}, not inside {{expected}}. Steam probably started its own install. Close the game and check that steam_appid.txt is in the copy.",
+      "wrongShort": "Another build ran"
+    },
+    "play": {
+      "failed": "Starting {{name}}",
+      "menuOnly": "This build starts at the main menu only: your saves and servers belong to the stable build."
+    },
+    "hub": {
+      "pre": "Pre-release {{version}} is out.",
+      "open": "Stable and pre-release…"
+    },
+    "problem": {
+      "data_missing": "The pre-release needs its own data folder first.",
+      "steam_updating": "Steam is still downloading this build: wait until it finishes.",
+      "missing": "The copy's folder is not there any more.",
+      "steamcmd_not_ready": "SteamCMD has not finished this build yet.",
+      "game_running": "Close the game first.",
+      "frozen_changed": "Files of the frozen copy changed since it was frozen. Use \"Check the copy\" under Stable and pre-release.",
+      "not_empty": "That folder already has files: pick a new or empty one.",
+      "bad_folder": "That place cannot take it: not inside the game's folder, the Zomboid folder or Steam's steamapps, and not a drive's root.",
+      "no_space": "Not enough free space there (plus 1 GB to spare).",
+      "freeze_running": "A copy is already being made.",
+      "no_steam": "Steam's program was not found: open Steam yourself.",
+      "steamcmd_missing": "SteamCMD is not on this PC.",
+      "not_frozen": "That folder is not one of the Studio's frozen builds.",
+      "unknown_build": "That build is not on the list any more.",
+      "no_target": "The pre-release's version is not known yet: type it (for example 42.23).",
+      "no_build": "The installed build is not known.",
+      "check_failed": "A file differed from the original after copying: the copy was removed.",
+      "data_not_empty": "That folder already holds other files, and the pre-release's folder must hold only its own. Pick a new or empty folder, or use a new one inside it."
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "intro": "Every key the app answers to, by where it works. None of them acts while you type in a text box or a code editor, unless it says so.",
+    "settingsBlurb": "Read-only: the same list the help shows (F1, All screens, Keyboard shortcuts).",
+    "group": {
+      "everywhere": "Everywhere",
+      "modList": "Mod List",
+      "columns": "Modules column, pins and dividers",
+      "search": "Quick search box",
+      "menus": "Right-click menus",
+      "help": "Help window",
+      "start": "Opening screen and tour",
+      "windows": "Windows"
+    },
+    "key": {
+      "Ctrl": "Ctrl",
+      "Shift": "Shift",
+      "Alt": "Alt",
+      "Esc": "Esc",
+      "Enter": "Enter",
+      "Space": "Space",
+      "Del": "Del",
+      "Backspace": "Backspace",
+      "Tab": "Tab",
+      "Menu": "Menu key",
+      "Click": "click",
+      "Home": "Home",
+      "PgUp": "PgUp",
+      "PgDn": "PgDn",
+      "Any": "any key"
+    },
+    "item": {
+      "quickSearch": "Quick search: mods, profiles, saves, servers, screens, settings and help in one box. In a code editor it is the editor's own find; in the Monitor's log, the log's search box.",
+      "screenSearch": "Go to the search box of the screen in front (Mod List, Explore, the Monitor's log, Servers); where there is none, the quick search.",
+      "goModule": "Open the 1st to 9th screen: first the modules column, in the order you gave it, then the modules you moved to the bar. Each screen's tooltip says its number.",
+      "goHub": "Open Home.",
+      "play": "Play: the same as the green button at the top, with its mode and target.",
+      "help": "Open or close the help of the screen in front.",
+      "close": "Close what is in front: a menu, a dialog, the help, a lit-up spot.",
+      "toggleMod": "Switch the selected mod on or off (click its row first).",
+      "undo": "Undo the last change to the list.",
+      "redo": "Redo.",
+      "pickMany": "Pick several mods: Ctrl adds or takes one, Shift takes every row from the last one clicked; right-click acts on all of them.",
+      "dropPicked": "Let the picked mods go.",
+      "moveModule": "With a screen of the modules column focused: move it up or down.",
+      "movePin": "With a pin under the modules focused: move it up or down.",
+      "stepTaskbarPin": "On the taskbar: go to the pin before or after.",
+      "moveTaskbarPin": "On the taskbar: move the focused pin left or right.",
+      "removeGonePin": "On the taskbar: remove a pin whose target is gone.",
+      "resizeColumn": "With a divider focused: make the column narrower or wider.",
+      "resetColumn": "With a divider focused: back to its first size.",
+      "searchMove": "Move through the results.",
+      "searchGroup": "Jump to the next group (with Shift, the one before).",
+      "searchOpen": "Open the result picked.",
+      "searchClose": "Close the box.",
+      "contextMenu": "The right-click menu of what has focus, as a list.",
+      "radialAim": "Ring menu: point at a direction (two arrows together for a diagonal).",
+      "radialSlot": "Ring menu: a direction by its number, clockwise from the top.",
+      "radialPick": "Ring menu: choose the direction pointed at.",
+      "radialClose": "Ring menu: close it.",
+      "helpClose": "Close the help.",
+      "helpMove": "Floating help, with its move button focused: move the window.",
+      "helpResize": "Floating help, with its corner focused: resize the window.",
+      "tourStep": "Tour: next or previous step.",
+      "tourClose": "Tour: close it.",
+      "splashSkip": "Opening screen: skip it.",
+      "windowSwitch": "Go through the open windows, latest first (with Shift, backwards); let go of Ctrl to pick one. Works in text boxes too.",
+      "windowClose": "Close the window in front (also from a text box inside it).",
+      "windowEsc": "With a window focused (not one of its text boxes): close it.",
+      "windowMaximise": "Maximise the window in front; Ctrl+↓ restores it, then sends it to the taskbar.",
+      "windowSnap": "Put the window in front on the left or right half (Snap Assist then offers the others for the other half).",
+      "nextLayout": "Switch to the next work layout (Column, Bar only, Compact, yours).",
+      "stepModuleTile": "Grid or banner view: go to the module next to this one.",
+      "moveModuleTile": "Grid or banner view: move the module one place back or on.",
+      "stepBarModule": "Bar only: go to the module beside this one in the bar.",
+      "moveBarModule": "Bar only: move the module one place left or right."
+    }
+  },
+  "judge": {
+    "checking": "Checking for {{build}}",
+    "checkingFor": "Checking for",
+    "switch": "Which build Diagnostics checks this Zomboid folder for",
+    "previewShort": "preview, nothing is copied",
+    "preview": "Preview of {{version}}: your Zomboid folder does not play it, so no compatible copies are made or removed for it. Switch back to the build you play when you are done looking.",
+    "noStable": "Steam has the pre-release ({{version}}) and there is no stable copy on this PC: this is only a preview, and nothing is copied into Zomboid/mods for it. To keep playing the stable, switch Steam back to it, or freeze it next time before switching.",
+    "foreign": "Steam's install is on the pre-release but still has files Steam did not put there ({{files}}): they were made for the stable and may not work on the pre-release. If the pre-release fails to start, get versions made for it from those mods' pages or move them out of the game folder; a frozen stable keeps its own copies.",
+    "option": {
+      "steam": {
+        "stable": "{{version}} (Steam)",
+        "pre": "{{version}} (Steam pre-release)",
+        "other": "{{version}} (Steam, {{branch}})"
+      },
+      "frozen": {
+        "stable": "{{version}} (frozen)",
+        "pre": "{{version}} (frozen pre-release)",
+        "other": "{{version}} (frozen, {{branch}})"
+      },
+      "steamcmd": {
+        "stable": "{{version}} (SteamCMD copy)",
+        "pre": "{{version}} (SteamCMD pre-release)",
+        "other": "{{version}} (SteamCMD copy, {{branch}})"
+      }
+    }
+  },
+  "windows": {
+    "title": "Open windows",
+    "back": "Back",
+    "minimise": "Minimise (Ctrl+↓)",
+    "maximise": "Maximise (Ctrl+↑, or double-click the title)",
+    "restore": "Restore down (double-click the title)",
+    "close": "Close (Ctrl+W)",
+    "closeKind": "Close all {{count}} ({{kind}})",
+    "openInWindow": "Open in a window",
+    "minimised": "Minimised",
+    "modGone": "The mod {{id}} is no longer installed.",
+    "profileGone": "The profile \"{{name}}\" is gone.",
+    "showInProfiles": "Show in Profiles",
+    "profileMods": "Its mods, in load order ({{count}})",
+    "modOff": "Off in this profile",
+    "modMissing": "Not on disk",
+    "assistTitle": "Fill the other half with:",
+    "assistSkip": "Leave it empty",
+    "switcher": "Open windows",
+    "failed": "This window could not be shown. Close it and open it again.",
+    "look": {
+      "button": "This window's look (frame, transparency, picture)",
+      "title": "Look of {{title}}",
+      "heading": "Look",
+      "scope": "Which windows",
+      "scopeKind": "Every {{kind}} window",
+      "scopeOwn": "Only this window",
+      "raised": "Raised to {{pct}}% solid so text stays readable (contrast {{ratio}}:1).",
+      "picture": "Background picture",
+      "dim": "Darkness over the picture ({{pct}}%)",
+      "sameAsKind": "Same as the other windows ({{kind}})",
+      "scopeKindHint": "Changes here go to every {{kind}} window, open now or later.",
+      "scopeOwnHint": "Changes here go only to this window; the others keep their look.",
+      "scopeBackHint": "This window drops its own look and looks like the others again.",
+      "asThemeIs": "As the theme ({{frame}})",
+      "frameHint": "The surface the window is drawn on: glass, paper, a folder, an old monitor…",
+      "alphaHint": "Lower it to see what is behind the window. It stops where text would get hard to read.",
+      "pictureHint": "Shown behind the window's contents, darkened so the text stays readable.",
+      "reset": "Reset",
+      "resetKind": "Back to the theme's look for every {{kind}} window"
+    },
+    "peekMore": "Ctrl+Tab goes through all of them"
+  },
+  "modDiagnosis": {
+    "kind": "Mod diagnosis",
+    "button": {
+      "mod": "Mod diagnosis",
+      "modTitle": "What the Studio knows and learned about {{name}}: its state, findings, sessions on this PC, the index, multiplayer, the API check, the pre-release and its kept versions.",
+      "allTitle": "Opens Diagnostics, everything the Studio found in your mods. Select a mod (in the Mod List, or open its window or Workshop page) and this button shows that mod's diagnosis instead."
+    },
+    "menu": "Diagnosis",
+    "menuTitle": "What the Studio knows about this mod, in a window; for a mod not installed, whether it can work in your profile",
+    "gone": "{{id}} is not in your mods any more.",
+    "reading": "Reading…",
+    "itemMods": "This Workshop item has {{count}} mods:",
+    "go": {
+      "modList": "Mod List",
+      "diagnostics": "Diagnostics",
+      "page": "Workshop page",
+      "builds": "Pre-release check"
+    },
+    "sec": {
+      "state": "In your profile",
+      "findings": "Diagnostics findings ({{count}})",
+      "learned": "What this PC learned",
+      "index": "The Studio's index",
+      "mp": "Multiplayer",
+      "api": "Lua API check",
+      "ready": "Pre-release",
+      "kept": "Kept versions"
+    },
+    "state": {
+      "noProfile": "No profile is active.",
+      "on": "On in {{profile}}, {{place}} of {{count}} in the load order.",
+      "off": "In {{profile}}, but switched off.",
+      "notIn": "Not in {{profile}}.",
+      "notInstalled": "Its files are not on this PC: the list names it, the game will not find it.",
+      "load": {
+        "no_folder_for_build": "The installed build will not load it: it has no folder for this build.",
+        "outside_version_range": "The installed build will not load it: it is outside the mod's own version limits.",
+        "invalid_mod_info": "The game cannot read its mod.info."
+      }
+    },
+    "findings": {
+      "notYet": "Diagnostics has not checked yet.",
+      "none": "Diagnostics found nothing about it.",
+      "more": "…and {{count}} more in Diagnostics."
+    },
+    "index": {
+      "none": "The Studio's index has no entry for it: no known issues, but nothing checked either."
+    },
+    "mp": {
+      "none": "Could not be checked: its files were not found.",
+      "quote": "Its description says: “{{quote}}”."
+    },
+    "api": {
+      "none": "No folder to check.",
+      "clean": "Every Lua name it calls ({{calls}} calls in {{files}} files) is in the installed build.",
+      "missing": "{{count}} Lua names it calls are not in the installed build (read by name only: that code may never run):",
+      "java": "It ships Java: names its Java gives Lua are not seen by this check."
+    },
+    "ready": {
+      "none": "No pre-release is known to the Studio now: nothing to compare.",
+      "notInList": "Not in the active list: the {{to}} check covers the active profile’s mods.",
+      "line": "On {{to}}: {{why}}"
+    },
+    "kept": {
+      "none": "No earlier version kept on this PC.",
+      "some": "{{count}} version(s) kept, the newest {{when}}.",
+      "inUse": "A kept version is in use now instead of the Workshop one."
+    },
+    "certainty": {
+      "known": "Known",
+      "likely": "Likely",
+      "unknown": "Unknown"
+    },
+    "certaintyTitle": {
+      "known": "Read straight from the data: the Workshop page, your profile, or an entry verified in the game.",
+      "likely": "What the data points to, not a test: an author’s tag, a date, a reported issue.",
+      "unknown": "There is no data to say it either way."
+    },
+    "before": {
+      "title": "Before installing",
+      "question": "Can it work in {{profile}}?",
+      "questionNoProfile": "Can it work here?",
+      "overall": {
+        "no": "Probably not, as it stands: see the red points.",
+        "maybe": "It may, with the points below to look at.",
+        "nothing_against": "Nothing against it in what can be known before installing. That is not a yes: see what only shows after."
+      },
+      "points": "What can be said now",
+      "seenOn": "seen on {{build}}",
+      "afterTitle": "Only after installing",
+      "after": "Its files: the Lua API check, the multiplayer check of its code, its files against your other mods', whether the pre-release loads it, and what your sessions show.",
+      "reading": "Reading its Workshop page…",
+      "failed": "Its Workshop page could not be read: {{error}}",
+      "p": {
+        "buildNoGame": "The game's build could not be read, so its build tags cannot be compared.",
+        "buildUntagged": "Its author tagged no build: whether it is for Build {{build}} is not said.",
+        "buildTagged": "Its author tagged it for Build {{build}}, the build you play.",
+        "buildOther": "Its author tagged it {{builds}} only, not Build {{build}}, the build you play.",
+        "updatedAfter": "Updated {{date}}, after the game's last update ({{game}}).",
+        "updatedBefore": "Last updated {{date}}, before the game's last update ({{game}}): it may not know what changed.",
+        "updatedUnknown": "When the game last updated is not known here, so its update date cannot be compared.",
+        "reqNone": "It lists no required items.",
+        "reqMissing": "Requires {{title}}, which is not installed (subscribing offers it too).",
+        "reqNotInProfile": "Requires {{title}}: installed, but not in {{profile}}.",
+        "reqHave": "Requires {{title}}: you have it in the profile.",
+        "indexNone": "The Studio's index has no entry for it.",
+        "indexBuilds": "The index has it for Build {{builds}}, not {{build}}.",
+        "indexConflict": "The index says it does not go with {{name}}, which is in {{profile}}.",
+        "indexIssue": "Known issue: {{title}}",
+        "indexIssueFixed": "Known issue the Studio fixes by itself: {{title}}",
+        "indexSuccessor": "The index names a successor: {{name}}.",
+        "indexClean": "The index knows it and lists no problem for it.",
+        "mpSilent": "Its description says nothing about multiplayer.",
+        "mpSpOnly": "Its description says “{{quote}}”: not for a server or co-op.",
+        "mpOk": "Its description says “{{quote}}”."
+      }
+    },
+    "head": {
+      "index": "Known issues in the index: {{count}}",
+      "apiMissing": "Not in the installed build: {{count}} Lua names",
+      "apiNote": "Read by name only: that code may never run.",
+      "ready": "On {{to}}: {{state}}",
+      "readyState": {
+        "blocked": "blocked",
+        "taken_down": "taken down with a blocked mod",
+        "ships_folder": "ships a folder for it",
+        "unknown": "unknown",
+        "same": "loads as now"
+      },
+      "tone": {
+        "bad": "Against",
+        "warn": "To look at",
+        "good": "For it",
+        "info": "Notes"
+      }
+    }
+  },
+  "layouts": {
+    "title": "Work layout",
+    "column": "Column",
+    "bar": "Bar only",
+    "compact": "Compact",
+    "blurb": {
+      "column": "Modules in the column on the left, pins and windows in the bar. As always.",
+      "bar": "No column: the modules sit at the start of the bar and the whole screen is for the content.",
+      "compact": "A thin column of icons and a bar that hides until the pointer reaches the edge.",
+      "own": "Your own: the column, the bar and the view as you saved them."
+    },
+    "manage": "Work layouts…",
+    "rename": "Rename",
+    "remove": "Remove",
+    "ok": "OK",
+    "settingsBlurb": "Where the modules go and how the bar behaves; one click switches. {{keys}} goes to the next one, and the button at the start of the bar lists them.",
+    "saveAs": "Save the screen as it is now as",
+    "namePlaceholder": "Name, e.g. Modding",
+    "save": "Save",
+    "saveHint": "The same name replaces it.",
+    "perProfile": {
+      "title": "Profiles",
+      "same": "Same layout everywhere",
+      "each": "Each profile its own",
+      "sameHint": "One layout, whatever profile is on.",
+      "eachHint": "The layout you pick now stays with the profile that is on; a profile without one uses the last chosen.",
+      "noProfile": "No profile is on: the layout picked now is the one for everything else."
+    },
+    "barOwn": "The layout “{{name}}” is in use: these change its bar.",
+    "barFixed": "The layout “{{name}}” keeps the bar on and decides whether it hides; the position below still counts."
+  },
+  "jobs": {
+    "title": "The Studio's copies under way",
+    "blurb": "Copies the Studio makes on this PC, beside Steam's downloads. Ended ones stay a day.",
+    "kindLabel": "Copy",
+    "kind": {
+      "freeze": "Freezing build {{title}}",
+      "compat_copy": "Compatible copy of {{title}}",
+      "keep_version": "Keeping today's version of {{title}}",
+      "keep_versions": "Keeping today's versions ({{title}} mods)",
+      "player2": "Player 2's folder for the server {{title}}",
+      "prerelease_data": "The pre-release's data folder (profile {{title}})",
+      "game_archive": "Keeping the game's code of {{title}}",
+      "save_backup": "Backing up the save {{title}}"
+    },
+    "fromTo": "From {{from}} to {{to}}",
+    "steps": "mod {{done}} of {{total}}",
+    "files": "{{done}} of {{total}} files",
+    "noCancel": "Cannot be stopped halfway",
+    "noCancelWhy": {
+      "half_copy": "No Cancel: stopping it halfway would leave half a copy."
+    },
+    "cancelNote": {
+      "nothing": "Cancel takes away what was copied so far: nothing half made stays.",
+      "keeps_done": "Cancel stops after the mod being copied: those done stay, the rest are copied next time.",
+      "no_backup": "Cancel leaves no backup; the save stays as it is.",
+      "again_next_start": "Cancel leaves no archive; the Studio makes it again at its next start."
+    },
+    "state": {
+      "running": "Copying",
+      "done": "Done",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "interrupted": "Cut short"
+    },
+    "interrupted": "The app closed while it was copying: do it again from where you started it.",
+    "stopping": "Stopping…"
+  },
+  "copies": {
+    "title": "The Studio's copies",
+    "intro": "Every place where the Studio keeps a copy on this PC: what it takes, on which drive, and whether something uses it now. Delete sends it to the Recycle Bin (or to the Studio's bin when the Recycle Bin cannot take it): nothing is deleted for good.",
+    "total": "In all: {{size}} of their own (files shared with Steam's install not counted).",
+    "empty": "The Studio keeps no copies on this PC yet.",
+    "measure": "Measure again",
+    "open": "Open folder",
+    "delete": "Delete",
+    "toStudioBin": "Move to the Studio's bin",
+    "putBack": "Put back",
+    "putBackDone": "{{name}} is back where it was.",
+    "removed": "{{name}} is in the Recycle Bin: you can restore it from there.",
+    "movedToBin": "{{name}} is in the Studio's bin. It still takes its space until you delete it there.",
+    "confirmRecycle": "It goes to the Recycle Bin (you can restore it from there). Go ahead?",
+    "confirmStudioBin": "It moves to the Studio's bin on the same drive: nothing is deleted, and it still takes its space until you delete it there yourself. Go ahead?",
+    "inUseStamp": "In use",
+    "drive": "Drive {{disk}}: {{free}} free",
+    "binFrom": "In the Studio's bin, from {{path}}",
+    "binNote": "The Studio never deletes it for good: open the folder and delete it yourself when you are sure, or put it back.",
+    "kind": {
+      "frozen": "Frozen build",
+      "versions": "Kept versions of mods",
+      "compat": "Compatible copy",
+      "prerelease": "The pre-release's data folder",
+      "second": "Player 2's folder",
+      "save_backups": "Save backups",
+      "list_backups": "Backups of lists and settings",
+      "game_archive": "Game code archive",
+      "appearance": "Appearance pictures",
+      "studio_bin": "In the Studio's bin",
+      "package": "Patch package"
+    },
+    "what": {
+      "frozen": "a copy of the game as Steam had it, so that build keeps playing after Steam updates.",
+      "versions": "the mods' files as they were installed, each file kept once, so a Workshop update can be undone.",
+      "compat": "a mod the installed build does not load, copied into Zomboid/mods and adapted; the Workshop original is untouched.",
+      "prerelease": "the pre-release's own Zomboid folder: its saves, its settings and the mods it carries.",
+      "second": "the second player's Zomboid folder for the two-player test on this PC, with the server's mods.",
+      "save_backups": "zip backups of your saves, made before playing and when you ask.",
+      "list_backups": "what the Studio keeps of a file before changing it: mod lists, profiles, settings, mods it moved aside.",
+      "game_archive": "the game's own Lua and scripts of each build the Studio has seen.",
+      "appearance": "your background picture and module pictures, copied into the app's folder."
+    },
+    "for": {
+      "frozen": "For going back to this build if an update breaks your game.",
+      "versions": "For going back to a mod's earlier version when an update breaks a save.",
+      "compat": "So the mod loads on the build you have.",
+      "prerelease": "So the pre-release never touches your stable saves.",
+      "second": "So player 2 has their own settings, saves and mods during the test.",
+      "save_backups": "For getting a save back after a crash, a bad mod or a mistake.",
+      "list_backups": "For undoing a change the Studio made to a list or a setting.",
+      "game_archive": "For telling, after a game update, what a mod's copy of game code now duplicates.",
+      "appearance": "So the picture stays even if the original file moves."
+    },
+    "block": {
+      "measuring": "Measuring…",
+      "none": "None on this PC now.",
+      "many": "Copies: {{count}}",
+      "size": "Takes {{size}} on {{disk}}",
+      "shared": "{{size}} shared with Steam's install (no extra space)",
+      "free": "{{free}} free",
+      "howDelete": "How to delete it"
+    },
+    "lose": {
+      "frozen": "You won't be able to go back to {{version}} if the update breaks your game.",
+      "versions": "You won't be able to go back to your mods' earlier versions after an update.",
+      "keepsAgain": "Keeping is on: the Studio keeps today's versions again at its next round (Settings > App turns it off).",
+      "compat": "The game goes back to the Workshop version of {{name}}, which your build did not load.",
+      "prerelease": "The pre-release's own saves and settings go with it (saves: {{count}}).",
+      "second": "Player 2's saves and settings go with it (saves: {{count}}); the next two-player test makes it again.",
+      "save_backups": "You won't be able to bring a save back from these backups.",
+      "list_backups": "You won't be able to undo the Studio's earlier changes to lists and settings. The removed saves' bin stays.",
+      "game_archive": "The Studio can't compare game code with earlier builds; it keeps the installed build again at its next start.",
+      "appearance": "Your background and module pictures go back to none."
+    },
+    "inUse": {
+      "game_running": "It stays while the game runs: close the game first.",
+      "runs_from_it": "It stays: a game or server runs from it now. Close it first.",
+      "copy_running": "It stays: the Studio is copying into it now.",
+      "version_in_use": "It stays: your game uses a kept version instead of the Workshop's ({{who}}). Go back to the Workshop version first (Mod List, versions).",
+      "server_lists_it": "It stays: the server {{who}} lists it, and a server without Steam reads only Zomboid/mods."
+    },
+    "binRefused": {
+      "too_big": "Too big for this drive's Recycle Bin: Windows would delete it for good. The next best: the Studio's bin, on the same drive.",
+      "bin_off": "The Recycle Bin is off for this drive: Windows would delete it for good. The next best: the Studio's bin, on the same drive."
+    }
+  },
+  "condense": {
+    "more": "+{{count}} more",
+    "less": "Show fewer",
+    "details": "Details",
+    "hideDetails": "Hide details",
+    "readMore": "More",
+    "readLess": "Less"
+  },
+  "modItem": {
+    "showInModList": "Show in the Mod List",
+    "toggleOnlyActive": "Only the active profile switches mods from here",
+    "hint": "Double-click: open in a window · right-click: more",
+    "mods": "Mods ({{count}})",
+    "saveMods": "Its mods ({{count}})",
+    "serverMods": "Mods= of this server ({{count}})",
+    "state": {
+      "on": "On",
+      "off": "Off",
+      "warning": "Needs a look",
+      "missing": "Not on this PC"
+    },
+    "badge": {
+      "favorite": "Favorite",
+      "java": "Java mod",
+      "map": "Map",
+      "library": "Library"
+    },
+    "density": {
+      "title": "Row size",
+      "compact": "Compact rows",
+      "big": "Rows with a bigger picture"
+    }
   }
 }

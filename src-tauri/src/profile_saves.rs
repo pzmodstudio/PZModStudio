@@ -955,7 +955,7 @@ mod settings_tests {
         "InputBindings/bind.txt",
         "Lua/keysB42.ini",
         "Lua/ModOptions.ini",
-        "Lua/MyNpcMod_world/world.json",
+        "Lua/SomeMod_world/world.json",
         "ViewpointRTX/rtx.properties",
         "SmoothFrames.properties",
     ];
@@ -1280,8 +1280,8 @@ mod hardening_tests {
     #[test]
     fn nothing_moves_while_a_game_or_a_server_runs() {
         let z = zomboid("busy");
-        let why = refusal(None, &[(4242, "knoxtest".into())]).unwrap();
-        assert!(why.contains("\"knoxtest\"") && why.contains("4242") && why.contains("Stop it first"), "{}", why);
+        let why = refusal(None, &[(4242, "myserver".into())]).unwrap();
+        assert!(why.contains("\"myserver\"") && why.contains("4242") && why.contains("Stop it first"), "{}", why);
         assert!(refusal(Some(7), &[(1, String::new())]).unwrap().starts_with("Close Project Zomboid first (process 7)"));
         assert!(refusal(None, &[(9, String::new())]).unwrap().starts_with("A Project Zomboid server is running (process 9)"));
         assert_eq!(refusal(None, &[]), None);

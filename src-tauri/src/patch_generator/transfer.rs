@@ -265,7 +265,7 @@ pub fn import_merged_package(
         load_order: Vec::new(),
         mods: entries,
         game_version: imported.game_version.clone(),
-        sandbox: None,
+        sandbox: None, fixes: Vec::new(),
     };
     let version_check = crate::preset_manager::compare_with_installed(&as_pack, &catalog);
     let missing: Vec<String> = version_check.missing_mods.iter().map(|m| m.mod_id.clone()).collect();
@@ -325,6 +325,7 @@ pub fn import_merged_package(
         merged_files: imported.merged_files.iter().map(|f| f.relative_path.clone()).collect(),
         version_check: Some(version_check),
         built_for_profile: None,
+        built_for_profile_id: None,
     })
 }
 
@@ -367,7 +368,7 @@ mod tests {
         let pack = crate::preset_manager::ModPreset {
             id: String::new(), name: p.display_name.clone(), description: None, author: None,
             created_at: String::new(), load_order: Vec::new(), mods: p.mods.clone(),
-            game_version: p.game_version.clone(), sandbox: None,
+            game_version: p.game_version.clone(), sandbox: None, fixes: Vec::new(),
         };
         let r = crate::preset_manager::compare_with_installed(&pack, &installed_catalog(&zomboid));
         println!("same machine: {} missing, {} differing", r.missing_mods.len(), r.drift.len());

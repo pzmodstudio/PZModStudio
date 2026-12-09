@@ -1,15 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, PackageOpen, X, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { TauriService } from '../../services/tauri';
+import { useDownloads } from '../../services/downloads';
+import { barOrigin } from '../../utils/downloads';
 import { noteChange } from '../../services/changes';
-import { StudioPathsUI, SteamDownloads } from '../../types';
+import { SteamDownloads } from '../../types';
 
-const ACTIVE_POLL_MS = 2000;
-const IDLE_POLL_MS = 6000;
 const DONE_SHOWN_MS = 10000;
 
 const mb = (bytes: number) => (bytes / 1048576).toFixed(bytes < 10 * 1048576 ? 1 : 0);
+
+/** The job Steam just ended, for a few seconds (the mods are read again then); null otherwise. */
+export function useDownloadDone(state: SteamDownloads | null) {
+  const [done, setDone] = useState<SteamDownloads['finished']>(null);
+  const lastFinished = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!state) return;
+    const at = state.finished?.at ?? null;
+    // The first read only learns where the log stands: a job that ended before the app opened is old news.
+    if (lastFinished.current !== undefined && at && at !== lastFinished.current && state.finished) {
+      setDone(state.finished);
+      noteChange('mods');
+      window.setTimeout(() => setDone((d) => (d?.at === at ? null : d)), DONE_SHOWN_MS);
+    }
+    lastFinished.current = at;
+  }, [state]);
+  return [done, setDone] as const;
+}
+
+export { mb as downloadMb };
 
 /**
  * What Steam is downloading for the game, on every screen: the items, the phase and, while it
@@ -19,50 +38,22 @@ const mb = (bytes: number) => (bytes / 1048576).toFixed(bytes < 10 * 1048576 ? 1
 /** A collection being downloaded into a profile of its own: how many of its items arrived. */
 export type DownloadBatch = { profileId: string; name: string; total: number; left: number };
 
-export const SteamDownloadsBar: React.FC<{ paths: StudioPathsUI; batches?: DownloadBatch[]; onStopWaiting?: (profileId: string) => void }> = ({ paths, batches = [], onStopWaiting }) => {
+export const SteamDownloadsBar: React.FC<{ batches?: DownloadBatch[]; onStopWaiting?: (profileId: string) => void }> = ({ batches = [], onStopWaiting }) => {
   const { t } = useTranslation();
-  const [state, setState] = useState<SteamDownloads | null>(null);
-  const [done, setDone] = useState<SteamDownloads['finished']>(null);
-  const [names, setNames] = useState<Map<string, string>>(new Map());
-  const lastFinished = useRef<string | null | undefined>(undefined);
+  const { view, info, openPage } = useDownloads();
+  const state: SteamDownloads | null = view?.steam ?? null;
+  const [done, setDone] = useDownloadDone(state);
 
-  useEffect(() => {
-    if (!paths.is_valid) return;
-    let cancelled = false;
-    let timer: number | undefined;
-    const poll = async () => {
-      const s = await TauriService.steamDownloads(paths);
-      if (cancelled) return;
-      if (s) {
-        setState(s);
-        const at = s.finished?.at ?? null;
-        // The first read only learns where the log stands: a job that ended before the app opened is old news.
-        if (lastFinished.current !== undefined && at && at !== lastFinished.current && s.finished) {
-          setDone(s.finished);
-          noteChange('mods');
-          window.setTimeout(() => setDone((d) => (d?.at === at ? null : d)), DONE_SHOWN_MS);
-        }
-        lastFinished.current = at;
-      }
-      timer = window.setTimeout(poll, s && s.phase !== 'idle' ? ACTIVE_POLL_MS : IDLE_POLL_MS);
-    };
-    void poll();
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [paths]);
-
-  // Steam gives ids; the Workshop gives their titles.
-  const ids = [...(state?.items ?? []), ...(done?.items ?? [])];
-  const missing = ids.filter((id) => !names.has(id));
-  const missingKey = missing.join(',');
-  useEffect(() => {
-    if (!missingKey) return;
-    TauriService.workshopDetails(missingKey.split(','))
-      .then((items) => setNames((prev) => new Map([...prev, ...items.map((i) => [i.workshop_id, i.title] as [string, string])])))
-      .catch(() => setNames((prev) => new Map([...prev, ...missingKey.split(',').map((id) => [id, id] as [string, string])])));
-  }, [missingKey]);
+  // Steam gives ids; the Workshop gives their titles (read once for the whole window).
+  const names = new Map([...info].map(([id, i]) => [id, i.title] as [string, string]));
+  // Where what is on its way came from: "Collection X, new profile Y", "Explore", "Steam (outside the app)".
+  const from = view ? barOrigin(view.rows, t) : null;
+  const goTo = openPage ? (
+    <button type="button" onClick={openPage} className="shrink-0 px-1.5 py-0.5 rounded border border-sky-700/60 text-[10px] font-semibold text-sky-200 hover:bg-sky-900/50 cursor-pointer">
+      {t('downloads.goTo')}
+    </button>
+  ) : null;
+  const fromLine = from ? <div className="mt-1 text-[10px] text-slate-400 truncate">{t('downloads.from', { origin: from })}</div> : null;
   const label = (items: string[]) => {
     const first = items.length ? names.get(items[0]) ?? items[0] : t('steamDownloads.someItem');
     return items.length > 1 ? t('steamDownloads.andMore', { name: first, count: items.length - 1 }) : first;
@@ -122,7 +113,8 @@ export const SteamDownloadsBar: React.FC<{ paths: StudioPathsUI; batches?: Downl
         <div className="px-3 py-2 rounded-lg border border-sky-700/50 bg-slate-900/95 shadow-lg text-slate-100">
           <div className="flex items-center gap-2 text-[11px]">
             <Download className="w-4 h-4 shrink-0 text-sky-400" />
-            <span className="text-slate-300">{t('steamDownloads.batchWaiting')}</span>
+            <span className="flex-1 text-slate-300">{t('steamDownloads.batchWaiting')}</span>
+            {goTo}
           </div>
           {batchLines}
         </div>
@@ -138,6 +130,7 @@ export const SteamDownloadsBar: React.FC<{ paths: StudioPathsUI; batches?: Downl
           <div className="flex-1 min-w-0 text-[11px] truncate">
             {done.ok ? t('steamDownloads.done', { name: label(done.items) }) : t('steamDownloads.failed', { name: label(done.items), result: done.result })}
           </div>
+          {!done.ok && goTo}
           <button type="button" onClick={() => setDone(null)} className="text-slate-400 hover:text-slate-200" aria-label={t('backend.dismiss')}>
             <X className="w-3.5 h-3.5" />
           </button>
@@ -158,7 +151,9 @@ export const SteamDownloadsBar: React.FC<{ paths: StudioPathsUI; batches?: Downl
           <span className="font-bold text-sky-300 shrink-0">{t(`steamDownloads.phase.${s.phase}`)}</span>
           <span className="flex-1 min-w-0 truncate">{label(s.items)}</span>
           {shownPct != null && <span className="font-mono text-sky-200 shrink-0">{shownPct}%</span>}
+          {goTo}
         </div>
+        {fromLine}
         <div className="mt-1.5 h-1.5 rounded bg-slate-800 overflow-hidden">
           {shownPct != null ? (
             <div className="h-full bg-sky-500 transition-[width] duration-700" style={{ width: `${shownPct}%` }} />

@@ -32,6 +32,8 @@ Press **Activate (1-Click)** on a card. The Studio then:
 
 If a mod of the profile needs a Java agent in the game's launch file (Zombie Buddy, for example), a window first shows what goes out of or back into that file. Press **Switch on ...** to go ahead. If the game is running, that part waits until the game closes. A copy of the launch file is kept first.
 
+While a search for the guilty mod runs (Monitor Center, **Find the mod that does it**), no other profile can be switched on: stop the search first. Only one switch runs at a time: while one is going on, the **Activate (1-Click)** buttons wait with a spinner.
+
 ## Isolate this profile
 
 **Isolate this profile** keeps apart, for that profile:
@@ -56,7 +58,7 @@ Every save and setting the app moves, copies or keeps in the backups is written 
 
 - The pencil button (**Rename this profile**) opens **Edit Mod Profile**: change the name, the description and the **Game build**. Leave the build on **As last played** or set **Build 41** / **Build 42**. With a build set, the Studio asks before launching this profile on another build, even before it has been played. Press **Save Changes**.
 - The share button saves the profile to a `.pzpack` file you can send to anyone. It holds only the mods that are on, in order, with their Workshop ids. Whoever opens it can subscribe to what they are missing.
-- The trash button deletes the profile after a confirmation. If some of its Workshop items are used by no other profile, the confirmation is a window that lists them (**Only this profile uses**), ticked, with **Tick all** / **Tick none**. **Delete and unsubscribe** deletes the profile and unsubscribes from the ticked items (Steam must be running); **Delete profile only** keeps them. Items another profile uses, and local mods, are never touched. If the profile uses patch packages from the Mod Merger (`Z_PZModStudio_...`), a second question asks whether to delete them too; **Cancel** keeps them.
+- The trash button deletes the profile after a confirmation. If some of its Workshop items are used by no other profile, the confirmation is a window that lists them (**Only this profile uses**), ticked, with **Tick all** / **Tick none**. **Delete and unsubscribe** deletes the profile and unsubscribes from the ticked items (Steam must be running); **Delete profile only** keeps them. Items another profile uses, and local mods, are never touched. If the profile uses patch packages from the Mod Merger (`Z_PZModStudio_...`), a second question asks whether to delete them too; **Cancel** keeps them. Deleted ones go to the Studio's bin with their hand-made files, and **Diagnostics > Disk > The Studio's copies** puts them back.
 
 ## Good to know
 

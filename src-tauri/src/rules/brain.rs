@@ -209,9 +209,9 @@ pub fn error_onset(l: &Learned, mod_id: &str, key: &str, now: &ModsNow) -> Optio
     let first_bad = with_mod[first_bad_at];
     // The last session that could have shown it (got as far as the one that did) and went without
     // it; one with nearly the same list first, so the differences are the ones that matter.
-    let could_show = |s: &&&LearnedSession| s.kind == first_bad.kind && !s.failed_to_start(u64::MAX) && (first_bad.reached != "game" || s.reached == "game");
+    let shows = learned::ShowsIn::of([first_bad]);
     let bad_list = list_of(l, first_bad);
-    let earlier: Vec<&&LearnedSession> = with_mod[..first_bad_at].iter().filter(could_show).collect();
+    let earlier: Vec<&&LearnedSession> = with_mod[..first_bad_at].iter().filter(|s| learned::could_show(shows.as_ref(), s)).collect();
     let same_build = |s: &&&LearnedSession| learned::same_build(&s.build, &first_bad.build);
     let similar = |s: &&&LearnedSession| likeness(&list_of(l, s), &bad_list) >= SAME_LIST;
     let last_good = earlier
@@ -272,23 +272,48 @@ pub fn load_fixes(zomboid: &Path) -> Vec<FixRecord> {
     std::fs::read_to_string(fixes_path(zomboid)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
+/// The same fix (mod, action, finding) noted again within this many seconds is one fix.
+const SAME_FIX_SECS: u64 = 600;
+
+/// Adds a fix to the list, or, when the same fix (mod, action, code) was noted in the last
+/// [`SAME_FIX_SECS`], moves that one to now: pressing it again is one fix, not several.
+fn add_fix(all: &mut Vec<FixRecord>, fix: FixRecord) {
+    let same = all.iter().rposition(|f| f.mod_id == fix.mod_id && f.action == fix.action && f.code == fix.code && fix.at.saturating_sub(f.at) <= SAME_FIX_SECS && f.at <= fix.at);
+    match same {
+        Some(i) => {
+            let mut f = all.remove(i);
+            f.at = fix.at;
+            if fix.key.is_some() {
+                f.key = fix.key;
+            }
+            all.push(f);
+        }
+        None => all.push(fix),
+    }
+}
+
 pub fn note_fix(zomboid: &Path, mod_id: &str, action: &str, code: &str, key: Option<&str>) -> Result<(), String> {
     let mut all = load_fixes(zomboid);
-    all.push(FixRecord { at: now_secs(), mod_id: mod_id.to_string(), action: action.to_string(), code: code.to_string(), key: key.map(str::to_string) });
+    add_fix(&mut all, FixRecord { at: now_secs(), mod_id: mod_id.to_string(), action: action.to_string(), code: code.to_string(), key: key.map(str::to_string) });
     if all.len() > 300 {
         let drop = all.len() - 300;
         all.drain(..drop);
     }
-    std::fs::write(fixes_path(zomboid), serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    // A file held or broken when read was read as empty: never written over with that.
+    crate::load_order::ini_parser::guard_overwrite::<Vec<FixRecord>>(&fixes_path(zomboid))?;
+    crate::load_order::ini_parser::atomic_write(fixes_path(zomboid), serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
 pub fn fix_outcome(l: &Learned, fix: &FixRecord) -> FixOutcome {
     let key = fix.key.as_deref();
-    let with_mod = |s: &&LearnedSession| mod_on(l, s, &fix.mod_id);
+    let bad = |s: &LearnedSession| has_error(l, s, &fix.mod_id, key);
+    // Only sessions that could have shown the error count: a server or a menu-only restart after a
+    // fix for an error seen with a save loaded says nothing of whether it worked.
+    let shows = learned::ShowsIn::of(l.sessions.iter().filter(|s| mod_on(l, s, &fix.mod_id) && bad(s)));
+    let with_mod = |s: &&LearnedSession| mod_on(l, s, &fix.mod_id) && learned::could_show(shows.as_ref(), s);
     let before: Vec<&LearnedSession> = l.sessions.iter().filter(|s| s.started < fix.at).filter(with_mod).collect();
     let before: Vec<&LearnedSession> = before.into_iter().rev().take(10).collect();
     let after: Vec<&LearnedSession> = l.sessions.iter().filter(|s| s.started >= fix.at).filter(with_mod).collect();
-    let bad = |s: &LearnedSession| has_error(l, s, &fix.mod_id, key);
     let before_bad = before.iter().filter(|s| bad(s)).count() as u32;
     let after_bad = after.iter().filter(|s| bad(s)).count() as u32;
     let verdict = if after.is_empty() && fix.action == "disable_mod" {
@@ -465,7 +490,10 @@ pub fn mod_history(l: &Learned, fixes: &[FixRecord], mod_id: &str, now: &ModsNow
         let bad: Vec<&&LearnedSession> = on.iter().filter(|s| has_error(l, s, mod_id, Some(&key))).collect();
         let Some(first) = bad.first().map(|s| s.started) else { continue };
         let since: Vec<&&LearnedSession> = on.iter().filter(|s| s.started >= first).collect();
-        let stopped = since.len() >= learned::CLOSED_AFTER && since.iter().rev().take(learned::CLOSED_AFTER).all(|s| !has_error(l, s, mod_id, Some(&key)));
+        // Stopped by the latest sessions that could have shown it (the same kind, as far as it).
+        let shows = learned::ShowsIn::of(bad.iter().map(|s| **s));
+        let could: Vec<&&&LearnedSession> = since.iter().filter(|s| learned::could_show(shows.as_ref(), s)).collect();
+        let stopped = could.len() >= learned::CLOSED_AFTER && could.iter().rev().take(learned::CLOSED_AFTER).all(|s| !has_error(l, s, mod_id, Some(&key)));
         h.errors.push(ModError {
             title: e.title.clone(),
             code: e.code.clone(),
@@ -494,7 +522,7 @@ pub fn mod_history(l: &Learned, fixes: &[FixRecord], mod_id: &str, now: &ModsNow
 /// One thing worth saying, with the values its text is made of.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Insight {
-    /// "error_onset", "load_slower", "game_update", "failed_to_start", "out_of_memory".
+    /// "error_onset", "load_slower", "game_update", "game_build", "failed_to_start", "out_of_memory".
     pub code: String,
     #[serde(default)]
     pub mod_id: String,
@@ -635,6 +663,7 @@ pub fn overview(zomboid: &Path, catalog: &crate::catalog::ModCatalog, active: &[
     }
     insights.extend(load_slower(&l, &build, &now));
     insights.extend(game_update(&l, &build, &now));
+    insights.extend(crate::game_news::brain_insight(zomboid));
     let fixes: Vec<FixOutcome> = load_fixes(zomboid).iter().rev().take(30).map(|f| fix_outcome(&l, f)).collect();
     let recent = l
         .sessions
@@ -780,8 +809,27 @@ pub struct Suspect {
     pub with_bad: u32,
     pub without: u32,
     pub without_bad: u32,
-    /// "strong" (5+ bad sessions with it, rarely without), "likely" (3+), "weak".
+    /// How far chance explains it, with every mod compared counted against it (Fisher's exact
+    /// test, Bonferroni over the mods compared): "strong" (5+ bad sessions with it and under 1 in
+    /// 100), "likely" (under 1 in 20), "weak".
     pub confidence: String,
+    /// Mods on and off in exactly the same sessions: the logs cannot tell them from `mod_id`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub together: Vec<String>,
+}
+
+/// The chance of `k` or more bad sessions among the `n` with the mod, when `bad` of all `total`
+/// went bad and the mod had nothing to do with it (one-sided Fisher's exact test).
+fn chance_at_least(k: u32, n: u32, bad: u32, total: u32) -> f64 {
+    let ln_c = |a: u32, b: u32| -> f64 {
+        if b > a {
+            return f64::NEG_INFINITY;
+        }
+        let lf = |x: u32| (1..=x).map(|i| (i as f64).ln()).sum::<f64>();
+        lf(a) - lf(b) - lf(a - b)
+    };
+    let all = ln_c(total, n);
+    (k..=n.min(bad)).map(|x| (ln_c(bad, x) + ln_c(total - bad, n - x) - all).exp()).sum::<f64>().min(1.0)
 }
 
 /// What "went wrong" means for [`suspects`].
@@ -812,11 +860,20 @@ pub fn suspects(l: &Learned, build: &str, what: &str, since: Option<u64>) -> Vec
     for s in &sessions {
         ids.extend(loaded_ids(l, s));
     }
-    let mut out = Vec::new();
+    // Mods on in exactly the same sessions are one: nothing in the logs tells them apart.
+    let mut groups: BTreeMap<Vec<bool>, Vec<&str>> = BTreeMap::new();
     for id in ids {
+        let on: Vec<bool> = sessions.iter().map(|s| mod_on(l, s, id)).collect();
+        groups.entry(on).or_default().push(id);
+    }
+    let total = sessions.len() as u32;
+    // Every pattern that could have been named is one comparison made.
+    let compared = groups.keys().filter(|on| on.iter().any(|x| *x) && on.iter().filter(|x| !**x).count() >= 3).count().max(1) as f64;
+    let mut out = Vec::new();
+    for (on, members) in &groups {
         let (mut with, mut with_bad, mut without, mut without_bad) = (0u32, 0u32, 0u32, 0u32);
-        for (s, b) in sessions.iter().zip(&bad) {
-            if mod_on(l, s, id) {
+        for (o, b) in on.iter().zip(&bad) {
+            if *o {
                 with += 1;
                 with_bad += *b as u32;
             } else {
@@ -833,14 +890,16 @@ pub fn suspects(l: &Learned, build: &str, what: &str, since: Option<u64>) -> Vec
         if rate_with < 0.3 || rate_with < rate_without * 2.0 + 0.1 {
             continue;
         }
-        let confidence = if with_bad >= 5 && rate_without <= 0.1 {
+        let p = chance_at_least(with_bad, with, total_bad, total) * compared;
+        let confidence = if with_bad >= 5 && p < 0.01 {
             "strong"
-        } else if with_bad >= 3 {
+        } else if p < 0.05 {
             "likely"
         } else {
             "weak"
         };
-        out.push(Suspect { mod_id: id.to_string(), with, with_bad, without, without_bad, confidence: confidence.to_string() });
+        let together = members[1..].iter().map(|m| m.to_string()).collect();
+        out.push(Suspect { mod_id: members[0].to_string(), with, with_bad, without, without_bad, confidence: confidence.to_string(), together });
     }
     // the surest first (more sessions behind it), then the widest gap between with and without
     let rank = |c: &str| match c {
@@ -1189,6 +1248,41 @@ mod tests {
         assert!(s.iter().all(|x| x.mod_id == "Bad"));
     }
 
+    /// Two mods always on together are one suspect, said as both; and with many mods compared,
+    /// 3 bad sessions of 7 is chance.
+    #[test]
+    fn mods_always_on_together_are_one_suspect_and_many_comparisons_raise_the_bar() {
+        let mut l = Learned::default();
+        for n in 0..6 {
+            session(&mut l, 100 + n, &["A"], &[], "game");
+        }
+        for n in 0..5 {
+            session(&mut l, 200 + n, &["A", "Pack1", "Pack2"], &[], "");
+        }
+        let s = suspects(&l, "42.22", "any", None);
+        assert_eq!((s[0].mod_id.as_str(), s[0].together.clone()), ("Pack1", vec!["Pack2".to_string()]));
+        assert_eq!((s[0].with, s[0].with_bad, s[0].without, s[0].without_bad), (5, 5, 6, 0));
+        // 3 of 7 bad with it, 1 of 10 without, among 40 mods each on in its own sessions: weak.
+        let mut l = Learned::default();
+        for n in 0..40u64 {
+            let own = format!("M{}", n);
+            let mine: Vec<&str> = if n == 0 { vec!["X", own.as_str()] } else { vec![own.as_str()] };
+            session(&mut l, 100 + n, &mine, &[], "game");
+        }
+        for n in 0..6u64 {
+            let bad = n < 3;
+            session(&mut l, 300 + n, &["X"], &[], if bad { "" } else { "game" });
+        }
+        for n in 0..9u64 {
+            session(&mut l, 400 + n, &["Y"], &[], if n == 0 { "" } else { "game" });
+        }
+        let s = suspects(&l, "42.22", "any", None);
+        let x = s.iter().find(|x| x.mod_id == "X").expect("X compared");
+        assert_eq!((x.with, x.with_bad), (7, 3));
+        assert_eq!(x.confidence, "weak");
+        assert!(chance_at_least(5, 6, 5, 12) < 0.01 && (chance_at_least(5, 6, 5, 12) - 7.0 / 924.0).abs() < 1e-9);
+    }
+
     #[test]
     fn a_session_report_names_the_errors_new_in_it() {
         let mut l = Learned::default();
@@ -1198,6 +1292,91 @@ mod tests {
         assert_eq!((r.new_errors.len(), r.repeated), (1, 1));
         let p = period_report(&l, &[], 150, &nothing_changed());
         assert_eq!((p.sessions, p.new_errors.len()), (1, 1));
+    }
+
+    fn fix(at: u64, mod_id: &str, action: &str, code: &str) -> FixRecord {
+        FixRecord { at, mod_id: mod_id.into(), action: action.into(), code: code.into(), key: None }
+    }
+
+    #[test]
+    fn the_same_fix_pressed_again_within_ten_minutes_is_one_fix() {
+        let mut all = Vec::new();
+        for at in [1000, 1030, 1060, 1090, 1095] {
+            add_fix(&mut all, fix(at, "DynamicBodyShapeRedux", "recopy_workshop", "workshop_copy_stale"));
+        }
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].at, 1095, "judged from the last press");
+        // another action, another code or another mod is another fix
+        add_fix(&mut all, fix(1100, "DynamicBodyShapeRedux", "disable_mod", "workshop_copy_stale"));
+        add_fix(&mut all, fix(1100, "DynamicBodyShapeRedux", "recopy_workshop", "learned_issue"));
+        add_fix(&mut all, fix(1100, "Other", "recopy_workshop", "workshop_copy_stale"));
+        assert_eq!(all.len(), 4);
+        // the same fix after ten minutes is a new one
+        add_fix(&mut all, fix(1095 + SAME_FIX_SECS + 1, "DynamicBodyShapeRedux", "recopy_workshop", "workshop_copy_stale"));
+        assert_eq!(all.len(), 5);
+        // the key given later is kept
+        let mut keyed = fix(1600, "Other", "recopy_workshop", "workshop_copy_stale");
+        keyed.key = Some("k".into());
+        add_fix(&mut all, keyed);
+        assert_eq!(all.len(), 5);
+        assert_eq!(all.last().unwrap().key.as_deref(), Some("k"));
+    }
+
+    fn server(l: &mut Learned, started: u64, mods: &[&str]) {
+        session(l, started, mods, &[], "started");
+        l.sessions.last_mut().unwrap().kind = "server".into();
+    }
+
+    #[test]
+    fn servers_and_menu_only_sessions_do_not_make_a_fix_work() {
+        let mut l = Learned::default();
+        session(&mut l, 100, &["A"], &[("A", "k")], "game");
+        session(&mut l, 200, &["A"], &[("A", "k")], "game");
+        let f = FixRecord { at: 250, mod_id: "A".into(), action: "make_compatible_copy".into(), code: "learned_issue".into(), key: Some("k".into()) };
+        server(&mut l, 300, &["A"]);
+        session(&mut l, 400, &["A"], &[], "menu");
+        server(&mut l, 500, &["A"]);
+        session(&mut l, 600, &["A"], &[], "");
+        let o = fix_outcome(&l, &f);
+        assert_eq!((o.verdict.as_str(), o.after), ("waiting", 0), "{:?}", o);
+        session(&mut l, 700, &["A"], &[], "game");
+        session(&mut l, 800, &["A"], &[], "game");
+        let o = fix_outcome(&l, &f);
+        assert_eq!((o.verdict.as_str(), o.after, o.before), ("worked", 2, 2));
+    }
+
+    #[test]
+    fn an_error_seen_in_game_is_not_stopped_by_servers_and_menus() {
+        let mut l = Learned::default();
+        session(&mut l, 100, &["A"], &[("A", "k")], "game");
+        for n in 0..3 {
+            server(&mut l, 200 + n * 10, &["A"]);
+            session(&mut l, 205 + n * 10, &["A"], &[], "menu");
+        }
+        let h = mod_history(&l, &[], "A", &nothing_changed());
+        assert!(!h.errors[0].stopped, "six sessions that could not show it");
+        for n in 0..5 {
+            session(&mut l, 300 + n * 10, &["A"], &[], "game");
+        }
+        let h = mod_history(&l, &[], "A", &nothing_changed());
+        assert!(h.errors[0].stopped);
+        // an error seen at the menu is stopped by menu sessions
+        let mut l = Learned::default();
+        session(&mut l, 100, &["A"], &[("A", "m")], "menu");
+        for n in 0..5 {
+            session(&mut l, 200 + n * 10, &["A"], &[], "menu");
+        }
+        assert!(mod_history(&l, &[], "A", &nothing_changed()).errors[0].stopped);
+    }
+
+    #[test]
+    fn the_last_good_session_before_an_error_is_one_that_could_show_it() {
+        let mut l = Learned::default();
+        session(&mut l, 100, &["A", "B"], &[], "game");
+        session(&mut l, 200, &["A", "B"], &[], "menu");
+        server(&mut l, 250, &["A", "B"]);
+        session(&mut l, 300, &["A", "B"], &[("B", "k")], "game");
+        assert_eq!(error_onset(&l, "B", "k", &nothing_changed()).unwrap().last_good, Some(100));
     }
 
     #[test]

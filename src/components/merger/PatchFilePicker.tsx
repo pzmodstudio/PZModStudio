@@ -55,7 +55,7 @@ export const PatchFilePicker: React.FC<PatchFilePickerProps> = ({ open, initialM
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={onClose}>
       <div
-        className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl p-5 space-y-3"
+        className="pz-dialog bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl p-5 space-y-3"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -80,7 +80,7 @@ export const PatchFilePicker: React.FC<PatchFilePickerProps> = ({ open, initialM
               value={modSearch}
               onChange={(e) => setModSearch(e.target.value)}
               placeholder={i18next.t('merger.picker.whichMod')}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+              className="pz-input w-full px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
             />
             <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-800 divide-y divide-slate-900">
               {mods
@@ -121,7 +121,7 @@ export const PatchFilePicker: React.FC<PatchFilePickerProps> = ({ open, initialM
                 value={fileSearch}
                 onChange={(e) => setFileSearch(e.target.value)}
                 placeholder={i18next.t('merger.picker.whichFile')}
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                className="pz-input flex-1 px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
               />
             </div>
             <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-800 divide-y divide-slate-900">

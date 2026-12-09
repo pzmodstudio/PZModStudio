@@ -1,5 +1,5 @@
 import { freshProfile } from '../../utils/profiles';
-import { needsChoice } from '../../utils/publishPlan';
+import { isOnPurpose, needsChoice } from '../../utils/publishPlan';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { VfsConflict, ModInfo, AppInstance, MissingModsReport, profileMembers } from '../../types';
 import { ImportCheck, importCheckHasNews } from './ImportCheck';
@@ -44,7 +44,8 @@ import { tHtml } from '../../i18n/html';
 interface MergerModuleProps {
   conflicts: VfsConflict[];
   /** Rescans with the list as it is now and publishes the package again (what is decided or merges by itself). */
-  onUpdatePatch?: (packageFolderName: string) => Promise<boolean>;
+  /** Each publish resolves to the package folder published (the active profile's own when the one asked for was built for another profile), or false. */
+  onUpdatePatch?: (packageFolderName: string) => Promise<string | false>;
   /** How many things Mod Health says changed since the active package was published. */
   patchOutOfDate?: number;
   /** Installed mods, to pick one whose file you want to patch. */
@@ -52,8 +53,8 @@ interface MergerModuleProps {
   paths: StudioPathsUI;
   /** Saves the decision for one file into the package; the path is for files the scan never listed. */
   onResolveConflict: (conflictId: string, resolvedCode: string, packageFolderName?: string, relativePath?: string) => void;
-  onAutoMergeAll?: (packageFolderName?: string) => Promise<boolean>;
-  onOptimizeAndResolve: (packageFolderName?: string) => Promise<boolean>;
+  onAutoMergeAll?: (packageFolderName?: string) => Promise<string | false>;
+  onOptimizeAndResolve: (packageFolderName?: string) => Promise<string | false>;
   onGoToSettings: () => void;
   /** Rescans; the folder names the package whose saved merges should be shown. */
   onRescan: (packageFolder?: string) => Promise<void> | void;
@@ -150,14 +151,21 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
     setTimeout(() => setToastMessage(null), 4000);
   };
 
+  /** The active profile's name: its package is named after it. */
+  const activeProfileName = profiles.find((p) => p.id === activeProfileId)?.name ?? null;
+
   const fetchPackages = useCallback(async () => {
     const list = await TauriService.listMergedPackages(paths.user_zomboid_dir || '', paths.mod_list_ini_path || '');
     setPackages(list);
     setPackagesLoaded(true);
-    if (list.length > 0 && !list.some((p) => p.folder_name === selectedPackageFolder)) {
-      setSelectedPackageFolder(list[0].folder_name);
+    // The default is the active profile's package: one built for another profile stays selected
+    // only while it is open on purpose.
+    const selected = list.find((p) => p.folder_name === selectedPackageFolder);
+    const othersPackage = !!activeProfileId && !!selected?.built_for_profile_id && selected.built_for_profile_id !== activeProfileId;
+    if (list.length > 0 && (!selected || (othersPackage && !isPackageOpened))) {
+      setSelectedPackageFolder(packageForPatch(list, activeProfileId, activeProfileName));
     }
-  }, [paths.user_zomboid_dir, paths.mod_list_ini_path, selectedPackageFolder]);
+  }, [paths.user_zomboid_dir, paths.mod_list_ini_path, selectedPackageFolder, activeProfileId, activeProfileName, isPackageOpened]);
 
   /**
    * A package belongs to the profile it was built with (published while that profile was
@@ -219,6 +227,28 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   useEffect(() => {
     fetchPackages();
   }, [fetchPackages, conflicts, changeRev]);
+
+  /**
+   * After a publish: when the package open was built for another profile the backend published
+   * this profile's own instead (and said so), and the Merger moves to it.
+   */
+  const followPublished = (folder: string | false | undefined) => {
+    if (!folder || folder === selectedPackageFolder) return;
+    setSelectedPackageFolder(folder);
+    if (isPackageOpened) onPackageOpened?.(folder);
+  };
+
+  // Another profile switched on: a package built for the one before is not the one to work in.
+  const lastProfileRef = useRef(activeProfileId);
+  useEffect(() => {
+    if (lastProfileRef.current === activeProfileId || !packagesLoaded) return;
+    lastProfileRef.current = activeProfileId;
+    const selected = packages.find((p) => p.folder_name === selectedPackageFolder);
+    if (!activeProfileId || !selected?.built_for_profile_id || selected.built_for_profile_id === activeProfileId) return;
+    const pick = packageForPatch(packages, activeProfileId, activeProfileName);
+    setSelectedPackageFolder(pick);
+    if (isPackageOpened) onPackageOpened?.(pick);
+  }, [activeProfileId, packages, packagesLoaded, selectedPackageFolder, isPackageOpened, onPackageOpened]);
 
   const handleOpenPackage = async (folderName: string) => {
     const switchId = ++packageSwitchIdRef.current;
@@ -283,7 +313,8 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
    */
   const savePatchTarget = async (id: string, relativePath: string, content: string): Promise<boolean> => {
     if (isCurrentlyPackaged) {
-      await TauriService.publishFileIntoPackage(paths, selectedPackageFolder, relativePath, content);
+      const result = await TauriService.publishFileIntoPackage(paths, selectedPackageFolder, relativePath, content);
+      followPublished(result.package_folder);
       await fetchPatchStatus();
       await fetchPackages();
       if (onRefreshMods) await onRefreshMods();
@@ -438,7 +469,8 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   const isSettled = (status?: string) => status === 'RESOLVED' || status === 'AUTO_MERGED';
 
   const hasPendingConflicts = useMemo(() => {
-    return conflicts.some((c) => !isSettled(c.status));
+    // A file a patch replaces on purpose has nothing to merge: it never waits.
+    return conflicts.some((c) => !isOnPurpose(c) && !isSettled(c.status));
   }, [conflicts]);
 
   const isCurrentConflictUnmerged = useMemo(() => {
@@ -513,6 +545,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
       return;
     }
     if (confirm(i18next.t('merger.toasts.deleteConfirm', { name: folderName }))) {
+      // Never deleted for good: every copy goes to the Studio's bin (or the Recycle Bin).
       const deleted = await TauriService.deleteMergedPackage(paths.user_zomboid_dir, paths.mod_list_ini_path, folderName);
       if (!deleted) return; // failure already shown by TauriService
       if (paths.user_zomboid_dir) {
@@ -527,7 +560,12 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
         }
       }
       if (onRefreshMods) await onRefreshMods();
-      showToast(i18next.t('merger.toasts.deleted', { name: folderName }));
+      showToast(
+        i18next.t(
+          deleted.to === 'studio_bin' ? 'merger.toasts.deletedToBin' : deleted.to === 'recycle' ? 'merger.toasts.deletedToRecycle' : 'merger.toasts.deleted',
+          { name: folderName }
+        )
+      );
     }
   };
 
@@ -609,7 +647,11 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   // Every conflict through the automatic engine, and the package published (App: generateMasterPatch).
   const handleAutoMergeAllClick = async () => {
     // A failure was already shown by TauriService; don't claim success.
-    if (onAutoMergeAll && !(await onAutoMergeAll(selectedPackageFolder))) return;
+    if (onAutoMergeAll) {
+      const folder = await onAutoMergeAll(selectedPackageFolder);
+      if (!folder) return;
+      followPublished(folder);
+    }
     if (currentConflict) {
       const targetAst = currentConflict.auto_ast_output || currentConflict.merged_output || currentConflict.base_content || '';
       setEditorContent(targetAst);
@@ -780,8 +822,10 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   const handleGenerateMasterPatch = async () => {
     setIsGenerating(true);
     try {
-      if (!(await onOptimizeAndResolve(selectedPackageFolder))) return;
-      showToast(i18next.t('merger.toasts.publishedIn', { folder: selectedPackageFolder }));
+      const folder = await onOptimizeAndResolve(selectedPackageFolder);
+      if (!folder) return;
+      followPublished(folder);
+      showToast(i18next.t('merger.toasts.publishedIn', { folder }));
       await fetchPatchStatus();
       await fetchPackages();
       if (onRefreshMods) await onRefreshMods();
@@ -910,11 +954,11 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
     }
     if (!packagesLoaded) return; // pick the right package once the list is in
     focusStartedRef.current = focusRelativePath;
-    const target =
-      packages.find((p) => !p.is_companion_bridge && p.is_active_in_modlist && p.is_packaged) ??
-      packages.find((p) => !p.is_companion_bridge);
+    // The active profile's own package (or the one it will get), never another profile's: the
+    // same choice as a patch sent from the Monitor.
+    const target = packageForPatch(packages, activeProfileId, activeProfileName);
     (async () => {
-      if (!isPackageOpened) await handleOpenPackage(target?.folder_name ?? 'Z_PZModStudio_MergedPatch');
+      if (!isPackageOpened) await handleOpenPackage(target);
       else await onRescan();
       setFocusScanDone(true);
     })();
@@ -940,7 +984,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
       try {
         // The package is opened at once and the file right after; the scan that an opened
         // package starts runs behind them, so the editor is in front of you before it ends.
-        const folder = packageForPatch(packages);
+        const folder = packageForPatch(packages, activeProfileId, activeProfileName);
         if (!isPackageOpened) {
           setSelectedPackageFolder(folder);
           setIsPackageOpened(true);
@@ -973,7 +1017,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   if (!paths.is_valid) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-6 bg-slate-950 text-slate-200">
-        <div className="max-w-md w-full bg-slate-900/80 border border-amber-500/40 rounded-2xl p-6 text-center space-y-4 shadow-xl">
+        <div className="pz-card max-w-md w-full bg-slate-900/80 border border-amber-500/40 rounded-2xl p-6 text-center space-y-4 shadow-xl">
           <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto">
             <FolderX className="w-6 h-6" />
           </div>
@@ -985,7 +1029,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
           </div>
           <button
             onClick={onGoToSettings}
-            className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium text-xs py-2.5 rounded-lg shadow transition cursor-pointer"
+            className="pz-go-s w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium text-xs py-2.5 rounded-lg shadow transition cursor-pointer"
           >
             {i18next.t('merger.setup.button')}
           </button>
@@ -996,7 +1040,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
 
 
   const currentPackage = packages.find((p) => p.folder_name === selectedPackageFolder) || packages[0];
-  const allResolved = conflicts.length > 0 && conflicts.every((c) => isSettled(c.status));
+  const allResolved = conflicts.length > 0 && conflicts.every((c) => isOnPurpose(c) || isSettled(c.status));
   const isCurrentlyPackaged = patchStatus?.is_packaged ?? currentPackage?.is_packaged ?? false;
   // A packaged package is read-only, except for a mod's own file opened to patch: that one is
   // edited and published in place, since unpacking for it would empty the package in the game.
@@ -1025,7 +1069,11 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
             onClick={async () => {
               setUpdatingPatch(true);
               try {
-                if (await onUpdatePatch(selectedPackageFolder)) showToast(i18next.t('merger.updated'));
+                const folder = await onUpdatePatch(selectedPackageFolder);
+                if (folder) {
+                  followPublished(folder);
+                  showToast(i18next.t('merger.updated'));
+                }
               } finally {
                 setUpdatingPatch(false);
               }
@@ -1090,7 +1138,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
             <div className="flex items-center gap-3">
               <button
                 onClick={handleClosePackage}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-lg transition shadow cursor-pointer"
+                className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-lg transition shadow cursor-pointer"
                 title={i18next.t('merger.workspace.backTitle')}
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
@@ -1121,11 +1169,11 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
               )}
 
               {isCurrentlyPackaged ? (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/90 text-emerald-300 border border-emerald-600 shadow-sm" title={i18next.t('merger.list.packagedTitle')}>
+                <span className="pz-stamp-s text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/90 text-emerald-300 border border-emerald-600 shadow-sm" title={i18next.t('merger.list.packagedTitle')}>
                   {i18next.t('merger.workspace.packaged')}
                 </span>
               ) : (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950/90 text-amber-300 border border-amber-600 shadow-sm animate-pulse" title={i18next.t('merger.workspace.openDraftTitle')}>
+                <span className="pz-stamp-s text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950/90 text-amber-300 border border-amber-600 shadow-sm animate-pulse" title={i18next.t('merger.workspace.openDraftTitle')}>
                   {i18next.t('merger.list.openDraft')}
                 </span>
               )}
@@ -1206,7 +1254,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
 
               <button
                 onClick={() => handleOpenPhysicalFolder()}
-                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-lg transition shadow cursor-pointer"
+                className="pz-pill-s p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-lg transition shadow cursor-pointer"
                 title={i18next.t('merger.workspace.folderTitle')}
               >
                 <FolderOpen className="w-4 h-4 text-amber-400" />
@@ -1214,7 +1262,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
 
               <button
                 onClick={() => handleExportPackage()}
-                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-lg transition shadow cursor-pointer"
+                className="pz-pill-s p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-lg transition shadow cursor-pointer"
                 title={i18next.t('merger.workspace.exportTitle')}
               >
                 <Download className="w-4 h-4 text-emerald-400" />
@@ -1247,7 +1295,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
                 <button
                   onClick={handleGenerateMasterPatch}
                   disabled={isGenerating}
-                  className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-lg transition shadow-lg shrink-0 cursor-pointer ${
+                  className={`pz-go-s flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-lg transition shadow-lg shrink-0 cursor-pointer ${
                     allResolved
                       ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white animate-pulse'
                       : 'bg-emerald-600 hover:bg-emerald-500 text-white'
@@ -1283,7 +1331,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
           {/* Main Body: If package is closed/packaged, hide editor content until unlocked */}
           {editorLocked ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 bg-slate-950/80 overflow-y-auto text-slate-200 animate-fade-in">
-              <div className="max-w-xl w-full bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-8 shadow-2xl space-y-6 text-center">
+              <div className="pz-card max-w-xl w-full bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-8 shadow-2xl space-y-6 text-center">
                 <div className="w-20 h-20 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
                   <PackageCheck className="w-10 h-10" />
                 </div>
@@ -1326,7 +1374,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
                   <button
                     onClick={() => setIsUnpackageModalOpen(true)}
                     disabled={isCleaning}
-                    className="w-full py-3.5 px-6 bg-gradient-to-r from-amber-600 via-amber-500 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-sm rounded-xl shadow-lg hover:shadow-amber-500/25 transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                    className="pz-go-s w-full py-3.5 px-6 bg-gradient-to-r from-amber-600 via-amber-500 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-sm rounded-xl shadow-lg hover:shadow-amber-500/25 transition-all flex items-center justify-center gap-2.5 cursor-pointer"
                   >
                     <Unlock className="w-5 h-5 text-amber-100" />
                     <span>{isCleaning ? i18next.t('merger.workspace.openingPackage') : i18next.t('merger.editor.unmergeOpen')}</span>
@@ -1386,7 +1434,8 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
                           key={c.id}
                           ref={c.id === flashConflictId ? (el) => el?.scrollIntoView({ block: 'center', behavior: 'smooth' }) : undefined}
                           onClick={() => handleSelectConflict(c)}
-                          className={`p-2.5 rounded-lg border text-xs cursor-pointer transition-all ${
+                          data-on={isSelected && c.id !== flashConflictId}
+                          className={`pz-pick p-2.5 rounded-lg border text-xs cursor-pointer transition-all ${
                             c.id === flashConflictId
                               ? 'bg-amber-950/40 border-amber-400 shadow-sm ring-2 ring-amber-400/60'
                               : isSelected
@@ -1398,7 +1447,16 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
                             <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800">
                               {c.file_type === 'SCRIPT_DEFINITION' ? i18next.t('merger.workspace.kindDefinition') : c.file_type === 'TRANSLATION' ? i18next.t('merger.workspace.kindWords') : c.file_type}
                             </span>
-                            {isResolved ? (
+                            {isOnPurpose(c) ? (
+                              // A patch replacing its base mod's file: the game uses the patch's
+                              // copy, as its author meant. Something to know, nothing to do.
+                              <span
+                                className="flex items-center gap-1 text-[10px] text-slate-300 font-medium bg-slate-800/80 px-1.5 py-0.5 rounded border border-slate-700"
+                                title={i18next.t('merger.workspace.onPurposeTitle')}
+                              >
+                                <ShieldCheck className="w-3 h-3 text-slate-400" /> {i18next.t('merger.workspace.onPurpose')}
+                              </span>
+                            ) : isResolved ? (
                               <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-800/80">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-400" /> {i18next.t('merger.workspace.resolved')}
                               </span>

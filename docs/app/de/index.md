@@ -1,29 +1,45 @@
 # PZ Mod Studio
 
-PZ Mod Studio ist ein kostenloser Mod-Manager für Project Zomboid unter Windows und Linux. Er hält deine Mods in Profilen, sichert deine Spielstände, prüft deine Mod-Liste so, wie das Spiel sie liest, und hilft dir zu reparieren, was kaputtgeht. Drück auf jedem Bildschirm "?" für seine eigene Hilfeseite.
+PZ Mod Studio ist ein kostenloser Mod-Manager für Project Zomboid unter Windows und Linux. Er hält deine Mods in Profilen, sichert deine Spielstände, prüft deine Mod-Liste so, wie das Spiel sie liest, und hilft dir zu reparieren, was kaputtgeht. Drück auf jedem Bildschirm ["?"](ui:shell.help) für seine eigene Hilfeseite.
 
-Beim ersten Öffnen des Studios erscheint eine **Willkommen**-Tour: eine Karte unten rechts, die dich durch jeden Bildschirm führt, mit dem echten Bildschirm dahinter und seinem hervorgehobenen Knopf in der Seitenleiste, dazu das, was das Studio schon über deine Installation weiß (die gefundenen Ordner, deine Profile, die Probleme in deiner Liste). Weiter geht es mit **Weiter** oder den Pfeiltasten; das X schließt sie. Um sie noch einmal zu sehen, öffne die Hilfe ("?") und klick auf **Willkommenstour erneut zeigen**.
+Beim ersten Öffnen des Studios erscheint eine kurze **Willkommen**-Tour über der echten App: ein paar mittige Fenster, die jeweils den Teil beleuchten, um den es geht (dein Profil, Spielen, Diagnose, die Modulspalte und Einstellungen > Aussehen, wo du ein Design und größeren Text ausprobierst und behältst oder zurückstellst), und die bei **Erste Schritte** enden, einer Karte im Hub mit dem, was noch fehlt (Spiel- und Zomboid-Ordner, Steam, ein Profil, ein eigenes Aussehen), mit einem Knopf für jeden Punkt; sie verschwindet von selbst, sobald alles erledigt ist, oder mit ihrem X. Weiter geht es mit **Weiter** oder den Pfeiltasten; **Überspringen** oder Esc schließt die Tour. Um sie noch einmal zu sehen, öffne die Hilfe ("?") und klick auf **Willkommenstour erneut zeigen**. Was sich seit der letzten Version geändert hat: [Neu in 2.0](help:new-in-2).
 
 ## Die Bildschirme
 
-Die Seitenleiste listet die Bildschirme unter **Studio-Module**. Bildschirme mit einem Schloss brauchen zuerst ein aktives Profil: Erstelle oder aktiviere eins unter Profile.
+Die Seitenleiste listet die Bildschirme unter [Studio-Module](ui:shell.modules). Bildschirme mit einem Schloss brauchen zuerst ein [aktives Profil](ui:shell.profile): Erstelle oder aktiviere eins unter Profile.
 
+- **Start**: der [Hub](help:hub), wo sich das Studio öffnet: deine Mods, Profile, Ordner, der Speicherplatz und die News des Spiels auf einer Tafel.
 - **Profile**: benannte Mod-Listen; erstelle sie, wechsle mit einem Klick zwischen ihnen, teile sie als `.pzpack`-Dateien.
 - **Spielstände**: deine Spielstände und ihre Backups; mach eins, behalte eins oder stell eins wieder her.
 - **Monitor**: starte das Spiel und lies sein Log, mit einer Karte pro Fehler und der Mod, von der er kam.
 - **Mod-Liste**: schalte Mods an und aus und lege die Ladereihenfolge fest, mit Filtern, Gruppen, Notizen und Rückgängig.
-- **Neuigkeiten**: deine Workshop-Mods, die seit deinem letzten Spiel aktualisiert wurden, mit ihren Änderungshinweisen und einer Warnung, wenn ein Update Spielstände kaputt machen kann.
+- **Neuigkeiten**: deine Workshop-Mods, die seit deinem letzten Spiel aktualisiert wurden, mit ihren Änderungshinweisen und einer Warnung, wenn ein Update Spielstände kaputt machen kann, und jedes Update des Spiels oder einer Mod als Liste von Schritten.
 - **Diagnose**: was die App über deine Mods weiß (so geprüft, wie das Spiel sie liest: fehlende oder deaktivierte Voraussetzungen, falsche Reihenfolge, inkompatible Mods, Mods, die dein Build nicht laden kann, mit Lösungen), über das Spiel (Arbeitsspeicher, CPU, Start, Frames, Festplatte) und über den Server auf deinem PC, mit dem Doktor auf der Startseite.
 - **Mods finden**: durchsuche den Steam Workshop, abonniere, führe eigene Listen und installiere Mods, die du woanders heruntergeladen hast.
+- **Downloads**: jeder Workshop-Mod, den Steam gerade holt, eine Zeile pro Mod, mit Herkunft, Fortschritt und dem Grund, wenn einer fehlschlug.
 - **Karten**: die Zellen jeder Karten-Mod über der Welt des Spiels, und wo zwei Karten-Mods um dieselben Zellen streiten.
 - **Mod-Merger**: wenn zwei Mods dieselbe Datei ändern, kombiniere sie zu einem Patch-Paket, das zuletzt lädt.
 - **Entwickler**: für Mod-Macher: prüfe die Lua- und Skriptdateien einer Mod, bevor das Spiel es tut, und starte das Spiel nur mit dieser Mod. Erscheint nur, wenn **Entwicklerfunktionen** in den App-Einstellungen an ist.
 - **Server**: hoste und verwalte einen dedizierten Server und halte seine Mods im Einklang mit deinen.
-- **App-Einstellungen**: wo dein Spiel und deine Mods liegen, welche Warnungen du siehst, und weitere Optionen.
+- [App-Einstellungen](ui:shell.settings): wo dein Spiel und deine Mods liegen, welche Warnungen du siehst, und weitere Optionen.
+
+## Mehr Hilfe
+
+- [Der Hub](help:hub): die Starttafel, Erste Schritte und die News des Spiels.
+- [Stabil und Pre-Release](help:builds): den stabilen Build behalten, die Pre-Release ausprobieren und beim Spielen den Build wählen.
+- [Dein Arbeitsplatz](help:workspace): die Modulspalte, die Taskleiste und Angeheftetes, Fenster innerhalb der App, Arbeitslayouts, die Schnellsuche und das Rechtsklick-Menü.
+- [So sieht das Studio aus](help:look): Designs, dein Hintergrund, Flächen und Text.
+- [Tastenkürzel](help:shortcuts).
+- [Neu in 2.0](help:new-in-2).
+
+## Schnellsuche
+
+- **Strg+F**: die [Schnellsuche](ui:shell.search). Tippe Name, ID, Workshop-ID oder Autor einer Mod, ein Profil, einen Spielstand, einen Server, eine deiner Listen, einen Bildschirm, eine Einstellung („Sprache“, „Thema“, „größere Schrift“) oder ein Hilfethema. **↑ ↓** bewegen, **Enter** öffnet es (eine Einstellung leuchtet dort auf, wo sie ist), **Tab** springt zur nächsten Gruppe, **Esc** schließt. Leer zeigt das Feld, was du zuletzt geöffnet hast. Nur Ungefährliches läuft sofort (Spielen, Erneut prüfen); was deine Liste ändern würde, öffnet nur seinen Bildschirm. In den Code-Editoren von Zusammenführen und Entwickler ist Strg+F die Suche des Editors; im Log des Monitors geht es in dessen Suchfeld.
+- Alle anderen Tasten, nach Ort gruppiert: [Tastenkürzel](help:shortcuts) (auch in Einstellungen › Die App).
 
 ## Das Spiel starten
 
-Der grüne Knopf oben rechts startet Project Zomboid mit deiner Mod-Liste. Der Pfeil daneben öffnet das Menü:
+[Der grüne Knopf oben rechts](ui:shell.play) startet Project Zomboid mit deiner Mod-Liste. Der Pfeil daneben öffnet das Menü:
 
 - **Startmodi**: mit Debugging (`-debug`, der Monitor verfolgt das Log live) oder das normale Spiel, jeweils im Vollbild oder im Fenstermodus.
 - **Wohin**: **Hauptmenü**, wie immer, oder **Eigenes Ziel…**, das **Eigener Start** öffnet, um direkt irgendwohin zu gehen:
@@ -31,7 +47,7 @@ Der grüne Knopf oben rechts startet Project Zomboid mit deiner Mod-Liste. Der P
   - **Ein Server**: deine gespeicherten Server. Tritt bei wie **Beitreten** unter Server, mit dem gespeicherten Passwort und deinem Benutzernamen; das Spiel lädt die Mods des Servers.
   - **Wie** wählt den Startmodus. **Wählen** legt das Ziel für den Knopf fest; **Wählen und starten** startet das Spiel auch gleich. **Zurück zum Hauptmenü** setzt es zurück.
 
-Ist ein Ziel gewählt, nennt der Knopf es (**Spielen: (Spielstand)** oder **Beitreten: (Server)**) und merkt es sich, wie den Modus, solange **Merken, wie das Spiel startet** in den Einstellungen an ist.
+Ist ein Ziel gewählt, nennt der Knopf es ([Spielen: (Spielstand)](ui:shell.play) oder **Beitreten: (Server)**) und merkt es sich, wie den Modus, solange **Merken, wie das Spiel startet** in den Einstellungen an ist.
 
 ## Die Mod Studio Link im Spiel
 

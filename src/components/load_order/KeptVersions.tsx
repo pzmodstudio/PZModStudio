@@ -6,6 +6,7 @@ import { Archive, Undo2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useChangeRevision } from '../../services/changes';
 import { useUiMode } from '../../hooks/useUiMode';
+import { CopyExplainer } from '../copies/CopyExplainer';
 
 interface KeptVersionsProps {
   paths: StudioPathsUI;
@@ -102,7 +103,7 @@ export const KeptVersions: React.FC<KeptVersionsProps> = ({ paths, mod, onClose,
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={onClose}>
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div className="pz-dialog bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
@@ -115,6 +116,8 @@ export const KeptVersions: React.FC<KeptVersionsProps> = ({ paths, mod, onClose,
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
+
+        <CopyExplainer paths={paths} kind="versions" />
 
         {inUse && (
           <div className="rounded-lg border border-amber-800/70 bg-amber-950/30 px-3 py-2 flex items-center justify-between gap-3">

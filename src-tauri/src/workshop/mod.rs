@@ -1129,11 +1129,11 @@ mod live_collection_tests {
 
 #[cfg(test)]
 mod live_support {
-    /// The support links of every installed Workshop item, from Steam. cargo test --lib installed_support_links -- --ignored --nocapture
+    /// The support links of every installed Workshop item, from Steam. PZMS_WORKSHOP_DIR=<steamapps/workshop/content/108600> cargo test --lib installed_support_links -- --ignored --nocapture
     #[test]
     #[ignore]
     fn installed_support_links() {
-        let dir = r"D:\Apps\Steam\steamapps\workshop\content\108600";
+        let Ok(dir) = std::env::var("PZMS_WORKSHOP_DIR") else { return };
         let ids: Vec<String> = std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
         let items = super::get_details(&ids).unwrap();
         let with: Vec<_> = items.iter().filter(|i| !i.support.is_empty()).collect();

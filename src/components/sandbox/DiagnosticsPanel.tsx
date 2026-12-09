@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TranslatedErrorCard, ModInfo, RequireAnswer, PackageFileState, ErrorHistoryView, KeyHistory, PZServerConfig } from '../../types';
 import { fixReach, reachLines, ServerList } from '../../utils/fixReach';
 import i18next from 'i18next';
@@ -6,6 +6,7 @@ import { BisectPanel } from './BisectPanel';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, explainError, reportBackendError } from '../../services/tauri';
 import { applyRequireFix, packageForPatch } from '../../utils/requireFix';
+import { rememberFixes } from '../../utils/fixMemory';
 import { errorShape } from '../../utils/errorShape';
 import { knownRequireFix, pickCandidate, requireVerdict, type RequireVerdict } from '../../utils/requireVerdict';
 import { AlertCircle, AlertTriangle, Check, CheckCircle, Code2, Copy, Download, MessageSquare, Search, Trash2, Wrench, X } from 'lucide-react';
@@ -47,6 +48,10 @@ interface DiagnosticsPanelProps {
   viewingOther?: string | null;
   /** The cards are a server's or player 2's (that log's tab title): its list is not the profile's. */
   cardsFrom?: string | null;
+  /** The card of the error the game's notice showed: scrolled to, lit up, with one line above the cards. */
+  focus?: { cardId: string; token: number; count: number } | null;
+  /** The line about the notice's card closed. */
+  onFocusClose?: () => void;
   /** Shown above the cards: what the whole log says (a Java mod ZombieBuddy left out, and what it took down). */
   above?: React.ReactNode;
 }
@@ -73,6 +78,8 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
   profileName = null,
   viewingOther = null,
   cardsFrom = null,
+  focus = null,
+  onFocusClose,
   above = null,
 }) => {
   const { t } = useTranslation();
@@ -95,6 +102,8 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
         modName: card.mod_name ?? null,
         sourceFile: card.source_file ?? null,
         logContext: lines.slice(from, to),
+        code: card.code ?? null,
+        params: card.params ?? {},
       });
     } catch (err) {
       reportBackendError(t('monitor.errors.writingReport'), err);
@@ -238,6 +247,35 @@ ${report}`);
   const newCount = errorCards.filter((c) => historyOf(c)?.new).length;
   const dayOf = (secs: number | null) => (secs ? new Date(secs * 1000).toLocaleDateString(i18next.language) : '');
   const shownCards = onlyNew && history ? orderedCards.filter((c) => historyOf(c)?.new) : orderedCards;
+  /**
+   * The game's notice sent its error here: its card is scrolled to and lit up for a few seconds
+   * (as the Mod List lights a row it was sent to), with "Only the new ones" off when that hid it.
+   */
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  const [litCardId, setLitCardId] = useState<string | null>(null);
+  const focusCard = focus ? errorCards.find((c) => c.id === focus.cardId) ?? null : null;
+  useEffect(() => {
+    if (!focus) return;
+    setOnlyNew(false);
+    setLitCardId(focus.cardId);
+    // The card's top to the top of the list, so all of it shows (scrollIntoView would also move the
+    // page's own hidden-overflow boxes). Late enough for the Live details to have folded.
+    const scroll = window.setTimeout(() => {
+      const list = listRef.current;
+      const card = cardRefs.current[focus.cardId];
+      if (!list || !card) return;
+      const top = list.scrollTop + card.getBoundingClientRect().top - list.getBoundingClientRect().top - 4;
+      const calm = document.documentElement.dataset.effects === 'reduced' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      list.scrollTo({ top: Math.max(0, top), behavior: calm ? 'auto' : 'smooth' });
+    }, 120);
+    const unlight = window.setTimeout(() => setLitCardId(null), 4000);
+    return () => {
+      window.clearTimeout(scroll);
+      window.clearTimeout(unlight);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.token]);
   /** The package's copies beside the mods' own files, read once a card names a package. */
   const [packageFiles, setPackageFiles] = useState<PackageFileState[] | null>(null);
   const anyPackageCard = errorCards.some((c) => (c.mod_name ?? '').startsWith(STUDIO_PACKAGE_PREFIX));
@@ -309,21 +347,27 @@ ${report}`);
         return;
       }
       const packages = await TauriService.listMergedPackages(paths.user_zomboid_dir || '', paths.mod_list_ini_path || '');
-      const folder = packageForPatch(packages);
-      const display = packages.find((p) => p.folder_name === folder)?.display_name ?? folder;
+      // The backend keeps a package built for another profile out of it: the first publish says
+      // which package took the file, and the rest go there too.
+      let folder = packageForPatch(packages);
       const done: string[] = [];
+      const fixedMods: string[] = [];
       for (const { mod_id, mod_name, file } of asking) {
         const opened = await TauriService.modFileToPatch(paths, mod_id, file.relative_path);
         const fixed = applyRequireFix(opened.merged_output || opened.base_content, fix);
         if (!fixed) continue;
-        await TauriService.publishFileIntoPackage(paths, folder, opened.relative_path, fixed.content);
+        folder = (await TauriService.publishFileIntoPackage(paths, folder, opened.relative_path, fixed.content)).package_folder || folder;
         done.push(t('monitor.fixes.doneItem', { file: file.relative_path.split('/').pop(), mod: mod_name, line: fixed.line }));
+        fixedMods.push(mod_id);
       }
+      // The fix memory: each mod whose file was published fixed, so later sessions say whether its error stopped.
+      rememberFixes(paths, fixedMods.map((modId) => ({ modId, action: 'fix_require_path', code: card.code ?? 'require_failed', key: null })));
       if (done.length === 0) {
         setFixNotes((prev) => ({ ...prev, [card.id]: t('monitor.fixes.nothingToRewrite', { module: fix.from }) }));
         return;
       }
       // Done: the card goes, and one line above the list says what happened and what is left.
+      const display = packages.find((p) => p.folder_name === folder)?.display_name ?? folder;
       setFixedBanner(
         await withReach(
           t(done.length === 1 ? 'monitor.fixes.pathFixedOne' : 'monitor.fixes.pathFixedMany', {
@@ -361,6 +405,7 @@ ${report}`);
       const packages = await TauriService.listMergedPackages(paths.user_zomboid_dir || '', paths.mod_list_ini_path || '');
       const folder = packages.find((p) => p.display_name === display)?.folder_name ?? `Z_PZModStudio_${display.replace(/ /g, '_')}`;
       const result = await TauriService.removeFileFromPackage(paths, folder, file);
+      rememberFixes(paths, [{ modId: folder, action: 'remove_from_package', code: card.code ?? 'package_file', key: null }]);
       setFixedBanner(await withReach(t('monitor.fixes.copyRemoved', { file, package: display, count: result.files_written }), folder));
       onDismissErrorCard?.(card.id);
       onRefreshMods();
@@ -504,19 +549,21 @@ ${report}`);
   const modFromStack = (card: TranslatedErrorCard): string | null => {
     // A mod's translated text, or a line in one of the game's own files, says whose it is (or
     // that it is nobody's): a mod named on a line nearby is someone else.
-    if (card.code === 'translator_text' || card.code === 'save_item_missing' || card.code === 'connection_lost' || card.code === 'windows_low_memory' || card.raw_error.includes('Lua(Vanilla)')) return null;
+    // A mod option label's card names its mod only when its labels match the errors one for one.
+    if (card.code === 'translator_text' || card.code === 'option_text' || card.code === 'save_item_missing' || card.code === 'connection_lost' || card.code === 'windows_low_memory' || card.raw_error.includes('Lua(Vanilla)')) return null;
     const at = reportLines.findIndex((l) => l.includes(card.raw_error.trim()));
     if (at < 0) return null;
     for (const line of reportLines.slice(at, at + 30)) {
       const found = line.match(/Lua\(\(MOD:(.+?)\)\)/);
-      if (found) return found[1];
+      // The Studio's profiler wraps every handler to time it: on every such stack, never the cause.
+      if (found && !found[1].startsWith('PZ Mod Studio')) return found[1];
     }
     return null;
   };
 
   return (
-    <div className="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-xl flex flex-col overflow-hidden shadow p-4 space-y-3 min-h-0">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+    <div className="pz-panel pz-surface-glass flex flex-col overflow-hidden p-3 space-y-2.5 min-h-0">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
         <div>
           <h3 className="text-xs font-bold text-slate-200 flex items-center gap-2">
             <span>{t('monitor.cards.heading')}</span>
@@ -599,6 +646,17 @@ ${report}`);
         </div>
       )}
 
+      {focus && focusCard && (
+        <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-cyan-950/50 border border-cyan-700/60 text-[11px] text-cyan-100 leading-relaxed shrink-0">
+          <span className="flex-1">
+            {focus.count > 1 ? t('monitor.cards.noticeFoundMany', { count: focus.count }) : t('monitor.cards.noticeFound')}
+          </span>
+          <button type="button" onClick={onFocusClose} className="text-cyan-400 hover:text-cyan-200 cursor-pointer" title={t('monitor.cards.dismiss')}>
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {fixedBanner && (
         <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-emerald-950/50 border border-emerald-700/60 text-[11px] text-emerald-200 leading-relaxed shrink-0">
           <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -624,25 +682,24 @@ ${report}`);
         onPatchMod={onPatchMod}
       />
 
-      <div className="flex-1 overflow-y-auto space-y-3 pr-1 min-h-0">
+      <div ref={listRef} className="flex-1 overflow-y-auto space-y-3 pr-1 min-h-0">
         {errorCards.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500 space-y-2.5">
-            <div className="w-12 h-12 rounded-xl bg-emerald-950/40 border border-emerald-800/40 flex items-center justify-center text-emerald-400">
-              <CheckCircle className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-xs font-bold text-slate-300">{t('monitor.cards.emptyTitle')}</p>
-              <p className="text-[11px] text-slate-400 max-w-xs leading-relaxed">{t('monitor.cards.emptyBody')}</p>
-            </div>
-          </div>
+          <p className="flex items-center gap-1.5 text-[11px] text-slate-400" title={t('monitor.cards.emptyBody')}>
+            <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+            {t('monitor.cards.emptyTitle')}
+          </p>
         ) : (
           shownCards.map((card) => (
             <div
               key={card.id}
+              ref={(el) => {
+                cardRefs.current[card.id] = el;
+              }}
               className={
-                isWarning(card)
+                (litCardId === card.id ? 'ring-2 ring-cyan-400/60 shadow-lg shadow-cyan-900/50 animate-pulse ' : '') +
+                (isWarning(card)
                   ? 'bg-slate-950 border border-amber-500/30 rounded-xl p-4 space-y-3 shadow-md hover:border-amber-500/60 transition'
-                  : 'bg-slate-950 border border-red-500/40 rounded-xl p-4 space-y-3 shadow-md hover:border-red-500/70 transition'
+                  : 'bg-slate-950 border border-red-500/40 rounded-xl p-4 space-y-3 shadow-md hover:border-red-500/70 transition')
               }
             >
               <div className="flex items-start gap-2.5">
@@ -819,7 +876,7 @@ ${report}`);
                       {card.log && !card.own_mod && !requireOptional(card) && !(card.mod_name ?? '').startsWith(STUDIO_PACKAGE_PREFIX) && (
                         <span className="text-[11px] text-slate-300">{t('monitor.fixes.serverListElsewhere', { server: card.log_name ?? cardsFrom ?? '-' })}</span>
                       )}
-                      {onSwitchOffMod && !card.log && !card.own_mod && !requireOptional(card) && !(card.mod_name ?? '').startsWith(STUDIO_PACKAGE_PREFIX) && card.code !== 'ui_draw_reload' && (
+                      {onSwitchOffMod && !card.log && !card.own_mod && !requireOptional(card) && !(card.mod_name ?? '').startsWith(STUDIO_PACKAGE_PREFIX) && card.code !== 'ui_draw_reload' && card.code !== 'option_text' && (
                         <button
                           type="button"
                           onClick={() => onSwitchOffMod((card.mod_name ?? modFromStack(card))!)}
@@ -879,7 +936,7 @@ ${report}`);
               ) : card.mod_name || card.recommended_action ? (
                 /* What the card itself says to do. "The shim covers this" only when it says nothing:
                    it used to be the default, and the game's own door code (no Lua on its path) got it. */
-                <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[12.5px] text-slate-300">
+                <div className={`px-2.5 py-1.5 rounded-lg bg-slate-900 border text-[12.5px] text-slate-300 ${focus?.cardId === card.id ? 'border-cyan-500/70' : 'border-slate-800'}`}>
                   {/* "Switch it off to see" and "its author" are not said of a mod the player is making. */}
                   {card.own_mod && (card.code ?? '').startsWith('mod_named')
                     ? card.source_file && card.line_number != null

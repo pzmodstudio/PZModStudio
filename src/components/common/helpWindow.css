@@ -1,0 +1,125 @@
+/* The help as a column, a window, or a tab on the edge. */
+:root,
+[data-theme="classic"] {
+  --pz-help-accent: #34d399;
+  --pz-help-accent-soft: rgb(52 211 153 / 0.16);
+  --pz-help-tab-bg: #0f172a;
+  --pz-help-tab-border: #334155;
+}
+[data-theme="survival"] {
+  --pz-help-accent: #f5b942;
+  --pz-help-accent-soft: rgb(245 185 66 / 0.16);
+  --pz-help-tab-bg: rgb(36 31 20 / 0.97);
+  --pz-help-tab-border: rgb(255 225 150 / 0.28);
+}
+
+.pz-help-win {
+  animation: pz-help-in 0.16s ease-out;
+}
+.pz-help-icon {
+  color: var(--pz-help-accent);
+}
+.pz-help-round-on {
+  background: color-mix(in srgb, var(--pz-help-accent) 70%, #0b0f14);
+  border-color: var(--pz-help-accent);
+  color: #fff;
+}
+.pz-help-round-on:hover {
+  background: color-mix(in srgb, var(--pz-help-accent) 85%, #0b0f14);
+}
+[data-theme="survival"] .pz-help-round-on {
+  color: #1c1406;
+}
+.pz-help-win :focus-visible,
+.pz-help-tab:focus-visible {
+  outline: 2px solid var(--pz-help-accent);
+  outline-offset: 1px;
+}
+.pz-help-grip {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--pz-help-accent) 70%, #94a3b8);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.pz-help-grip:hover {
+  background: var(--pz-help-accent-soft);
+}
+.pz-help-bar {
+  touch-action: none;
+}
+
+.pz-help-tab {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  z-index: 40;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 5px;
+  border: 1px solid var(--pz-help-tab-border);
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  background: var(--pz-help-tab-bg);
+  color: var(--pz-help-accent);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: -4px 6px 18px rgb(0 0 0 / 0.45);
+  cursor: pointer;
+  animation: pz-help-in 0.16s ease-out;
+}
+.pz-help-tab span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  letter-spacing: 0.04em;
+}
+.pz-help-tab:hover {
+  padding-right: 8px;
+}
+[data-theme="survival"] .pz-help-tab {
+  border-radius: 12px 0 0 12px;
+}
+
+/* Survival: the window is the glass dialog with amber accents. */
+[data-theme="survival"] .pz-help-win[data-mode="floating"] {
+  border-radius: 16px;
+  border-color: rgb(255 225 150 / 0.24);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 235 180 / 0.14);
+}
+[data-theme="survival"] .pz-help-win .pz-help-bar {
+  border-color: rgb(245 185 66 / 0.22);
+  background: linear-gradient(to bottom, rgb(245 185 66 / 0.08), transparent);
+}
+
+@keyframes pz-help-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.pz-help-tab {
+  animation-name: pz-help-tab-in;
+}
+@keyframes pz-help-tab-in {
+  from {
+    opacity: 0;
+    transform: translate(8px, -50%);
+  }
+}
+
+[data-effects="reduced"] .pz-help-win,
+[data-effects="reduced"] .pz-help-tab {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-help-win,
+  .pz-help-tab {
+    animation: none;
+  }
+}

@@ -403,7 +403,7 @@ const LAST_SESSION_FLAT = flatAll(LAST_SESSION);
 export const asksLastSession = (text: string): boolean => anyKey(flat(text), LAST_SESSION_FLAT);
 
 const PROFILE = new RegExp(`(?:^|[^\\p{L}])(?:${alts(PROFILE_WORDS.filter((x) => !CJK.test(x)))})\\s+(.+)$|(?:${PROFILE_WORDS.filter((x) => CJK.test(x)).join('|')})\\s*(.+)$`, 'u');
-/** "profile MyNpcMod": the profile's name as typed (plain), or null. */
+/** "profile Survival": the profile's name as typed (plain), or null. */
 export const profileNamed = (text: string): string | null => {
   const m = plain(text).match(PROFILE);
   return m ? (m[1] ?? m[2] ?? '').trim() || null : null;

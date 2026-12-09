@@ -229,6 +229,9 @@ pub struct LiveSnapshot {
     pub link: Option<LinkLive>,
     /// The profiler is in the active list: it runs from the next start.
     pub profiler_on: bool,
+    /// The game running now loaded the profiler (its log says so): it measures once in a game.
+    #[serde(default)]
+    pub profiler_loaded: bool,
     /// What the profiler says; None when it is not running in this game.
     pub profiler: Option<ProfilerLive>,
     /// The last minutes, oldest first.
@@ -240,12 +243,133 @@ static HISTORY: Mutex<VecDeque<LivePoint>> = Mutex::new(VecDeque::new());
 static LAST: Mutex<Option<(Instant, LiveSnapshot)>> = Mutex::new(None);
 static WAS_RUNNING: Mutex<bool> = Mutex::new(false);
 
+/// The mods of the game's last mod-loading block, in the order the log names them ("loading <id>",
+/// `ZomboidFileSystem.loadMod`). The game loads its mods again when a save's own list (`mods.txt`)
+/// differs from the one it booted with, so only the last block is what runs now. A block ends
+/// where a mod it already loaded is loaded again (each load names a mod once), or where
+/// ZombieBuddy says a new `ZomboidFileSystem.loadMods(...)` begins (it also marks a reload with no
+/// mods, which names none). Saved logs end their lines with "." after a time stamp; both read.
+pub fn last_loaded_mods(log: &str) -> Vec<String> {
+    let mut block: Vec<String> = Vec::new();
+    for line in log.lines() {
+        let line = line.trim_end();
+        if line.contains("ZomboidFileSystem.loadMods(") && !line.contains(" took ") {
+            block.clear();
+            continue;
+        }
+        let Some(at) = line.find("> loading ") else { continue };
+        if !line[..at].contains("Mod ") {
+            continue;
+        }
+        let rest = &line[at + "> loading ".len()..];
+        if rest.starts_with("translation mod ") {
+            continue;
+        }
+        let id = rest.strip_suffix('.').unwrap_or(rest).trim();
+        if id.is_empty() {
+            continue;
+        }
+        if block.iter().any(|m| m == id) {
+            block.clear();
+        }
+        block.push(id.to_string());
+    }
+    block
+}
+
+/// Whether the game running now has the mod loaded: its log's last mod-loading block names it.
+/// Read once per version of the log.
+fn session_loaded(console: &std::path::Path, mod_id: &str) -> bool {
+    static SEEN: Mutex<Option<(u64, Option<SystemTime>, String, bool)>> = Mutex::new(None);
+    let Ok(meta) = std::fs::metadata(console) else { return false };
+    let (len, modified) = (meta.len(), meta.modified().ok());
+    if let Ok(seen) = SEEN.lock() {
+        if let Some((l, m, id, answer)) = seen.as_ref() {
+            if *l == len && *m == modified && id == mod_id {
+                return *answer;
+            }
+        }
+    }
+    let answer = std::fs::read(console).map(|b| last_loaded_mods(&String::from_utf8_lossy(&b)).iter().any(|m| m == mod_id)).unwrap_or(false);
+    if let Ok(mut seen) = SEEN.lock() {
+        *seen = Some((len, modified, mod_id.to_string(), answer));
+    }
+    answer
+}
+
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
 fn zomboid(paths: &crate::vfs::StudioPaths) -> Option<PathBuf> {
     crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next()
+}
+
+/// The `-cachedir=` a game's command line gives (`-cachedir=<dir>`, quoted or not), if any.
+pub fn cachedir_of(cmd: &str) -> Option<String> {
+    let mut args = Vec::new();
+    let mut cur = String::new();
+    let mut quoted = false;
+    for c in cmd.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            ' ' | '\t' if !quoted => {
+                if !cur.is_empty() {
+                    args.push(std::mem::take(&mut cur));
+                }
+            }
+            _ => cur.push(c),
+        }
+    }
+    if !cur.is_empty() {
+        args.push(cur);
+    }
+    args.iter().find_map(|a| a.strip_prefix("-cachedir=")).map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+/// The data folder a game with that command line uses: its `-cachedir=` when that folder exists
+/// (the pre-release's `Zomboid_prerelease`, player 2's `Zomboid2`), else the Zomboid folder.
+pub fn data_dir_for(cmd: Option<&str>, primary: &Path) -> PathBuf {
+    cmd.and_then(cachedir_of).map(PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(|| primary.to_path_buf())
+}
+
+/// The command line of a process, read once per process id (it does not change while it runs).
+fn command_line_of(pid: u32) -> Option<String> {
+    static SEEN: Mutex<Option<(u32, Option<String>)>> = Mutex::new(None);
+    if let Ok(seen) = SEEN.lock() {
+        if let Some((p, cmd)) = seen.as_ref() {
+            if *p == pid {
+                return cmd.clone();
+            }
+        }
+    }
+    let cmd = read_command_line(pid);
+    // A failed read is tried again at the next beat.
+    if cmd.is_some() {
+        if let Ok(mut seen) = SEEN.lock() {
+            *seen = Some((pid, cmd.clone()));
+        }
+    }
+    cmd
+}
+
+#[cfg(windows)]
+fn read_command_line(pid: u32) -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    let script = format!("(Get-CimInstance Win32_Process -Filter \"ProcessId={}\").CommandLine", pid);
+    let out = std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).creation_flags(0x08000000).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+#[cfg(not(windows))]
+fn read_command_line(pid: u32) -> Option<String> {
+    crate::platform::process(pid).map(|p| p.cmd)
+}
+
+/// The data folder of the running game (its console.txt, mod list and Lua folder).
+fn game_data_dir(pid: Option<u32>, primary: &Path) -> PathBuf {
+    data_dir_for(pid.and_then(command_line_of).as_deref(), primary)
 }
 
 /// Reads everything now (no history).
@@ -262,11 +386,16 @@ fn read_now(paths: &crate::vfs::StudioPaths) -> LiveSnapshot {
         pc_total_mb: res.pc_total_mb,
         ..Default::default()
     };
-    let Some(z) = zomboid(paths) else { return snap };
-    snap.profiler_on = crate::sandbox::profiler::is_on(&z);
+    let Some(primary) = zomboid(paths) else { return snap };
     if !snap.running {
+        snap.profiler_on = crate::sandbox::profiler::is_on(&primary);
         return snap;
     }
+    // The running game's own folder: its -cachedir (pre-release, player 2) or the Zomboid folder.
+    let z = game_data_dir(snap.pid, &primary);
+    snap.profiler_on = crate::sandbox::profiler::is_on(&z);
+    // Whatever the list says now: the game may run it although the list changed since it started.
+    snap.profiler_loaded = session_loaded(&z.join("console.txt"), crate::sandbox::profiler::PROFILER_ID);
     let lua = z.join("Lua");
     let now = now_ms();
     snap.link = std::fs::read_to_string(lua.join(LINK_LIVE_FILE)).ok().and_then(|t| parse_link_live(&t, now)).filter(|l| l.age_ms <= FRESH_MS);
@@ -327,7 +456,8 @@ pub fn tick(paths: &crate::vfs::StudioPaths) -> bool {
                 history.pop_front();
             }
             if let Some(z) = zomboid(paths) {
-                let lua = z.join("Lua");
+                // The overlay of the game reads its own folder's Lua (a -cachedir game's too).
+                let lua = game_data_dir(snap.pid, &z).join("Lua");
                 if lua.is_dir() {
                     let _ = crate::load_order::ini_parser::atomic_write(lua.join(METER_FILE), meter_text(&snap, t / 1000));
                 }
@@ -428,5 +558,72 @@ mod tests {
         assert_eq!(meter_text(&snap, 77), "at=77\nram_mb=9000\nram_max_mb=6144\ncpu=12.3\n");
         let no_link = LiveSnapshot { link: None, ..snap };
         assert_eq!(point_of(&no_link, 5).fps, Some(49.0));
+    }
+
+    /// The boot's block as console.txt writes it (ZombieBuddy's lines around it).
+    const BOOT: &str = "LOG  : General      f:0> [ZB] ZomboidFileSystem.loadMods(3 mods) ...\n\
+LOG  : General      f:0> [ZB] Loader.loadMods() took 69610 ms\n\
+LOG  : Mod          f:0> loading ZombieBuddy\n\
+LOG  : Mod          f:0> mod \"ZombieBuddy\" overrides media/lua/shared/translate/en/ui.json\n\
+LOG  : Mod          f:0> loading PZModStudio_Profiler\n\
+LOG  : Mod          f:0> loading Viewpoint\n\
+LOG  : General      f:0> [ZB] ZomboidFileSystem.loadMods(3 mods) took 172260 ms\n";
+
+    #[test]
+    fn the_last_loading_block_is_what_runs_now() {
+        assert_eq!(last_loaded_mods(BOOT), ["ZombieBuddy", "PZModStudio_Profiler", "Viewpoint"]);
+        // A save whose own mods.txt leaves the profiler out: the game loads its mods again.
+        let save = format!(
+            "{}LOG  : Mod          f:0> refusing to list examplemod\n\
+LOG  : Mod          f:0> loading ZombieBuddy\n\
+LOG  : Mod          f:0> loading Viewpoint\n\
+LOG  : General      f:0> Loading worldgen params\n",
+            BOOT
+        );
+        assert_eq!(last_loaded_mods(&save), ["ZombieBuddy", "Viewpoint"]);
+        assert!(!last_loaded_mods(&save).iter().any(|m| m == "PZModStudio_Profiler"), "the boot's line does not count for the save");
+        // Without ZombieBuddy's markers a block still ends where a mod is loaded again.
+        let vanilla = "LOG  : Mod          f:0> loading A\nLOG  : Mod          f:0> loading PZModStudio_Profiler\nLOG  : Mod          f:0> loading A\nLOG  : Mod          f:0> loading B\n";
+        assert_eq!(last_loaded_mods(vanilla), ["A", "B"]);
+        // A reload with no mods names none; ZombieBuddy's start line still ends the boot's block.
+        let empty = format!("{}LOG  : General      f:0> [ZB] ZomboidFileSystem.loadMods(0 mods) ...\n", BOOT);
+        assert!(last_loaded_mods(&empty).is_empty());
+        // Saved logs: a time in front, a full stop after; a client's translation mods are not a block.
+        let saved = "[14-10-26 02:33:04.070] LOG  : Mod          f:0> loading ZombieBuddy.\n[14-10-26 02:33:04.072] LOG  : Mod          f:0> loading PZModStudio_Profiler.\n[14-10-26 02:33:04.073] LOG  : Mod          f:0> loading translation mod \"ZombieBuddy\".\n";
+        assert_eq!(last_loaded_mods(saved), ["ZombieBuddy", "PZModStudio_Profiler"]);
+        assert!(last_loaded_mods("LOG  : Lua          f:0> loading something\n").is_empty(), "only the Mod channel");
+    }
+
+    #[test]
+    fn the_log_says_loaded_whatever_the_list_says_now() {
+        let dir = std::env::temp_dir().join(format!("pzms-live-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let console = dir.join("console.txt");
+        std::fs::write(&console, BOOT).unwrap();
+        assert!(session_loaded(&console, crate::sandbox::profiler::PROFILER_ID));
+        std::fs::write(&console, format!("{}LOG  : Mod          f:0> loading ZombieBuddy\nLOG  : Mod          f:0> loading Viewpoint\n", BOOT)).unwrap();
+        assert!(!session_loaded(&console, crate::sandbox::profiler::PROFILER_ID), "the save loaded without it");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_game_with_its_own_folder_is_read_there() {
+        let cmd = r#""C:\Games\ProjectZomboid\ProjectZomboid64.exe" -nosteam "-cachedir=C:/Users/player/Zomboid2" +connect 127.0.0.1:16261 -modfolders mods,workshop,steam"#;
+        assert_eq!(cachedir_of(cmd).as_deref(), Some("C:/Users/player/Zomboid2"));
+        assert_eq!(cachedir_of(r#"ProjectZomboid64.exe -cachedir=C:/Users/player/Zomboid_prerelease -modfolders mods"#).as_deref(), Some("C:/Users/player/Zomboid_prerelease"));
+        assert_eq!(cachedir_of(r#""C:\Games\ProjectZomboid\ProjectZomboid64.exe" -debug"#), None);
+
+        let base = std::env::temp_dir().join(format!("pzms-live-dirs-{}", std::process::id()));
+        let primary = base.join("Zomboid");
+        let pre = base.join("Zomboid_prerelease");
+        std::fs::create_dir_all(&primary).unwrap();
+        std::fs::create_dir_all(&pre).unwrap();
+        let with = format!("ProjectZomboid64.exe \"-cachedir={}\"", pre.to_string_lossy());
+        assert_eq!(data_dir_for(Some(&with), &primary), pre);
+        assert_eq!(data_dir_for(Some("ProjectZomboid64.exe -debug"), &primary), primary);
+        assert_eq!(data_dir_for(None, &primary), primary);
+        let gone = format!("ProjectZomboid64.exe -cachedir={}", base.join("Zomboid3").to_string_lossy());
+        assert_eq!(data_dir_for(Some(&gone), &primary), primary, "a folder that is not there");
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

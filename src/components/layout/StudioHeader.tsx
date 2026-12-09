@@ -1,12 +1,21 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ResourceMeter } from '../common/ResourceMeter';
-import { Shield, Play, Activity, ChevronDown, Layout, Zap, Check, Layers, Crosshair, Home, Stethoscope } from 'lucide-react';
+import { QuickSearchButton } from '../quick/QuickSearchButton';
+import { withKeys } from '../../utils/shortcuts';
+import { useTaskbar } from '../../services/taskbar';
+import { openModDiagnosis, useModFocus } from '../../services/modFocus';
+import { diagnosisButton } from '../diagnosis/modDiagnosis';
+import { Shield, Play, Activity, ChevronDown, Layout, Zap, Check, Layers, Crosshair, Home, Stethoscope, Gauge, Square, CheckSquare } from 'lucide-react';
+import { TauriService } from '../../services/tauri';
 import { GameLaunchMode, GameInstall, LaunchTarget } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { CustomLaunchDialog } from './CustomLaunchDialog';
 import { useTranslation } from 'react-i18next';
 import { useUiMode } from '../../hooks/useUiMode';
 import { chosenLaunchMode, defaultLaunchMode, simpleLaunchMode } from '../../utils/uiMode';
+import { useGameBuilds } from '../builds/useGameBuilds';
+import { BuildPicker } from '../builds/BuildPicker';
+import { LAUNCHED_EVENT, SAVED_KEY, choiceLabel, pickChoice, selectorShown } from '../builds/gameBuilds';
 
 interface StudioHeaderProps {
   /** Conflicts still needing a decision. */
@@ -62,6 +71,9 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   // Simple leaves out the Merger's conflict count and the resource meter: Complete has them.
   const [uiMode] = useUiMode();
   const simple = uiMode === 'simple';
+  const taskbarOn = useTaskbar().on;
+  // A mod in view: the button is that mod's diagnosis; with none, the Diagnostics screen.
+  const diag = diagnosisButton(useModFocus());
   const modeText = (id: GameLaunchMode) => ({
     title: t(`header.modes.${id}.title`),
     badge: t(`header.modes.${id}.badge`),
@@ -103,9 +115,49 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
     }
   };
   const [customOpen, setCustomOpen] = useState(false);
+  // Which build Play starts (stable, a frozen copy, the pre-release), when there is a choice.
+  const builds = useGameBuilds(paths, true, 30000, 3000);
+  const [buildKey, setBuildKey] = useState<string | null>(() => localStorage.getItem(SAVED_KEY));
+  const chosenBuild = pickChoice(builds.view, buildKey);
+  const showBuild = selectorShown(builds.view);
+  const readBuilds = builds.read;
+  const pickBuild = (key: string) => {
+    setBuildKey(key);
+    localStorage.setItem(SAVED_KEY, key);
+  };
+  const [dismissedWrong, setDismissedWrong] = useState(0);
+  const wrongLaunch = builds.view?.last_launch?.state === 'wrong' && builds.view.last_launch.started_at !== dismissedWrong ? builds.view.last_launch : null;
+  useEffect(() => {
+    const again = () => void readBuilds();
+    window.addEventListener(LAUNCHED_EVENT, again);
+    return () => window.removeEventListener(LAUNCHED_EVENT, again);
+  }, [readBuilds]);
   const targetName = target.kind === 'save' ? target.label : target.kind === 'server' ? target.name : '';
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  // Measuring which mods take the most time (the Studio's in-game profiler), decided here before
+  // the game opens: the list it goes into is only written while the game is closed.
+  const [profilerOn, setProfilerOn] = useState<boolean | null>(null);
+  const [profilerBusy, setProfilerBusy] = useState(false);
+  const [profilerNote, setProfilerNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isDropdownOpen || !paths?.is_valid) return;
+    setProfilerNote(null);
+    void TauriService.profilerStatus(paths).then((s) => setProfilerOn(s.on)).catch(() => setProfilerOn(null));
+  }, [isDropdownOpen, paths]);
+  const toggleProfiler = async () => {
+    if (!paths || profilerOn === null || profilerBusy) return;
+    setProfilerBusy(true);
+    try {
+      const s = await TauriService.setProfiler(paths, !profilerOn);
+      setProfilerOn(s.on);
+      setProfilerNote(null);
+    } catch {
+      setProfilerNote(t('header.measure.running'));
+    } finally {
+      setProfilerBusy(false);
+    }
+  };
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -133,14 +185,14 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   };
 
   return (
-    <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between select-none shrink-0 shadow-md relative z-40">
+    <header data-help="shell.topbar" className="pz-top h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between select-none shrink-0 shadow-md relative z-40">
       {/* App Branding & Logo */}
       <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
+        <div className="pz-top-logo w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
           <Shield className="w-5 h-5" />
         </div>
         <div>
-          <h1 className="text-sm font-bold text-slate-100 leading-none flex items-center gap-2">
+          <h1 className="pz-top-title text-sm font-bold text-slate-100 leading-none flex items-center gap-2">
             PZ Mod Studio
             <span className="text-[10px] font-normal text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-1.5 py-0.5 rounded font-mono">
               v{__APP_VERSION__}
@@ -154,10 +206,12 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
 
       {/* Center Status Indicators */}
       <div className="hidden md:flex items-center gap-3 text-xs">
+        <QuickSearchButton />
         {/* Active Profile Badge */}
         <button
           onClick={onNavigateToProfiles}
-          className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950 border border-slate-800 hover:border-emerald-600/60 transition cursor-pointer group shadow-inner"
+          data-help="shell.profile"
+          className="pz-prof pz-ink flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950 border border-slate-800 hover:border-emerald-600/60 transition cursor-pointer group shadow-inner"
           title={t('header.profileTitle')}
         >
           <Layers className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
@@ -204,7 +258,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
         <button
           type="button"
           onClick={onNavigateToMerger}
-          className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950 border border-slate-800 hover:border-emerald-600/60 transition cursor-pointer"
+          className="pz-chip flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950 border border-slate-800 hover:border-emerald-600/60 transition cursor-pointer"
           title={t('header.conflictsTitle', { pending: conflictCount, resolved: resolvedConflictCount })}
         >
           <span className={`w-2 h-2 rounded-full ${conflictCount > 0 ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`}></span>
@@ -214,17 +268,21 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
         </button>
         )}
 
-        {paths && !simple && <ResourceMeter paths={paths} compact onOpen={onOpenPerformance} />}
+        {/* The game's numbers are on the live strip under this bar; here only the Studio's server. */}
+        {/* With the bar on, its tray says the server runs. */}
+        {paths && !simple && !taskbarOn && <ResourceMeter paths={paths} compact only="server" onOpen={onOpenPerformance} />}
 
         {onOpenDoctor && (
           <button
             type="button"
-            onClick={onOpenDoctor}
-            title={t('doctor.buttonTitle')}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950 border border-sky-800/70 hover:border-sky-500 text-sky-200 font-bold cursor-pointer"
+            onClick={diag.mode === 'mod' ? () => openModDiagnosis(diag.target, diag.name) : onOpenDoctor}
+            data-help="shell.diagnostics"
+            data-window-keep
+            title={diag.mode === 'mod' ? t('modDiagnosis.button.modTitle', { name: diag.name }) : t('modDiagnosis.button.allTitle')}
+            className="pz-chip flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950 border border-sky-800/70 hover:border-sky-500 text-sky-200 font-bold cursor-pointer"
           >
-            {/* The sidebar's name for the same page: one name for one place. */}
-            <Stethoscope className="w-3.5 h-3.5" aria-hidden="true" /> {t('nav.health')}
+            {/* With no mod in view, the sidebar's name for the same page: one name for one place. */}
+            <Stethoscope className="w-3.5 h-3.5" aria-hidden="true" /> {diag.mode === 'mod' ? t('modDiagnosis.button.mod') : t('nav.health')}
           </button>
         )}
 
@@ -232,17 +290,26 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
 
       {/* Right Actions: Launch Sandbox */}
       <div className="flex items-center gap-2.5">
+        {wrongLaunch && (
+          <button type="button" onClick={() => setDismissedWrong(wrongLaunch.started_at)} title={t('builds.launch.wrong', { seen: wrongLaunch.seen ?? '?', expected: wrongLaunch.expected_dir })}
+            className="max-w-[260px] truncate px-3 py-1 rounded-full border border-red-700/70 bg-red-950/60 text-red-200 text-[11px] font-bold cursor-pointer">
+            {t('builds.launch.wrongShort')}
+          </button>
+        )}
         {/* Launch Game with Dropdown */}
         <div ref={dropdownRef} className="relative flex items-center">
-          <div className="flex items-center shadow-lg rounded-lg overflow-hidden border border-emerald-600/40">
+          <div data-help="shell.play" className="pz-play-split flex items-center shadow-lg rounded-lg overflow-hidden border border-emerald-600/40">
             {/* Main Action Button */}
             <button
               onClick={() => onRunSandbox(selectedMode, target)}
-              className="flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition cursor-pointer"
-              title={target.kind === 'menu' ? t('header.executeIn', { mode: activeModeConfig.title }) : t('header.target.title', { name: targetName, mode: activeModeConfig.title })}
+              data-shortcut="play"
+              aria-keyshortcuts="Control+Enter"
+              className="pz-play flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition cursor-pointer"
+              title={withKeys(t, target.kind === 'menu' ? t('header.executeIn', { mode: activeModeConfig.title }) : t('header.target.title', { name: targetName, mode: activeModeConfig.title }), 'play')}
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span className="max-w-[260px] truncate">{target.kind === 'menu' ? (simple ? t('header.play') : activeModeConfig.buttonLabel) : t(`header.target.${target.kind}Button`, { name: targetName })}</span>
+              {showBuild && chosenBuild && <span className="max-w-[180px] truncate text-[10px] font-normal text-emerald-100/90">· {choiceLabel(chosenBuild, t)}</span>}
               {(selectedMode === 'DEBUG_FULLSCREEN' || selectedMode === 'MONITORED') && (
                 <Activity className="w-3.5 h-3.5 text-emerald-200 animate-pulse" />
               )}
@@ -260,7 +327,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
             {/* Dropdown Chevron Button */}
             <button
               onClick={() => setIsDropdownOpen((prev) => !prev)}
-              className="px-2 py-2 bg-teal-700 hover:bg-teal-600 text-teal-100 transition cursor-pointer border-l border-teal-600/50 flex items-center justify-center"
+              className="pz-play-more px-2 py-2 bg-teal-700 hover:bg-teal-600 text-teal-100 transition cursor-pointer border-l border-teal-600/50 flex items-center justify-center"
               title={t('header.selectMode')}
             >
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
@@ -366,6 +433,31 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
                   </button>
                 );
               })}
+
+              {!simple && profilerOn !== null && (
+                <>
+                  <div className="px-2.5 pt-2 pb-1 text-[10px] font-bold text-violet-300 uppercase tracking-wider font-mono border-t border-slate-800/80 mt-1">
+                    {t('header.measure.section')}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void toggleProfiler()}
+                    disabled={profilerBusy}
+                    className={`w-full text-left p-2.5 rounded-lg transition cursor-pointer flex items-start gap-2.5 border disabled:opacity-60 ${profilerOn ? 'bg-slate-800/80 border-violet-600/50' : 'hover:bg-slate-800/50 border-transparent'}`}
+                  >
+                    {profilerOn ? <CheckSquare className="w-4 h-4 text-violet-300 shrink-0 mt-0.5" aria-hidden="true" /> : <Square className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                        <Gauge className="w-3.5 h-3.5 text-violet-300" aria-hidden="true" />
+                        {t('header.measure.title')}
+                      </div>
+                      <p className="text-[10px] text-slate-400 leading-tight mt-0.5">{profilerNote ?? (profilerOn ? t('header.measure.on') : t('header.measure.off'))}</p>
+                    </div>
+                  </button>
+                </>
+              )}
+
+              {builds.view && <BuildPicker view={builds.view} chosen={chosenBuild} onPick={pickBuild} onClose={() => setIsDropdownOpen(false)} />}
 
               <div className="px-2.5 pt-2 pb-1 text-[10px] font-bold text-sky-400 uppercase tracking-wider font-mono border-t border-slate-800/80 mt-1">
                 {t('header.target.section')}

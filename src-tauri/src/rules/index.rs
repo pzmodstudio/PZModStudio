@@ -45,6 +45,9 @@ pub struct Relation {
     pub source: Option<String>,
     #[serde(default)]
     pub status: Status,
+    /// Where it comes from (a ficha's relations carry it; the hand-written ones say `source`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prov: Option<super::ficha::Prov>,
 }
 
 /// What the Studio can do about a known issue in one click, or nothing but say it.
@@ -100,6 +103,60 @@ pub struct KnownIssue {
     /// With versions, an update of the mod ends the note by itself (Viewpoint 0.1.7's signature).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mod_versions: Vec<String>,
+    /// Other mods it happens with: the issue applies only while each is on (in those versions,
+    /// in that order). Empty: with any list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub with: Vec<IssueWith>,
+    /// The game builds it was seen on ("42.22" also covers 42.22.2). Empty: every build.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub builds: Vec<String>,
+    /// Where it comes from (a ficha's issues carry it): seen in N sessions, measured, tested...
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prov: Option<super::ficha::Prov>,
+    /// Reported, fixed upstream, last seen, last checked still needed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lifecycle: Option<super::ficha::Lifecycle>,
+}
+
+/// Another mod a known issue needs on: its id, its versions (empty: any), and where this mod
+/// loads against it ("after" / "before"; none: either).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct IssueWith {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub versions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<String>,
+}
+
+/// Whether the issue's conditions hold here: the game build, and each mod it needs on (its
+/// version, the order). `position` gives a mod's place in the list when it is on, `version` its
+/// installed modversion; `mine` is this mod's place.
+pub fn issue_conditions_hold(
+    issue: &KnownIssue,
+    game_version: Option<&str>,
+    mine: usize,
+    position: &dyn Fn(&str) -> Option<usize>,
+    version: &dyn Fn(&str) -> Option<String>,
+) -> bool {
+    if !issue.builds.is_empty() {
+        let Some(game) = game_version.map(str::trim) else { return false };
+        let fits = |b: &str| game == b || game.strip_prefix(b).is_some_and(|rest| rest.starts_with('.'));
+        if !issue.builds.iter().any(|b| fits(b.trim())) {
+            return false;
+        }
+    }
+    issue.with.iter().all(|w| {
+        let Some(at) = position(&w.id) else { return false };
+        if !w.versions.is_empty() && !version(&w.id).is_some_and(|v| w.versions.iter().any(|x| x.trim() == v.trim())) {
+            return false;
+        }
+        match w.order.as_deref() {
+            Some("after") => mine > at,
+            Some("before") => mine < at,
+            _ => true,
+        }
+    })
 }
 
 /// Whether a known issue is about the installed version of its mod (no versions named: always).
@@ -119,6 +176,11 @@ pub struct Successor {
     pub workshop_id: Option<String>,
     #[serde(default)]
     pub note: Option<String>,
+    /// `renamed`, `reupload`, `fork`, `abandoned`, `edition` (a ficha says it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prov: Option<super::ficha::Prov>,
 }
 
 /// What makes a mod no longer needed: the game itself since a build, or another mod that now does
@@ -143,6 +205,10 @@ pub struct Registry {
     pub name: Option<String>,
     #[serde(default)]
     pub workshop_id: Option<String>,
+    /// Every Workshop item it is published under, when more than `workshop_id` (a mod id can
+    /// move to a new item; B41 and B42 editions).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workshop_ids: Vec<String>,
     #[serde(default)]
     pub authors: Vec<String>,
     /// Major builds it runs on: "41", "42".
@@ -160,6 +226,32 @@ pub struct Registry {
     pub unneeded: Option<Unneeded>,
     #[serde(default)]
     pub issues: Vec<KnownIssue>,
+    /// The mod's knowledge sheet (rules::ficha): every fact with where it comes from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ficha: Option<super::ficha::Ficha>,
+}
+
+impl Registry {
+    /// The known issues Mod Health goes through: the registry's own, then those of its ficha the
+    /// Studio saw itself (seen in 5+ sessions, measured, tested), each title once.
+    pub fn known_issues(&self) -> Vec<&KnownIssue> {
+        let mut out: Vec<&KnownIssue> = self.issues.iter().collect();
+        if let Some(f) = &self.ficha {
+            for i in f.shipped_issues() {
+                if !out.iter().any(|o| o.title == i.title) {
+                    out.push(i);
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether it is published under this Workshop item.
+    pub fn has_workshop_id(&self, workshop_id: &str) -> bool {
+        self.workshop_id.as_deref() == Some(workshop_id)
+            || self.workshop_ids.iter().any(|w| w == workshop_id)
+            || self.ficha.as_ref().is_some_and(|f| f.workshop_id_list().iter().any(|w| w == workshop_id))
+    }
 }
 
 /// The built file the app carries.
@@ -180,7 +272,7 @@ impl CommunityIndex {
 
     /// The registry whose Workshop item this is, for the Browse page before anything is installed.
     pub fn by_workshop_id(&self, workshop_id: &str) -> Vec<&Registry> {
-        self.mods.values().filter(|r| r.workshop_id.as_deref() == Some(workshop_id)).collect()
+        self.mods.values().filter(|r| r.has_workshop_id(workshop_id)).collect()
     }
 
     /// The load-after relations in the player's own shape, for the sort.
@@ -205,6 +297,12 @@ pub fn parse(text: &str) -> Result<CommunityIndex, String> {
         }
         if r.incompatible.iter().chain(r.load_after.iter()).any(|rel| rel.id.trim().is_empty() || rel.id == r.id) {
             return Err(format!("A relation of {} is malformed", r.id));
+        }
+        if r.known_issues().iter().any(|i| i.title.trim().is_empty()) {
+            return Err(format!("An issue of {} has no title", r.id));
+        }
+        if let Some(found) = r.ficha.as_ref().and_then(|f| serde_json::to_value(f).ok()).and_then(|v| super::ficha::personal_data(&v)) {
+            return Err(format!("The ficha of {} carries something personal: {}", r.id, found));
         }
         if r.issues.iter().any(|i| i.title.trim().is_empty()) {
             return Err(format!("An issue of {} has no title", r.id));
@@ -249,7 +347,8 @@ fn load_local(user_zomboid_dir: &str) -> LocalIndex {
 fn save_local(user_zomboid_dir: &str, local: &LocalIndex) -> Result<(), String> {
     let path = local_path(user_zomboid_dir).ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
     let json = serde_json::to_string_pretty(local).map_err(|e| e.to_string())?;
-    std::fs::write(path, json).map_err(|e| e.to_string())
+    crate::load_order::ini_parser::guard_overwrite::<LocalIndex>(&path)?;
+    crate::load_order::ini_parser::atomic_write(path, json).map_err(|e| e.to_string())
 }
 
 /// The issues this player marked as no longer happening.
@@ -285,6 +384,9 @@ fn with_dismissed(mut index: CommunityIndex, dismissed: &[Dismissed]) -> Communi
     for d in dismissed {
         if let Some(r) = index.mods.get_mut(&d.mod_id) {
             r.issues.retain(|i| i.title != d.title);
+            if let Some(f) = r.ficha.as_mut() {
+                f.issues.retain(|i| i.title != d.title);
+            }
         }
     }
     index
@@ -380,6 +482,53 @@ mod tests {
 }
 
 #[cfg(test)]
+mod ficha_tests {
+    use super::*;
+
+    /// A registry written before fichas reads as it did; one with a ficha keeps its old fields for
+    /// the readers that know only those.
+    #[test]
+    fn old_registries_read_unchanged_and_a_ficha_adds_to_them() {
+        let old = parse(r#"{"version":1,"mods":{"A":{"id":"A","workshop_id":"1","requires":["B"],"issues":[{"title":"x"}]}}}"#).unwrap();
+        let a = old.get("A").unwrap();
+        assert!(a.ficha.is_none() && a.workshop_ids.is_empty());
+        assert_eq!(a.known_issues().len(), 1);
+        assert_eq!(old.by_workshop_id("1").len(), 1);
+        let back = serde_json::to_value(a).unwrap();
+        assert!(back.get("ficha").is_none() && back.get("workshop_ids").is_none(), "nothing new written for an old registry: {}", back);
+
+        let new = parse(
+            r#"{"version":1,"mods":{"N":{"id":"N","workshop_id":"10","workshop_ids":["10","11"],"requires":["B"],
+                "issues":[{"title":"hand-written"}],
+                "ficha":{"schema":1,"workshop_ids":{"value":["10","11","12"],"prov":{"by":"workshop"}},
+                  "issues":[{"title":"hand-written","prov":{"by":"seen_in_sessions","count":7}},{"title":"learned","prov":{"by":"seen_in_sessions","count":7},"mod_versions":["1.0"]}]}}}}"#,
+        )
+        .unwrap();
+        let n = new.get("N").unwrap();
+        let titles: Vec<&str> = n.known_issues().iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(titles, vec!["hand-written", "learned"], "each title once, the registry's first");
+        assert_eq!(new.by_workshop_id("11").len(), 1, "workshop_ids");
+        assert_eq!(new.by_workshop_id("12").len(), 1, "the ficha's workshop ids");
+        assert!(new.by_workshop_id("13").is_empty());
+    }
+
+    #[test]
+    fn a_dismissed_ficha_issue_is_left_out_too() {
+        let index = parse(r#"{"mods":{"M":{"id":"M","ficha":{"issues":[{"title":"gone","prov":{"by":"measured"}},{"title":"still","prov":{"by":"measured"}}]}}}}"#).unwrap();
+        let shown = with_dismissed(index, &[Dismissed { mod_id: "M".into(), title: "gone".into(), at: None }]);
+        let titles: Vec<String> = shown.get("M").unwrap().known_issues().iter().map(|i| i.title.clone()).collect();
+        assert_eq!(titles, vec!["still".to_string()]);
+    }
+
+    #[test]
+    fn a_ficha_with_a_path_in_it_is_refused() {
+        let err = parse(r#"{"mods":{"M":{"id":"M","ficha":{"name":{"value":"E:\\Zomboid\\mods\\M","prov":{"by":"author"}}}}}}"#).unwrap_err();
+        assert!(err.contains("personal"), "{}", err);
+        assert!(parse(r#"{"mods":{"M":{"id":"M","ficha":{"name":{"value":"M","prov":{"by":"author"}}}}}}"#).is_ok());
+    }
+}
+
+#[cfg(test)]
 mod version_tests {
     use super::*;
 
@@ -391,5 +540,24 @@ mod version_tests {
         assert!(issue_applies_to_version(&issue, Some("0.1.7")));
         assert!(!issue_applies_to_version(&issue, Some("0.1.8")));
         assert!(!issue_applies_to_version(&issue, None), "a mod that says no version is not that version");
+    }
+
+    /// EPRZB 1.1.7's issue happens only after Viewpoint 0.1.7, on 42.22.
+    #[test]
+    fn an_issue_with_another_mod_needs_it_on_in_that_version_and_order() {
+        let issue: KnownIssue = serde_json::from_str(
+            r#"{"title":"t","mod_versions":["1.1.7"],"builds":["42.22"],"with":[{"id":"Viewpoint","versions":["0.1.7"],"order":"after"}]}"#,
+        )
+        .unwrap();
+        let vp = |v: &'static str| move |id: &str| (id == "Viewpoint").then(|| v.to_string());
+        let at = |p: Option<usize>| move |id: &str| if id == "Viewpoint" { p } else { None };
+        assert!(issue_conditions_hold(&issue, Some("42.22.2"), 5, &at(Some(2)), &vp("0.1.7")));
+        assert!(!issue_conditions_hold(&issue, Some("42.22.2"), 5, &at(None), &vp("0.1.7")), "Viewpoint off");
+        assert!(!issue_conditions_hold(&issue, Some("42.22.2"), 5, &at(Some(2)), &vp("0.1.8")), "another Viewpoint");
+        assert!(!issue_conditions_hold(&issue, Some("42.22.2"), 1, &at(Some(2)), &vp("0.1.7")), "loaded before it");
+        assert!(!issue_conditions_hold(&issue, Some("42.23"), 5, &at(Some(2)), &vp("0.1.7")), "another build");
+        assert!(!issue_conditions_hold(&issue, Some("42.220"), 5, &at(Some(2)), &vp("0.1.7")), "42.22 is not 42.220");
+        let plain: KnownIssue = serde_json::from_str(r#"{"title":"t"}"#).unwrap();
+        assert!(issue_conditions_hold(&plain, None, 0, &at(None), &vp("")), "no conditions: always");
     }
 }

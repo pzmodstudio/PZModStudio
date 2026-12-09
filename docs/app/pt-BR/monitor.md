@@ -6,23 +6,20 @@ O Monitor mostra o log do jogo enquanto ele é escrito e transforma cada erro nu
 
 - À esquerda, o visualizador de logs, com uma aba por log.
 - À direita, **ERROS E AVISOS**: os cartões de erro e, acima deles, o painel **Achar o mod que causa isso**.
-- No topo, **Ver como o jogo está rodando** abre Diagnóstico > Jogo > Ao vivo: memória, CPU e em que tela o jogo está.
-- Acima do log, com o jogo rodando (visão completa), o painel **Ao vivo**: veja abaixo.
-- No topo, **📁 Pasta de logs** abre a pasta com o `console.txt` e a subpasta `Logs` no Explorador do Windows.
-- Ao lado, o botão do filtro de spam. Enquanto ele diz **Filtro de spam: ATIVO**, esconde as linhas sobre traduções faltando; clique para mudar para **Filtro: MOSTRAR TUDO**.
+- No topo, uma linha diz o que está acontecendo agora (**Ao vivo**, visão completa: veja abaixo), com dois botões: **Ver como o jogo roda** abre Diagnóstico > Jogo > Ao vivo (memória, CPU e em que tela o jogo está), e **📁 Pasta de logs** abre a pasta com o `console.txt` e a subpasta `Logs` no Explorador do Windows. Deixe o mouse sobre o título da página para ler numa linha o que ela mostra.
 
 Se a pasta do jogo ainda não estiver definida, a tela só mostra **Configure os caminhos das pastas nas Configurações**.
 
 ## Ao vivo (com o jogo rodando)
 
-Na visão completa, com o jogo aberto, um painel **Ao vivo** fica acima do log. A linha de título dele resume tudo (FPS, memória Java, CPU, erros de Lua); um clique o recolhe. Ele é lido a cada 2 segundos:
+Na visão completa, a linha do topo da página diz o que está acontecendo agora: **jogo fechado**, ou **jogo rodando** com FPS (quando conhecido), memória, CPU e os erros de Lua da sessão. Clique nela (ou em **Detalhes**) para abrir os detalhes embaixo, e de novo para fechá-los; o Studio lembra a sua escolha. Quando você vem do aviso de erro do jogo (**Ver no Studio**), os detalhes se fecham nessa visita, para o cartão ter espaço. Os detalhes são lidos a cada 2 segundos:
 
 - **FPS, últimos minutos**: uma linha dos últimos 10 minutos (passe o mouse por cima para ler um momento); a linha tracejada é 30 FPS. Abaixo dela, o quadro médio e o quadro mais longo dos últimos 10 segundos, a memória que o Java usa em relação ao limite dele, a memória do processo inteiro com o que o PC tem livre, e a CPU. Uma segunda linha acompanha a memória.
-- **Tempo de Lua agora, por mod**: os 5 mods cujo Lua levou mais tempo nos últimos 10 segundos, em milissegundos por segundo de jogo. Vem do profiler do Studio. Quando o profiler está desligado nada é medido, e o painel avisa com **Ligar no próximo início**: o profiler vai para o começo da lista de mods (e do save que você jogou por último) e mede a partir da próxima vez que você iniciar o jogo.
+- **Tempo de Lua agora, por mod**: os 5 mods cujo Lua levou mais tempo nos últimos 10 segundos, em milissegundos por segundo de jogo. Vem do profiler do Studio. Enquanto ele não tem números, uma linha diz o que se sabe: a medição está desligada (com **Ligar medição**: o profiler vai para o começo da lista de mods, e do save que você jogou por último, e mede a partir da próxima vez que você iniciar o jogo); o profiler carregou e espera uma partida; ele roda neste jogo e os números estão chegando; este jogo roda sem ele embora a lista o tenha (o jogo abriu antes de ele ser ligado, ou o save carregou a própria lista de mods sem ele); ou a lista o tem mas ainda nada o mostra neste jogo.
 - **Erros de Lua nesta sessão**: quantos, e quais mods o jogo culpou, do jeito que o Studio Link os conta no jogo; abaixo, os cartões de erro mais novos, marcados como **novo** quando apareceram enquanto você olhava.
 - Uma última linha diz se o painel do Link aparece no jogo e quanto o código dele mesmo custa.
 
-FPS, memória Java e erros vêm do Studio Link (versão 1.20 ou mais nova), quando você está dentro de um jogo. O painel some quando o jogo fecha.
+FPS, memória Java e erros vêm do Studio Link (versão 1.20 ou mais nova), quando você está dentro de um jogo; até lá os detalhes não os mostram. Quando o jogo fecha, a linha diz isso, e se a medição está ligada.
 
 ### O painel no jogo
 
@@ -41,6 +38,7 @@ Abaixo das abas:
 
 - A caixa de busca deixa só as linhas que contêm o que você digitar.
 - As etiquetas **Todos**, **🚨 Erros**, **🌙 Lua** e **☕ Java** deixam só as linhas daquele tipo. **⚡ Ponte** só aparece com os Recursos de desenvolvedor ligados.
+- **Filtro de spam: ATIVO** esconde as linhas sobre traduções faltando; clique para mudar para **Filtro: MOSTRAR TUDO**. **Esconder ZombieBuddy** esconde as linhas de rotina do ZombieBuddy (as que avisam de um problema ficam). Os dois valem para todas as abas.
 - O rodapé mostra quantas linhas estão sendo exibidas do total.
 
 Os botõezinhos à direita das abas:
@@ -54,6 +52,8 @@ As linhas de erro aparecem em vermelho, os avisos em âmbar.
 ## Os cartões de erro
 
 Um cartão aparece quando o jogo lança um erro, ou quando ele escreve um aviso e cita um mod. Todo o resto fica no log à esquerda. Os cartões que lançaram erro (vermelhos) vêm primeiro, os avisos (âmbar, marcados como **aviso · o jogo continuou**) depois. O mesmo problema aparece uma vez só, não importa quantas vezes o jogo o repita; o número como **600×** diz quantas vezes ele está no log, e os que se repetem são os que vale a pena consertar primeiro.
+
+Quando você vem do aviso de erro do jogo (**Ver no Studio**), o cartão dele se acende e sobe para o começo da lista, para aparecer inteiro.
 
 Acima dos cartões, um selo conta as exceções e outro os avisos (cada cartão diz se há algo a fazer), com uma linha que resume o log. Quando o Studio lembra sessões anteriores, cada cartão diz **novo** ou **visto em N sessões desde** uma data, e **Só os novos** esconde o resto.
 
@@ -96,6 +96,8 @@ Para problemas que o log não cita: um travamento, uma receita que nunca aparece
 No fim, o painel diz qual é o mod, mostra as linhas que o log tem sobre ele (com **Corrigir File.lua** quando uma linha cita um arquivo, e **Mostrar as linhas dele no console**), e oferece **Corrigir um arquivo dele**, **Desativar** ou **Manter ativado**. A sua lista original é devolvida de qualquer jeito que a caça termine. **Parar e devolver a minha lista** termina antes.
 
 Se o último mod não causa o problema sozinho, a caça continua sozinha: ela mantém esse mod ativado e procura o outro mod que causa o problema junto com ele, e então diz qual é o par. Se não encontrar nem um mod nem um par, o painel diz por quê: um dos mods obrigatórios, mais de dois mods, ou nenhum mod.
+
+Enquanto a busca roda, ela é dona da lista de mods: a Lista de Mods não pode ser mudada, nenhum outro perfil pode ser ativado e **Jogar** abre o teste como está. O perfil guarda a sua própria lista o tempo todo. Pare a busca para mudá-los.
 
 ## Bom saber
 

@@ -1,5 +1,6 @@
 pub mod api_lint;
 pub mod app_docs;
+pub mod appearance;
 pub mod app_update;
 pub mod bisect;
 pub mod catalog;
@@ -12,14 +13,19 @@ pub mod discord;
 pub mod server_texts;
 pub mod discord_commands;
 pub mod disk_usage;
+pub mod downloads;
 pub mod error_report;
 pub mod file_holders;
 pub mod game_archive;
+pub mod game_builds;
+pub mod game_news;
 pub mod game_memory;
 pub mod images;
 pub mod instance_manager;
 pub mod java_patches;
 pub mod java_links;
+pub mod java_seen;
+pub mod jobs;
 pub mod integrity;
 pub mod server_settings;
 pub mod profile_saves;
@@ -54,11 +60,14 @@ pub mod translate;
 pub mod translation_drafts;
 pub mod steam_client;
 pub mod steam_downloads;
+pub mod studio_copies;
 pub mod studio_link;
 pub mod server_browser;
 pub mod server_manager;
+pub mod shared_fixes;
 pub mod snapshots;
 pub mod translations;
+pub mod update_cycle;
 pub mod vdf;
 pub mod vfs;
 pub mod whats_new;
@@ -124,8 +133,13 @@ fn write_mod_list_ini_cmd(ini_path: String, active_mods: Vec<String>) -> Result<
 #[tauri::command(async)]
 fn scan_all_installed_mods_cmd(paths: StudioPaths) -> Vec<ModManifest> {
     // Now and then, Steam's own list of subscriptions: an item unsubscribed on Steam's site
-    // leaves the profiles though Steam keeps its folder for a while.
-    check_steam_subscriptions(&paths);
+    // leaves the profiles though Steam keeps its folder for a while. Asking Steam takes a second
+    // or two (its API is started in a helper), so it runs beside the scan, not before it: what it
+    // finds counts from the next scan.
+    {
+        let paths = paths.clone();
+        std::thread::spawn(move || check_steam_subscriptions(&paths));
+    }
     // What the app made of an unsubscribed item goes too (not while the game runs).
     clean_up_unsubscribed(&paths);
     let mods = scan_all_installed_mods(&paths);
@@ -194,7 +208,7 @@ fn get_mod_health_cmd(paths: StudioPaths, active: Vec<String>, quick: Option<boo
 fn zb_exclusions_cmd(user_zomboid_dir: String, log: String) -> Vec<zb_exclusions::ExcludedMod> {
     let Some(z) = load_order::mod_info::get_existing_user_zomboid_dirs(&user_zomboid_dir).into_iter().next() else { return Vec::new() };
     let file = if log == "server" { "server-console.txt" } else { "console.txt" };
-    std::fs::read_to_string(z.join(file)).map(|t| zb_exclusions::analyze(&t, |_| Vec::new())).unwrap_or_default()
+    sandbox::read_log_text(&z.join(file)).map(|t| zb_exclusions::analyze(&t, |_| Vec::new())).unwrap_or_default()
 }
 
 /// What a full check depends on (build, log, a stamp per active mod), read without opening mod files.
@@ -488,7 +502,7 @@ fn workshop_search_cmd(query: workshop::BrowseQuery, via_steam: Option<bool>) ->
             query.build.as_deref(),
             query.category.as_deref(),
             query.page,
-            30,
+            if query.per_page == 0 { 30 } else { query.per_page.clamp(1, 30) },
         ),
         _ => Err(err),
     }
@@ -504,6 +518,7 @@ fn workshop_subscribe_cmd(
     paths: StudioPaths,
     ids: Vec<String>,
     subscribe: bool,
+    origin: Option<downloads::Origin>,
 ) -> Result<steam_client::SubscribeOutcome, String> {
     let flag = if subscribe { "--steam-subscribe" } else { "--steam-unsubscribe" };
     let output = steam_helper(flag, &vfs::trusted_install_dir(), &ids)?;
@@ -511,7 +526,12 @@ fn workshop_subscribe_cmd(
         serde_json::from_str(&output).map_err(|e| format!("Unexpected answer from the Steam helper: {}", e))?;
     if subscribe {
         instance_manager::unsubscribed::note_subscribed(&paths, &outcome.done);
+        // Where each download came from, for the Downloads page.
+        if let Some(origin) = origin.as_ref() {
+            downloads::note_queued(&paths.user_zomboid_dir, &paths.workshop_dir, &outcome.done, &outcome.failed, origin);
+        }
     } else if !outcome.done.is_empty() {
+        downloads::note_removed(&paths.user_zomboid_dir, &outcome.done);
         // Gone for the app now, though Steam keeps the folder a while: out of every profile, the
         // groups and (when the game is not running) the saves.
         instance_manager::unsubscribed::note_unsubscribed(&paths, &outcome.done);
@@ -572,6 +592,28 @@ fn steam_downloads_cmd(paths: StudioPaths) -> steam_downloads::SteamDownloads {
     steam_downloads::status(&paths.workshop_dir)
 }
 
+/// The Downloads page: every Workshop item waiting, downloading, installed or failed lately,
+/// with where it came from.
+#[tauri::command(async)]
+fn downloads_view_cmd(paths: StudioPaths) -> downloads::DownloadsView {
+    downloads::view(&paths.user_zomboid_dir, &paths.workshop_dir)
+}
+
+/// Asks Steam to download these before the rest. Returns the ids Steam took.
+#[tauri::command(async)]
+fn downloads_next_cmd(paths: StudioPaths, ids: Vec<String>) -> Result<Vec<String>, String> {
+    let output = steam_helper("--steam-download-next", &vfs::trusted_install_dir(), &ids)?;
+    let taken: Vec<String> = serde_json::from_str(&output).map_err(|e| format!("Unexpected answer from the Steam helper: {}", e))?;
+    downloads::note_next(&paths.user_zomboid_dir, &taken);
+    Ok(taken)
+}
+
+/// Takes rows off the Downloads page without touching Steam: the ones given, or every finished one.
+#[tauri::command(async)]
+fn downloads_hide_cmd(paths: StudioPaths, ids: Option<Vec<String>>) -> Result<(), String> {
+    downloads::hide(&paths.user_zomboid_dir, &paths.workshop_dir, ids.as_deref())
+}
+
 /// A mod's own poster/icon as a data URL, so the webview can show a file on disk.
 #[tauri::command(async)]
 fn read_mod_image_cmd(paths: StudioPaths, path: String) -> Result<String, String> {
@@ -588,6 +630,12 @@ fn workshop_details_cmd(ids: Vec<String>) -> Result<Vec<workshop::WorkshopItem>,
 #[tauri::command(async)]
 fn game_archive_cmd(paths: StudioPaths, archive_now: bool) -> Result<game_archive::ArchiveStatus, String> {
     game_archive::status(&paths, archive_now)
+}
+
+/// The game's news and each Steam branch's build (Zomboid/PZModStudio_GameBuilds.json); `refresh` looks again first.
+#[tauri::command(async)]
+fn game_news_cmd(paths: StudioPaths, refresh: bool) -> Result<game_news::GameNews, String> {
+    game_news::status(&paths, refresh)
 }
 
 /// What the game and the Studio server take from the PC now (memory against their limit, CPU), for the meter.
@@ -672,7 +720,12 @@ fn make_compatible_copy_cmd(paths: StudioPaths, mod_id: String, replace_existing
         .map(|d| d.active_mods)
         .unwrap_or_default();
     let index = sandbox::requires::index_modules(&paths, &catalog, &active);
-    compat::make_compatible_copy_with_index(std::path::Path::new(&original.root_dir), &paths.user_zomboid_dir, game, workshop_id, replace_existing, &index)
+    let root = std::path::Path::new(&original.root_dir);
+    let (bytes, files) = disk_usage::size_of(root);
+    let dest = zomboid_dir_of(&paths)?.join("mods").join(root.file_name().unwrap_or_default());
+    // A stop takes the half copy away and puts back the copy it replaced.
+    let spec = jobs::Spec::new("compat_copy", &original.name).from_to(root, &dest).totals(bytes, files).cancellable("nothing");
+    jobs::run(spec, |_| compat::make_compatible_copy_with_index(root, &paths.user_zomboid_dir, game, workshop_id, replace_existing, &index))
 }
 
 /// ZombieBuddy's list of Java mods over the main menu: hidden unless `show`, in the player's
@@ -685,6 +738,12 @@ fn zb_watermark_cmd(paths: StudioPaths, show: bool, apply: bool) -> Result<zb_wa
     let state = zb_watermark::set(&primary, show, apply)?;
     let _ = zb_watermark::set(&server_manager::mp_test::second_dir(&primary), show, apply);
     Ok(state)
+}
+
+/// Repeats on this PC the fixes a shared list (.pzpack) carries: compatible copies and patched jars.
+#[tauri::command(async)]
+fn apply_shared_fixes_cmd(paths: StudioPaths, fixes: Vec<shared_fixes::SharedFix>) -> Result<Vec<shared_fixes::FixOutcome>, String> {
+    shared_fixes::apply(&paths, &fixes)
 }
 
 /// A note for the author of a mod the Studio keeps a compatible copy of: what works on this build.
@@ -721,6 +780,7 @@ fn remove_compatible_copy_cmd(paths: StudioPaths, folder: String) -> Result<(), 
             return Err(format!("The copy of {} stays: the server {} lists it, and a server without Steam reads only Zomboid/mods. Take it out of that server's mods first.", id, servers));
         }
     }
+    game_builds::judged::guard_mods_write(&paths.user_zomboid_dir)?;
     compat::remove_compatible_copy(&paths.user_zomboid_dir, &folder)
 }
 
@@ -744,9 +804,64 @@ fn who_holds_cmd(text: String) -> Vec<file_holders::FileHolder> {
 fn mp_test_prepare_cmd<R: tauri::Runtime>(app_handle: tauri::AppHandle<R>, paths: StudioPaths, server: String) -> Result<server_manager::mp_test::PrepareReport, String> {
     let primary = load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("Zomboid folder not found")?;
     let catalog = catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    server_manager::mp_test::prepare_second_with(&catalog, &primary, &server, &mut |p| {
-        let _ = tauri::Emitter::emit(&app_handle, server_manager::mp_test::PREPARE_PROGRESS_EVENT, &p);
+    let plan = server_manager::mp_places::plan(&catalog, &primary, &server);
+    // Each mod goes in whole or not at all: a stop keeps those copied, the rest come next time.
+    let spec = jobs::Spec::new("player2", &server)
+        .from_to(primary.join("mods"), server_manager::mp_test::second_dir(&primary))
+        .totals(plan.copy_bytes, 0)
+        .steps((plan.to_copy.len() + plan.to_link.len()) as u64)
+        .cancellable("keeps_done");
+    jobs::run(spec, |job| {
+        server_manager::mp_test::prepare_second_with(&catalog, &primary, &server, &mut |p| {
+            job.step(p.done as u64, &p.name);
+            let _ = tauri::Emitter::emit(&app_handle, server_manager::mp_test::PREPARE_PROGRESS_EVENT, &p);
+        })
     })
+}
+
+/// The Studio's copies: every place it stored one, measured, with what uses it now.
+#[tauri::command(async)]
+fn studio_copies_cmd(paths: StudioPaths, kinds: Option<Vec<String>>) -> Result<Vec<studio_copies::CopyPlace>, String> {
+    studio_copies::list(&paths, kinds.as_deref())
+}
+
+/// One place to the Recycle Bin (`to`: recycle) or the Studio's bin (studio_bin); refused in use.
+#[tauri::command(async)]
+fn studio_copies_remove_cmd(paths: StudioPaths, key: String, to: String) -> Result<studio_copies::CopyPlace, String> {
+    let kind = key.split(':').next().unwrap_or_default().to_string();
+    studio_copies::remove::remove_with(&studio_copies::read_ctx(&paths, Some(&[kind]))?, &key, &to)
+}
+
+/// Puts a copy in the Studio's bin back where it was.
+#[tauri::command(async)]
+fn studio_copies_put_back_cmd(paths: StudioPaths, key: String) -> Result<(), String> {
+    studio_copies::remove::put_back(&zomboid_dir_of(&paths)?, &key)
+}
+
+/// Opens a place's folder: only one the list itself found, never a path the page names.
+#[tauri::command(async)]
+fn studio_copies_open_cmd(paths: StudioPaths, key: String) -> Result<(), String> {
+    let kind = key.split(':').next().unwrap_or_default().to_string();
+    let place = studio_copies::list(&paths, Some(&[kind]))?.into_iter().find(|p| p.key == key).ok_or("That copy is not there any more.")?;
+    open::that(&place.path).map_err(|e| format!("Could not open {}: {}", place.path, e))
+}
+
+/// Every copy and download the app makes (running, and ended in the last day).
+#[tauri::command(async)]
+fn jobs_list_cmd() -> Vec<jobs::Job> {
+    jobs::list()
+}
+
+/// Asks a copy to stop; refused with the reason when stopping would leave half a copy.
+#[tauri::command(async)]
+fn jobs_cancel_cmd(id: String) -> Result<(), String> {
+    jobs::cancel(&id)
+}
+
+/// Takes ended copies off the list (those ids, or all).
+#[tauri::command(async)]
+fn jobs_hide_cmd(ids: Option<Vec<String>>) {
+    jobs::hide(ids)
 }
 
 /// Starts the test: the server without Steam, then the games once it says SERVER STARTED.
@@ -814,6 +929,29 @@ fn mp_test_second_check_cmd(paths: StudioPaths, server: String) -> Result<server
     Ok(server_manager::mp_test::check_second(&catalog, &primary, &server))
 }
 
+/// What "Get player 2 ready" would make, copy and link, measured (nothing is made), the free
+/// space on that drive, whether the admin password is kept, and every place the test uses.
+#[tauri::command(async)]
+fn mp_test_second_plan_cmd(paths: StudioPaths, server: String) -> Result<server_manager::mp_places::SecondPlan, String> {
+    let primary = load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("Zomboid folder not found")?;
+    let catalog = catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
+    let mut plan = server_manager::mp_places::plan(&catalog, &primary, &server);
+    plan.admin_password_kept = secrets::get(&server_manager::admin_password_secret(&server)).ok().flatten().is_some_and(|p| !p.is_empty());
+    Ok(plan)
+}
+
+/// Opens the folder of one place the test uses (by key, from the plan): never a path the page names.
+#[tauri::command(async)]
+fn mp_test_open_place_cmd(paths: StudioPaths, server: String, key: String) -> Result<(), String> {
+    let primary = load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("Zomboid folder not found")?;
+    let path = server_manager::mp_places::place_path(&primary, &server, &key).ok_or("That is not a place the test uses.")?;
+    let dir = if path.is_dir() { path } else { path.parent().map(|p| p.to_path_buf()).ok_or("No folder to open.")? };
+    if !dir.is_dir() {
+        return Err(format!("{} does not exist yet.", dir.display()));
+    }
+    open::that(&dir).map_err(|e| format!("Could not open {}: {}", dir.display(), e))
+}
+
 /// Starts one game of the running test again (the server and the other game keep running).
 #[tauri::command(async)]
 fn mp_test_restart_cmd(paths: StudioPaths, slot: u32) -> Result<u32, String> {
@@ -857,7 +995,48 @@ fn recopy_workshop_cmd(paths: StudioPaths, mod_id: String) -> Result<Vec<String>
 #[tauri::command(async)]
 fn keep_mod_version_cmd(paths: StudioPaths, mod_id: String) -> Result<snapshots::KeptVersion, String> {
     let catalog = catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    snapshots::keep_mod(&catalog, &paths.user_zomboid_dir, &paths.workshop_dir, &mod_id)
+    let (name, from) = catalog.resolve(&mod_id).map(|m| (m.name.clone(), m.root_dir.clone())).unwrap_or((mod_id.clone(), String::new()));
+    let store = snapshots::store::Store::at(&zomboid_dir_of(&paths)?).root;
+    let spec = jobs::Spec::new("keep_version", &name).from_to(&from, &store).cancellable("nothing");
+    jobs::run(spec, |_| snapshots::keep_mod(&catalog, &paths.user_zomboid_dir, &paths.workshop_dir, &mod_id))
+}
+
+/// What a batch "keep today's versions" did.
+#[derive(serde::Serialize)]
+struct KeepBatchOutcome {
+    kept: Vec<String>,
+    failed: Vec<(String, String)>,
+    cancelled: bool,
+}
+
+/// Keeps today's version of each mod, one job for all: a stop ends after the mod being kept
+/// (what was kept stays, nothing is half kept).
+#[tauri::command(async)]
+fn keep_mod_versions_cmd(paths: StudioPaths, mod_ids: Vec<String>, title: String) -> Result<KeepBatchOutcome, String> {
+    let catalog = catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
+    let store = snapshots::store::Store::at(&zomboid_dir_of(&paths)?).root;
+    let spec = jobs::Spec::new("keep_versions", &title).from_to(&paths.workshop_dir, &store).steps(mod_ids.len() as u64).cancellable("keeps_done");
+    let mut out = KeepBatchOutcome { kept: Vec::new(), failed: Vec::new(), cancelled: false };
+    let _ = jobs::run(spec, |job| {
+        for (i, id) in mod_ids.iter().enumerate() {
+            if job.cancelled() {
+                out.cancelled = true;
+                return Err("cancelled".to_string());
+            }
+            job.step(i as u64, &catalog.resolve(id).map(|m| m.name.clone()).unwrap_or_else(|| id.clone()));
+            match snapshots::keep_mod(&catalog, &paths.user_zomboid_dir, &paths.workshop_dir, id) {
+                Ok(_) => out.kept.push(id.clone()),
+                Err(_) if job.cancelled() => {
+                    out.cancelled = true;
+                    return Err("cancelled".to_string());
+                }
+                Err(e) => out.failed.push((id.clone(), e)),
+            }
+        }
+        job.step(mod_ids.len() as u64, "");
+        Ok(())
+    });
+    Ok(out)
 }
 
 /// "Back to the Workshop version": the kept version in use as a local copy goes to the backups.
@@ -994,7 +1173,7 @@ fn set_link_screen_choice_cmd(paths: StudioPaths, screen: String) -> Result<(), 
 #[tauri::command(async)]
 fn mod_meta_cmd(paths: StudioPaths) -> Result<mod_meta::ModMeta, String> {
     let z = zomboid_dir_of(&paths)?;
-    let meta = mod_meta::read(&z);
+    let meta = mod_meta::try_read(&z)?;
     // The Link's copy, in case the game's folder came after the note.
     mod_meta::write_link_copy(&z, &meta);
     Ok(meta)
@@ -1230,9 +1409,8 @@ fn save_names_cmd(paths: StudioPaths) -> Result<Vec<String>, String> {
 fn remove_save_cmd(paths: StudioPaths, save_id: String) -> Result<String, String> {
     let z = zomboid_dir_of(&paths)?;
     // A server's world while that server runs is in use.
-    let server = server_manager::get_dedicated_server_status(paths.user_zomboid_dir.clone()).ok();
-    if server.as_ref().is_some_and(|s| s.is_running && s.server_name.as_deref().is_some_and(|n| save_id == format!("Multiplayer/{}", n))) {
-        return Err("This is the world of the server that is running: stop the server first.".to_string());
+    if let Some(why) = server_manager::running_world_refusal(&paths.user_zomboid_dir, &save_id) {
+        return Err(why);
     }
     let result = save_backup::remove_save(&z, &save_id, sandbox::find_running_pz_pid().is_some());
     studio_link::write_saves_file(&z);
@@ -1291,6 +1469,9 @@ fn backup_save_cmd(paths: StudioPaths, save_id: String) -> Result<save_backup::B
 #[tauri::command(async)]
 fn restore_save_backup_cmd(paths: StudioPaths, save_id: String, file: String) -> Result<Option<save_backup::BackupOutcome>, String> {
     let z = zomboid_dir_of(&paths)?;
+    if let Some(why) = server_manager::running_world_refusal(&paths.user_zomboid_dir, &save_id) {
+        return Err(why);
+    }
     let result = save_backup::restore_backup(&z, &save_id, &file, sandbox::find_running_pz_pid().is_some());
     studio_link::write_saves_file(&z);
     result
@@ -1445,7 +1626,7 @@ fn validate_mod_cmd(paths: StudioPaths, root_dir: String) -> Result<devtools::Mo
     devtools::validate_mod(&root)
 }
 
-/// Opens a file of a mod at a line: VS Code when it is on the PATH, else the file's own program.
+/// Opens a file of a mod at a line: VS Code when it is on the PATH, else Notepad for text; never runs the file.
 #[tauri::command(async)]
 fn open_in_editor_cmd(paths: StudioPaths, file: String, line: Option<u32>, col: Option<u32>) -> Result<String, String> {
     let target = std::fs::canonicalize(&file).map_err(|_| format!("{} is not there.", file))?;
@@ -1495,6 +1676,13 @@ fn mp_check_mods_cmd(paths: StudioPaths, mod_ids: Vec<String>) -> Vec<MpModRepor
                 .map(|report| MpModReport { mod_id: m.id.clone(), name: m.name.clone(), report })
         })
         .collect()
+}
+
+/// What a description says about multiplayer, as the check above reads mod.info: for a Workshop
+/// item not installed yet (its page's description). ["sp_only" | "mp_ok", the words], or null.
+#[tauri::command]
+fn mp_declared_cmd(text: String) -> Option<(mplint::MpDeclared, String)> {
+    mplint::declared_mp(&text)
 }
 
 /// Where TileZed and WorldEd are, if anywhere: the named folder first, then the usual places.
@@ -1780,31 +1968,8 @@ fn delete_kept_version_cmd(paths: StudioPaths, path: String) -> Result<(), Strin
 /// wherever no require/loadModAfter/loadModBefore rule forces a change.
 #[tauri::command(async)]
 fn sort_load_order_cmd(paths: StudioPaths, order: Vec<String>) -> catalog::SortResult {
-    let mut catalog = catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    // What each mod's own mod.info asks, before the rules are added to it.
-    let own: std::collections::HashSet<(String, String)> = catalog
-        .mods
-        .iter()
-        .flat_map(|m| m.info.load_after.iter().map(move |a| (m.id.clone(), a.trim().trim_start_matches('\\').to_string())))
-        .map(|(id, a)| (id, catalog.resolve(&a).map(|x| x.id.clone()).unwrap_or(a)))
-        .collect();
-    // The player's own rules, as if each mod had written loadModAfter itself.
-    let user = rules::load_rules(&paths.user_zomboid_dir);
-    rules::apply_to_catalog(&mut catalog, &user);
-    rules::apply_to_catalog(&mut catalog, &rules::community::current().as_user_rules());
-    rules::apply_to_catalog(&mut catalog, &rules::index::current(&paths.user_zomboid_dir).as_user_rules());
-    let mut result = catalog::sort_load_order(&catalog, &order);
-    // Said by whose rule it is: the mod's, the player's, or the Studio's index.
-    let user_pairs: std::collections::HashSet<(String, String)> = user.iter().map(|r| (r.mod_id.clone(), r.after.clone())).collect();
-    for r in result.reasons.iter_mut().filter(|r| r.kind == "load_after") {
-        let id = catalog.resolve(&r.mod_id).map(|m| m.id.clone()).unwrap_or_else(|| r.mod_id.clone());
-        let other = catalog.resolve(&r.other).map(|m| m.id.clone()).unwrap_or_else(|| r.other.clone());
-        let pair = (id, other);
-        if !own.contains(&pair) {
-            r.kind = if user_pairs.contains(&pair) { "rule" } else { "index" }.to_string();
-        }
-    }
-    result
+    let catalog = catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
+    catalog::sort_load_order_with_rules(catalog, &paths.user_zomboid_dir, &order)
 }
 
 /// The Studio's mod index as the app carries it, less the issues this player dismissed: it is small.
@@ -2045,6 +2210,7 @@ fn remove_file_from_package_cmd(
     package_folder_name: String,
     file: String,
 ) -> Result<MasterPatchResult, String> {
+    patch_generator::refuse_package_change_while_game_runs()?;
     patch_generator::remove_file_from_package(&user_zomboid_dir, &mod_list_ini_path, &package_folder_name, &file)
 }
 
@@ -2189,12 +2355,39 @@ fn generate_master_patch_cmd(req: MasterPatchRequest) -> Result<MasterPatchResul
 #[tauri::command]
 fn pick_folder_cmd(default_path: Option<String>) -> Option<String> {
     let mut dialog = rfd::FileDialog::new();
-    if let Some(ref path) = default_path {
-        if !path.is_empty() {
-            dialog = dialog.set_directory(path);
-        }
+    if let Some(start) = default_path.as_deref().and_then(picker_start) {
+        dialog = dialog.set_directory(start);
     }
     dialog.pick_folder().map(|p| p.to_string_lossy().to_string())
+}
+
+/// Where a folder picker opens for a suggested path: the nearest folder of it that exists. Windows
+/// opens a picker given a folder that is not there yet in the app's working directory (the
+/// portable exe's folder), and "Select folder" there picked that folder instead of the suggestion.
+fn picker_start(path: &str) -> Option<std::path::PathBuf> {
+    let mut probe = std::path::PathBuf::from(path.trim());
+    if !probe.is_absolute() {
+        return None;
+    }
+    while !probe.is_dir() {
+        probe = probe.parent()?.to_path_buf();
+    }
+    Some(probe)
+}
+
+#[cfg(test)]
+mod picker_start_tests {
+    #[test]
+    fn a_folder_not_made_yet_opens_its_nearest_existing_parent() {
+        let t = std::env::temp_dir().join(format!("pzms_picker_{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        let wanted = t.join("Zomboid_prerelease").join("deeper");
+        assert_eq!(super::picker_start(&wanted.to_string_lossy()), Some(t.clone()));
+        assert_eq!(super::picker_start(&t.to_string_lossy()), Some(t.clone()));
+        assert_eq!(super::picker_start(""), None, "never the working directory");
+        assert_eq!(super::picker_start("Zomboid_prerelease"), None, "a relative path is not a place");
+        let _ = std::fs::remove_dir_all(&t);
+    }
 }
 
 #[tauri::command]
@@ -2213,6 +2406,64 @@ fn pick_save_file_cmd(
         dialog = dialog.set_file_name(&name);
     }
     dialog.save_file().map(|p| p.to_string_lossy().to_string())
+}
+
+/// The player's own background picture: copied into the app's folder, handed back as a data URL.
+#[tauri::command(async)]
+fn appearance_background_set_cmd(source: String) -> Result<String, String> {
+    appearance::set(&source)
+}
+
+#[tauri::command(async)]
+fn appearance_background_get_cmd() -> Result<Option<String>, String> {
+    appearance::get()
+}
+
+#[tauri::command]
+fn appearance_background_clear_cmd() -> Result<(), String> {
+    appearance::clear()
+}
+
+/// A module tile's own picture: copied into `appearance/modules`, named after the module.
+#[tauri::command(async)]
+fn module_tile_set_cmd(id: String, source: String) -> Result<String, String> {
+    appearance::tile_set(&id, &source)
+}
+
+#[tauri::command(async)]
+fn module_tile_get_cmd(id: String) -> Result<Option<String>, String> {
+    appearance::tile_get(&id)
+}
+
+#[tauri::command]
+fn module_tile_clear_cmd(id: String) -> Result<(), String> {
+    appearance::tile_clear(&id)
+}
+
+#[tauri::command]
+fn module_tiles_folder_cmd() -> Result<String, String> {
+    appearance::tiles_folder_path()
+}
+
+/// A window's or a module screen's own picture (`place`: windows or screens).
+#[tauri::command(async)]
+fn look_image_set_cmd(place: String, key: String, source: String) -> Result<String, String> {
+    appearance::look_set(&place, &key, &source)
+}
+
+#[tauri::command(async)]
+fn look_image_get_cmd(place: String, key: String) -> Result<Option<String>, String> {
+    appearance::look_get(&place, &key)
+}
+
+#[tauri::command]
+fn look_image_clear_cmd(place: String, key: String) -> Result<(), String> {
+    appearance::look_clear(&place, &key)
+}
+
+#[tauri::command]
+fn look_images_folder_cmd(place: String) -> Result<String, String> {
+    appearance::look_folder(&place)
 }
 
 #[tauri::command]
@@ -2278,6 +2529,10 @@ fn open_mod_folder_cmd(paths: StudioPaths, folder: String) -> Result<(), String>
     let _ = &paths;
     if !inside_studio_folders(&target) {
         return Err("That folder is outside your game and Zomboid folders.".to_string());
+    }
+    // A file would be opened with its own program, which runs a .bat or .exe.
+    if !target.is_dir() {
+        return Err(format!("{} is not a folder.", folder));
     }
     open::that(&target).map_err(|e| format!("Windows could not open that folder: {}", e))?;
     Ok(())
@@ -2371,6 +2626,7 @@ fn publish_file_into_package_cmd(
     relative_path: String,
     content: String,
 ) -> Result<MasterPatchResult, String> {
+    patch_generator::refuse_package_change_while_game_runs()?;
     patch_generator::publish_file_into_package(
         &user_zomboid_dir,
         &mod_list_ini_path,
@@ -2401,7 +2657,7 @@ fn rename_merged_package_cmd(user_zomboid_dir: String, mod_list_ini_path: String
 }
 
 #[tauri::command(async)]
-fn delete_merged_package_cmd(user_zomboid_dir: String, mod_list_ini_path: String, folder_name: String) -> Result<bool, String> {
+fn delete_merged_package_cmd(user_zomboid_dir: String, mod_list_ini_path: String, folder_name: String) -> Result<patch_generator::PackageDeleted, String> {
     patch_generator::delete_merged_package(&user_zomboid_dir, &mod_list_ini_path, &folder_name)
 }
 
@@ -2448,7 +2704,7 @@ fn import_merged_package_cmd(
     patch_generator::import_merged_package(&user_zomboid_dir, &mod_list_ini_path, &source_file_path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn toggle_package_in_modlist_cmd(
     user_zomboid_dir: String,
     mod_list_ini_path: String,
@@ -2464,6 +2720,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            // Every long copy tells the window how far it is.
+            let jobs_handle = app.handle().clone();
+            jobs::set_emitter(move |job| {
+                let _ = tauri::Emitter::emit(&jobs_handle, jobs::JOB_EVENT, job);
+            });
             // What a previous "Update now" renamed aside.
             self_update::remove_old_copies();
             // A panic anywhere is logged with where it happened, and the window is told.
@@ -2474,6 +2735,8 @@ pub fn run() {
             diagnostics::log("INFO", &format!("PZ Mod Studio {} started", env!("CARGO_PKG_VERSION")));
             // The installed build's Lua and scripts, kept once per build (for what a game update changes).
             game_archive::archive_in_background();
+            // The game's news and its branches' builds: a new pre-release, a new stable, the game updated.
+            game_news::watch_in_background();
             // What this PC learns from its own sessions: the logs kept so far, then each new one.
             rules::learned::learn_in_background();
             // A switch of profiles' saves cut short (the PC went off) is finished first.
@@ -2481,6 +2744,9 @@ pub fn run() {
                 if let Err(e) = profile_saves::recover(&z) {
                     diagnostics::log("WARN", &format!("Could not finish moving profiles' saves: {}", e));
                 }
+                // A multiplayer test's account left in a game's folder (the game never connected).
+                let z2 = z.clone();
+                std::thread::spawn(move || server_manager::mp_test::forget_logins_left(&z2));
             }
             // What changes on disk while the game runs (its own folder, Zomboid, ZombieBuddy's).
             integrity::watch_in_background();
@@ -2517,6 +2783,14 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            jobs_list_cmd,
+            jobs_cancel_cmd,
+            jobs_hide_cmd,
+            studio_copies_cmd,
+            studio_copies_remove_cmd,
+            studio_copies_put_back_cmd,
+            studio_copies_open_cmd,
+            keep_mod_versions_cmd,
             profile_snapshot_save_cmd,
             profile_snapshot_list_cmd,
             profile_snapshot_read_cmd,
@@ -2526,6 +2800,7 @@ pub fn run() {
             resources_cmd,
             mp_test_open_second_dir_cmd,
             game_archive_cmd,
+            game_news_cmd,
             get_auto_paths,
             set_and_validate_paths,
             scan_conflicts_cmd,
@@ -2565,6 +2840,7 @@ pub fn run() {
             add_load_rule_cmd,
             remove_load_rule_cmd,
             make_compatible_copy_cmd,
+            apply_shared_fixes_cmd,
             remove_compatible_copy_cmd,
             remove_local_mod_cmd,
             compat_author_suggestion_cmd,
@@ -2578,6 +2854,8 @@ pub fn run() {
             mp_test_open_cmd,
             mp_test_player2_log_cmd,
             mp_test_second_check_cmd,
+            mp_test_second_plan_cmd,
+            mp_test_open_place_cmd,
             mp_test_restart_cmd,
             recopy_workshop_cmd,
             keep_mod_version_cmd,
@@ -2670,6 +2948,7 @@ pub fn run() {
             map_tools_cmd,
             mp_check_mod_cmd,
             mp_check_mods_cmd,
+            mp_declared_cmd,
             launch_map_tool_cmd,
             changed_lua_files_cmd,
             dev_watch_start_cmd,
@@ -2720,6 +2999,9 @@ pub fn run() {
             workshop_subscribe_cmd,
             steam_client_ready_cmd,
             steam_downloads_cmd,
+            downloads_view_cmd,
+            downloads_next_cmd,
+            downloads_hide_cmd,
             launch_sandbox_cmd,
             script_conflicts_cmd,
             resolve_failed_requires_cmd,
@@ -2765,6 +3047,17 @@ pub fn run() {
             pick_folder_cmd,
             pick_save_file_cmd,
             pick_open_file_cmd,
+            appearance_background_set_cmd,
+            appearance_background_get_cmd,
+            appearance_background_clear_cmd,
+            module_tile_set_cmd,
+            module_tile_get_cmd,
+            module_tile_clear_cmd,
+            module_tiles_folder_cmd,
+            look_image_set_cmd,
+            look_image_get_cmd,
+            look_image_clear_cmd,
+            look_images_folder_cmd,
             open_external_url_cmd,
             export_preset_file,
             import_preset_file,
@@ -2785,6 +3078,32 @@ pub fn run() {
             send_server_command,
             get_server_quick_settings,
             save_server_quick_settings,
+            game_builds::commands::game_builds_view_cmd,
+            update_cycle::commands::update_cycle_view_cmd,
+            update_cycle::commands::update_cycle_readiness_cmd,
+            update_cycle::commands::update_cycle_keep_plan_cmd,
+            update_cycle::commands::update_cycle_doctor_cmd,
+            update_cycle::commands::update_cycle_cleanup_cmd,
+            update_cycle::commands::update_cycle_remove_data_folder_cmd,
+            update_cycle::commands::update_cycle_mark_cmd,
+            game_builds::commands::game_builds_freeze_plan_cmd,
+            game_builds::commands::game_builds_freeze_start_cmd,
+            game_builds::commands::game_builds_freeze_progress_cmd,
+            game_builds::commands::game_builds_freeze_cancel_cmd,
+            game_builds::commands::game_builds_check_cmd,
+            game_builds::commands::game_builds_remove_cmd,
+            game_builds::commands::game_builds_data_plan_cmd,
+            game_builds::commands::game_builds_data_create_cmd,
+            game_builds::commands::game_builds_readiness_cmd,
+            game_builds::commands::game_builds_launch_cmd,
+            game_builds::commands::game_builds_launch_check_cmd,
+            game_builds::commands::game_builds_open_steam_cmd,
+            game_builds::commands::game_builds_steamcmd_open_cmd,
+            game_builds::commands::game_builds_steamcmd_download_cmd,
+            game_builds::commands::steam_branches_cmd,
+            game_builds::commands::game_builds_judged_cmd,
+            game_builds::commands::game_builds_set_judged_cmd,
+            game_builds::commands::game_builds_prerelease_log_cmd,
             server_manager::dedicated::dedicated_server_view,
             server_manager::dedicated::dedicated_server_set,
             server_manager::dedicated::dedicated_server_install,

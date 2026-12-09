@@ -10,6 +10,8 @@ import { ProcessCard } from '../server/MpTestPanel';
 import { issueStateOf } from '../../utils/issueState';
 import { useUiMode } from '../../hooks/useUiMode';
 import { isWindows } from '../../utils/platform';
+import { Panel } from '../../theme/ui';
+import { TONE as CARD_TONE } from '../../theme/ui-browse';
 
 export type DiagSection = 'mods' | 'game' | 'server';
 
@@ -140,7 +142,7 @@ export const DiagnosticsHome: React.FC<{
       key={section}
       type="button"
       onClick={() => onOpen(section)}
-      className={`group text-left rounded-xl border p-4 flex flex-col gap-2 cursor-pointer hover:brightness-125 transition ${TONE[tone]}`}
+      className={`pz-card ${CARD_TONE[tone as keyof typeof CARD_TONE]} group text-left rounded-xl border p-4 flex flex-col gap-2 cursor-pointer hover:brightness-125 transition ${TONE[tone]}`}
     >
       <div className="flex items-center gap-2">
         <Icon className="w-4 h-4 text-slate-300" aria-hidden="true" />
@@ -165,7 +167,7 @@ export const DiagnosticsHome: React.FC<{
         {showServer && card('server', Server, serverLine, servers.length > 0 ? t('diag.home.server.sub', { errors: servers[0].errors }) : t('diag.home.server.offSub'), serverTone)}
       </div>
       {learned && (
-        <div className="flex items-start gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-[11.5px] text-slate-300 leading-relaxed">
+        <div className="pz-note pz-surface-paper flex items-start gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-[11.5px] text-slate-300 leading-relaxed">
           <Brain className="w-4 h-4 mt-0.5 shrink-0 text-violet-300" aria-hidden="true" />
           <span>
             {learned.sessions_on_build > 0
@@ -202,7 +204,7 @@ export const GameLivePanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => 
         </span>
       )}
       {procs && games.length === 0 && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col gap-2 text-xs">
+        <Panel className="p-4 flex flex-col gap-2 text-xs">
           <div className="font-bold text-slate-200">{t('diag.live.gameClosed')}</div>
           <div className="text-slate-400">{t('diag.live.gameClosedHint')}</div>
           <dl className="grid grid-cols-[180px_1fr] gap-x-3 gap-y-1 text-[11.5px] mt-1">
@@ -233,7 +235,7 @@ export const GameLivePanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => 
               </>
             )}
           </dl>
-        </div>
+        </Panel>
       )}
       {games.length > 0 && (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -265,15 +267,15 @@ export const ServerLivePanel: React.FC<{ paths: StudioPathsUI; onGoServers?: () 
         </span>
       )}
       {procs && servers.length === 0 && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col gap-2 text-xs">
+        <Panel className="p-4 flex flex-col gap-2 text-xs">
           <div className="font-bold text-slate-200">{t('diag.server.none')}</div>
           <div className="text-slate-400">{t('diag.server.noneHint')}</div>
           {onGoServers && (
-            <button type="button" onClick={onGoServers} className="self-start mt-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer">
+            <button type="button" onClick={onGoServers} className="pz-go-s self-start mt-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer">
               <Server className="w-3.5 h-3.5" aria-hidden="true" /> {t('diag.server.goServers')}
             </button>
           )}
-        </div>
+        </Panel>
       )}
       {servers.length > 0 && (
         <div className="grid gap-3 lg:grid-cols-2">

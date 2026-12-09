@@ -7,7 +7,10 @@ import { DiskReport, DiskUnit } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
 import { formatBytes } from '../browse/common';
+import { Panel } from '../../theme/ui';
 import { CleanupCard } from './CleanupCard';
+import { StudioCopiesPanel } from '../copies/StudioCopiesPanel';
+import { lastMeasured, pathsKey, rememberMeasure } from '../../services/diskMeasure';
 
 interface DiskPanelProps {
   paths: StudioPathsUI;
@@ -18,13 +21,6 @@ interface DiskPanelProps {
 
 const SHOW_ALL_KEY = 'pz_disk_show_all';
 
-/**
- * The last measurement, kept while the app runs: measuring walks every mod folder and the game's
- * (seconds), so coming back to this tab shows what was measured, with its time, and measures
- * again only on the button or once the mods changed.
- */
-let lastMeasured: { key: string; report: DiskReport; at: number } | null = null;
-const pathsKey = (paths: StudioPathsUI) => `${paths.pz_install_dir}|${paths.workshop_dir}|${paths.user_zomboid_dir}`;
 
 /** What the Studio's own folders in Zomboid hold, by name. */
 const FOLDER_KEYS: Record<string, string> = {
@@ -41,7 +37,9 @@ const FOLDER_KEYS: Record<string, string> = {
   PZModStudio_Logs: 'studioLogs',
   PZModStudio_GameArchive: 'gameArchive',
   PZModStudio_ProfileSnapshots: 'profilePhotos',
+  PZModStudio_Bin: 'studioBin',
   Logs: 'gameLogs',
+  second: 'second',
 };
 
 /** A unit the Studio can give back: a Workshop item by unsubscribing, a folder to the Recycle Bin. */
@@ -84,9 +82,9 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
     setError(null);
     try {
       const next = await TauriService.diskReport(paths);
-      lastMeasured = { key: pathsKey(paths), report: next, at: Date.now() };
+      const kept = rememberMeasure(paths, next);
       setReport(next);
-      setMeasuredAt(lastMeasured.at);
+      setMeasuredAt(kept.at);
       setPicked((old) => new Set([...old].filter((f) => next.units.some((u) => u.folder === f && removable(u)))));
     } catch (err) {
       setError(String(err));
@@ -186,7 +184,7 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
       .join('\n');
 
   return (
-    <section className="flex flex-col gap-3 p-5 rounded-xl border border-slate-800 bg-slate-900/60">
+    <Panel as="section" className="flex flex-col gap-3 p-5">
       <div className="flex items-start gap-3">
         <HardDrive className="w-5 h-5 text-sky-400 mt-0.5" aria-hidden="true" />
         <div className="flex-1">
@@ -198,7 +196,7 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
             type="button"
             onClick={() => void load()}
             disabled={loading || busy}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+            className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-50"
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
             {t('disk.refresh')}
@@ -210,6 +208,8 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
       </div>
 
       <CleanupCard paths={paths} />
+
+      <StudioCopiesPanel paths={paths} />
 
       {error && <div className="text-xs rounded-md border border-red-700/60 bg-red-950/40 text-red-200 px-3 py-2">{error}</div>}
       {!report && loading && <div className="text-xs text-slate-400">{t('disk.measuring')}</div>}
@@ -231,11 +231,11 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button type="button" onClick={toggleShowAll} className="px-2.5 py-1 rounded-md border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer">
+            <button type="button" onClick={toggleShowAll} className="pz-pill-s px-2.5 py-1 rounded-md border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer">
               {showAll ? t('disk.showUnused') : t('disk.showAll', { count: report.units.length })}
             </button>
             {report.units.some(removable) && (
-              <button type="button" onClick={pickAllUnused} disabled={busy} className="px-2.5 py-1 rounded-md border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-50">
+              <button type="button" onClick={pickAllUnused} disabled={busy} className="pz-pill-s px-2.5 py-1 rounded-md border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-50">
                 {t('disk.pickAll')}
               </button>
             )}
@@ -250,7 +250,7 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
                 type="button"
                 onClick={() => void unsubscribe()}
                 disabled={busy}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white cursor-pointer disabled:opacity-50"
+                className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white cursor-pointer disabled:opacity-50"
               >
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Unplug className="w-3.5 h-3.5" aria-hidden="true" />}
                 {t('disk.unsubscribe', { count: toUnsubscribe.length, size: formatBytes(sum(toUnsubscribe)) })}
@@ -337,7 +337,7 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
                       <div className="text-[10px] font-mono text-slate-500 truncate">{f.path}</div>
                     </div>
                     <div className="text-xs font-mono text-slate-200 shrink-0">{formatBytes(f.bytes)}</div>
-                    <button type="button" onClick={() => void TauriService.openModFolder(paths, f.path)} title={t('disk.openFolder')} className="p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer">
+                    <button type="button" onClick={() => void (f.kind === 'second' ? TauriService.mpTestOpenSecondDir(paths) : TauriService.openModFolder(paths, f.path))} title={t('disk.openFolder')} className="p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer">
                       <FolderOpen className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </li>
@@ -349,6 +349,6 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
           <p className="text-[11px] text-slate-500 max-w-3xl">{t('disk.how')}</p>
         </>
       )}
-    </section>
+    </Panel>
   );
 };

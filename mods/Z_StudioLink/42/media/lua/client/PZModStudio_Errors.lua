@@ -106,12 +106,30 @@ end
 -- in a handler, and is never the one to blame or a caller worth naming.
 local PROFILER_NAME = "PZ Mod Studio Profiler"
 
+-- Lua files the game runs from a map's folder: a frame of one (or "stdin", code run with
+-- loadstring) labelled Vanilla is a mod's function the game names wrongly.
+local MAP_FOLDER_LUA = { ["spawnpoints.lua"] = true, ["objects.lua"] = true, ["worldmap-annotations.lua"] = true,
+    ["roomtones.lua"] = true, ["regions.lua"] = true, ["basements.lua"] = true, ["worldgenoverride.lua"] = true }
+
+--- A Lua(Vanilla) frame that is really the game's own file.
+function Errors.gameFrame(f)
+    if not f or f.mod then return false end
+    local fn, file = string.match(f.line or "", "^Lua%(Vanilla%)%.([^%(]*)%(([^:%)]*)")
+    if not fn then return false end
+    if fn == "stdin" then return false end
+    file = string.lower(string.match(file, "([^/\\]*)$") or file)
+    return not MAP_FOLDER_LUA[file]
+end
+
+-- It failed in the game's own code when the top frame is the game's: the mods below only called
+-- it (a mod wrapping the game function), so they are callers, never the mod that failed.
 local function settle(err)
     if not err.frames then err.frames = {} end
     err.callers = {}
+    local gameTop = Errors.gameFrame(err.frames[1])
     for _, f in ipairs(err.frames) do
         if f.mod and f.mod ~= PROFILER_NAME then
-            if not err.mod then
+            if not err.mod and not gameTop then
                 err.mod = f.mod
             elseif f.mod ~= err.mod then
                 local known = false
@@ -130,6 +148,130 @@ local function plainMessage(line)
     return (string.gsub(line or "", "^[%w%.%$]+Exception: ", ""))
 end
 
+-- ------------------------------------------------------------------ a mod's option text
+-- The game's Options > Mods page (MainOptions:addModOptionsPanel) writes every label of the mods'
+-- options (PZAPI.ModOptions) with getText(label). A mod that gives a label as plain text with a %
+-- in it ("Look panel size (%)") makes the game's warning about that text fail while it is written
+-- (Java's String.format reads the label's %: "(%)" -> Conversion = ')', "(% of" -> "o !=
+-- zombie.debug.LogSeverity"). The error is in MainOptions.lua and its stack names no mod; the mod is
+-- the one whose options page holds a label with that %. Read from the game's own table, so it works
+-- with or without the app. err.textMod: that mod's name; err.textLabel: the label.
+
+--- The conversion Java's format read after the % (")", "o"), "" when the words do not say which,
+--- or nil when the message is not a format error.
+function Errors.formatConversion(message)
+    local m = message or ""
+    local c = string.match(m, "Conversion = '(.)'")
+    if c then return c end
+    c = string.match(m, "^%s*(%a) != zombie%.debug%.LogSeverity")
+    if c then return c end
+    if string.find(m, "Format specifier", 1, true) or string.find(m, "Flags = ", 1, true) then return "" end
+    return nil
+end
+
+--- The conversions Java's format reads after each % of s ("Size (%)" -> { ")" }, "(% of" -> { "o" },
+--- a space being a flag); a %% is a plain %.
+function Errors.percentConversions(s)
+    local out = {}
+    local n = string.len(s)
+    local i = 1
+    while i <= n do
+        local at = string.find(s, "%", i, true)
+        if not at then break end
+        if string.sub(s, at + 1, at + 1) == "%" then
+            i = at + 2
+        else
+            local j = at + 1
+            while j <= n and string.find(string.sub(s, j, j), "^[%-#%+ 0,%(<%d%.%$]") do j = j + 1 end
+            table.insert(out, string.sub(s, j, j))
+            i = j + 1
+        end
+    end
+    return out
+end
+
+--- The label of one options page that fits the conversion (any label with a % when it is ""), or nil.
+local function labelWith(options, conversion)
+    local labels = {}
+    local function keep(v)
+        if type(v) == "string" and string.find(v, "%", 1, true) then table.insert(labels, v) end
+    end
+    keep(options.name)
+    for _, option in ipairs(type(options.data) == "table" and options.data or {}) do
+        if type(option) == "table" then
+            keep(option.name)
+            keep(option.tooltip)
+            for _, v in ipairs(type(option.values) == "table" and option.values or {}) do
+                if type(v) == "table" then keep(v.name) else keep(v) end
+            end
+        end
+    end
+    for _, label in ipairs(labels) do
+        for _, c in ipairs(Errors.percentConversions(label)) do
+            if c ~= "" and (conversion == "" or c == conversion) then return label end
+        end
+    end
+    return nil
+end
+
+--- The name of the mod an options page is of: the mod whose id it was made with (what mods give
+--- PZAPI.ModOptions:create), else the page's title as Options > Mods shows it.
+local function optionsOwner(options)
+    local id = options.modOptionsID
+    local name = nil
+    if id ~= nil then
+        pcall(function()
+            local info = getModInfoByID(tostring(id))
+            if info then name = info:getName() end
+        end)
+    end
+    if name and tostring(name) ~= "" then return tostring(name) end
+    if type(options.name) == "string" and options.name ~= "" then return options.name end
+    return id and tostring(id) or nil
+end
+
+--- The mod and the label behind an error the game had writing an option text: (name, label) or nil.
+--- data: PZAPI.ModOptions.Data (the game's list of options pages).
+function Errors.optionTextOwner(frames, message, data)
+    local conversion = Errors.formatConversion(message)
+    if conversion == nil or type(data) ~= "table" then return nil end
+    local first = frames and frames[1]
+    if not first or first.mod or not string.find(first.line, "MainOptions.lua", 1, true) then return nil end
+    for _, options in ipairs(data) do
+        if type(options) == "table" then
+            local label = labelWith(options, conversion)
+            if label then return optionsOwner(options), label end
+        end
+    end
+    return nil
+end
+
+--- An error the stack names no mod for: whose option text it was, when it was one.
+local function blameText(err)
+    if err.mod or err.textMod or not err.message then return end
+    local ok, mod, label = pcall(function()
+        return Errors.optionTextOwner(err.frames, err.message, PZAPI and PZAPI.ModOptions and PZAPI.ModOptions.Data)
+    end)
+    if ok and mod then
+        err.textMod = mod
+        err.textLabel = label
+    end
+end
+Errors.blameText = blameText
+
+--- No mod failed: the game's own code, said without "no mod named" when mods called it.
+function Errors.noModText(err)
+    if err and err.callers and #err.callers > 0 then return text("errGameCode") end
+    return text("errNoMod")
+end
+
+--- Where an error (or a group or kind of them) is, as the notice and the list say it.
+function Errors.whereOf(e)
+    if e.mod then return text("errIn", e.mod) end
+    if e.textMod then return text("errOptionText", e.textMod) end
+    return Errors.noModText(e.last or e)
+end
+
 local function add(err)
     err.frames = err.frames or {}
     settle(err)
@@ -139,7 +281,7 @@ local function add(err)
     if #err.frames == 0 and err.message then
         for i = #Errors.history, 1, -1 do
             local before = Errors.history[i]
-            if before.mod and before.message == err.message and #before.frames > 0 then
+            if (before.mod or #(before.callers or {}) > 0) and before.message == err.message and #before.frames > 0 then
                 err.frames = before.frames
                 err.borrowed = true
                 settle(err)
@@ -157,6 +299,7 @@ local function add(err)
     -- Every error of the session, for the pause menu's button to show again after a Close.
     table.insert(Errors.history, err)
     if #Errors.history > MAX_KEPT then table.remove(Errors.history, 1) end
+    blameText(err)
     -- On disk too, once the rest of its entries had their chance to come (Errors.logFlush).
     if Errors.logAdd then pcall(Errors.logAdd, err) end
 end
@@ -207,6 +350,7 @@ function Errors.collect()
                 last.borrowed = nil
                 last.mod = nil
                 settle(last)
+                blameText(last)
                 -- A pcall'd Java call that threw leaves only the exception and this stack: done.
                 if last.fromJava then last.closed = true end
             elseif last and last.sawJava then
@@ -218,6 +362,7 @@ function Errors.collect()
             if not last.sawJava then
                 last.sawJava = true
                 if not last.message then last.message = plainMessage(firstLine(entry)) end
+                blameText(last)
             end
         elseif not last or not (string.find(entry, "^java%.") or string.find(entry, "KahluaThread", 1, true)) then
             -- An entry of another shape starts an error of its own; a Java exception that starts one
@@ -240,9 +385,9 @@ end
 local function byMod()
     local groups, order = {}, {}
     for _, err in ipairs(Errors.batch) do
-        local key = err.mod or ""
+        local key = err.mod or (err.textMod and ("\2" .. err.textMod)) or ""
         if not groups[key] then
-            groups[key] = { mod = err.mod, count = 0 }
+            groups[key] = { mod = err.mod, textMod = not err.mod and err.textMod or nil, count = 0 }
             table.insert(order, groups[key])
         end
         groups[key].count = groups[key].count + 1
@@ -257,13 +402,35 @@ local function gameVersion()
     return ok and v and tostring(v) or "42"
 end
 
+--- What a report says under the steps about the Studio's own steps in them, which are not the
+--- cause below the step that failed: its profiler's wrapper (on the stack of every error in an
+--- event handler: it times the handler and only calls it) and the Link's own code that called.
+function Errors.studioStepNotes(frames)
+    local profiler, link = false, false
+    for i, f in ipairs(frames or {}) do
+        local line = f.line or ""
+        -- The first step is where it failed: there the Studio's own code is the one to look at.
+        if i > 1 and (f.mod == PROFILER_NAME or string.find(line, "PZModStudio_Profiler.lua", 1, true)) then
+            profiler = true
+        elseif i > 1 and string.find(line, "PZModStudio_", 1, true) then
+            link = true
+        end
+    end
+    local out = {}
+    if profiler then table.insert(out, text("errReportProfilerStep")) end
+    if link then table.insert(out, text("errReportLinkStep")) end
+    return out
+end
+
 --- The report Copy puts on the clipboard: what a mod's author needs to fix it.
 function Errors.report(group)
     local err = group.last
     local lines = {}
     table.insert(lines, text("errReportTitle", gameVersion()) .. " (" .. Errors.setting() .. ")")
-    local mod = group.mod and (group.mod .. Errors.modFacts(group.mod)) or text("errNoMod")
+    local named = group.mod or group.textMod
+    local mod = named and (named .. Errors.modFacts(named)) or Errors.noModText(err)
     table.insert(lines, text("errReportMod", mod))
+    if not group.mod and err.textLabel then table.insert(lines, text("errReportOptionText", err.textLabel)) end
     if #err.callers > 0 then table.insert(lines, text("errReportCalled", table.concat(err.callers, ", "))) end
     table.insert(lines, text("errReportTimes", group.count))
     table.insert(lines, "")
@@ -271,10 +438,11 @@ function Errors.report(group)
     if #err.frames > 0 then
         table.insert(lines, "")
         for _, f in ipairs(err.frames) do table.insert(lines, "    " .. f.line) end
+        for _, note in ipairs(Errors.studioStepNotes(err.frames)) do table.insert(lines, note) end
     end
     -- What the mod itself adds to its reports (PZModStudioLink.registerReport, or its debug report
     -- given to another report API).
-    local own, label = Errors.reportOf(Errors.idOf(group.mod), err, group.mod)
+    local own, label = Errors.reportOf(Errors.idOf(named), err, named)
     if own then
         table.insert(lines, "")
         table.insert(lines, text("errReportFrom", label))
@@ -464,6 +632,18 @@ local function failedAt(err)
     return first and string.match(first.line, "%(([^()]-%.lua:%d+)%)$") or nil
 end
 
+--- What "See in the Studio" tells the app about the error the notice shows, for it to find that
+--- error's card: "error|<errors counted>|<File.lua:48 or empty>|<mod or empty>|<message>". The
+--- message is last and may hold "|"; nothing in it spans lines.
+function Errors.noticeKey(group)
+    local err = group.last or {}
+    -- The mod of an option text too: the app then never lands on another mod's card of the same words.
+    local mod = string.gsub(group.mod or group.textMod or "", "[|\r\n\t]", " ")
+    local message = string.gsub(firstLine(err.message or ""), "[\r\n\t]", " ")
+    message = string.sub(string.match(message, "^%s*(.-)%s*$") or "", 1, 200)
+    return "error|" .. tostring(#Errors.batch) .. "|" .. (failedAt(err) or "") .. "|" .. mod .. "|" .. message
+end
+
 local function fit(s, font, width)
     local tm = getTextManager()
     if tm:MeasureStringX(font, s) <= width then return s end
@@ -508,7 +688,11 @@ function Notice:createChildren()
     end
     if Link.appInstalled() and Link.appAlive() then
         self:addButton(text("errSeeStudio"), function(panel)
+            -- Plain "monitor" first: a Studio from before Link 1.21.3 knows only that one. Then the error
+            -- the notice shows, for the app to find its card and light it up.
             Link.requestShow("monitor")
+            local groups = byMod()
+            if groups[1] then pcall(Link.requestShow, "monitor:" .. Errors.noticeKey(groups[1])) end
             panel.said = text("modsAppShown")
             panel.saidAt = Link.now()
         end)
@@ -545,7 +729,7 @@ function Notice:prerender()
     for _, g in ipairs(groups) do count = count + g.count end
     self:drawText(text("errTitle", count), 10, 8, 0.97, 0.55, 0.55, 1, UIFont.Medium)
     local y = 8 + getTextManager():getFontHeight(UIFont.Medium) + 4
-    local where = top.mod and text("errIn", top.mod) or text("errNoMod")
+    local where = Errors.whereOf(top)
     if #top.last.callers > 0 then where = where .. "  " .. text("errCalledFrom", top.last.callers[1]) end
     self:drawText(fit(where, small, w), 10, y, 0.95, 0.95, 0.95, 1, small)
     y = y + getTextManager():getFontHeight(small) + 2
@@ -557,7 +741,9 @@ function Notice:prerender()
     if said then
         self:drawText(fit(said, small, w), 10, y, 0.45, 0.9, 0.65, 1, small)
     else
-        self:drawText(fit(top.last.message or "", small, w), 10, y, 0.7, 0.7, 0.75, 1, small)
+        -- An option text: what it means and that there is nothing to do, instead of Java's words.
+        local message = (not top.mod and top.last.textLabel) and text("errOptionTextWhat", top.last.textLabel) or top.last.message or ""
+        self:drawText(fit(message, small, w), 10, y, 0.7, 0.7, 0.75, 1, small)
     end
     if not Errors.detailsOpen then return end
     -- The details: where it failed, then the steps, the failing one first.
@@ -607,7 +793,7 @@ function Errors.setting()
 end
 
 local function kindKey(err)
-    return (err.mod or "") .. "\1" .. (err.message or "") .. "\1" .. (failedAt(err) or "")
+    return (err.mod or err.textMod or "") .. "\1" .. (err.message or "") .. "\1" .. (failedAt(err) or "")
 end
 
 --- Each kind of error of the session (since its last Clear) once: { mod, count, last, at }, the
@@ -618,7 +804,7 @@ function Errors.kinds()
         local key = kindKey(err)
         local kind = byKey[key]
         if not kind then
-            kind = { mod = err.mod, count = 0 }
+            kind = { mod = err.mod, textMod = not err.mod and err.textMod or nil, count = 0 }
             byKey[key] = kind
             table.insert(order, kind)
         end
@@ -635,11 +821,14 @@ function Errors.reportAll()
     local lines = { text("errReportAllTitle", gameVersion(), Errors.setting()), "" }
     for i, kind in ipairs(Errors.kinds()) do
         local err = kind.last
-        local head = "#" .. tostring(i) .. "  x" .. tostring(kind.count) .. "  " .. (kind.mod and (kind.mod .. Errors.modFacts(kind.mod)) or text("errNoMod"))
+        local named = kind.mod or kind.textMod
+        local head = "#" .. tostring(i) .. "  x" .. tostring(kind.count) .. "  " .. (named and (named .. Errors.modFacts(named)) or Errors.noModText(err))
         if err.callers and #err.callers > 0 then head = head .. "  (" .. text("errReportCalled", table.concat(err.callers, ", ")) .. ")" end
         table.insert(lines, head)
+        if not kind.mod and err.textLabel then table.insert(lines, text("errReportOptionText", err.textLabel)) end
         table.insert(lines, err.message or "")
         for _, f in ipairs(err.frames or {}) do table.insert(lines, "    " .. f.line) end
+        for _, note in ipairs(Errors.studioStepNotes(err.frames)) do table.insert(lines, note) end
         table.insert(lines, "")
     end
     -- What mods add to the reports (PZModStudioLink.registerReport, and other mods' debug
@@ -923,14 +1112,21 @@ local function appendLog(lines)
 end
 
 local function shortOf(err)
-    local s = (err.mod or "the game's own code") .. ": " .. string.gsub(firstLine(err.message or ""), "^%s+", "")
+    local s = (err.mod or err.textMod or "the game's own code") .. ": " .. string.gsub(firstLine(err.message or ""), "^%s+", "")
     local at = failedAt(err)
     if at then s = s .. "  at " .. at end
     return s
 end
 
 local function entryLines(err, out)
-    local head = "[" .. clock() .. "] " .. (err.mod and (err.mod .. Errors.modFacts(err.mod, true)) or "the game's own code (no mod named)")
+    local head = "[" .. clock() .. "] "
+    if err.mod then
+        head = head .. err.mod .. Errors.modFacts(err.mod, true)
+    elseif err.textMod then
+        head = head .. err.textMod .. Errors.modFacts(err.textMod, true) .. ", an option text of it on Options > Mods: \"" .. tostring(err.textLabel) .. "\" has a % the game cannot read" .. ((err.callers and #err.callers > 0) and "" or " (no mod in the steps)")
+    else
+        head = head .. "the game's own code (no mod named)"
+    end
     if err.callers and #err.callers > 0 then head = head .. " called from " .. table.concat(err.callers, ", ") end
     local at = failedAt(err)
     if at then head = head .. "  at " .. at end
@@ -941,7 +1137,8 @@ local function entryLines(err, out)
     local frames = err.frames or {}
     for i = 1, math.min(#frames, LOG_STEPS) do table.insert(out, "        " .. frames[i].line) end
     if #frames > LOG_STEPS then table.insert(out, "        ... " .. tostring(#frames - LOG_STEPS) .. " more step(s)") end
-    local own, label = Errors.reportOf(Errors.idOf(err.mod), err, err.mod)
+    for _, note in ipairs(Errors.studioStepNotes(frames)) do table.insert(out, "    " .. note) end
+    local own, label = Errors.reportOf(Errors.idOf(err.mod or err.textMod), err, err.mod or err.textMod)
     if own then
         table.insert(out, "    Added by " .. label .. ":")
         for _, line in ipairs(own) do table.insert(out, "        " .. line) end
@@ -1059,7 +1256,7 @@ local function drawKind(list, y, item, alt)
     elseif alt then
         list:drawRect(0, y, list.width, item.height - 1, 0.15, 0.2, 0.2, 0.25)
     end
-    local head = "x" .. tostring(kind.count) .. "   " .. (kind.mod or text("errNoMod"))
+    local head = "x" .. tostring(kind.count) .. "   " .. (kind.mod or (kind.textMod and text("errOptionText", kind.textMod)) or Errors.noModText(kind.last))
     if kind.at then head = head .. "   " .. kind.at end
     list:drawText(fit(head, small, w), 8, y + 4, 0.95, 0.95, 0.95, 1, small)
     list:drawText(fit(kind.last.message or "", small, w), 8, y + 6 + fh, 0.7, 0.7, 0.75, 1, small)
@@ -1085,7 +1282,7 @@ function ListWindow:createChildren()
     end)
     self:addChild(list)
     self.list = list
-    for _, kind in ipairs(Errors.kinds()) do list:addItem(kind.mod or "", kind) end
+    for _, kind in ipairs(Errors.kinds()) do list:addItem(kind.mod or kind.textMod or "", kind) end
     local x = 10
     local function button(label, onClick)
         local bw = getTextManager():MeasureStringX(small, label) + 18

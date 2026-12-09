@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Cpu, FileText, FolderOpen, Loader2, MemoryStick, Play, RotateCcw, Server, Square, User, Users, Wand2 } from 'lucide-react';
+import { Cpu, FileText, FolderOpen, Loader2, MemoryStick, Play, RotateCcw, Server, Square, User, Users } from 'lucide-react';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, reportBackendError } from '../../services/tauri';
 import { WhereThingsLive } from '../common/WhereThingsLive';
 import { ZbExcludedNotice } from '../common/ZbExcludedNotice';
-import { ExcludedMod, MpAutomation, MpSecondCheck, MpTestPrepareProgress, MpTestPrepareReport, MpTestProcess, MpTestStatus } from '../../types';
+import { MpAdminNote, MpPlaces } from './MpPlaces';
+import { Player2Card } from './Player2Card';
+import { ExcludedMod, MpAutomation, MpSecondCheck, MpSecondPlan, MpTestPrepareProgress, MpTestPrepareReport, MpTestProcess, MpTestStatus } from '../../types';
 
 const AUTO_KEY = 'pz_mp_test_automation';
 const loadAutomation = (): MpAutomation => {
@@ -22,6 +24,8 @@ interface MpTestPanelProps {
   paths: StudioPathsUI;
   /** The server config the test runs (Zomboid/Server/<server>.ini). */
   server: string;
+  /** "Developer features" on: the two-player test (player 2's own Zomboid folder) is offered. */
+  developer: boolean;
 }
 
 /** How a process is doing, in words and colour. */
@@ -55,7 +59,7 @@ export const ProcessCard: React.FC<{ paths: StudioPathsUI; p: MpTestProcess; onR
     const pct = p.ram_max_mb ? Math.min(100, Math.round((p.ram_mb / (p.ram_max_mb * 1.25)) * 100)) : null;
     const Icon = p.role === 'server' ? Server : User;
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 flex flex-col gap-2">
+      <div className="pz-panel pz-surface-glass p-3 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Icon className="w-4 h-4 text-purple-300 shrink-0" aria-hidden="true" />
@@ -64,7 +68,7 @@ export const ProcessCard: React.FC<{ paths: StudioPathsUI; p: MpTestProcess; onR
             </span>
             <span className="text-[10px] font-mono text-slate-500">PID {p.pid}</span>
           </div>
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${STATE_STYLE[p.screen === 'in_game' ? 'in_game' : p.state] ?? STATE_STYLE.menu}`}>
+          <span className={`pz-stamp-s text-[10px] font-bold px-2 py-0.5 rounded border ${STATE_STYLE[p.screen === 'in_game' ? 'in_game' : p.state] ?? STATE_STYLE.menu}`}>
             {p.screen && p.screen !== 'launching' && p.screen !== 'menu' ? t(`servers.mpTest.screen.${p.screen}`, { defaultValue: p.screen }) : t(`servers.mpTest.state.${p.state}`, { defaultValue: p.state })}
           </span>
         </div>
@@ -92,10 +96,10 @@ export const ProcessCard: React.FC<{ paths: StudioPathsUI; p: MpTestProcess; onR
         </div>
         {p.role === 'player' && testPlayer && p.connect && <div className="text-[11px] text-amber-200/90">{t('servers.mpTest.usesServerList')}</div>}
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => open(p.pid, false)} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
+          <button type="button" onClick={() => open(p.pid, false)} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
             <FolderOpen className="w-3 h-3" aria-hidden="true" /> {t('servers.mpTest.openFolder')}
           </button>
-          <button type="button" onClick={() => open(p.pid, true)} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
+          <button type="button" onClick={() => open(p.pid, true)} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
             <FileText className="w-3 h-3" aria-hidden="true" /> {t('servers.mpTest.openLog')}
           </button>
           <span className={`text-[11px] ${p.errors > 0 ? 'text-red-300' : 'text-slate-500'}`}>{t('servers.mpTest.errors', { count: p.errors })}</span>
@@ -106,7 +110,7 @@ export const ProcessCard: React.FC<{ paths: StudioPathsUI; p: MpTestProcess; onR
               onClick={() => void onRestart(Number(p.name))}
               disabled={restarting !== null}
               title={t('servers.mpTest.restartTitle')}
-              className="ml-auto flex items-center gap-1 px-2 py-1 rounded text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer disabled:opacity-60"
+              className="ml-auto flex items-center gap-1 px-2 py-1 rounded text-[11px] pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer disabled:opacity-60"
             >
               {restarting === Number(p.name) ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <RotateCcw className="w-3 h-3" aria-hidden="true" />}
               {t('servers.mpTest.restart')}
@@ -122,12 +126,21 @@ export const ProcessCard: React.FC<{ paths: StudioPathsUI; p: MpTestProcess; onR
  * the second with a Zomboid folder of its own, and a card per process with what it uses, where
  * its files are and how far it got.
  */
-export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server }) => {
+export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server, developer }) => {
   /** Java mods ZombieBuddy left out of the server's last start, read when the test says it did not start. */
   const [excluded, setExcluded] = useState<ExcludedMod[]>([]);
   const { t } = useTranslation();
   const [status, setStatus] = useState<MpTestStatus | null>(null);
-  const [players, setPlayers] = useState(2);
+  const [players, setPlayers] = useState(developer ? 2 : 1);
+  useEffect(() => {
+    if (!developer) setPlayers(1);
+  }, [developer]);
+  /** What player 2's folder would take, and the places the test uses, measured. */
+  const [plan, setPlan] = useState<MpSecondPlan | null>(null);
+  const loadPlan = useCallback(() => {
+    void TauriService.mpTestSecondPlan(paths, server).then(setPlan).catch(() => setPlan(null));
+  }, [paths, server]);
+  useEffect(loadPlan, [loadPlan]);
   const [memoryGb, setMemoryGb] = useState(4);
   const [busy, setBusy] = useState<'prepare' | 'start' | 'stop' | null>(null);
   const [prepared, setPrepared] = useState<MpTestPrepareReport | null>(null);
@@ -190,6 +203,7 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server }) => {
       setPrepared(await TauriService.mpTestPrepare(paths, server));
       void refresh();
       void checkSecond();
+      loadPlan();
     } catch (err) {
       reportBackendError('Getting player 2 ready', err);
     } finally {
@@ -247,31 +261,21 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server }) => {
         <div className="flex items-center gap-1.5 font-bold text-sky-200">
           <Users className="w-4 h-4" aria-hidden="true" /> {t('servers.mpTest.title')}
         </div>
-        <div>{t('servers.mpTest.what')}</div>
-        <div className="text-slate-400">{t('servers.mpTest.touches', { dir: status?.second_dir ?? 'Zomboid2' })}</div>
-        <div className="text-slate-400">{t('servers.mpTest.player2List')}</div>
-        <div>
-          <button
-            type="button"
-            onClick={() => void TauriService.mpTestOpenSecondDir(paths)}
-            className="mt-1 inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
-          >
-            <FolderOpen className="w-3 h-3" aria-hidden="true" /> {t('servers.mpTest.openSecondDir')}
-          </button>
-        </div>
+        <div>{developer ? t('servers.mpTest.what') : t('servers.mpTest.whatOne')}</div>
+        {developer && <div className="text-slate-400">{t('servers.mpTest.player2List')}</div>}
         <WhereThingsLive className="mt-1" />
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3 flex flex-col gap-2 text-xs text-slate-300">
+      <div className="pz-panel pz-surface-glass p-3 flex flex-col gap-2 text-xs text-slate-300">
         <div className="font-bold text-slate-200">{t('servers.mpTest.auto.title')}</div>
         <label className="flex items-start gap-2 cursor-pointer">
           <input type="checkbox" checked={automation.login} disabled={running} onChange={(e) => setAutomation({ ...automation, login: e.target.checked })} className="mt-0.5" />
           <span>{t('servers.mpTest.auto.login')}</span>
         </label>
-        <label className="flex items-start gap-2 cursor-pointer">
+        {players === 2 && <label className="flex items-start gap-2 cursor-pointer">
           <input type="checkbox" checked={automation.admin_all} disabled={running} onChange={(e) => setAutomation({ ...automation, admin_all: e.target.checked })} className="mt-0.5" />
           <span>{t('servers.mpTest.auto.adminAll')}</span>
-        </label>
+        </label>}
         <label className="flex items-start gap-2 cursor-pointer">
           <input type="checkbox" checked={automation.spawn} disabled={running} onChange={(e) => setAutomation({ ...automation, spawn: e.target.checked })} className="mt-0.5" />
           <span>{t('servers.mpTest.auto.spawn')}</span>
@@ -281,7 +285,7 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server }) => {
           <span className="flex flex-wrap items-center gap-2">
             {t('servers.mpTest.auto.character')}
             {automation.character !== 'manual' && (
-              <select value={automation.character} disabled={running} onChange={(e) => setAutomation({ ...automation, character: e.target.value })} className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-xs text-slate-100">
+              <select value={automation.character} disabled={running} onChange={(e) => setAutomation({ ...automation, character: e.target.value })} className="pz-input px-1.5 py-0.5 text-xs text-slate-100">
                 <option value="random">{t('servers.mpTest.auto.random')}</option>
                 <option value="first">{t('servers.mpTest.auto.first')}</option>
               </select>
@@ -295,34 +299,30 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server }) => {
         <div className="text-[11px] text-slate-500">{t('servers.mpTest.auto.note')}</div>
       </div>
 
+      {developer && players === 2 && (
+        <Player2Card paths={paths} plan={plan} check={secondCheck} running={running} preparing={busy === 'prepare'} onPrepare={() => void prepare()} onChanged={() => { loadPlan(); void checkSecond(); void refresh(); }} />
+      )}
+      <MpAdminNote plan={plan} developer={developer} />
+      <MpPlaces paths={paths} server={server} plan={plan} developer={developer} />
+
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-[11px] text-slate-400">
           {t('servers.mpTest.players')}
-          <select value={players} onChange={(e) => setPlayers(Number(e.target.value))} disabled={running} className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-slate-100">
-            <option value={1}>1</option>
-            <option value={2}>2</option>
+          <select value={players} onChange={(e) => setPlayers(Number(e.target.value))} disabled={running} className="pz-input px-2 py-1.5 text-sm text-slate-100">
+            <option value={1}>{t('servers.mpTest.onePlayer')}</option>
+            {developer && <option value={2}>{t('servers.mpTest.twoPlayers')}</option>}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-[11px] text-slate-400">
           {t('servers.mpTest.serverMemory')}
-          <select value={memoryGb} onChange={(e) => setMemoryGb(Number(e.target.value))} disabled={running} className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-slate-100">
+          <select value={memoryGb} onChange={(e) => setMemoryGb(Number(e.target.value))} disabled={running} className="pz-input px-2 py-1.5 text-sm text-slate-100">
             {[2, 3, 4, 6, 8, 12].map((g) => (
               <option key={g} value={g}>{g} GB</option>
             ))}
           </select>
         </label>
-        {players === 2 && (
-          <button type="button" onClick={() => void prepare()} disabled={busy !== null || running} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer disabled:opacity-60">
-            {busy === 'prepare' ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />}
-            {secondCheck?.ready
-              ? t('servers.mpTest.secondReady')
-              : secondCheck && status?.second_dir_ready
-              ? t('servers.mpTest.secondOutdated', { count: secondCheck.missing.length + secondCheck.outdated.length + (secondCheck.link_outdated ? 1 : 0) })
-              : t('servers.mpTest.prepare')}
-          </button>
-        )}
         {!running ? (
-          <button type="button" onClick={() => void start()} disabled={busy !== null || !!needsPrepare} title={needsPrepare ? t('servers.mpTest.prepareFirst') : undefined} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-60">
+          <button type="button" onClick={() => void start()} disabled={busy !== null || !!needsPrepare} title={needsPrepare ? t('servers.mpTest.prepareFirst') : undefined} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold pz-go-s bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-60">
             {busy === 'start' ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
             {t('servers.mpTest.start', { count: players })}
           </button>

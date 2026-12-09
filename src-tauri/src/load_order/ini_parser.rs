@@ -330,20 +330,38 @@ fn read_existing_maps(path: &Path) -> Vec<String> {
     maps
 }
 
-/// Keeps the newest `keep` files in `dir` whose names start with `prefix`.
+/// Keeps the newest `keep` files in `dir` whose names start with `prefix`, and of the older ones
+/// the first of each of the last `BACKUP_DAYS` days: a burst of changes (every toggle in the Mod
+/// List is one) never takes away how the file was the days before.
 fn prune_backups(dir: &Path, prefix: &str, keep: usize) {
     let Ok(entries) = fs::read_dir(dir) else { return };
-    let mut backups: Vec<PathBuf> = entries
+    let names: Vec<String> = entries
         .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(prefix)))
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| n.starts_with(prefix))
         .collect();
-    // Names embed a sortable timestamp, so name order is age order.
-    backups.sort();
-    let excess = backups.len().saturating_sub(keep);
-    for old in backups.into_iter().take(excess) {
-        let _ = fs::remove_file(old);
+    for old in backups_to_drop(&names, prefix, keep, BACKUP_DAYS) {
+        let _ = fs::remove_file(dir.join(old));
     }
+}
+
+const BACKUP_DAYS: usize = 30;
+
+/// The backups `prune_backups` removes. Names embed a sortable timestamp (`<prefix>YYYYMMDD-...`),
+/// so name order is age order.
+fn backups_to_drop(names: &[String], prefix: &str, keep: usize, days: usize) -> Vec<String> {
+    let mut sorted = names.to_vec();
+    sorted.sort();
+    let older = &sorted[..sorted.len().saturating_sub(keep)];
+    let day = |n: &str| n[prefix.len()..].chars().take(8).collect::<String>();
+    let mut first_of_day: Vec<&String> = Vec::new();
+    for n in older {
+        if first_of_day.last().is_none_or(|f| day(f) != day(n)) {
+            first_of_day.push(n);
+        }
+    }
+    let kept: Vec<&String> = first_of_day.into_iter().rev().take(days).collect();
+    older.iter().filter(|n| !kept.contains(n)).cloned().collect()
 }
 
 /// Whether an error is Windows saying someone else has the file open right now (the game while
@@ -393,7 +411,34 @@ pub fn atomic_write(path: impl AsRef<Path>, content: impl AsRef<[u8]>) -> std::i
     }
     while_held(|| fs::rename(&tmp, path)).inspect_err(|_| {
         let _ = fs::remove_file(&tmp);
-    })
+    })?;
+    remember_own_content(path, content.as_ref());
+    Ok(())
+}
+
+fn content_hash(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
+}
+
+/// What this process last wrote to each file (a hash), so a watcher can tell its own writes
+/// from someone else's: the MCP server, a script, Steam or the game.
+static OWN_CONTENT: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<PathBuf, u64>>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
+fn remember_own_content(path: &Path, bytes: &[u8]) {
+    if let Ok(mut map) = OWN_CONTENT.lock() {
+        map.insert(path.to_path_buf(), content_hash(bytes));
+    }
+}
+
+/// The file holds what this process last wrote to it.
+pub fn holds_own_write(path: &Path) -> bool {
+    let Ok(bytes) = fs::read(path) else { return false };
+    let hash = content_hash(&bytes);
+    OWN_CONTENT.lock().map(|m| m.get(path) == Some(&hash)).unwrap_or(false)
 }
 
 /// To call before a file of the Studio's is written from what was read of it. A file that is
@@ -412,6 +457,28 @@ pub fn guard_overwrite<T: serde::de::DeserializeOwned>(path: &Path) -> Result<()
     let copy = path.with_extension(format!("unreadable-{}.json", stamp));
     fs::copy(path, &copy).map_err(|e| format!("{} does not parse and could not be kept aside ({}), so it is not written over.", path.display(), e))?;
     Ok(())
+}
+
+/// A JSON file of the Studio's read to be changed and written back: missing or empty is the
+/// default; held or unreadable is an error; one that does not parse is an error too, with a copy
+/// kept beside it as `<name>.unreadable.json`, so it is never replaced by what little was read.
+pub fn read_json_for_write<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
+    let text = match read_patiently(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
+        Err(e) => return Err(format!("Cannot read {} ({}), so it was not changed. Try again in a moment.", path.display(), e)),
+    };
+    let text = text.trim_start_matches('\u{feff}');
+    if text.trim().is_empty() {
+        return Ok(T::default());
+    }
+    serde_json::from_str(text).map_err(|e| {
+        let copy = path.with_extension("unreadable.json");
+        if fs::read_to_string(&copy).ok().as_deref() != Some(text) {
+            let _ = fs::write(&copy, text);
+        }
+        format!("{} does not read ({}), so it is not written over until it is fixed. A copy is in {}.", path.display(), e, copy.display())
+    })
 }
 
 /// The mods `default.txt` switches on, or None when that cannot be told: the file could not be
@@ -448,15 +515,8 @@ pub fn write_file_with_backup(path: &Path, content: &str, backup_dir: &Path) -> 
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("Cannot create {}: {}", parent.display(), e))?;
     }
-    // Unique per writer so two writes can never share (and truncate) the same temp file.
-    static TMP_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = TMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp_path = path.with_extension(format!("pzms-tmp-{}-{}", std::process::id(), n));
-    fs::write(&tmp_path, content).map_err(|e| format!("Cannot write {}: {}", tmp_path.display(), e))?;
-    fs::rename(&tmp_path, path).map_err(|e| {
-        let _ = fs::remove_file(&tmp_path);
-        format!("Cannot replace {}: {}", path.display(), e)
-    })?;
+    // Flushed to the disk before it takes the name, waiting a moment while the game holds it.
+    atomic_write(path, content).map_err(|e| format!("Cannot replace {}: {}", path.display(), e))?;
     Ok(true)
 }
 
@@ -607,6 +667,22 @@ pub fn is_own_write(default_txt: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_burst_of_changes_keeps_the_first_backup_of_each_earlier_day() {
+        let name = |d: &str, t: &str| format!("default.txt.{}-{}.000.bak", d, t);
+        let mut names = vec![name("20261201", "090000"), name("20261201", "100000"), name("20261202", "080000")];
+        names.extend((0..25).map(|i| name("20261208", &format!("12{:02}00", i))));
+        let dropped = backups_to_drop(&names, "default.txt.", 20, 30);
+        // The 20 newest stay; of the rest, the first of each day.
+        assert!(!dropped.contains(&name("20261201", "090000")) && !dropped.contains(&name("20261202", "080000")));
+        assert!(!dropped.contains(&name("20261208", "120000")), "the first of today's older ones");
+        assert!(dropped.contains(&name("20261201", "100000")));
+        assert_eq!(dropped.len(), names.len() - 20 - 3);
+        // Only so many days back.
+        assert!(backups_to_drop(&names, "default.txt.", 20, 1).contains(&name("20261201", "090000")));
+        assert!(backups_to_drop(&names[..5], "default.txt.", 20, 30).is_empty());
+    }
 
     /// A throwaway Zomboid folder under the system temp dir (never the user's real one).
     fn temp_zomboid(name: &str) -> PathBuf {
@@ -839,5 +915,19 @@ mod live_history_tests {
             }
         }
         assert!(!history.is_empty(), "this machine has saved lists; the history should find them");
+    }
+
+    /// A file this process wrote is told apart from the same file written by someone else.
+    #[test]
+    fn own_writes_are_told_apart() {
+        let dir = std::env::temp_dir().join(format!("pzms-ownwrite-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("inst_1.json");
+        atomic_write(&file, "{\"a\":1}").unwrap();
+        assert!(holds_own_write(&file));
+        fs::write(&file, "{\"a\":2}").unwrap();
+        assert!(!holds_own_write(&file));
+        assert!(!holds_own_write(&dir.join("never-written.json")));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useChangeRevision } from '../../services/changes';
 import { BootTimes } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
+import { Panel } from '../../theme/ui';
 import { TauriService } from '../../services/tauri';
 
 /** The stages in the order the game runs them, with their bar colour. */
@@ -58,7 +59,7 @@ export const BootTimePanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => 
 
   if (!boots) return null;
   return (
-    <section className="flex flex-col gap-3 p-5 rounded-xl border border-slate-800 bg-slate-900/60">
+    <Panel as="section" className="flex flex-col gap-3 p-5">
       <div className="flex items-start gap-3">
         <Timer className="w-5 h-5 text-sky-400 mt-0.5" aria-hidden="true" />
         <div>
@@ -130,6 +131,6 @@ export const BootTimePanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => 
           )}
         </>
       )}
-    </section>
+    </Panel>
   );
 };

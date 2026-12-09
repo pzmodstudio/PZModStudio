@@ -35,7 +35,7 @@ export const ImportCheck: React.FC<ImportCheckProps> = ({ packageName, report, p
   const subscribeAll = async () => {
     setSubscribe({ kind: 'working' });
     try {
-      const outcome = await TauriService.workshopSubscribe(paths, workshopIds, true);
+      const outcome = await TauriService.workshopSubscribe(paths, workshopIds, true, { kind: 'list', list: packageName });
       setSubscribe(
         outcome.failed.length > 0
           ? { kind: 'done', ok: false, text: t('presets.subscribeFailed', { count: outcome.failed.length, reason: outcome.failed[0][1] }) }
@@ -48,7 +48,7 @@ export const ImportCheck: React.FC<ImportCheckProps> = ({ packageName, report, p
 
   return (
     <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-slate-900 border border-amber-500/40 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
+      <div className="pz-dialog bg-slate-900 border border-amber-500/40 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-5 h-5 text-amber-400" />
@@ -84,7 +84,7 @@ export const ImportCheck: React.FC<ImportCheckProps> = ({ packageName, report, p
                 <button
                   onClick={subscribeAll}
                   disabled={subscribe.kind === 'working' || (subscribe.kind === 'done' && subscribe.ok)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-cyan-700 hover:bg-cyan-600 disabled:opacity-50 text-white rounded-lg text-[11px] font-bold shadow transition cursor-pointer"
+                  className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 bg-cyan-700 hover:bg-cyan-600 disabled:opacity-50 text-white rounded-lg text-[11px] font-bold shadow transition cursor-pointer"
                   title={t('presets.subscribeAllTitle')}
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -119,7 +119,7 @@ export const ImportCheck: React.FC<ImportCheckProps> = ({ packageName, report, p
         <div className="flex justify-end pt-2 border-t border-slate-800">
           <button
             onClick={onClose}
-            className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+            className="pz-pill-s px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
           >
             <Check className="w-3.5 h-3.5 text-emerald-400" />
             <span>{t('merger.importCheck.ok')}</span>

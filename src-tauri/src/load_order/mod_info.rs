@@ -570,8 +570,12 @@ pub fn read_last_run_game_version(user_zomboid_dir: &str) -> Option<u32> {
 
 /// The build the installed game starts as: what its `projectzomboid.jar` says (right after a
 /// Steam update too), else `Zomboid/version.txt` (the build last run).
+/// With a frozen stable beside Steam's pre-release, the build that data folder plays.
 pub fn read_installed_game_version(user_zomboid_dir: &str) -> Option<u32> {
-    installed_jar_game_version().or_else(|| read_last_run_game_version(user_zomboid_dir))
+    crate::game_builds::judged::for_folder(user_zomboid_dir)
+        .and_then(|j| j.version_int())
+        .or_else(installed_jar_game_version)
+        .or_else(|| read_last_run_game_version(user_zomboid_dir))
 }
 
 /// The version of the game in the folder the Studio saved or detected, from its jar.
@@ -836,8 +840,12 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
     let unsubscribed = crate::instance_manager::unsubscribed::pending(paths);
 
     if workshop_path.exists() {
-        for entry in WalkDir::new(workshop_path).max_depth(8).into_iter().filter_map(|e| e.ok()) {
-            if entry.file_name() == "mod.info" {
+        // The game reads <item>/mods/<folder>/ with its mod.info there or one folder in (common/,
+        // 42/...): ZomboidFileSystem.getAllModFoldersAux. Only that much is walked; walking every
+        // file of every item (models, textures, resource packs) made a scan take seconds.
+        let walk = WalkDir::new(workshop_path).max_depth(5).into_iter().filter_entry(|e| e.depth() != 2 || e.file_name() == "mods");
+        for entry in walk.filter_map(|e| e.ok()) {
+            if entry.file_name() == "mod.info" && entry.depth() >= 4 {
                 let mod_file_path = entry.path().to_path_buf();
                 let workshop_id = extract_workshop_id_from_path(&mod_file_path);
 
@@ -899,7 +907,8 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
             let mod_roots: Vec<PathBuf> = fs::read_dir(&user_mods_path)
                 .map(|entries| entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
                 .unwrap_or_default();
-            let entries = mod_roots.into_iter().flat_map(|root| WalkDir::new(root).max_depth(7).into_iter().filter_map(|e| e.ok()));
+            // The game reads <folder>/mod.info or one folder in (common/, 42/...): no deeper.
+            let entries = mod_roots.into_iter().flat_map(|root| WalkDir::new(root).max_depth(2).into_iter().filter_map(|e| e.ok()));
             for entry in entries {
                 // The game refuses to list its example mod (ZomboidFileSystem.getAllModFoldersAux).
                 if entry.path().components().any(|c| c.as_os_str().eq_ignore_ascii_case("examplemod")) {
@@ -1054,8 +1063,8 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
     }
 
     // default.txt is what the game loads. When it no longer says what the Studio saved -- the
-    // game's own Mods screen, an earlier list restored, a bisect trial, another tool -- it wins,
-    // and the saved list takes it, so the next save does not put the old list back.
+    // game's own Mods screen, an earlier list restored, another tool -- it wins, and the saved list
+    // takes it, so the next save does not put the old list back. A bisect trial is shown, not taken.
     // Only the Zomboid folder that holds this default.txt takes it: a list found in another
     // folder (the user's real one, while a test reads a temporary one) is never rewritten from it.
     if let (Some(order), Some(active), Some((u_dir, is_profile))) = (&saved_load_order, &saved_active_ids, &saved_in) {
@@ -1067,7 +1076,12 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
             let in_game: HashSet<&String> = game_active.iter().filter(|id| installed(id)).collect();
             let in_saved: HashSet<&String> = active.iter().filter(|id| installed(id)).collect();
             if !game_active.is_empty() && in_game != in_saved {
-                if *is_profile {
+                if crate::bisect::running(u_dir).is_some() {
+                    // A search for the guilty mod is on: the game loads its trial, and the list
+                    // shows it as it is, but nothing saved takes it. The profile keeps the
+                    // player's own list, which the search puts back when it ends.
+                    saved_active_ids = Some(game_active.into_iter().collect());
+                } else if *is_profile {
                     if let Ok(Some(inst)) = crate::instance_manager::take_mod_list_from_game(u_dir, &game_active) {
                         saved_load_order = Some(inst.load_order);
                         saved_active_ids = Some(inst.active_mod_ids.into_iter().collect());
@@ -1257,11 +1271,11 @@ mod jar_version_tests {
         assert_eq!(core_class_game_version(b"not a class"), None);
     }
 
-    /// The real jar of this PC, when there is one: `cargo test -- --ignored real_game_jar`.
+    /// The real jar of this PC, when there is one: `PZ_JAR=<projectzomboid.jar> cargo test -- --ignored real_game_jar`; skipped when not set.
     #[test]
     #[ignore]
     fn real_game_jar() {
-        let jar = std::env::var("PZ_JAR").unwrap_or_else(|_| r"D:\apps\steam\steamapps\common\ProjectZomboid\projectzomboid.jar".into());
+        let Ok(jar) = std::env::var("PZ_JAR") else { return };
         let v = jar_game_version(Path::new(&jar));
         println!("jar version: {:?}", v);
         assert!(v.is_some());

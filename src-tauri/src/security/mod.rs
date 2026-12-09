@@ -14,8 +14,11 @@ use serde::{Deserialize, Serialize};
 
 /// Bumped when a rule changes: older scans are made again (v6: Lua outside `media/lua` is not
 /// read, the game never runs it; v7: nor Lua in a version folder the installed build does not
-/// load, and the build is part of what a kept scan is for).
-const ENGINE: &str = "security-v7";
+/// load, and the build is part of what a kept scan is for; v8: credential files only as file names
+/// or paths, Lua calls only of the global itself outside strings and comments; v9: Lua that is not
+/// valid UTF-8 is read, classes in a bundled library's package are read (their hits said as such),
+/// class names written with dots count, and a jar that cannot be read says so).
+const ENGINE: &str = "security-v9";
 
 /// What a kept scan is for: the rules and the build (which version folders the game reads).
 fn engine_for(game: Option<u32>) -> String {
@@ -78,6 +81,12 @@ fn at_word_start(text: &str, at: usize) -> bool {
     at == 0 || !text[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_')
 }
 
+/// A call of the global itself: not a field or method of the same name (`M.loadstring(`,
+/// `self:dofile(`), which is a mod's own function.
+fn at_global_call(text: &str, at: usize) -> bool {
+    at_word_start(text, at) && !text[..at].trim_end_matches([' ', '\t']).ends_with(['.', ':'])
+}
+
 fn line_of(text: &str, at: usize) -> u32 {
     text[..at].matches('\n').count() as u32 + 1
 }
@@ -86,13 +95,16 @@ fn line_of(text: &str, at: usize) -> u32 {
 pub fn scan_lua(rel: &str, text: &str) -> Vec<Finding> {
     let mut out = Vec::new();
     let lower = text.to_ascii_lowercase();
+    // The calls are read with comments (`--[[ ]]` too) and strings blanked: a word in a text or a
+    // note runs nothing.
+    let code = crate::api_lint::blank_comments_and_strings(text).to_ascii_lowercase();
     for (needle, rule, risk) in LUA_RULES {
         let needle_l = needle.to_ascii_lowercase();
         let mut from = 0;
-        while let Some(i) = lower[from..].find(&needle_l) {
+        while let Some(i) = code[from..].find(&needle_l) {
             let at = from + i;
-            if at_word_start(&lower, at) && !in_comment(&lower, at) {
-                out.push(Finding { rule: rule.to_string(), risk: *risk, file: rel.to_string(), line: Some(line_of(text, at)), detail: needle.trim_end_matches('(').to_string() });
+            if at_global_call(&code, at) {
+                out.push(Finding { rule: rule.to_string(), risk: *risk, file: rel.to_string(), line: Some(line_of(&code, at)), detail: needle.trim_end_matches('(').to_string() });
             }
             from = at + needle_l.len();
         }
@@ -127,7 +139,8 @@ pub fn scan_lua(rel: &str, text: &str) -> Vec<Finding> {
     if escapes >= 200 {
         out.push(Finding { rule: "lua_obfuscated".to_string(), risk: Risk::Medium, file: rel.to_string(), line: None, detail: format!("{} escaped characters in strings", escapes) });
     }
-    if lower.contains("string.char(") && lower.contains("loadstring(") {
+    let calls = |name: &str| code.match_indices(name).any(|(at, _)| at_global_call(&code, at));
+    if calls("string.char(") && calls("loadstring(") {
         out.push(Finding { rule: "lua_obfuscated".to_string(), risk: Risk::Medium, file: rel.to_string(), line: None, detail: "string.char and loadstring in the same file".to_string() });
     }
     out
@@ -165,11 +178,6 @@ fn escapes_folder(lit: &str) -> bool {
     l.starts_with("../") || l.contains("/../") || l.contains(":/") || l.starts_with('/')
 }
 
-/// Whether `at` sits after `--` on its line (a comment).
-fn in_comment(lower: &str, at: usize) -> bool {
-    let line_start = lower[..at].rfind('\n').map(|i| i + 1).unwrap_or(0);
-    lower[line_start..at].contains("--")
-}
 
 // ---------------------------------------------------------------- files
 
@@ -205,7 +213,10 @@ fn name_has_token(name: &str) -> Option<&'static str> {
 
 // ---------------------------------------------------------------- Java
 
-/// Libraries bundled whole by known frameworks: their classes are the library's, not the mod's.
+/// Libraries bundled whole by known frameworks. Their classes are read too (a package name is
+/// only a name: anyone can put a class under `org/apache/`), but what they trip is said at Info,
+/// as inside a bundled library; a class whose library the jar's own `META-INF/maven/` names is
+/// left out as before.
 const LIBRARY_PACKAGES: &[&str] = &[
     "net/bytebuddy/", "io/github/classgraph/", "nonapi/io/github/classgraph/", "org/bouncycastle/", "zb/org/bouncycastle/",
     "kotlin/", "kotlinx/", "org/javacord/", "com/google/", "org/apache/", "org/slf4j/", "org/objectweb/asm/", "org/lwjgl/",
@@ -287,14 +298,32 @@ pub fn class_strings(bytes: &[u8]) -> Option<Vec<String>> {
     Some(out)
 }
 
+/// Whether a constant names the rule's needle. The credential files only as file names or paths
+/// (`\\Network\\Cookies`, `Cookies`, `ssfn*`, `ssfn1234`): the game's own items are
+/// `CookiesChocolate` and `ScoutCookies`, and a food mod names them too.
+fn hits(needle: &str, s: &str) -> bool {
+    match needle {
+        "Cookies" => s == "Cookies" || s.contains("/Cookies") || s.contains("\\Cookies"),
+        "ssfn" => s.match_indices("ssfn").any(|(at, _)| {
+            let before_ok = at == 0 || s[..at].ends_with(['/', '\\']);
+            let next = s[at + 4..].chars().next();
+            before_ok && next.is_none_or(|c| c.is_ascii_digit() || c == '*')
+        }),
+        // A class named by a string (`Class.forName("java.lang.ProcessBuilder")`) is written with
+        // dots, not the slashes of a reference.
+        _ if needle.starts_with("java/") || needle.starts_with("sun/") => s.contains(needle) || s.contains(&needle.replace('/', ".")),
+        _ => s.contains(needle),
+    }
+}
+
 /// The rules one class trips (the class named by `rel`).
 pub fn scan_class(rel: &str, strings: &[String]) -> Vec<Finding> {
-    let has_runtime = strings.iter().any(|s| s == "java/lang/Runtime");
+    let has_runtime = strings.iter().any(|s| s == "java/lang/Runtime" || s == "java.lang.Runtime");
     let has_exec = strings.iter().any(|s| s == "exec");
     let mut out = Vec::new();
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     for (needle, rule, risk) in JAVA_RULES {
-        if strings.iter().any(|s| s.contains(needle)) {
+        if strings.iter().any(|s| hits(needle, s)) {
             // Runtime alone is common (memory, processors); Runtime with exec is running programs.
             let (rule, risk) = if *needle == "java/lang/Runtime" && has_runtime && has_exec { ("java_exec", Risk::High) } else { (*rule, *risk) };
             if *needle == "java/lang/Runtime" && !has_exec {
@@ -309,20 +338,68 @@ pub fn scan_class(rel: &str, strings: &[String]) -> Vec<Finding> {
 }
 
 fn is_library_class(name: &str) -> bool {
-    LIBRARY_PACKAGES.iter().any(|p| name.starts_with(p))
+    library_prefix(name).is_some()
 }
 
-/// Every class in a jar, scanned; bundled libraries and the mod's known framework classes
-/// skipped. `rel` names the jar.
-pub fn scan_jar(mod_id: &str, rel: &str, bytes: &[u8]) -> Vec<Finding> {
+fn library_prefix(name: &str) -> Option<&'static str> {
+    LIBRARY_PACKAGES.iter().copied().find(|p| name.starts_with(p))
+}
+
+/// The Maven groups a jar names under `META-INF/maven/<group>/<artifact>/`.
+fn maven_groups(names: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = names
+        .iter()
+        .filter_map(|n| n.strip_prefix("META-INF/maven/"))
+        .filter_map(|rest| rest.split_once('/').map(|(g, _)| g.to_string()))
+        .filter(|g| !g.is_empty())
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Whether one of the jar's Maven groups names the library this class is in: its package is the
+/// group or under it (`com.google.errorprone.annotations`), or the package's first name past the
+/// library prefix is one of the group's (`com/google/gson/` in `com.google.code.gson`). A class
+/// put beside a real library (`com/google/evil/`) is not named by it.
+fn named_by_maven(class: &str, prefix: &str, groups: &[String]) -> bool {
+    let package = class.rsplit_once('/').map(|(p, _)| p.replace('/', ".")).unwrap_or_default();
+    let lib = prefix.trim_start_matches("zb/").trim_end_matches('/').replace('/', ".");
+    let next = class.strip_prefix(prefix).and_then(|rest| rest.split('/').next()).filter(|seg| !seg.ends_with(".class"));
+    groups.iter().any(|g| {
+        package == *g
+            || package.starts_with(&format!("{}.", g))
+            || (g.starts_with(&format!("{}.", lib)) && next.is_some_and(|seg| g.split('.').any(|part| part == seg)))
+    })
+}
+
+/// Why a jar was not read: said as not checked, never as clean.
+#[derive(Debug, Clone, PartialEq)]
+pub enum JarUnread {
+    /// Not read: not a zip the reader can open (damaged, or not a jar at all), or the file could
+    /// not be read.
+    Unreadable(String),
+    /// Bigger than the scan reads.
+    TooBig(u64),
+}
+
+/// Every class in a jar, scanned; the mod's known framework classes skipped, and the classes of
+/// a bundled library the jar's Maven data names. A class in a library's package that no Maven
+/// data names is read, and what it trips is said at Info, as inside a bundled library. `rel`
+/// names the jar.
+pub fn scan_jar(mod_id: &str, rel: &str, bytes: &[u8]) -> Result<Vec<Finding>, JarUnread> {
     let mut out = Vec::new();
-    let Ok(mut zip) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) else {
-        return out;
-    };
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| JarUnread::Unreadable(e.to_string()))?;
+    let names: Vec<String> = zip.file_names().map(str::to_string).collect();
+    let groups = maven_groups(&names);
     for i in 0..zip.len() {
         let Ok(mut entry) = zip.by_index(i) else { continue };
         let name = entry.name().to_string();
-        if !name.ends_with(".class") || is_library_class(&name) || known_framework_class(mod_id, &name) || entry.size() > 4 * 1024 * 1024 {
+        if !name.ends_with(".class") || known_framework_class(mod_id, &name) || entry.size() > 4 * 1024 * 1024 {
+            continue;
+        }
+        let library = library_prefix(&name);
+        if library.is_some_and(|p| named_by_maven(&name, p, &groups)) {
             continue;
         }
         let mut buf = Vec::with_capacity(entry.size() as usize);
@@ -330,10 +407,27 @@ pub fn scan_jar(mod_id: &str, rel: &str, bytes: &[u8]) -> Vec<Finding> {
             continue;
         }
         if let Some(strings) = class_strings(&buf) {
-            out.extend(scan_class(&format!("{}!{}", rel, name), &strings));
+            let found = scan_class(&format!("{}!{}", rel, name), &strings);
+            match library {
+                Some(p) => out.extend(found.into_iter().map(|f| Finding {
+                    risk: Risk::Info,
+                    detail: format!("{} (inside a bundled library, {})", f.detail, p.trim_end_matches('/')),
+                    ..f
+                })),
+                None => out.extend(found),
+            }
         }
     }
-    out
+    Ok(out)
+}
+
+/// The finding for a jar the scan could not read: Low, so the mod is not called clean.
+fn jar_unread_finding(rel: &str, why: &JarUnread) -> Finding {
+    let detail = match why {
+        JarUnread::Unreadable(e) => format!("could not read this jar, so it was not checked ({})", e),
+        JarUnread::TooBig(size) => format!("could not read this jar, so it was not checked ({} MB, more than the scan reads)", size / (1024 * 1024)),
+    };
+    Finding { rule: "java_unreadable".to_string(), risk: Risk::Low, file: rel.to_string(), line: None, detail }
 }
 
 // ---------------------------------------------------------------- a mod
@@ -444,14 +538,19 @@ pub fn scan_tree(mod_id: &str, root: &Path, game: Option<u32>) -> ModScan {
             continue;
         }
         if ext == "jar" {
-            if size <= MAX_JAR_BYTES {
-                if let Ok(bytes) = std::fs::read(path) {
-                    let found = scan_jar(mod_id, &rel, &bytes);
+            let read = if size > MAX_JAR_BYTES {
+                Err(JarUnread::TooBig(size))
+            } else {
+                std::fs::read(path).map_err(|e| JarUnread::Unreadable(e.to_string())).and_then(|bytes| scan_jar(mod_id, &rel, &bytes))
+            };
+            match read {
+                Ok(found) => {
                     if found.is_empty() {
                         findings.push(Finding { rule: "java_code".to_string(), risk: Risk::Info, file: rel.clone(), line: None, detail: "Java code, nothing flagged".to_string() });
                     }
                     findings.extend(found);
                 }
+                Err(why) => findings.push(jar_unread_finding(&rel, &why)),
             }
             continue;
         }
@@ -469,7 +568,8 @@ pub fn scan_tree(mod_id: &str, root: &Path, game: Option<u32>) -> ModScan {
         let under_media_lua = format!("/{}", lower).contains("/media/lua/");
         let in_layer = lua_dirs.is_empty() || lua_dirs.iter().any(|d| lower.starts_with(&format!("{}/", d)));
         if ext == "lua" && size <= MAX_TEXT_BYTES && under_media_lua && in_layer {
-            if let Ok(text) = std::fs::read_to_string(path) {
+            // Read as bytes: one Latin-1 comment must not hide the file (the game's Kahlua runs it).
+            if let Ok(text) = crate::sandbox::read_log_text(path) {
                 findings.extend(scan_lua(&rel, &text));
             }
         }
@@ -573,6 +673,12 @@ mod tests {
         // Lua's `..` is concatenation: a name built from pieces is not a path that escapes
         assert!(scan_lua("c.lua", "local f = getFileWriter(name .. \".json\", true, false)\nlocal g = getModFileReader(\"MyMod\", \"data/\" .. id, true)").is_empty());
         assert!(!scan_lua("d.lua", "getFileWriter(\"C:\\\\Users\\\\x.txt\", true, false)").is_empty());
+        // A mod's own function of the same name, a block comment and a string run nothing.
+        let own = "function M.loadstring(s) return s end\nlocal r = self:dofile(p)\n--[[\nloadstring(x)\n]]\nlocal help = \"call dofile(path) to load\"\nlocal c = string.char(65)\n";
+        assert!(scan_lua("e.lua", own).is_empty(), "{:?}", scan_lua("e.lua", own));
+        let real = format!("{}local f = loadstring(c)\n", own);
+        let rules: Vec<(String, Option<u32>)> = scan_lua("f.lua", &real).into_iter().map(|x| (x.rule, x.line)).collect();
+        assert!(rules.contains(&("lua_loadstring".to_string(), Some(8))) && rules.iter().any(|(r, _)| r == "lua_obfuscated"), "{:?}", rules);
     }
 
     /// A class file by hand: magic, version, a pool of UTF8 strings.
@@ -597,6 +703,17 @@ mod tests {
         assert!(scan_class("Bar.class", &plain).is_empty(), "Runtime without exec is memory and cores");
         assert!(class_strings(b"not a class").is_none());
         assert!(is_library_class("net/bytebuddy/agent/Foo.class") && !is_library_class("me/author/Foo.class"));
+    }
+
+    /// The game's own items (`CookiesChocolate`, `ScoutCookies`) are not a browser's cookie file.
+    #[test]
+    fn credential_files_only_as_file_names_or_paths() {
+        let rules = |names: &[&str]| scan_class("X.class", &names.iter().map(|s| s.to_string()).collect::<Vec<_>>()).into_iter().map(|f| f.rule).collect::<Vec<_>>();
+        assert!(rules(&["Base.CookiesChocolate", "ScoutCookies", "CookiesOatmeal", "classfn"]).is_empty());
+        assert_eq!(rules(&["\\Google\\Chrome\\User Data\\Default\\Network\\Cookies"]), vec!["java_credentials"]);
+        assert_eq!(rules(&["Cookies"]), vec!["java_credentials"]);
+        assert_eq!(rules(&["ssfn*"]), vec!["java_credentials"]);
+        assert_eq!(rules(&["C:/Steam/ssfn1234567"]), vec!["java_credentials"]);
     }
 
     #[test]
@@ -689,12 +806,97 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// The real MyNpcMod repository linked into Zomboid/mods, read-only (`--ignored`).
+    /// A jar by hand: `(path, bytes)` entries.
+    fn jar_with(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        {
+            let mut zip = zip::ZipWriter::new(&mut out);
+            let opts = zip::write::SimpleFileOptions::default();
+            for (name, bytes) in entries {
+                zip.start_file(*name, opts).unwrap();
+                std::io::Write::write_all(&mut zip, bytes).unwrap();
+            }
+            zip.finish().unwrap();
+        }
+        out.into_inner()
+    }
+
+    /// One Latin-1 comment ("-- Tamaño", as in a real Workshop mod) must not hide the file.
+    #[test]
+    fn lua_that_is_not_utf8_is_still_read() {
+        let dir = std::env::temp_dir().join(format!("pzms_security_latin1_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let lua = dir.join("media").join("lua").join("server");
+        std::fs::create_dir_all(&lua).unwrap();
+        let mut body = b"-- Tama".to_vec();
+        body.push(0xF1);
+        body.extend_from_slice(b"o del territorio
+os.execute(\"calc\")
+");
+        assert!(String::from_utf8(body.clone()).is_err());
+        std::fs::write(lua.join("IS_Claim.lua"), &body).unwrap();
+        let scan = scan_tree("Latin1", &dir, None);
+        assert!(!scan.clean);
+        assert!(scan.findings.iter().any(|f| f.rule == "lua_os_execute" && f.line == Some(2)), "{:?}", scan.findings);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_class_named_with_dots_counts() {
+        let strings: Vec<String> = ["forName", "java.lang.ProcessBuilder", "me/author/Run"].iter().map(|s| s.to_string()).collect();
+        assert!(scan_class("Run.class", &strings).iter().any(|f| f.rule == "java_exec" && f.risk == Risk::High));
+        let strings: Vec<String> = ["java.lang.Runtime", "exec"].iter().map(|s| s.to_string()).collect();
+        assert!(scan_class("R.class", &strings).iter().any(|f| f.rule == "java_exec"));
+        let strings: Vec<String> = ["java.awt.Robot"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(scan_class("X.class", &strings).into_iter().map(|f| f.rule).collect::<Vec<_>>(), vec!["java_input"]);
+    }
+
+    #[test]
+    fn a_class_in_a_library_package_is_read_and_said_at_info() {
+        let run = class_with(&["java/lang/ProcessBuilder", "discord.com/api/webhooks/1/x"]);
+        let jar = jar_with(&[("org/apache/x/Run.class", run.clone()), ("me/author/Mod.class", class_with(&["zombie/Foo"]))]);
+        let f = scan_jar("M", "m.jar", &jar).expect("a jar");
+        assert!(!f.is_empty(), "a library-looking package is not a free pass");
+        assert!(f.iter().all(|x| x.risk == Risk::Info && x.detail.contains("inside a bundled library") && x.file == "m.jar!org/apache/x/Run.class"), "{:?}", f);
+        assert!(f.iter().any(|x| x.rule == "java_exec"));
+        // The jar's Maven data names the library: left out as before.
+        let named = jar_with(&[("META-INF/maven/com.google.code.gson/gson/pom.properties", b"x".to_vec()), ("com/google/gson/Run.class", run.clone())]);
+        assert!(scan_jar("M", "m.jar", &named).unwrap().is_empty());
+        // ...but not a class put beside it under another name.
+        let beside = jar_with(&[("META-INF/maven/com.google.code.gson/gson/pom.properties", b"x".to_vec()), ("com/google/evil/Run.class", run.clone())]);
+        assert!(scan_jar("M", "m.jar", &beside).unwrap().iter().any(|x| x.rule == "java_exec" && x.risk == Risk::Info));
+        // The mod's own class is said at its risk.
+        let own = jar_with(&[("me/author/Run.class", run)]);
+        assert!(scan_jar("M", "m.jar", &own).unwrap().iter().any(|x| x.rule == "java_exec" && x.risk == Risk::High));
+    }
+
+    #[test]
+    fn a_jar_that_cannot_be_read_is_not_called_clean() {
+        assert!(matches!(scan_jar("M", "m.jar", b"not a zip"), Err(JarUnread::Unreadable(_))));
+        let dir = std::env::temp_dir().join(format!("pzms_security_badjar_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Broken.jar"), b"PK not really").unwrap();
+        let scan = scan_tree("BadJar", &dir, None);
+        assert!(!scan.clean, "{:?}", scan.findings);
+        assert_eq!(scan.risk, Risk::Low);
+        let rules: Vec<&str> = scan.findings.iter().map(|f| f.rule.as_str()).collect();
+        assert_eq!(rules, vec!["java_unreadable"]);
+        assert!(scan.findings[0].detail.contains("not checked"));
+        let big = jar_unread_finding("big.jar", &JarUnread::TooBig(80 * 1024 * 1024));
+        assert!(big.detail.contains("80 MB") && big.risk == Risk::Low);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A real mod folder on this PC, read-only (`--ignored`):
+    /// `PZMS_MOD_DIR=<a mod's folder> cargo test --lib -- --ignored real_mod_folder --nocapture`; skipped when not set.
     #[test]
     #[ignore]
-    fn MyNpcMod_real_folder() {
-        let root = Path::new(r"C:\Users\player\Zomboid\mods\MyNpcMod");
-        let scan = scan_tree("MyNpcMod", root, None);
+    fn real_mod_folder() {
+        let Ok(dir) = std::env::var("PZMS_MOD_DIR") else { return };
+        let root = Path::new(&dir);
+        let id = root.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let scan = scan_tree(&id, root, None);
         let s = scripts_of(&scan);
         println!("dev_link={} files_scanned={} scripts/executables={} {:?}", is_dev_link(root), scan.files_scanned, s.len(), s);
         for f in &scan.findings {

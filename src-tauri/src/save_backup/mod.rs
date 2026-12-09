@@ -276,9 +276,13 @@ fn write_zip(src: &Path, scan: &Scan, dest: &Path) -> Result<(), String> {
         zip.add_directory(dir.as_str(), options).map_err(|e| format!("Cannot write the backup: {}", e))?;
     }
     for (rel, _) in &scan.files {
+        if crate::jobs::stop_asked() {
+            return Err("cancelled".to_string());
+        }
         zip.start_file(rel.as_str(), options).map_err(|e| format!("Cannot write the backup: {}", e))?;
         let mut input = fs::File::open(src.join(rel)).map_err(|e| format!("Cannot read {} of the save: {}", rel, e))?;
-        io::copy(&mut input, &mut zip).map_err(|e| format!("Cannot back up {}: {}", rel, e))?;
+        let n = io::copy(&mut input, &mut zip).map_err(|e| format!("Cannot back up {}: {}", rel, e))?;
+        crate::jobs::tick(n, 1);
     }
     let writer = zip.finish().map_err(|e| format!("Cannot finish the backup: {}", e))?;
     let file = writer.into_inner().map_err(|e| format!("Cannot finish the backup: {}", e.error()))?;
@@ -356,6 +360,9 @@ fn sweep_parts(dir: &Path) {
 
 /// Backs a save up. `kept`: never pruned (the player's own backups). A save unchanged since its
 /// newest backup is not zipped again; that backup is returned with `unchanged`.
+/// From this size a backup is listed as a copy beside the downloads.
+const BIG_BACKUP_BYTES: u64 = 64 << 20;
+
 pub fn backup_save(user_zomboid_dir: &Path, save_id: &str, reason: &str, kept: bool) -> Result<BackupOutcome, String> {
     if !REASONS.contains(&reason) {
         return Err(format!("Unknown backup reason \"{}\".", reason));
@@ -406,7 +413,14 @@ pub fn backup_save(user_zomboid_dir: &Path, save_id: &str, reason: &str, kept: b
     }
     let final_path = dir.join(&name);
     let part = dir.join(format!("{}.part", name));
-    let result = write_zip(&src, &scan, &part).and_then(|_| verify_zip(&part, Some(&scan)));
+    // A big save shows as a copy beside the downloads; a stop leaves no backup and the save as it is.
+    let write = || write_zip(&src, &scan, &part).and_then(|_| verify_zip(&part, Some(&scan)));
+    let result = if scan.bytes >= BIG_BACKUP_BYTES {
+        let spec = crate::jobs::Spec::new("save_backup", save_id).from_to(&src, &final_path).totals(scan.bytes, scan.files.len() as u64).cancellable("no_backup");
+        crate::jobs::run(spec, |_| write())
+    } else {
+        write()
+    };
     if let Err(e) = result {
         let _ = fs::remove_file(&part);
         return Err(e);
@@ -637,8 +651,8 @@ pub struct SaveSummary {
     pub server_mods: Option<usize>,
     /// For a server's world: those mods, to tell which profile the server was made with.
     pub server_mod_ids: Vec<String>,
-    /// Another save of the same mode whose name this one starts with (`knoxtest_week25` beside
-    /// `knoxtest`): a copy someone made by hand in the saves folder.
+    /// Another save of the same mode whose name this one starts with (`myserver_week25` beside
+    /// `myserver`): a copy someone made by hand in the saves folder.
     pub copy_of: Option<String>,
 }
 
@@ -696,7 +710,7 @@ fn move_save_ref(user_zomboid_dir: &Path, from: &str, to: Option<&str>) {
         refs.insert(to.to_string(), entry);
     }
     if let Ok(out) = serde_json::to_string_pretty(&refs) {
-        let _ = fs::write(&path, out);
+        let _ = crate::load_order::ini_parser::atomic_write(&path, out);
     }
 }
 
@@ -786,6 +800,10 @@ pub fn lost_saves(user_zomboid_dir: &Path) -> Vec<LostSave> {
 pub fn delete_lost_backups(user_zomboid_dir: &Path, save_id: &str) -> Result<u64, String> {
     if save_dir(user_zomboid_dir, save_id)?.exists() {
         return Err(format!("{} is among the saves: its backups are removed from its own row.", save_id));
+    }
+    // Only a save the lost list shows: one another profile put away is not lost.
+    if !lost_saves(user_zomboid_dir).iter().any(|l| l.id == save_id) {
+        return Err(format!("{} is not a lost save (another profile may keep it): its backups stay.", save_id));
     }
     let dir = backup_dir_of(user_zomboid_dir, save_id)?;
     if !dir.is_dir() || fs::symlink_metadata(&dir).map(|m| m.file_type().is_symlink()).unwrap_or(true) {
@@ -953,7 +971,7 @@ pub fn rename_save(user_zomboid_dir: &Path, save_id: &str, new_name: &str, game_
 fn classify(user_zomboid_dir: &Path, saves: &mut [SaveSummary]) {
     let names: Vec<(String, String)> = saves.iter().map(|s| (s.mode.clone(), s.world.clone())).collect();
     for save in saves.iter_mut() {
-        // The longest other name this one continues with "_": `knoxtest_week25` is a copy of `knoxtest`.
+        // The longest other name this one continues with "_": `myserver_week25` is a copy of `myserver`.
         save.copy_of = names
             .iter()
             .filter(|(mode, world)| *mode == save.mode && *world != save.world && save.world.starts_with(&format!("{}_", world)))
@@ -1033,7 +1051,7 @@ mod tests {
     fn saves_are_told_apart_a_servers_world_a_joined_server_and_a_copy_by_hand() {
         let base = std::env::temp_dir().join(format!("pzms-saves-kind-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        for world in ["knoxtest", "knoxtest_week25", "127.0.0.1_16261_abc"] {
+        for world in ["myserver", "myserver_week25", "127.0.0.1_16261_abc"] {
             let dir = base.join("Saves").join("Multiplayer").join(world);
             fs::create_dir_all(&dir).unwrap();
             fs::write(dir.join("map_t.bin"), b"x").unwrap();
@@ -1041,12 +1059,12 @@ mod tests {
         fs::create_dir_all(base.join("Saves").join("Apocalypse").join("mine")).unwrap();
         fs::write(base.join("Saves").join("Apocalypse").join("mine").join("map_t.bin"), b"x").unwrap();
         fs::create_dir_all(base.join("Server")).unwrap();
-        fs::write(base.join("Server").join("knoxtest.ini"), "Mods=A;B;C
+        fs::write(base.join("Server").join("myserver.ini"), "Mods=A;B;C
 ").unwrap();
         let saves = overview(&base).saves;
         let of = |world: &str| saves.iter().find(|s| s.world == world).unwrap();
-        assert_eq!((of("knoxtest").kind.as_str(), of("knoxtest").server_mods, of("knoxtest").copy_of.clone()), ("server_world", Some(3), None));
-        assert_eq!((of("knoxtest_week25").kind.as_str(), of("knoxtest_week25").copy_of.as_deref()), ("server_world", Some("knoxtest")));
+        assert_eq!((of("myserver").kind.as_str(), of("myserver").server_mods, of("myserver").copy_of.clone()), ("server_world", Some(3), None));
+        assert_eq!((of("myserver_week25").kind.as_str(), of("myserver_week25").copy_of.as_deref()), ("server_world", Some("myserver")));
         assert_eq!((of("127.0.0.1_16261_abc").kind.as_str(), of("127.0.0.1_16261_abc").server_mods), ("joined", None));
         assert_eq!((of("mine").kind.as_str(), of("mine").copy_of.clone()), ("single", None));
         // A save of the player's own is renamed with what the Studio remembers of it; a server's
@@ -1055,8 +1073,8 @@ mod tests {
         assert_eq!(rename_save(&base, "Apocalypse/mine", "my town", false).unwrap(), "Apocalypse/my town");
         assert!(base.join("Saves").join("Apocalypse").join("my town").join("map_t.bin").is_file());
         assert!(fs::read_to_string(base.join("PZModStudio_SaveRefs.json")).unwrap().contains("Apocalypse/my town"));
-        assert!(rename_save(&base, "Multiplayer/knoxtest", "other", false).is_err(), "a server finds its world by name");
-        assert!(rename_save(&base, "Multiplayer/knoxtest_week25", "week 25", false).is_ok(), "a copy by hand is free to rename");
+        assert!(rename_save(&base, "Multiplayer/myserver", "other", false).is_err(), "a server finds its world by name");
+        assert!(rename_save(&base, "Multiplayer/myserver_week25", "week 25", false).is_ok(), "a copy by hand is free to rename");
         assert!(rename_save(&base, "Apocalypse/my town", "a/b", false).is_err());
         assert!(rename_save(&base, "Apocalypse/my town", "x", true).is_err(), "not while the game runs");
         let went = remove_save(&base, "Apocalypse/my town", false).unwrap();
@@ -1079,7 +1097,7 @@ mod tests {
         assert_eq!(removed_saves(&base).len(), 2);
         assert_eq!(delete_removed_saves(&base, None).unwrap(), 2);
         assert!(removed_saves(&base).is_empty());
-        assert!(base.join("Saves").join("Multiplayer").join("knoxtest").join("map_t.bin").is_file(), "the saves themselves are untouched");
+        assert!(base.join("Saves").join("Multiplayer").join("myserver").join("map_t.bin").is_file(), "the saves themselves are untouched");
         // A save deleted outside the Studio keeps its backups: they are listed as a lost save,
         // which comes back from the newest one, or whose backups are deleted for good.
         let gone = base.join("Saves").join("Apocalypse").join("gone");
@@ -1095,6 +1113,12 @@ mod tests {
         assert_eq!(fs::read(gone.join("map_t.bin")).unwrap(), b"world");
         assert!(lost_saves(&base).is_empty());
         fs::remove_dir_all(&gone).unwrap();
+        // Put away by another profile: not lost, its backups stay.
+        let parked = base.join("PZModStudio_ProfileSaves").join("B").join("Saves").join("Apocalypse").join("gone");
+        fs::create_dir_all(&parked).unwrap();
+        assert!(delete_lost_backups(&base, "Apocalypse/gone").is_err(), "a save another profile keeps");
+        fs::remove_dir_all(base.join("PZModStudio_ProfileSaves")).unwrap();
+        assert!(delete_lost_backups(&base, "Apocalypse/nothing").is_err(), "not in the lost list");
         assert!(delete_lost_backups(&base, "Apocalypse/gone").unwrap() > 0);
         assert!(lost_saves(&base).is_empty() && !backups_root(&base).join("Apocalypse").join("gone").exists());
         let _ = fs::remove_dir_all(&base);

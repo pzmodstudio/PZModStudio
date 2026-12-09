@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { PageGuide } from '../common/PageGuide';
 import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
 import { Code2, ExternalLink, FolderOpen, FolderPlus, Languages, Loader2, LucideIcon, Map as MapIcon, Package, Play, RefreshCw, RotateCcw, SearchCheck, Trash2, UploadCloud, Users, Wrench } from 'lucide-react';
@@ -500,17 +499,16 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
       )}
 
       {/* The screen and the mod everything below works on */}
-      <div className="p-5 bg-gradient-to-r from-emerald-950/80 via-slate-900 to-teal-950/80 border border-emerald-800/60 rounded-2xl shadow-xl flex flex-col gap-4">
+      <div className="pz-card p-5 bg-gradient-to-r from-emerald-950/80 via-slate-900 to-teal-950/80 border border-emerald-800/60 rounded-2xl shadow-xl flex flex-col gap-4">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Code2 className="w-6 h-6 text-emerald-400" aria-hidden="true" />
-              <h1 className="text-xl font-bold text-slate-100 tracking-tight">{t('developer.header.title')}</h1>
+              <h1 className="pz-page-title text-xl font-bold text-slate-100 tracking-tight">{t('developer.header.title')}</h1>
             </div>
             <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">{t('developer.header.subtitle')}</p>
           </div>
         </div>
-        <PageGuide page="developer" />
         <div className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-3 flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="w-10 h-10 shrink-0 rounded-lg bg-emerald-900/40 border border-emerald-800 flex items-center justify-center text-emerald-300 max-lg:hidden">
             <Package className="w-5 h-5" aria-hidden="true" />
@@ -521,7 +519,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
               value={modId}
               onChange={(e) => pick(e.target.value)}
               aria-label={t('developer.pick.aria')}
-              className="w-full max-w-md px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-bold text-slate-100 cursor-pointer"
+              className="pz-input w-full max-w-md px-2.5 py-1.5 text-sm font-bold text-slate-100 cursor-pointer"
             >
               <option value="">{t('developer.pick.placeholder')}</option>
               {PICK_GROUPS.map((g) =>
@@ -567,7 +565,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
             <button type="button" disabled={!root} onClick={() => root && TauriService.openModFolder(paths, root)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50" title={root ?? undefined}>
+              className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50" title={root ?? undefined}>
               <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" /> {t('developer.pick.openFolder')}
             </button>
             <button
@@ -584,7 +582,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
       </div>
 
       {/* wraps to a second row instead of scrolling, so no scroll arrows */}
-      <div className="sticky -top-6 z-10 -mx-6 px-6 pt-3 bg-slate-950/95 backdrop-blur">
+      <div className="pz-bar sticky -top-6 z-10 -mx-6 px-6 pt-3 bg-slate-950/95 backdrop-blur">
         <div role="tablist" className="flex flex-wrap items-end gap-1 border-b border-slate-800">
           {DEV_TABS.map((id) => {
             const Icon = DEV_TAB_ICON[id];
@@ -600,7 +598,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                 disabled={locked}
                 title={locked ? t('developer.pick.ownOnly') : undefined}
                 onClick={() => openTab(id)}
-                className={`flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-t-lg border border-b-0 -mb-px cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                className={`pz-seg flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-t-lg border border-b-0 -mb-px cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   active ? 'bg-slate-900 border-slate-700 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -618,7 +616,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
       {needsMod && !root ? (
         <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 px-4 py-8 text-center text-xs text-slate-400">{t('developer.noMod')}</div>
       ) : (
-        <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 flex flex-col gap-3">
+        <div className="pz-panel pz-surface-glass p-5 flex flex-col gap-3">
           {tab === 'check' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -626,7 +624,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   type="button"
                   disabled={!root || busy}
                   onClick={() => void validate()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50"
+                  className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50"
                   title={t('developer.pick.checkTitle')}
                 >
                   {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Wrench className="w-3.5 h-3.5" aria-hidden="true" />} {t('developer.pick.check')}
@@ -673,7 +671,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                     type="button"
                     disabled={!root || reloading}
                     onClick={() => void reloadAllNow()}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
+                    className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
                     title={t('developer.reload.allTitle')}
                   >
                     {reloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} {t('developer.reload.all')}
@@ -714,7 +712,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   type="button"
                   disabled={!root || mpBusy}
                   onClick={() => void checkMp()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
+                  className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
                 >
                   {mpBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Users className="w-3.5 h-3.5" aria-hidden="true" />} {t('developer.mp.check')}
                 </button>
@@ -739,7 +737,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   type="button"
                   disabled={!root || apiBusy}
                   onClick={() => void checkApi()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
+                  className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
                   title={t('developer.api.checkTitle')}
                 >
                   {apiBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <SearchCheck className="w-3.5 h-3.5" aria-hidden="true" />} {t('developer.api.check')}
@@ -837,13 +835,13 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                       type="button"
                       disabled={draftBusy || draftPick.length === 0}
                       onClick={() => void writeDrafts()}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50"
+                      className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50"
                       title={t('developer.drafts.writeTitle')}
                     >
                       {draftBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Languages className="w-3.5 h-3.5" aria-hidden="true" />}
                       {t('developer.drafts.write', { count: draftPick.length, keys: draftPick.reduce((n, l) => n + l.missing, 0) })}
                     </button>
-                    <button type="button" onClick={() => void TauriService.openModFolder(paths, drafts.folder)} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer" title={drafts.folder}>
+                    <button type="button" onClick={() => void TauriService.openModFolder(paths, drafts.folder)} className="pz-pill-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer" title={drafts.folder}>
                       <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" /> {t('developer.drafts.openFolder')}
                     </button>
                   </div>
@@ -871,7 +869,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   value={uploadFolder}
                   onChange={(e) => pickUpload(e.target.value)}
                   aria-label={t('developer.publish.pickAria')}
-                  className="min-w-[280px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 cursor-pointer"
+                  className="pz-input min-w-[280px] px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
                 >
                   <option value="">{uploads.length === 0 ? t('developer.publish.none') : t('developer.publish.pick')}</option>
                   {uploads.map((u) => (
@@ -885,7 +883,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                     type="button"
                     disabled={uploadBusy !== ''}
                     onClick={() => void prepareUpload()}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
+                    className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
                     title={t('developer.publish.prepareTitle')}
                   >
                     {uploadBusy === 'prepare' ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -893,7 +891,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   </button>
                 )}
                 {upload && (
-                  <button type="button" onClick={() => TauriService.openModFolder(paths, upload.path)} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer" title={upload.path}>
+                  <button type="button" onClick={() => TauriService.openModFolder(paths, upload.path)} className="pz-pill-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer" title={upload.path}>
                     <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" /> {t('developer.pick.openFolder')}
                   </button>
                 )}
@@ -903,7 +901,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   </button>
                 )}
                 {upload?.id && (
-                  <button type="button" onClick={() => void TauriService.openExternalUrl(`https://steamcommunity.com/sharedfiles/filedetails/?id=${upload.id}`)} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+                  <button type="button" onClick={() => void TauriService.openExternalUrl(`https://steamcommunity.com/sharedfiles/filedetails/?id=${upload.id}`)} className="pz-pill-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {t('developer.publish.openPage')}
                   </button>
                 )}
@@ -919,29 +917,29 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   <div className="grid gap-2 md:grid-cols-[1fr_180px]">
                     <label className="flex flex-col gap-1 text-[11px] text-slate-400">
                       {t('developer.publish.titleField')}
-                      <input type="text" value={form.title} onChange={(e) => editForm({ title: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+                      <input type="text" value={form.title} onChange={(e) => editForm({ title: e.target.value })} className="pz-input px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                     </label>
                     <label className="flex flex-col gap-1 text-[11px] text-slate-400">
                       {t('developer.publish.visibility')}
-                      <select value={form.visibility} onChange={(e) => editForm({ visibility: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer">
+                      <select value={form.visibility} onChange={(e) => editForm({ visibility: e.target.value })} className="pz-input px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer">
                         {(['public', 'friends', 'private', 'unlisted'] as const).map((v) => <option key={v} value={v}>{t(`developer.publish.visibilities.${v}`)}</option>)}
                       </select>
                     </label>
                   </div>
                   <label className="flex flex-col gap-1 text-[11px] text-slate-400">
                     {t('developer.publish.tags')}
-                    <input type="text" value={form.tags} onChange={(e) => editForm({ tags: e.target.value })} placeholder="Build 42; Items; QoL" className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+                    <input type="text" value={form.tags} onChange={(e) => editForm({ tags: e.target.value })} placeholder="Build 42; Items; QoL" className="pz-input px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                   </label>
                   <label className="flex flex-col gap-1 text-[11px] text-slate-400">
                     {t('developer.publish.description')}
-                    <textarea value={form.description} onChange={(e) => editForm({ description: e.target.value })} rows={8} spellCheck={false} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500" />
+                    <textarea value={form.description} onChange={(e) => editForm({ description: e.target.value })} rows={8} spellCheck={false} className="pz-input px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500" />
                     <span className="text-[10px] text-slate-500">{t('developer.publish.descriptionNote', { count: form.description.length })}</span>
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" disabled={formSaved || uploadBusy !== ''} onClick={() => void saveForm()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50">
+                    <button type="button" disabled={formSaved || uploadBusy !== ''} onClick={() => void saveForm()} className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50">
                       {uploadBusy === 'save' ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : null} {formSaved ? t('developer.publish.saved') : t('developer.publish.save')}
                     </button>
-                    <button type="button" disabled={uploadBusy !== ''} onClick={() => void previewUpload()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50" title={t('developer.publish.previewTitle')}>
+                    <button type="button" disabled={uploadBusy !== ''} onClick={() => void previewUpload()} className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50" title={t('developer.publish.previewTitle')}>
                       {uploadBusy === 'preview' ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <SearchCheck className="w-3.5 h-3.5" aria-hidden="true" />} {t('developer.publish.preview')}
                     </button>
                     {!upload.has_preview && <span className="text-[11px] text-amber-300">{t('developer.publish.noPreviewPng')}</span>}
@@ -974,7 +972,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <input type="text" value={form.note} onChange={(e) => editForm({ note: e.target.value })} placeholder={t('developer.publish.notePlaceholder')} className="flex-1 min-w-[240px] bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+                    <input type="text" value={form.note} onChange={(e) => editForm({ note: e.target.value })} placeholder={t('developer.publish.notePlaceholder')} className="pz-input flex-1 min-w-[240px] px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                     <button
                       type="button"
                       disabled={uploadBusy !== '' || !!notYours || !form.title.trim() || (uploadPreview?.problems.some((p) => p.startsWith('No Contents') || p.startsWith('No mod')) ?? false)}
@@ -1040,7 +1038,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   onChange={(e) => tool.setDir(e.target.value)}
                   placeholder={t('developer.mapTools.folderPlaceholder', { name: tool.name })}
                   spellCheck={false}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500"
+                  className="pz-input w-full px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500"
                 />
                 <div className={`text-[10px] font-mono break-all ${tool.exe ? 'text-emerald-400/80' : 'text-slate-500'}`}>
                   {tool.exe ?? (mapTools ? t('developer.mapTools.notFound', { count: mapTools.searched.length }) : t('developer.mapTools.looking'))}
@@ -1061,22 +1059,22 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   {t('developer.newMod.name')}
                   <input type="text" value={newMod.name} autoFocus
                     onChange={(e) => setNewMod({ ...newMod, name: e.target.value, id: newMod.id === idFromName(newMod.name) ? idFromName(e.target.value) : newMod.id })}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+                    className="pz-input px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                 </label>
                 <label className="flex flex-col gap-1 text-[11px] text-slate-400">
                   {t('developer.newMod.id')}
                   <input type="text" value={newMod.id} onChange={(e) => setNewMod({ ...newMod, id: e.target.value })} spellCheck={false}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500" />
+                    className="pz-input px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500" />
                 </label>
                 <label className="flex flex-col gap-1 text-[11px] text-slate-400">
                   {t('developer.newMod.author')}
                   <input type="text" value={newMod.author} onChange={(e) => setNewMod({ ...newMod, author: e.target.value })}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+                    className="pz-input px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                 </label>
                 <label className="flex flex-col gap-1 text-[11px] text-slate-400">
                   {t('developer.newMod.description')}
                   <textarea rows={2} value={newMod.description} onChange={(e) => setNewMod({ ...newMod, description: e.target.value })}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+                    className="pz-input px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                 </label>
                 <label className="flex items-center gap-2 text-[11px] text-slate-300 md:col-span-2">
                   <input type="checkbox" checked={newMod.also41} onChange={(e) => setNewMod({ ...newMod, also41: e.target.checked })} />
@@ -1084,7 +1082,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                 </label>
                 <div className="flex gap-2 md:col-span-2">
                   <button type="submit" disabled={creating || !newMod.name.trim() || !newMod.id.trim()}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50">
+                    className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50">
                     {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />} {t('developer.newMod.make')}
                   </button>
                 </div>
@@ -1093,7 +1091,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                 <div className="rounded-lg border border-emerald-800/60 bg-emerald-950/30 px-3 py-2 text-[11px] text-emerald-200 flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2">
                     <span dangerouslySetInnerHTML={{ __html: tHtml('developer.newMod.made', { id: created.id, folder: created.folder }) }} />
-                    <button type="button" onClick={() => TauriService.openModFolder(paths, created.folder)} className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer shrink-0">
+                    <button type="button" onClick={() => TauriService.openModFolder(paths, created.folder)} className="pz-pill-s flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer shrink-0">
                       <FolderOpen className="w-3 h-3" aria-hidden="true" /> {t('developer.newMod.openFolder')}
                     </button>
                   </div>

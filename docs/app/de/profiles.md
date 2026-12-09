@@ -32,6 +32,8 @@ Drück **Aktivieren (1 Klick)** auf einer Karte. Das Studio dann:
 
 Braucht eine Mod des Profils einen Java-Agenten in der Startdatei des Spiels (zum Beispiel ZombieBuddy), zeigt ein Fenster zuerst, was aus dieser Datei herausgenommen oder wieder hineingeschrieben wird. Drück **Einschalten ...**, um weiterzumachen. Läuft das Spiel, wartet dieser Teil, bis das Spiel geschlossen ist. Vorher wird eine Kopie der Startdatei angelegt.
 
+Solange eine Suche nach der schuldigen Mod läuft (Monitor, **Die Mod finden, die es auslöst**), lässt sich kein anderes Profil einschalten: stoppe zuerst die Suche. Es läuft immer nur ein Wechsel: währenddessen warten die Knöpfe **Aktivieren (1 Klick)** mit einem drehenden Symbol.
+
 ## Profil abtrennen
 
 **Profil abtrennen** hält für dieses Profil getrennt:
@@ -56,7 +58,7 @@ Jeder Spielstand und jede Einstellung, die die App verschiebt, kopiert oder in d
 
 - Der Stift-Knopf (**Dieses Profil umbenennen**) öffnet **Mod-Profil bearbeiten**: Ändere den Namen, die Beschreibung und den **Spiel-Build**. Lass den Build auf **Wie zuletzt gespielt** oder setze **Build 41** / **Build 42**. Ist ein Build gesetzt, fragt das Studio, bevor es dieses Profil auf einem anderen Build startet, auch bevor es gespielt wurde. Drück **Änderungen speichern**.
 - Der Teilen-Knopf speichert das Profil in eine `.pzpack`-Datei, die du jedem schicken kannst. Sie enthält nur die Mods, die an sind, in Reihenfolge, mit ihren Workshop-IDs. Wer sie öffnet, kann abonnieren, was ihm fehlt.
-- Der Papierkorb-Knopf löscht das Profil nach einer Bestätigung. Werden einige seiner Workshop-Artikel von keinem anderen Profil genutzt, ist die Bestätigung ein Fenster, das sie auflistet (**Nur dieses Profil nutzt**), angehakt, mit **Alle ankreuzen** / **Keine ankreuzen**. **Löschen und deabonnieren** löscht das Profil und deabonniert die angehakten Artikel (Steam muss laufen); **Nur Profil löschen** behält sie. Artikel, die ein anderes Profil nutzt, und lokale Mods werden nie angerührt. Nutzt das Profil Patch-Pakete aus dem Mod-Merger (`Z_PZModStudio_...`), fragt eine zweite Frage, ob sie auch gelöscht werden sollen; **Abbrechen** behält sie.
+- Der Papierkorb-Knopf löscht das Profil nach einer Bestätigung. Werden einige seiner Workshop-Artikel von keinem anderen Profil genutzt, ist die Bestätigung ein Fenster, das sie auflistet (**Nur dieses Profil nutzt**), angehakt, mit **Alle ankreuzen** / **Keine ankreuzen**. **Löschen und deabonnieren** löscht das Profil und deabonniert die angehakten Artikel (Steam muss laufen); **Nur Profil löschen** behält sie. Artikel, die ein anderes Profil nutzt, und lokale Mods werden nie angerührt. Nutzt das Profil Patch-Pakete aus dem Mod-Merger (`Z_PZModStudio_...`), fragt eine zweite Frage, ob sie auch gelöscht werden sollen; **Abbrechen** behält sie. Gelöschte kommen mit ihren von Hand gemachten Dateien in den Papierkorb des Studios, und **Diagnose > Speicher > Die Kopien des Studios** legt sie zurück.
 
 ## Gut zu wissen
 

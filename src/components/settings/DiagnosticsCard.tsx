@@ -30,7 +30,7 @@ export const DiagnosticsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) =
   };
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+    <div className="pz-panel pz-surface-glass p-4 space-y-3">
       <div className="space-y-1">
         <div className="text-xs font-bold text-slate-200 flex items-center gap-2">
           <Stethoscope className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" /> {t('settings.diagnostics.title')}
@@ -41,7 +41,7 @@ export const DiagnosticsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) =
         <button type="button" onClick={() => void copy()} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-800/70 hover:bg-sky-700 text-sky-50 cursor-pointer">
           <ClipboardCopy className="w-3.5 h-3.5" /> {state === 'copied' ? t('settings.diagnostics.copied') : t('settings.diagnostics.copy')}
         </button>
-        <button type="button" onClick={() => void TauriService.openStudioLogFolder()} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+        <button type="button" onClick={() => void TauriService.openStudioLogFolder()} className="pz-pill-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
           <FileText className="w-3.5 h-3.5" /> {t('settings.diagnostics.openLog')}
         </button>
         {state === 'failed' && <span className="text-[11px] text-red-300">{t('settings.diagnostics.failed')}</span>}

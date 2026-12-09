@@ -28,7 +28,7 @@ pub struct DedicatedConfig {
     pub source: String,
     /// The dedicated server's folder.
     pub dir: String,
-    /// The Steam branch: "public", "unstable" (Build 42) or another branch name.
+    /// The Steam branch: "public" or another name Steam lists (today "pre-release"; read from Steam, never fixed).
     pub branch: String,
     /// steamcmd.exe the player pointed at; empty for the Studio's own copy.
     pub steamcmd: String,
@@ -60,9 +60,7 @@ pub fn save_config(cfg: &DedicatedConfig) -> Result<(), String> {
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let tmp = file.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_string_pretty(cfg).unwrap_or_default()).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, &file).map_err(|e| e.to_string())
+    crate::load_order::ini_parser::atomic_write(&file, serde_json::to_string_pretty(cfg).unwrap_or_default()).map_err(|e| e.to_string())
 }
 
 /// A branch name SteamCMD takes as one word (and nothing a command line could read as more).
@@ -633,17 +631,14 @@ fn steamcmd_alive(pid: u32) -> bool {
 /// Stops a running install (SteamCMD resumes from where it was the next time).
 pub fn cancel() -> Result<bool, String> {
     let Some(mut p) = progress().filter(|p| p.running) else { return Ok(false) };
-    if let Some(pid) = p.pid {
+    if let Some(pid) = p.pid.filter(|&pid| steamcmd_alive(pid)) {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             let _ = std::process::Command::new("taskkill").args(["/F", "/T", "/PID", &pid.to_string()]).creation_flags(0x08000000).output();
         }
         #[cfg(not(windows))]
-        if steamcmd_alive(pid) {
-            let _ = crate::platform::kill(pid, true, true);
-        }
-        let _ = pid;
+        let _ = crate::platform::kill(pid, true, true);
     }
     CANCELLED.store(true, std::sync::atomic::Ordering::Relaxed);
     p.running = false;
@@ -1335,7 +1330,7 @@ Success! App '380870' fully installed.\r\n";
     #[test]
     fn the_server_goes_in_a_folder_of_its_own() {
         let d = temp("folder");
-        let game = PathBuf::from("D:\\Apps\\Steam\\steamapps\\common\\ProjectZomboid");
+        let game = PathBuf::from("D:\\Games\\Steam\\steamapps\\common\\ProjectZomboid");
         let zomboid = PathBuf::from("C:\\Users\\x\\Zomboid");
         assert!(folder_problem(&d.join("new"), &game, &zomboid).is_none(), "a folder still to be made");
         assert!(folder_problem(&d, &game, &zomboid).is_none(), "an empty one");
@@ -1351,7 +1346,7 @@ Success! App '380870' fully installed.\r\n";
     #[test]
     fn a_folder_a_stopped_steamcmd_run_left_can_be_tried_again() {
         let d = temp("leftover");
-        let game = PathBuf::from("D:\\Apps\\Steam\\steamapps\\common\\ProjectZomboid");
+        let game = PathBuf::from("D:\\Games\\Steam\\steamapps\\common\\ProjectZomboid");
         let zomboid = PathBuf::from("C:\\Users\\x\\Zomboid");
         std::fs::create_dir_all(d.join("steamapps")).unwrap();
         assert!(folder_problem(&d, &game, &zomboid).is_none(), "only SteamCMD's own steamapps folder");

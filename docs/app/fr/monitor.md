@@ -6,23 +6,20 @@ Le Centre de surveillance affiche le journal du jeu au fur et à mesure qu'il s'
 
 - À gauche, la visionneuse de journaux, avec un onglet par journal.
 - À droite, **ERREURS ET AVERTISSEMENTS** : les fiches d'erreur, et au-dessus le panneau **Trouver le mod responsable**.
-- En haut, **Voir comment le jeu tourne** ouvre Diagnostic > Jeu > En direct : mémoire, CPU et l'écran où se trouve le jeu.
-- Au-dessus du journal, pendant que le jeu tourne (vue Complète), le panneau **En direct** : voir plus bas.
-- En haut, **📁 Dossier des journaux** ouvre dans l'Explorateur Windows le dossier contenant `console.txt` et le sous-dossier `Logs`.
-- À côté, le bouton du filtre anti-spam. Tant qu'il affiche **Filtre anti-spam : ACTIF**, il masque les lignes sur les traductions manquantes ; appuyez dessus pour passer à **Filtre : TOUT AFFICHER**.
+- En haut, une ligne dit ce qui se passe maintenant (**En direct**, vue Complète : voir plus bas), avec deux boutons : **Voir comment le jeu tourne** ouvre Diagnostic > Jeu > En direct (mémoire, CPU et l'écran où se trouve le jeu), et **📁 Dossier des journaux** ouvre dans l'Explorateur Windows le dossier contenant `console.txt` et le sous-dossier `Logs`. Laissez la souris sur le titre de la page pour lire en une ligne ce qu'elle montre.
 
 Si le dossier du jeu n'est pas encore défini, l'écran n'affiche que **Configurer les chemins dans les Paramètres**.
 
 ## En direct (pendant que le jeu tourne)
 
-Dans la vue Complète, pendant que le jeu est ouvert, un panneau **En direct** se trouve au-dessus du journal. Sa ligne de titre résume tout (FPS, mémoire Java, CPU, erreurs Lua) ; un clic le replie. Il est relu toutes les 2 secondes :
+Dans la vue Complète, la ligne du haut de la page dit ce qui se passe maintenant : **jeu fermé**, ou **jeu en cours** avec les FPS (une fois connus), la mémoire, le CPU et les erreurs Lua de la session. Cliquez dessus (ou sur **Détails**) pour déplier les détails en dessous, et encore une fois pour les replier ; le Studio retient votre choix. Quand vous venez de l'avis d'erreur du jeu (**Voir dans le Studio**), les détails se replient pour cette visite, pour laisser la place à la fiche. Les détails sont relus toutes les 2 secondes :
 
 - **FPS, dernières minutes** : une courbe des 10 dernières minutes (passez la souris dessus pour lire un moment) ; la ligne pointillée correspond à 30 FPS. En dessous, l'image moyenne et l'image la plus longue des 10 dernières secondes, la mémoire que Java utilise face à sa limite, la mémoire de tout le processus avec ce que le PC a de libre, et le CPU. Une seconde courbe suit la mémoire.
-- **Temps Lua maintenant, par mod** : les 5 mods dont le Lua a pris le plus de temps sur les 10 dernières secondes, en millisecondes par seconde de jeu. Cela vient du profileur du Studio. Quand le profileur est désactivé, rien n'est chronométré, et le panneau le dit avec **L'activer pour le prochain lancement** : le profileur passe en premier dans la liste de mods (et dans la dernière sauvegarde jouée) et mesure à partir du prochain lancement du jeu.
+- **Temps Lua maintenant, par mod** : les 5 mods dont le Lua a pris le plus de temps sur les 10 dernières secondes, en millisecondes par seconde de jeu. Cela vient du profileur du Studio. Tant qu'il n'a pas de chiffres, une ligne dit ce qui est connu : la mesure est désactivée (avec **Activer la mesure** : le profileur passe en premier dans la liste de mods, et dans la dernière sauvegarde jouée, et mesure à partir du prochain lancement du jeu) ; le profileur est chargé et attend une partie ; il tourne dans ce jeu et ses chiffres arrivent ; ce jeu tourne sans lui alors que la liste l'a (le jeu a été lancé avant son activation, ou la sauvegarde a chargé sa propre liste de mods sans lui) ; ou la liste l'a mais rien ne le montre encore dans ce jeu.
 - **Erreurs Lua de cette session** : combien, et quels mods le jeu a mis en cause, telles que le Studio Link les compte dans le jeu ; en dessous, les fiches d'erreur les plus récentes, marquées **nouveau** quand elles sont arrivées pendant que vous regardiez.
 - Une dernière ligne dit si l'affichage du Link est visible dans le jeu et ce que coûte son propre code.
 
-Les FPS, la mémoire Java et les erreurs viennent du Studio Link (version 1.20 ou plus récente), une fois que vous êtes dans une partie. Le panneau disparaît quand le jeu se ferme.
+Les FPS, la mémoire Java et les erreurs viennent du Studio Link (version 1.20 ou plus récente), une fois que vous êtes dans une partie ; jusque-là les détails ne les montrent pas. Quand le jeu se ferme, la ligne le dit, et si la mesure est activée.
 
 ### L'affichage dans le jeu
 
@@ -41,6 +38,7 @@ Sous les onglets :
 
 - Le champ de recherche ne garde que les lignes qui contiennent ce que vous tapez.
 - Les pastilles **Tous**, **🚨 Erreurs**, **🌙 Lua** et **☕ Java** ne gardent que les lignes de ce type. **⚡ Pont** n'apparaît qu'avec les Fonctions pour développeurs activées.
+- **Filtre anti-spam : ACTIF** masque les lignes sur les traductions manquantes ; appuyez dessus pour **Filtre : TOUT AFFICHER**. **Masquer ZombieBuddy** masque les lignes de routine de ZombieBuddy (celles qui signalent un problème restent). Les deux valent pour tous les onglets.
 - Le pied de page indique combien de lignes sont affichées sur le total.
 
 Les petits boutons à droite des onglets :
@@ -54,6 +52,8 @@ Les lignes d'erreur s'affichent en rouge, les avertissements en orange.
 ## Les fiches d'erreur
 
 Une fiche apparaît quand le jeu lève une erreur, ou quand il écrit un avertissement et nomme un mod. Tout le reste reste dans le journal à gauche. Les fiches d'exceptions (rouges) viennent en premier, les avertissements (orange, marqués **avertissement · le jeu a continué**) après. Un même problème n'apparaît qu'une fois, quel que soit le nombre de fois où le jeu le répète ; le nombre comme **600×** dit combien de fois il est dans le journal, et ceux qui se répètent sont ceux qu'il vaut mieux corriger en premier.
+
+Quand vous venez de l'avis d'erreur du jeu (**Voir dans le Studio**), sa fiche s'allume et remonte en haut de la liste, pour être vue en entier.
 
 Au-dessus des fiches, un badge compte les exceptions et un autre les avertissements (chaque fiche dit s'il y a quelque chose à faire), avec une ligne qui résume le journal. Quand le Studio se souvient des sessions précédentes, chaque fiche dit **nouveau** ou **vu dans N sessions depuis** une date, et **Seulement les nouveaux** masque le reste.
 
@@ -96,6 +96,8 @@ Pour les problèmes que le journal ne nomme pas : un gel, une recette qui n'appa
 À la fin, le panneau nomme le mod, montre les lignes que le journal contient à son sujet (avec **Patcher File.lua** quand une ligne nomme un fichier, et **Afficher ses lignes dans la console**), et propose **Patcher un de ses fichiers**, **Le désactiver** ou **Le garder activé**. Votre liste d'origine est remise quelle que soit la façon dont la recherche se termine. **Arrêter et remettre ma liste** l'arrête avant la fin.
 
 Si le dernier mod ne le fait pas à lui seul, la recherche continue toute seule : elle garde ce mod activé et cherche l'autre mod qui le fait avec lui, puis nomme la paire. Si elle ne trouve ni un mod ni une paire, le panneau dit pourquoi : un des mods requis, plus de deux mods, ou pas un mod du tout.
+
+Pendant la recherche, elle contrôle la liste de mods : la Liste des mods ne peut pas être modifiée, aucun autre profil ne peut être activé, et **Jouer** lance l'essai tel quel. Le profil garde votre propre liste tout du long. Arrêtez la recherche pour les changer.
 
 ## Bon à savoir
 

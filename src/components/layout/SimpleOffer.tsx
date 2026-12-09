@@ -26,7 +26,7 @@ export const SimpleOffer: React.FC = () => {
           setUiMode('simple');
           setOpen(false);
         }}
-        className="px-3 py-1 rounded-md font-bold bg-sky-600 hover:bg-sky-500 text-white cursor-pointer"
+        className="pz-go-s px-3 py-1 rounded-md font-bold bg-sky-600 hover:bg-sky-500 text-white cursor-pointer"
       >
         {t('simple.offer.try')}
       </button>

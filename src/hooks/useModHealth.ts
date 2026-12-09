@@ -107,6 +107,34 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
     return () => clearTimeout(t);
   }, [recheck]);
 
+  // After the player plays, check again by itself: the session's log says which Java links failed,
+  // which another mod fixed at load and which ran quietly (and what else the game logged).
+  useEffect(() => {
+    if (!paths.is_valid) return;
+    let cancelled = false;
+    let running: boolean | null = null;
+    let timer: number | undefined;
+    let after: number | undefined;
+    const look = async () => {
+      const pid = await TauriService.gameStatus();
+      if (cancelled) return;
+      const now = pid != null;
+      if (running === true && !now) {
+        // A moment for the game to finish writing its log.
+        window.clearTimeout(after);
+        after = window.setTimeout(() => void recheckRef.current(), 4000);
+      }
+      running = now;
+      timer = window.setTimeout(look, now ? 5000 : 10000);
+    };
+    void look();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      window.clearTimeout(after);
+    };
+  }, [paths.is_valid]);
+
   // Mod id -> the copy the game uses (source, origin), for source tags in the UI.
   const catalogById = useMemo(() => {
     const map = new Map<string, CatalogModSummary>();

@@ -90,18 +90,18 @@ export const GameBotPanel: React.FC<{ paths: StudioPathsUI; filePath: string }> 
             value={token}
             onChange={(e) => setToken(e.target.value)}
             placeholder={bot.has_token ? t('servers.gameBot.tokenSaved') : t('servers.gameBot.tokenPlaceholder')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
+            className="w-full pz-input px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
           />
         </label>
         <label className="space-y-1">
           <span className="block text-[11px] text-slate-300">{t('servers.gameBot.chatChannel')}</span>
           <input value={chat} onChange={(e) => setChat(e.target.value)} placeholder="general" spellCheck={false}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500" />
+            className="w-full pz-input px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500" />
         </label>
         <label className="space-y-1">
           <span className="block text-[11px] text-slate-300">{t('servers.gameBot.logChannel')}</span>
           <input value={log} onChange={(e) => setLog(e.target.value)} placeholder={t('servers.gameBot.optional')} spellCheck={false}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500" />
+            className="w-full pz-input px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500" />
           <span className="block text-[10.5px] text-slate-500">{t('servers.gameBot.logHint')}</span>
         </label>
         <label className="flex items-center gap-2 text-xs text-slate-200 self-end pb-1.5 cursor-pointer">
@@ -112,13 +112,13 @@ export const GameBotPanel: React.FC<{ paths: StudioPathsUI; filePath: string }> 
       <p className="text-[10.5px] text-amber-300/80">{t('servers.gameBot.tokenInIni')}</p>
       <div className="flex flex-wrap gap-2 items-center">
         <button type="button" disabled={busy} onClick={() => void save()}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50 ${dirty ? 'ring-2 ring-amber-400' : ''}`}>
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-go-s bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50 ${dirty ? 'ring-2 ring-amber-400' : ''}`}>
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Check className="w-3.5 h-3.5" aria-hidden="true" />}
           {t('servers.gameBot.save')}
         </button>
         {bot.invite_url && (
           <button type="button" onClick={() => void TauriService.openExternalUrl(bot.invite_url!)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {t('servers.gameBot.invite')}
           </button>
         )}

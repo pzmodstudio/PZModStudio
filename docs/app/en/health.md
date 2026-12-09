@@ -1,12 +1,23 @@
 # Diagnostics
 
-Diagnostics brings together what the app knows about your mods, the game and the server. Four buttons at the top: **Overview**, **Mods**, **Game** and **Server**. It always opens on Overview; each part remembers the tab you last looked at.
+Diagnostics brings together what the app knows about your mods, the game and the server. Four buttons at the top: [Overview](ui:health.part.overview), [Mods](ui:health.part.mods), [Game](ui:health.part.game) and [Server](ui:health.part.server). It always opens on Overview; each part remembers the tab you last looked at.
 
 ## Overview and the Doctor
 
 - Three cards, one per part, each saying how it is in one line. **Mods**: something that breaks the game, something worth fixing, or all in order. **Game**: open or closed, how much memory it uses, the last start, the memory limit and whether a session ran out of memory. **Server**: whether one runs on this PC and how it is doing. Click a card to open that part.
 - Below them, **the Doctor**: it asks what is wrong (**The game crashes or will not start**, **A mod does not work**, **It is slow**, **Something else**) and takes you step by step with what the app already knows: what the mod check found, the Monitor Center's errors and the times the game ran out of memory. When a step sends you elsewhere, coming back finds the same step. **Start over** goes back to the question.
-- The **Doctor** button at the very top opens this page from any screen.
+- The [Diagnostics](ui:shell.diagnostics) button at the very top opens this page from any screen. While a mod is selected (Mod List) or open (its window or Workshop page), it reads "Mod diagnosis" and opens that mod's diagnosis in a window instead.
+
+## Mod diagnosis
+
+Everything the Studio knows and learned about one mod, in a window: whether it is on in your profile and its place in the load order, Diagnostics's findings about it, what this PC learned from your games, the Studio's index, multiplayer, the Lua API check, the pre-release and its kept versions. Each part links to its full place (**Mod List**, **Diagnostics**, **Workshop page**, **Pre-release check**).
+
+- Open it with the [Diagnostics](ui:shell.diagnostics) button while a mod is selected or open (it reads **Mod diagnosis** then), or right-click a mod in the Mod List or a Workshop card in Explore > **Diagnosis**.
+- For a Workshop mod you do not have, it answers **Can it work in (profile)?** point by point, each marked **Known** (read straight from the data), **Likely** (what the data points to, not a test) or **Unknown** (no data either way). Never a plain yes.
+
+## Which build it checks
+
+Next to the title, Diagnostics names the build it checks. With the stable and the pre-release on this PC (see [Stable and pre-release](help:builds)), it reads **Checking for 42.xx** with a switch to pick the build: by default, the one your Zomboid folder really plays. A build your Zomboid folder does not play is a preview: no compatible copies are made or removed for it, and a line says so. While Steam is on the pre-release, one more line names files left in the game folder that Steam did not put there.
 
 ## Mods
 
@@ -14,13 +25,13 @@ Checks your active mods the way the game reads them, and lists every problem it 
 
 - At the top: your **Game build** and how many mods are active.
 - **Studio notes** (for example **Studio notes: 22 mods**): the load-order rules, incompatible pairs and known issues the app carries inside. When you marked warnings with **No longer happens**, a button beside it says how many and shows them all again.
-- **Check again** runs the check again. It also runs by itself when your list changes.
+- [Check again](ui:health.recheck) runs the check again. It also runs by itself when your list changes.
 - Five tabs; the first three say how many rows ask for something:
-  - **What to do now**: what breaks the game or will (missing or switched-off requirements, load order, mods your build cannot load, incompatible pairs). **Fix N problem(s) automatically** is here. Folded below: what the Studio already fixed and what is only good to know.
-  - **Conflicts**: two mods giving the same file, item, recipe or text; the game uses one, and which one is your call. **Merge N files automatically** is here.
-  - **Security**: what a mod could do beyond modding (below).
-  - **Audit**: your list mod by mod, each under one verdict: **Broken**, **Choose**, **Unneeded**, **Check** or **Keep**. Click a mod to see why, and **Go** to go to the warning.
-  - **Time per mod**: which mods slow the game down while you play (below).
+  - [What to do now](ui:health.tab.problems): what breaks the game or will (missing or switched-off requirements, load order, mods your build cannot load, incompatible pairs). [Fix N problem(s) automatically](ui:health.fixAll) is here. Folded below: what the Studio already fixed and what is only good to know.
+  - [Conflicts](ui:health.tab.conflicts): two mods giving the same file, item, recipe or text; the game uses one, and which one is your call. **Merge N files automatically** is here.
+  - [Security](ui:health.tab.security): what a mod could do beyond modding (below).
+  - [Audit](ui:health.tab.audit): your list mod by mod, each under one verdict: **Broken**, **Choose**, **Unneeded**, **Check** or **Keep**. Click a mod to see why, and **Go** to go to the warning.
+  - [Time per mod](ui:health.tab.modtime): which mods slow the game down while you play (below).
 - Each row shows the mod, what is wrong, a short code (like `missing_dependency`) and its fix buttons on the right. **Copy for an assistant** copies the row with a question, to paste into any chat assistant; nothing is sent from the Studio. A problem chip in the Mod List opens the tab that has it.
 
 If nothing is wrong, you see **No problems found in your N active mods.**
@@ -49,7 +60,9 @@ Each section can be folded by clicking its title.
 - `two_mod_managers`: another mod manager that draws the game's Mods screen is on next to Studio Link.
 - `workshop_update_pending`: Steam has a newer version that is not downloaded yet. Servers reject players whose mod versions differ.
 - `file_conflict`: two mods ship the same file and the game only uses the last one.
-- `function_overridden` (**Cuts another mod off**): a mod replaces a function of the game, or of another mod, after another mod changed it, so that change never runs. When many functions of one mod are cut off by another (two versions of the same mod on at once), it is one row. With Studio Link on it is checked in the running game: the row says **Seen in the running game**, or `function_seen_other` (**Another version in the game**) shows when the game has another mod's version.
+- `file_conflict_on_purpose` (**Replaces its base mod's file**): the mod whose copy the game uses requires the other (a patch of its base mod), so it replaces that file on purpose. Nothing to do, and nothing to merge: a merge would bring back what the patch took out.
+- `file_conflict_on_purpose_stale` (**Merge no longer needed**): your package still carries a merge of a file that a patch replaces on purpose, and a mod changed that file since, so the game reads an outdated copy. Take the file out of the package (**Take out of the package**): the game then uses the patch's own copy.
+- `function_overridden` (**Cuts another mod off**): a mod replaces a function of the game, or of another mod, after another mod changed it, so that change never runs. When many functions of one mod are cut off by another (two versions of the same mod on at once), it is one row. With Studio Link on it is checked in the running game: the row says **Seen in the running game**, or `function_seen_other` (**Another version in the game**) shows when the game has another mod's version. When the mod that wins requires the mod it cuts off (a patch of its base mod), it does so on purpose: the row says there is nothing to do and offers no move, since the game always loads a requirement first.
 - `java_link_broken` (**Java older than this build**): the mod's Java uses classes, methods or fields the installed game no longer has (an update changed them). That code fails when it runs. If the Monitor shows it failing, look for an update of the mod or turn it off; if it works, the mod checks first.
 - `tiledef_clash`: two mods file their tiles under the same `tiledef` number with different sheets, so some tiles show as the other mod's or go missing. Keep one on, or ask an author to change the number. `file_conflict` rows also say whether the log of the last session (with this same list) confirms which copy the game used.
 - `game_folder_changed` (**The game's folder changed**): while the game ran, files of its own folder changed, where the game never writes. The app compares the game's folder, the Zomboid folder (without saves or logs) and ZombieBuddy's when the game opens and when it closes, only while the app is open.
@@ -62,6 +75,7 @@ Each section can be folded by clicking its title.
 - `package_file_stale`: your package carries an old copy of a mod's file, and the mod has changed that file since. The game reads the old copy.
 - `package_file_differs`, `package_file_orphan`: your package carries a file that only one mod in the list ships, or that no mod in the list ships. Take it out if you no longer need it.
 - `security_executable`, `security_script`, `security_java`, `security_lua`: what a mod could do beyond modding, on the **Security** tab (below).
+- `security_java_unreadable` (**Java not checked**): a mod's jar could not be read (not a valid zip, or too big), so the security scan did not check it. Not checked is not the same as clean; nothing to do.
 - `compatible_copy`, `shadowed_copy`, `updated_since_last_play`: notes about which copy of a mod is used and what changed.
 
 Rows about the same definition can be opened with **By file** to see each mod's file. Click a definition there to open it in the Merger.
@@ -93,7 +107,7 @@ The Studio carries load-order rules, pairs of mods that do not go together, and 
 
 Besides the index it ships with, each app learns from its own PC. In the background it reads the game and server session logs the game keeps (`Zomboid/Logs`) and notes which mods were on, in which version, and which errors the game blamed on them (the same ones the Monitor shows). It keeps this in `Zomboid/PZModStudio_Learned.json` and sends nothing.
 
-When a mod gives the same error in 3 or more sessions, with the same version and on the installed build, it shows in Diagnostics as **Learned on this PC** (`learned_issue`), with the count as its evidence: "in 8 of 14 of your sessions". When the app's index already speaks of that problem, only the index's row shows. A Java patch the log blames on several mods at once is not learned, as it cannot tell whose it is. When the mod updates, the count starts from zero; when its last 5 sessions went without it (fixed, or a fix that worked), it is no longer shown. **No longer happens** takes it out by hand. The Diagnostics front page says how many sessions it learned from.
+When a mod gives the same error in 3 or more sessions, with the same version and on the installed build, it shows in Diagnostics as **Learned on this PC** (`learned_issue`), with the count as its evidence: "in 8 of 14 of your sessions". When the app's index already speaks of that problem, only the index's row shows. A Java patch the log blames on several mods at once is not learned, as it cannot tell whose it is. When the mod updates, the count starts from zero; when its last 5 sessions that could have shown it went without it (fixed, or a fix that worked), it is no longer shown. Only sessions of the same kind and as far along count: a server, or a game that stopped at the menu, says nothing about an error seen only with a save loaded. **No longer happens** takes it out by hand. The Diagnostics front page says how many sessions it learned from.
 
 
 ### The Doctor and the brain
@@ -108,7 +122,7 @@ Also:
 - **Hunt it by halves** from the chat: it switches half your mods off (what the others need stays on), lets you play the trial and you answer "it still happens" or "it no longer happens" until one is left. Your list is kept and comes back at the end.
 - **The report**: when you open the chat after playing, it tells how your last session went (time played, how it ended, new errors, fixes that worked). "What happened this week?" does the same for a period.
 - **Questions about the app** ("how do I make a profile?", "what is a compatible copy?"): it answers with the paragraph of this guide and a button to that screen.
-- **Groups, profiles and the Workshop**: "VP Base" tells how that group is doing, "profile MyNpcMod" whether its last sessions went well; "is there a new version of X?" and "what do the comments of X say?" read its page.
+- **Groups, profiles and the Workshop**: "VP Base" tells how that group is doing, "profile Survival" whether its last sessions went well; "is there a new version of X?" and "what do the comments of X say?" read its page.
 - **Several questions at once** ("what changed and which mods fail?"), **nicknames** it learns when you pick among several mods, **"undo that"** for its last change, and **memory**: next time it reminds you which mod you talked about and how it is now.
 
 **With the game (Studio Link):**
@@ -122,7 +136,7 @@ It can also change things, always with your **Do it**: make, rename or delete gr
 What the brain tells from the sessions:
 
 - **What changed**: when an error repeats, when it began and what was different from the last session that went without it (mods added, taken out or updated, its place in the order, the game's build). It says it as what changed then, not as the cause. It shows on the Diagnostics row and in the mod's history.
-- **Fixes remembered**: each fix you apply from Diagnostics is noted, and the sessions after it say whether the mod's error stopped.
+- **Fixes remembered**: each fix you apply (from Diagnostics, **Fix N problems automatically**, the Mod List or the Monitor) is noted once it is done: a fix you cancel or that fails is not. Pressing the same fix again within 10 minutes counts once. The sessions after it that could have shown the error say whether it stopped.
 - **Before playing**: when the last sessions with nearly the same list did not even reach the menu or ran out of memory, the app says so when you press Play, with what differs from the last one that got into a save, and asks whether to play anyway.
 - **A mod's history**: in the Mod List, the **On this PC** section of the right panel.
 - **Slower loading** and a **game update** that made several mods fail at once.
@@ -140,11 +154,11 @@ The windows, bars and timed actions of a mod count too (as Class:render, Class:u
 
 ## Game
 
-What the app knows about the game itself, apart from the mods. Five tabs: **Live**, **Memory**, **Start-up**, **Frames** and **Disk**.
+What the app knows about the game itself, apart from the mods. Five tabs: [Live](ui:health.tab.live), [Memory](ui:health.tab.memory), [Start-up](ui:health.tab.boot), [Frames](ui:health.tab.frames) and [Disk](ui:health.tab.disk).
 
 ### Live
 
-What the game uses now: at the top, the PC's free memory (the meter in the top bar leads to this tab). Below, a card per open game: memory against its Java limit, CPU, which screen it is on (menu, connecting, in game), the last line of its log, how many errors it has, and buttons to open its folder and its log. With the game closed it shows what is known from last time: the last start, the memory limit, sessions that ran out of memory and the times Windows ran out of memory.
+What the game uses now: at the top, the PC's free memory (the meter in the [top bar](ui:shell.topbar) leads to this tab). Below, a card per open game: memory against its Java limit, CPU, which screen it is on (menu, connecting, in game), the last line of its log, how many errors it has, and buttons to open its folder and its log. With the game closed it shows what is known from last time: the last start, the memory limit, sessions that ran out of memory and the times Windows ran out of memory.
 
 ### Memory
 

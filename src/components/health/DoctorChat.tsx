@@ -9,6 +9,7 @@ import { BisectSession, BrainOverview, BrainSessionReport, HealthReport, Learned
 import { changesText, crashesText, day, fixText, onsetText, prelaunchText, sessionText, sessionWentBadly, when } from '../../utils/brain';
 import { cardText } from '../../i18n/backendText';
 import { useUiMode } from '../../hooks/useUiMode';
+import { Heading, Panel } from '../../theme/ui';
 import {
   ALL_CHIPS,
   ChipKey,
@@ -39,6 +40,7 @@ import {
 import i18next from 'i18next';
 import { scriptLanguage } from '../../utils/language';
 import { crashAdvice, fixAdvice, loadAdvice, onsetAdvice } from '../../utils/doctorAdvice';
+import { BuildEvent, eventLine } from '../hub/gameNews';
 
 /** What the Doctor remembers between visits: the mod last talked about, and the last session it reported. */
 const MEMORY_KEY = 'pz_doctor_memory';
@@ -415,6 +417,9 @@ export const DoctorChat: React.FC<{
             msgs.push({ line: `${t('brain.insight.load_slower', { ...i.params, since: day(Number(i.params.since)) })} ${i.onset ? onsetText(i.onset, nameOf, t) : ''}`, advice: loadAdvice(i.onset, nameOf, t) });
           } else if (i.code === 'game_update') {
             msgs.push({ line: t('brain.insight.game_update', { ...i.params, since: day(Number(i.params.since)), mods: i.mods.map(nameOf).join(', ') }), advice: null });
+          } else if (i.code === 'game_build') {
+            const p = i.params;
+            msgs.push({ line: eventLine({ kind: p.kind as BuildEvent['kind'], version: p.version || null, branch: p.branch, installed_version: p.installed || null, installed_branch: p.installed_branch || null, will_update: p.will_update === 'true' }, t), advice: null });
           }
         }
         if (o?.prelaunch) msgs.unshift({ line: prelaunchText(o.prelaunch, nameOf, t), advice: null });
@@ -716,16 +721,24 @@ export const DoctorChat: React.FC<{
     const list = await TauriService.brainSuspects(paths, 'any', since);
     if (list.length === 0) return { from: 'doctor', text: t('doctorChat.culpritNone'), chips: ['hunt', 'crash'], source: 'brain_suspects' };
     const top = list[0];
-    const m = mods.find((x) => x.mod_id === top.mod_id);
+    // Mods always on together: the logs cannot tell which, so none is picked or switched off.
+    const tied = (top.together?.length ?? 0) > 0;
+    const m = tied ? undefined : mods.find((x) => x.mod_id === top.mod_id);
     if (m) setFocus(m);
-    const line = (x: typeof top) => t('doctorChat.culpritLine', { mod: nameOf(x.mod_id), withBad: x.with_bad, with: x.with, withoutBad: x.without_bad, without: x.without, sure: t(`brain.confidence.${x.confidence}`) });
+    const line = (x: typeof top) => {
+      const counts = { withBad: x.with_bad, with: x.with, withoutBad: x.without_bad, without: x.without, sure: t(`brain.confidence.${x.confidence}`) };
+      return x.together?.length
+        ? t('doctorChat.culpritLineTied', { ...counts, mods: [x.mod_id, ...x.together].map(nameOf).join(', ') })
+        : t('doctorChat.culpritLine', { ...counts, mod: nameOf(x.mod_id) });
+    };
     const now = m ? modsRef.current.find((x) => x.mod_id === m.mod_id) : undefined;
+    const advice = tied ? 'doctorChat.advice.culpritTied' : top.confidence === 'strong' ? 'doctorChat.advice.culpritStrong' : 'doctorChat.advice.culpritCheck';
     return {
       from: 'doctor',
       text: t('doctorChat.culprit', { line: line(top) }),
-      advice: t(top.confidence === 'strong' ? 'doctorChat.advice.culpritStrong' : 'doctorChat.advice.culpritCheck', { mod: nameOf(top.mod_id) }),
+      advice: t(advice, { mod: nameOf(top.mod_id) }),
       lines: list.slice(1).map(line),
-      actions: acts(m ? showMod(m) : null, m && now?.enabled ? toggle(m, false) : null),
+      actions: acts(m ? showMod(m) : null, m && now?.enabled && top.confidence === 'strong' ? toggle(m, false) : null),
       chips: ['hunt'],
       source: 'brain_suspects',
     };
@@ -992,11 +1005,11 @@ export const DoctorChat: React.FC<{
   };
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col gap-3">
+    <Panel className="p-4 flex flex-col gap-3">
       <div className="flex items-start gap-2">
         <Bot className="w-5 h-5 text-violet-300 shrink-0" aria-hidden="true" />
         <div>
-          <div className="text-sm font-bold text-slate-100">{title}</div>
+          <Heading as="h2" className="text-sm">{title}</Heading>
           <div className="text-[11px] text-slate-400 leading-relaxed">{t('doctorChat.blurb')}</div>
         </div>
       </div>
@@ -1050,15 +1063,15 @@ export const DoctorChat: React.FC<{
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {m.actions.map((a, ai) =>
                       a.kind === 'nav' ? (
-                        <button key={ai} type="button" onClick={() => void runAction(mi, ai, true)} className="px-2.5 py-1 rounded-md border border-sky-700/70 text-sky-200 hover:bg-sky-900/40 text-[11px] cursor-pointer">
+                        <button key={ai} type="button" onClick={() => void runAction(mi, ai, true)} className="pz-pill-s px-2.5 py-1 rounded-md border border-sky-700/70 text-sky-200 hover:bg-sky-900/40 text-[11px] cursor-pointer">
                           {a.label}
                         </button>
                       ) : a.state === 'ask' ? (
                         <span key={ai} className="flex items-center gap-1">
-                          <button type="button" onClick={() => void runAction(mi, ai, true)} className="px-2.5 py-1 rounded-md bg-violet-700 hover:bg-violet-600 text-white text-[11px] font-bold cursor-pointer">
+                          <button type="button" onClick={() => void runAction(mi, ai, true)} className="pz-go-s px-2.5 py-1 rounded-md bg-violet-700 hover:bg-violet-600 text-white text-[11px] font-bold cursor-pointer">
                             {a.label}
                           </button>
-                          <button type="button" onClick={() => void runAction(mi, ai, false)} className="px-2 py-1 rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 text-[11px] cursor-pointer">
+                          <button type="button" onClick={() => void runAction(mi, ai, false)} className="pz-pill-s px-2 py-1 rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 text-[11px] cursor-pointer">
                             {t('doctorChat.cancel')}
                           </button>
                         </span>
@@ -1082,7 +1095,7 @@ export const DoctorChat: React.FC<{
                           if (c.alias && c.modId) rememberAlias(c.alias, c.modId);
                           void ask(c.ask);
                         }}
-                        disabled={busy} className="px-2 py-0.5 rounded-full border border-violet-700/70 text-[10.5px] text-violet-200 hover:bg-violet-900/40 cursor-pointer disabled:opacity-40">
+                        disabled={busy} className="pz-pill-s px-2 py-0.5 rounded-full border border-violet-700/70 text-[10.5px] text-violet-200 hover:bg-violet-900/40 cursor-pointer disabled:opacity-40">
                         {c.label}
                       </button>
                     ))}
@@ -1092,7 +1105,7 @@ export const DoctorChat: React.FC<{
                 {m.chips && (
                   <div className="mt-2 flex flex-wrap gap-1">
                     {m.chips.map((c) => (
-                      <button key={c} type="button" onClick={() => void ask('', c, m.learnFrom)} disabled={busy} className="px-2 py-0.5 rounded-full border border-slate-700 text-[10.5px] text-slate-300 hover:border-violet-600 hover:text-violet-200 cursor-pointer disabled:opacity-40">
+                      <button key={c} type="button" onClick={() => void ask('', c, m.learnFrom)} disabled={busy} className="pz-pill-s px-2 py-0.5 rounded-full border border-slate-700 text-[10.5px] text-slate-300 hover:border-violet-600 hover:text-violet-200 cursor-pointer disabled:opacity-40">
                         {t(`doctorChat.chips.${c}`)}
                       </button>
                     ))}
@@ -1122,13 +1135,13 @@ export const DoctorChat: React.FC<{
           onChange={(e) => setInput(e.target.value)}
           placeholder={t('doctorChat.placeholder')}
           aria-label={title}
-          className="flex-1 min-w-0 rounded-md border border-slate-700 bg-slate-950 px-3 py-1.5 text-[12px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-violet-600"
+          className="pz-input-s flex-1 min-w-0 rounded-md border border-slate-700 bg-slate-950 px-3 py-1.5 text-[12px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-violet-600"
         />
-        <button type="submit" disabled={busy || !input.trim()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-violet-700 hover:bg-violet-600 text-white text-[12px] font-bold cursor-pointer disabled:opacity-40">
+        <button type="submit" disabled={busy || !input.trim()} className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-violet-700 hover:bg-violet-600 text-white text-[12px] font-bold cursor-pointer disabled:opacity-40">
           <Send className="w-3.5 h-3.5" aria-hidden="true" />
           {t('doctorChat.send')}
         </button>
       </form>
-    </div>
+    </Panel>
   );
 };

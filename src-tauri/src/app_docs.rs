@@ -24,7 +24,7 @@ macro_rules! pages {
     };
 }
 
-pages!("index", "profiles", "saves", "monitor", "mod-list", "whats-new", "health", "browse", "maps", "merger", "developer", "servers", "settings");
+pages!("index", "profiles", "saves", "monitor", "mod-list", "whats-new", "health", "browse", "downloads", "maps", "merger", "developer", "servers", "settings");
 
 /// Which of LANGUAGES a language tag reads: the exact one ("pt-BR"), else the same first part
 /// ("es-AR" -> es, "pt" -> pt-BR, "zh" -> zh-CN), else English.

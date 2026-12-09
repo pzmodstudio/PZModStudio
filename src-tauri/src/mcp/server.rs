@@ -237,7 +237,14 @@ pub fn run_stdio_server() {
             continue;
         }
 
-        let response = handle_request(request);
+        // A tool that panics answers an error; the server goes on for the next call.
+        let id = request.id.clone();
+        let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle_request(request))).unwrap_or_else(|_| JsonRpcResponse {
+            jsonrpc: "2.0".to_string(),
+            id: Some(id.unwrap_or(Value::Null)),
+            result: None,
+            error: Some(JsonRpcError { code: -32603, message: "Internal error: the call failed unexpectedly; nothing else was affected.".to_string(), data: None }),
+        });
         if let Ok(resp_str) = serde_json::to_string(&response) {
             let _ = writeln!(stdout, "{}", resp_str);
             let _ = stdout.flush();

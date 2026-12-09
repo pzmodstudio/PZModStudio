@@ -118,6 +118,32 @@ fn apply_link(z_dir: &std::path::Path, instance: &AppInstance) {
     }
 }
 
+/// Held by every read-change-write of the profile files, the master list and the game's list
+/// done here: the window, the default.txt watcher, the Link's requests and a server join all
+/// write them, and two at once would lose one change (or mix two profiles' saves). Taken once, at
+/// the outer call: the functions below that take it never call one another while holding it.
+static PROFILE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(crate) fn lock_profiles() -> std::sync::MutexGuard<'static, ()> {
+    PROFILE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// What a write of the active list says while a search for the guilty mod runs: the game's list
+/// is the hunt's trial until it ends.
+pub const LIST_HELD_BY_HUNT: &str = "A search for the guilty mod is running: the mod list stays as the search set it until you stop the search.";
+/// What a profile switch says while a search for the guilty mod runs.
+pub const SWITCH_HELD_BY_HUNT: &str = "A search for the guilty mod is running: stop the search before switching profile.";
+
+/// A search for the guilty mod is going on in this Zomboid folder.
+fn hunt_running(z_dir: &std::path::Path) -> bool {
+    crate::bisect::running(z_dir).is_some()
+}
+
+/// A profile of that id exists in this Zomboid folder.
+pub fn profile_exists(user_zomboid_dir: &str, instance_id: &str) -> bool {
+    instance_file_path(&get_instances_dir(user_zomboid_dir), instance_id).is_ok_and(|p| p.is_file())
+}
+
 fn read_instance(path: &std::path::Path) -> Option<AppInstance> {
     fs::read_to_string(path).ok().and_then(|c| serde_json::from_str::<AppInstance>(&c).ok())
 }
@@ -127,8 +153,19 @@ fn write_instance(path: &std::path::Path, instance: &AppInstance) -> Result<(), 
     crate::load_order::ini_parser::atomic_write(path, json).map_err(|e| e.to_string())
 }
 
-/// The active profile and its file, if there is one.
+/// The active profile and its file, if there is one. Should two be marked active (a switch cut
+/// short), the one the master list names wins, not whichever the folder lists first.
 fn find_active(dir: &std::path::Path) -> Option<(std::path::PathBuf, AppInstance)> {
+    let named = dir
+        .parent()
+        .and_then(|z| fs::read_to_string(z.join("PZModStudio_MasterLoadOrder.json")).ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v["active_profile_id"].as_str().map(str::to_string));
+    if let Some(path) = named.and_then(|id| instance_file_path(dir, &id).ok()) {
+        if let Some(inst) = read_instance(&path).filter(|i| i.is_active) {
+            return Some((path, inst));
+        }
+    }
     fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find_map(|path| {
         if path.extension().and_then(|s| s.to_str()) != Some("json") {
             return None;
@@ -140,7 +177,13 @@ fn find_active(dir: &std::path::Path) -> Option<(std::path::PathBuf, AppInstance
 /// The game wrote `default.txt` (its Mods screen was accepted): the active profile takes the
 /// mods it switched on and their order, and every mod switched on becomes one of its mods.
 /// Returns the profile when it changed; None when it already matched (the Studio's own write).
+/// While a search for the guilty mod runs, default.txt is its trial, not the player's list: the
+/// profile does not take it.
 pub fn take_mod_list_from_game(z_dir: &std::path::Path, game_active: &[String]) -> Result<Option<AppInstance>, String> {
+    let _held = lock_profiles();
+    if hunt_running(z_dir) {
+        return Ok(None);
+    }
     let dir = z_dir.join("PZModStudio_Instances");
     let Some((path, mut inst)) = find_active(&dir) else { return Ok(None) };
     if inst.active_mod_ids == game_active {
@@ -172,6 +215,7 @@ pub fn take_mod_list_from_game(z_dir: &std::path::Path, game_active: &[String]) 
 /// Mods the game asked to add to the active profile (the Link mod's "add the new ones"): they
 /// join it switched off, at the end of its order. Returns the profile when it changed.
 pub fn add_members_to_active(z_dir: &std::path::Path, ids: &[String]) -> Result<Option<AppInstance>, String> {
+    let _held = lock_profiles();
     let dir = z_dir.join("PZModStudio_Instances");
     let Some((path, mut inst)) = find_active(&dir) else { return Ok(None) };
     let mut members = inst.member_ids();
@@ -198,6 +242,10 @@ pub fn add_members_to_active(z_dir: &std::path::Path, ids: &[String]) -> Result<
 /// profile" on a save with mods outside the profile): members, load order and the active list,
 /// and the game's list written as on a profile switch, so the profile now matches the save.
 pub fn add_members_to_active_on(z_dir: &std::path::Path, ids: &[String]) -> Result<Option<AppInstance>, String> {
+    let _held = lock_profiles();
+    if hunt_running(z_dir) {
+        return Err(LIST_HELD_BY_HUNT.to_string());
+    }
     let dir = z_dir.join("PZModStudio_Instances");
     let Some((path, mut inst)) = find_active(&dir) else { return Ok(None) };
     let mut members = inst.member_ids();
@@ -236,9 +284,13 @@ pub fn add_members_to_active_on(z_dir: &std::path::Path, ids: &[String]) -> Resu
 /// (ZombieBuddy and its client-only Java mods), which the server does not list and does not need.
 /// None when it already was so.
 pub fn take_server_mods(user_zomboid_dir: &str, instance_id: &str, server_mods: &[String], also_off: &[String], keep_on: &[String]) -> Result<Option<AppInstance>, String> {
+    let _held = lock_profiles();
     let dir = get_instances_dir(user_zomboid_dir);
     let path = instance_file_path(&dir, instance_id)?;
     let Some(mut inst) = read_instance(&path) else { return Ok(None) };
+    if inst.is_active && dir.parent().is_some_and(hunt_running) {
+        return Err(LIST_HELD_BY_HUNT.to_string());
+    }
     let mut active: Vec<String> = Vec::new();
     for id in server_mods.iter().map(|id| id.trim().trim_start_matches('\\').to_string()).filter(|id| !id.is_empty()) {
         if !active.contains(&id) {
@@ -283,9 +335,13 @@ pub fn take_server_mods(user_zomboid_dir: &str, instance_id: &str, server_mods: 
 /// Sets which mods belong to a profile. A mod taken out of it is switched off too.
 #[tauri::command(async)]
 pub fn set_profile_members(user_zomboid_dir: String, instance_id: String, members: Vec<String>) -> Result<AppInstance, String> {
+    let _held = lock_profiles();
     let dir = get_instances_dir(&user_zomboid_dir);
     let path = instance_file_path(&dir, &instance_id)?;
     let mut inst = read_instance(&path).ok_or_else(|| "Selected profile does not exist.".to_string())?;
+    if inst.is_active && dir.parent().is_some_and(hunt_running) {
+        return Err(LIST_HELD_BY_HUNT.to_string());
+    }
     let mut members = members;
     let link = crate::studio_link::LINK_MOD_ID.to_string();
     if !members.contains(&link) {
@@ -323,6 +379,7 @@ fn instance_file_path(dir: &std::path::Path, instance_id: &str) -> Result<std::p
 /// Keeps `mb` as the active profile's game memory. Returns the profile's name, or None when no
 /// profile is active.
 pub fn set_active_memory(z_dir: &std::path::Path, mb: u64) -> Result<Option<String>, String> {
+    let _held = lock_profiles();
     let Some((path, mut instance)) = find_active(&z_dir.join("PZModStudio_Instances")) else { return Ok(None) };
     instance.game_memory_mb = Some(mb);
     write_instance(&path, &instance)?;
@@ -374,7 +431,7 @@ pub fn list_instances(user_zomboid_dir: String) -> Result<Vec<AppInstance>, Stri
     Ok(instances)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_instance(
     user_zomboid_dir: String,
     name: String,
@@ -382,6 +439,7 @@ pub fn create_instance(
     active_mod_ids: Vec<String>,
     load_order: Vec<String>,
 ) -> Result<AppInstance, String> {
+    let _held = lock_profiles();
     let dir = get_instances_dir(&user_zomboid_dir);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
@@ -424,6 +482,8 @@ pub fn create_instance(
 
 #[tauri::command(async)]
 pub fn activate_instance(user_zomboid_dir: String, instance_id: String) -> Result<(), String> {
+    // One switch at a time: two at once would both move saves in and out.
+    let _held = lock_profiles();
     let dir = get_instances_dir(&user_zomboid_dir);
     let instance_file = instance_file_path(&dir, &instance_id)?;
     if !instance_file.exists() {
@@ -440,18 +500,35 @@ pub fn activate_instance(user_zomboid_dir: String, instance_id: String) -> Resul
         .into_iter()
         .next()
         .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
+    // A search for the guilty mod owns the game's list until it ends; only the profile it started
+    // on may be switched on again (to answer or stop it).
+    if let Some(hunt) = crate::bisect::running(&z_dir) {
+        if hunt.profile_id.as_deref() != Some(instance_id.as_str()) {
+            return Err(SWITCH_HELD_BY_HUNT.to_string());
+        }
+    }
     // 0. Its saves in place (own, or the shared ones): refused while the game runs, before anything.
-    crate::profile_saves::switch_to(&z_dir, &crate::profile_saves::set_of(target_instance.own_saves, &target_instance.id))?;
+    let saves_before = crate::profile_saves::state(&z_dir).current;
+    let moved = crate::profile_saves::switch_to(&z_dir, &crate::profile_saves::set_of(target_instance.own_saves, &target_instance.id))?;
 
-    // 1. The game's list first: if it cannot be written, nothing has switched, and the profile
-    // still marked active is the one whose mods are on.
+    // 1. The game's list: if it cannot be written, the saves go back and nothing has switched; the
+    // profile still marked active is the one whose mods and saves are in place.
     let _ = fs::create_dir_all(z_dir.join("mods"));
-    crate::load_order::ini_parser::write_mod_list_ini(
+    if let Err(e) = crate::load_order::ini_parser::write_mod_list_ini(
         &z_dir.join("ModListData.ini").to_string_lossy(),
         &target_instance.active_mod_ids,
-    )?;
+    ) {
+        let back = if moved { crate::profile_saves::switch_to(&z_dir, &saves_before).err() } else { None };
+        return Err(match back {
+            None => format!("The game's mod list (mods/default.txt) could not be written, so the profile was not switched and its saves stayed as they were: {}. Close what may hold the file (the game, an antivirus scan, OneDrive) and switch again.", e),
+            Some(b) => format!("The game's mod list (mods/default.txt) could not be written ({}), and the saves could not be put back ({}). Switch to this profile again once the file is free: that finishes the move.", e, b),
+        });
+    }
 
-    // 2. Update active state across all instance JSON files
+    // 2. The target marked active first, then the others cleared: a switch cut short leaves two
+    // marked (find_active then takes the one the master names), never none.
+    crate::load_order::ini_parser::atomic_write(&instance_file, serde_json::to_string_pretty(&target_instance).unwrap_or_default())
+        .map_err(|e| e.to_string())?;
     if let Ok(entries) = fs::read_dir(&dir) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -469,9 +546,6 @@ pub fn activate_instance(user_zomboid_dir: String, instance_id: String) -> Resul
         }
     }
 
-    crate::load_order::ini_parser::atomic_write(&instance_file, serde_json::to_string_pretty(&target_instance).unwrap_or_default())
-        .map_err(|e| e.to_string())?;
-
     {
         // 3. PZModStudio_MasterLoadOrder.json
         let master_order_path = z_dir.join("PZModStudio_MasterLoadOrder.json");
@@ -488,8 +562,19 @@ pub fn activate_instance(user_zomboid_dir: String, instance_id: String) -> Resul
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_master_load_order(
+    user_zomboid_dir: String,
+    load_order: Vec<String>,
+    active_mod_ids: Vec<String>,
+    forget: Option<Vec<String>>,
+) -> Result<(), String> {
+    let _held = lock_profiles();
+    save_master_load_order_held(user_zomboid_dir, load_order, active_mod_ids, forget)
+}
+
+/// save_master_load_order with the profile lock already held.
+fn save_master_load_order_held(
     user_zomboid_dir: String,
     load_order: Vec<String>,
     active_mod_ids: Vec<String>,
@@ -502,6 +587,10 @@ pub fn save_master_load_order(
         .into_iter()
         .next()
         .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
+    // The game's list is the hunt's trial until it ends, and the profile keeps the player's own.
+    if hunt_running(&z_dir) {
+        return Err(LIST_HELD_BY_HUNT.to_string());
+    }
 
     // With a profile active, the Studio Link mod stays on whatever the list says.
     let dir = get_instances_dir(&user_zomboid_dir);
@@ -518,6 +607,7 @@ pub fn save_master_load_order(
 
     // 1. The active profile first, so that when default.txt changes it already matches and the
     // watcher does not take the Studio's own write for one made in the game.
+    let mut active_named: Option<(String, String)> = None;
     if let Ok(entries) = fs::read_dir(&dir) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -562,6 +652,7 @@ pub fn save_master_load_order(
                             inst.members = Some(members);
                             let _ = crate::load_order::ini_parser::atomic_write(&path, serde_json::to_string_pretty(&inst).unwrap_or_default());
                             apply_link(&z_dir, &inst);
+                            active_named = Some((inst.id.clone(), inst.name.clone()));
                         }
                     }
                 }
@@ -577,17 +668,23 @@ pub fn save_master_load_order(
 
     // 3. Write PZModStudio_MasterLoadOrder.json
     let master_order_path = z_dir.join("PZModStudio_MasterLoadOrder.json");
-    let master_json = serde_json::json!({
+    let mut master_json = serde_json::json!({
         "load_order": load_order,
         "active_mod_ids": active_mod_ids
     });
+    // Which profile it is, kept: find_active goes by it.
+    if let Some((id, name)) = active_named {
+        master_json["active_profile_id"] = serde_json::json!(id);
+        master_json["active_profile_name"] = serde_json::json!(name);
+    }
     let _ = crate::load_order::ini_parser::atomic_write(master_order_path, serde_json::to_string_pretty(&master_json).unwrap_or_default());
 
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_instance(user_zomboid_dir: String, instance_id: String) -> Result<(), String> {
+    let _held = lock_profiles();
     let dir = get_instances_dir(&user_zomboid_dir);
     let instance_file = instance_file_path(&dir, &instance_id)?;
     if !instance_file.exists() {
@@ -621,11 +718,12 @@ pub fn delete_instance(user_zomboid_dir: String, instance_id: String) -> Result<
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_instance(
     user_zomboid_dir: String,
     instance: AppInstance,
 ) -> Result<AppInstance, String> {
+    let _held = lock_profiles();
     let dir = get_instances_dir(&user_zomboid_dir);
     let instance_file = instance_file_path(&dir, &instance.id)?;
     if !instance_file.exists() {
@@ -650,7 +748,7 @@ pub fn update_instance(
 
     // If updating active instance, also sync master load order
     if instance.is_active {
-        let _ = save_master_load_order(user_zomboid_dir, instance.load_order.clone(), instance.active_mod_ids.clone(), None);
+        let _ = save_master_load_order_held(user_zomboid_dir, instance.load_order.clone(), instance.active_mod_ids.clone(), None);
     }
 
     Ok(instance)
@@ -660,8 +758,9 @@ pub fn update_instance(
 /// A profile is isolated (`bring`: shared worlds that go with it; it starts with a copy of the
 /// options and mod settings in place) or stops being so (its worlds become shared, its settings
 /// are kept in the backups).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_own_saves(user_zomboid_dir: String, instance_id: String, own: bool, bring: Vec<String>) -> Result<AppInstance, String> {
+    let _held = lock_profiles();
     let dir = get_instances_dir(&user_zomboid_dir);
     let instance_file = instance_file_path(&dir, &instance_id)?;
     let mut instance = read_instance(&instance_file).ok_or_else(|| "The profile does not exist.".to_string())?;
@@ -681,6 +780,7 @@ pub fn set_own_saves(user_zomboid_dir: String, instance_id: String, own: bool, b
 
 /// Notes the build a profile was just played on: the one in Zomboid/version.txt now.
 pub fn mark_instance_played(user_zomboid_dir: String, instance_id: String) -> Result<Option<String>, String> {
+    let _held = lock_profiles();
     let dir = get_instances_dir(&user_zomboid_dir);
     let instance_file = instance_file_path(&dir, &instance_id)?;
     let text = fs::read_to_string(&instance_file).map_err(|e| e.to_string())?;
@@ -776,7 +876,7 @@ mod build_tests {
         let dir = z.join("PZModStudio_Instances");
         fs::create_dir_all(&dir).unwrap();
         fs::create_dir_all(z.join("mods").join("Z_PZModStudio_Real")).unwrap();
-        // As seen on the MyNpcMod test profile: the generic package id, gone from disk, twice.
+        // As seen on a test profile: the generic package id, gone from disk, twice.
         let p: AppInstance = serde_json::from_str(
             r#"{"id":"a","name":"A","created_at":"","is_active":true,"active_mod_ids":["A","Z_PZModStudio_MergedPatch","Gone","Z_PZModStudio_MergedPatch"],"load_order":["A","Z_PZModStudio_MergedPatch","Gone"],"members":["A","Z_PZModStudio_MergedPatch","Gone"]}"#,
         ).unwrap();
@@ -912,6 +1012,177 @@ mod build_tests {
         let _ = fs::remove_dir_all(&z);
     }
 
+    /// default.txt that cannot be written: the switch is refused and the saves stay with the
+    /// profile that is still on.
+    #[test]
+    fn a_mod_list_that_cannot_be_written_leaves_the_saves_where_they_were() {
+        let z = std::env::temp_dir().join(format!("pzms-switch-undo-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        fs::create_dir_all(z.join("mods")).unwrap();
+        fs::create_dir_all(z.join("Saves/Sandbox/Shared World")).unwrap();
+        let user = z.to_string_lossy().to_string();
+        let shared = create_instance(user.clone(), "Shared".into(), None, vec![], vec![]).unwrap();
+        let mine = create_instance(user.clone(), "Mine".into(), None, vec![], vec![]).unwrap();
+        activate_instance(user.clone(), shared.id.clone()).unwrap();
+        set_own_saves(user.clone(), mine.id.clone(), true, vec![]).unwrap();
+
+        // A folder where the file should be: no write can replace it.
+        let _ = fs::remove_file(z.join("mods/default.txt"));
+        fs::create_dir_all(z.join("mods/default.txt")).unwrap();
+        let err = activate_instance(user.clone(), mine.id.clone()).unwrap_err();
+        assert!(err.contains("not switched") && err.contains("switch again"), "{}", err);
+        assert!(z.join("Saves/Sandbox/Shared World").is_dir(), "the shared world is back in place");
+        assert_eq!(crate::profile_saves::state(&z).current, crate::profile_saves::SHARED);
+        assert!(find_active(&get_instances_dir(&user)).is_some_and(|(_, i)| i.id == shared.id));
+        let _ = fs::remove_dir_all(&z);
+    }
+
+    /// The mods switched on in default.txt, in order.
+    fn game_list(z: &std::path::Path) -> Vec<String> {
+        fs::read_to_string(z.join("mods/default.txt"))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("mod = ").map(|r| r.trim_end_matches(',').to_string()))
+            .collect()
+    }
+
+    fn file_of(user: &str, id: &str) -> std::path::PathBuf {
+        get_instances_dir(user).join(format!("{}.json", id))
+    }
+
+    /// A search for the guilty mod started on A: no other profile goes on, the Mod List's writes
+    /// and the game's list do not reach A's profile, it is answered only with A on, and at the end
+    /// A has its own list back and B never took A's mods.
+    #[test]
+    fn a_hunt_holds_the_profiles_until_it_ends() {
+        let z = std::env::temp_dir().join(format!("pzms-hunt-guard-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        fs::create_dir_all(z.join("mods")).unwrap();
+        let user = z.to_string_lossy().to_string();
+        let ini = z.join("ModListData.ini").to_string_lossy().to_string();
+        let a = create_instance(user.clone(), "A".into(), None, ids(&["M1", "M2", "M3", "M4"]), ids(&["M1", "M2", "M3", "M4"])).unwrap();
+        let b = create_instance(user.clone(), "B".into(), None, ids(&["X"]), ids(&["X"])).unwrap();
+        activate_instance(user.clone(), a.id.clone()).unwrap();
+        let a_before = read_instance(&file_of(&user, &a.id)).unwrap();
+
+        let mods: Vec<crate::bisect::BisectMod> = a_before
+            .active_mod_ids
+            .iter()
+            .map(|id| serde_json::from_value(serde_json::json!({ "mod_id": id, "enabled": true })).unwrap())
+            .collect();
+        let hunt = crate::bisect::start(&ini, &user, &mods).unwrap();
+        assert_eq!(hunt.profile_id.as_deref(), Some(a.id.as_str()), "the hunt knows its profile");
+        let trial = game_list(&z);
+        assert!(trial.len() < a_before.active_mod_ids.len(), "{:?}", trial);
+
+        // No other profile goes on; the hunt's own may.
+        assert_eq!(activate_instance(user.clone(), b.id.clone()).unwrap_err(), SWITCH_HELD_BY_HUNT);
+        assert_eq!(game_list(&z), trial, "the trial stays");
+        assert!(find_active(&get_instances_dir(&user)).is_some_and(|(_, i)| i.id == a.id));
+
+        // The game's list is the trial: the profile does not take it, and the Mod List cannot write.
+        assert!(take_mod_list_from_game(&z, &trial).unwrap().is_none());
+        assert_eq!(save_master_load_order(user.clone(), a_before.load_order.clone(), ids(&["M1"]), None).unwrap_err(), LIST_HELD_BY_HUNT);
+        assert!(set_profile_members(user.clone(), a.id.clone(), ids(&["M1"])).is_err());
+        assert!(add_members_to_active_on(&z, &ids(&["New"])).is_err());
+        assert_eq!(game_list(&z), trial);
+        let a_now = read_instance(&file_of(&user, &a.id)).unwrap();
+        assert_eq!(a_now.active_mod_ids, a_before.active_mod_ids, "A keeps its own list");
+        assert_eq!(a_now.member_ids(), a_before.member_ids());
+
+        // Answered only with A on: with B marked active instead (an older Studio, say), refused.
+        let b_bytes = fs::read(file_of(&user, &b.id)).unwrap();
+        let a_bytes = fs::read(file_of(&user, &a.id)).unwrap();
+        let master = z.join("PZModStudio_MasterLoadOrder.json");
+        let master_bytes = fs::read(&master).unwrap();
+        let mut b_on = read_instance(&file_of(&user, &b.id)).unwrap();
+        b_on.is_active = true;
+        write_instance(&file_of(&user, &b.id), &b_on).unwrap();
+        let mut a_off = a_now.clone();
+        a_off.is_active = false;
+        write_instance(&file_of(&user, &a.id), &a_off).unwrap();
+        let _ = fs::remove_file(&master);
+        let err = crate::bisect::answer(&ini, &user, true).unwrap_err();
+        assert!(err.contains("started on the profile \"A\""), "{}", err);
+        assert!(crate::bisect::stop(&ini, &user, None).is_err());
+        assert_eq!(game_list(&z), trial, "nothing written");
+        fs::write(file_of(&user, &b.id), &b_bytes).unwrap();
+        fs::write(file_of(&user, &a.id), &a_bytes).unwrap();
+        fs::write(&master, &master_bytes).unwrap();
+
+        // With A on, the hunt goes on and ends; A's list is back and B never took A's mods.
+        crate::bisect::answer(&ini, &user, true).unwrap();
+        crate::bisect::stop(&ini, &user, None).unwrap();
+        assert!(crate::bisect::running(&z).is_none());
+        assert_eq!(game_list(&z), a_before.active_mod_ids);
+        activate_instance(user.clone(), b.id.clone()).unwrap();
+        let b_after = read_instance(&file_of(&user, &b.id)).unwrap();
+        assert!(!b_after.member_ids().iter().any(|id| id.starts_with('M')), "B never took A's mods: {:?}", b_after.member_ids());
+        let _ = fs::remove_dir_all(&z);
+    }
+
+    /// Two switches at once (two cards clicked in a row) run one after the other: one profile
+    /// ends up active, with its saves in place and the other's put away.
+    #[test]
+    fn two_switches_at_once_do_not_mix_saves() {
+        let z = std::env::temp_dir().join(format!("pzms-switch-race-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        fs::create_dir_all(z.join("mods")).unwrap();
+        let user = z.to_string_lossy().to_string();
+        let world = |name: &str| fs::create_dir_all(z.join("Saves/Sandbox").join(name)).unwrap();
+        world("Shared");
+        let shared = create_instance(user.clone(), "Shared".into(), None, vec![], vec![]).unwrap();
+        let p1 = create_instance(user.clone(), "P1".into(), None, vec![], vec![]).unwrap();
+        let p2 = create_instance(user.clone(), "P2".into(), None, vec![], vec![]).unwrap();
+        activate_instance(user.clone(), shared.id.clone()).unwrap();
+        set_own_saves(user.clone(), p1.id.clone(), true, vec![]).unwrap();
+        set_own_saves(user.clone(), p2.id.clone(), true, vec![]).unwrap();
+        activate_instance(user.clone(), p1.id.clone()).unwrap();
+        world("Of P1");
+        activate_instance(user.clone(), p2.id.clone()).unwrap();
+        world("Of P2");
+        activate_instance(user.clone(), shared.id.clone()).unwrap();
+
+        for round in 0..4 {
+            let (u1, u2, i1, i2) = (user.clone(), user.clone(), p1.id.clone(), p2.id.clone());
+            let t1 = std::thread::spawn(move || activate_instance(u1, i1));
+            let t2 = std::thread::spawn(move || activate_instance(u2, i2));
+            t1.join().unwrap().unwrap();
+            t2.join().unwrap().unwrap();
+            let active: Vec<AppInstance> = list_instances(user.clone()).unwrap().into_iter().filter(|i| i.is_active).collect();
+            assert_eq!(active.len(), 1, "round {}: one active", round);
+            let mut in_place: Vec<String> = fs::read_dir(z.join("Saves/Sandbox")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+            in_place.sort();
+            let want = if active[0].id == p1.id { "Of P1" } else { "Of P2" };
+            assert_eq!(in_place, vec![want.to_string()], "round {}: only the active profile's world", round);
+            activate_instance(user.clone(), shared.id.clone()).unwrap();
+            assert_eq!(fs::read_dir(z.join("Saves/Sandbox")).unwrap().count(), 1, "round {}: the shared world back alone", round);
+        }
+        let _ = fs::remove_dir_all(&z);
+    }
+
+    /// Two profiles marked active (a switch cut short): the one the master list names is the
+    /// active one, whatever order the folder lists them in.
+    #[test]
+    fn with_two_marked_active_the_master_list_decides() {
+        let z = std::env::temp_dir().join(format!("pzms-two-active-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        let dir = z.join("PZModStudio_Instances");
+        fs::create_dir_all(&dir).unwrap();
+        for id in ["a", "b"] {
+            let p: AppInstance = serde_json::from_str(&format!(
+                r#"{{"id":"{0}","name":"{0}","created_at":"","is_active":true,"active_mod_ids":[],"load_order":[]}}"#,
+                id
+            ))
+            .unwrap();
+            write_instance(&dir.join(format!("{}.json", id)), &p).unwrap();
+        }
+        fs::write(z.join("PZModStudio_MasterLoadOrder.json"), r#"{"active_profile_id":"b"}"#).unwrap();
+        assert_eq!(find_active(&dir).unwrap().1.id, "b");
+        fs::write(z.join("PZModStudio_MasterLoadOrder.json"), r#"{"active_profile_id":"a"}"#).unwrap();
+        assert_eq!(find_active(&dir).unwrap().1.id, "a");
+        let _ = fs::remove_dir_all(&z);
+    }
 }
 
 /// Isolated profiles driven through the app's own calls on a real Zomboid folder: a copy of this

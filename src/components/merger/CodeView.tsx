@@ -38,7 +38,7 @@ export const LinedCodeSnippet = React.memo(function LinedCodeSnippet({ content, 
           {i18next.t('merger.view.window', { from: from + 1, to, total: lines.length.toLocaleString() })}
         </div>
       )}
-      <div className="flex-1 overflow-auto text-xs font-mono bg-slate-950 select-text">
+      <div className="pz-code flex-1 overflow-auto text-xs font-mono bg-slate-950 select-text">
         {lines.slice(from, to).map((line, i) => {
           const n = from + i + 1;
           const isTarget = n === targetLine;

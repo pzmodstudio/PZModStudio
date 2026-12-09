@@ -1,0 +1,395 @@
+/* Device frames (theme/deviceFrames.ts): a card drawn as a device of the theme's world. The case is
+   the border (a baked material from deviceTextures.css), the text area is the padding box, and the
+   pieces (knobs, rivets, strap, dial, ornaments, quill) are DeviceDeco's, anchored to the corners so
+   any card size keeps them where they belong. Text colours come inline from DEVICE_SCREEN (AA, tested). */
+@import './deviceTextures.css';
+
+.hub-card.pz-device,
+.pz-win[data-surface="device"] {
+  --dv-line: color-mix(in srgb, var(--dv-ink) 22%, transparent);
+  --dv-soft: color-mix(in srgb, var(--dv-ink) 10%, transparent);
+  color: var(--dv-ink);
+  --pz-text: var(--dv-ink);
+  --pz-heading-color: var(--dv-ink);
+  --color-slate-50: var(--dv-ink);
+  --color-slate-100: var(--dv-ink);
+  --color-slate-200: var(--dv-ink);
+  --color-slate-300: var(--dv-ink);
+  --color-slate-400: var(--dv-quiet);
+  --color-slate-500: var(--dv-quiet);
+  --color-slate-600: var(--dv-quiet);
+  --color-slate-700: var(--dv-line);
+  --color-slate-800: var(--dv-soft);
+  --color-slate-900: color-mix(in srgb, var(--dv-ink) 5%, transparent);
+  --color-slate-950: rgb(0 0 0 / 0.2);
+  --pz-btn-pill-bg: transparent;
+  --pz-btn-pill-hover: var(--dv-soft);
+  --pz-btn-pill-border: var(--dv-quiet);
+  --pz-btn-pill-text: var(--dv-ink);
+  --pz-btn-pill-shadow: none;
+}
+.hub-card.pz-device .hub-row { border-bottom: 1px dashed var(--dv-line); }
+.hub-card.pz-device .pz-heading-mark { background: var(--dv-accent, var(--dv-ink)); box-shadow: none; }
+
+/* The pieces: never in the way of a click, never read aloud. */
+.pz-dv { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.pz-dv > * { position: absolute; }
+.pz-dv svg { display: block; overflow: visible; }
+
+/* ---------- Survival: a vintage TV in a walnut cabinet ---------- */
+.hub-frame-tv {
+  --dv-accent: #ffb347;
+  min-height: 170px;
+  border: 14px solid transparent;
+  border-bottom-width: 44px;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 50% 45%, color-mix(in srgb, #2a1a0a calc(var(--hub-alpha) * 100%), transparent), color-mix(in srgb, #120c06 calc(var(--hub-alpha) * 100%), transparent) 70%) padding-box,
+    linear-gradient(180deg, rgb(255 220 160 / 0.14), transparent 30%, rgb(0 0 0 / 0.35)) border-box,
+    var(--pz-tex-walnut) border-box;
+  background-color: #4f321c;
+  box-shadow:
+    inset 0 0 0 3px #1c0e05,
+    inset 0 0 0 5px rgb(201 154 102 / 0.35),
+    inset 0 0 36px rgb(0 0 0 / 0.85),
+    0 0 0 1px #1c0e05,
+    0 14px 26px rgb(0 0 0 / 0.5);
+  font-family: var(--pz-font-mono, monospace);
+  text-shadow: 0 0 6px rgb(255 190 90 / 0.28);
+}
+.hub-frame-tv::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.16) 0 1px, transparent 1px 3px);
+}
+.dv-tv-grille {
+  left: 0;
+  bottom: -36px;
+  width: 58%;
+  height: 26px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #1c0e05 0 3px, #6e4a2a 3px 5px);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.6), 0 1px 0 rgb(246 214 162 / 0.15);
+}
+.dv-tv-plate {
+  left: 62%;
+  bottom: -33px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font: 700 8.5px var(--pz-font-display, sans-serif);
+  letter-spacing: 0.22em;
+  color: #3a2410;
+  text-shadow: 0 1px 0 rgb(255 240 200 / 0.6);
+  background: linear-gradient(180deg, #e8c46a, #b88a32 60%, #6e4f17);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+.dv-knob {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f2d68a, #b88a32 45%, #4a320e 100%);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.7), inset 0 -2px 2px rgb(0 0 0 / 0.35);
+}
+.dv-knob::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 2px;
+  width: 2px;
+  height: 8px;
+  border-radius: 1px;
+  background: #3a2410;
+}
+.dv-tv-k1 { right: 30px; bottom: -34px; }
+.dv-tv-k2 { right: 2px; bottom: -34px; }
+.dv-tv-k2::after { transform: rotate(60deg); transform-origin: 1px 9px; }
+.hub-slot[data-frame="tv"] > .hub-menu-btn { top: 18px; right: 18px; }
+
+/* ---------- Survival: the field radio in its wooden crate ---------- */
+.hub-frame-crate {
+  --dv-accent: #d8b45a;
+  min-height: 150px;
+  border: 16px solid transparent;
+  border-top-width: 24px;
+  border-bottom-width: 34px;
+  border-radius: 4px;
+  background:
+    linear-gradient(color-mix(in srgb, #191a10 calc(var(--hub-alpha) * 100%), transparent), color-mix(in srgb, #191a10 calc(var(--hub-alpha) * 100%), transparent)) padding-box,
+    linear-gradient(180deg, rgb(255 230 180 / 0.12), transparent 40%, rgb(0 0 0 / 0.3)) border-box,
+    var(--pz-tex-crate) border-box;
+  background-color: #8b6a44;
+  box-shadow: inset 0 0 0 2px #1c0e05, inset 0 3px 8px rgb(0 0 0 / 0.6), 0 0 0 1px #2b1a0c, 0 14px 24px rgb(0 0 0 / 0.5);
+}
+.dv-nail {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #bdb6aa, #6e6862 55%, #2f2b28);
+  box-shadow: 0 0 0 2px rgb(138 67 24 / 0.35), 0 1px 1px rgb(0 0 0 / 0.6);
+}
+.dv-crate-n1 { left: -12px; top: -17px; }
+.dv-crate-n2 { right: -12px; top: -17px; }
+.dv-crate-n3 { left: -12px; bottom: -24px; }
+.dv-crate-n4 { right: -12px; bottom: -24px; }
+.dv-crate-stencil {
+  left: 50%;
+  top: -21px;
+  translate: -50% 0;
+  font: 800 10px var(--pz-font-display, sans-serif);
+  letter-spacing: 0.3em;
+  color: rgb(28 14 5 / 0.72);
+  white-space: nowrap;
+}
+.dv-crate-dial {
+  left: 18px;
+  right: 46px;
+  bottom: -28px;
+  height: 20px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, transparent calc(var(--dv-needle, 38%) - 1px), #c0392b calc(var(--dv-needle, 38%) - 1px) calc(var(--dv-needle, 38%) + 1px), transparent calc(var(--dv-needle, 38%) + 1px)),
+    repeating-linear-gradient(90deg, rgb(28 20 8 / 0.7) 0 1px, transparent 1px 8px) 0 60% / 100% 45% no-repeat,
+    linear-gradient(#e9dcb4, #cdbb88);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.55), 0 0 0 2px #2b1a0c;
+}
+.dv-crate-knob { right: 12px; bottom: -31px; width: 24px; height: 24px; background: radial-gradient(circle at 35% 30%, #6b6f5a, #2f3226 60%, #11120c); }
+.dv-crate-knob::after { background: #d8cf8a; left: 11px; }
+.dv-crate-antenna {
+  right: 26px;
+  top: -64px;
+  width: 3px;
+  height: 46px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #222, #8a8a80, #222);
+  rotate: 14deg;
+  transform-origin: bottom center;
+}
+.dv-crate-antenna::after { content: ""; position: absolute; top: -4px; left: -2px; width: 7px; height: 7px; border-radius: 50%; background: #3a3a33; }
+.hub-slot[data-frame="crate"] > .hub-menu-btn { top: 30px; right: 22px; }
+
+/* ---------- Lab (Classic): a riveted steel monitor ---------- */
+.hub-frame-metal {
+  --dv-accent: #2fc7b0;
+  min-height: 150px;
+  border: 12px solid transparent;
+  border-bottom-width: 28px;
+  border-radius: 8px;
+  background:
+    linear-gradient(rgb(47 199 176 / 0.05) 1px, transparent 1px) 0 0 / 18px 18px padding-box,
+    linear-gradient(90deg, rgb(47 199 176 / 0.05) 1px, transparent 1px) 0 0 / 18px 18px padding-box,
+    linear-gradient(color-mix(in srgb, #0a1a1c calc(var(--hub-alpha) * 100%), transparent), color-mix(in srgb, #0a1a1c calc(var(--hub-alpha) * 100%), transparent)) padding-box,
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.06) 0 1px, transparent 1px 3px) border-box,
+    linear-gradient(180deg, #c7cfd4, #98a3a9 40%, #6c777d 100%) border-box;
+  box-shadow: inset 0 0 0 2px #0b1012, inset 0 0 0 3px rgb(47 199 176 / 0.35), inset 0 0 24px rgb(0 0 0 / 0.7), 0 0 0 1px #0b1012, 0 12px 22px rgb(0 0 0 / 0.45);
+  font-family: var(--pz-font-mono, monospace);
+}
+.dv-rivet {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #c7cfd4 25%, #6c777d 70%, #2f383d);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
+}
+.dv-m-r1 { left: -9px; top: -9px; }
+.dv-m-r2 { right: -9px; top: -9px; }
+.dv-m-r3 { left: -9px; bottom: -19px; }
+.dv-m-r4 { right: -9px; bottom: -19px; }
+.dv-m-r5 { left: calc(50% - 3px); top: -9px; }
+.dv-m-plate {
+  left: 14px;
+  bottom: -23px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font: 700 8.5px var(--pz-font-mono, monospace);
+  letter-spacing: 0.2em;
+  color: #1d2a2e;
+  background: linear-gradient(180deg, #eef1ef, #c3cbcc);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+.dv-m-led {
+  right: 16px;
+  bottom: -18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2fc7b0;
+  box-shadow: 0 0 6px #2fc7b0, inset 0 -1px 1px rgb(0 0 0 / 0.4);
+}
+.hub-slot[data-frame="metal"] > .hub-menu-btn { top: 16px; right: 16px; }
+
+/* ---------- Country: a painted-wood table radio ---------- */
+.hub-frame-tableradio {
+  --dv-accent: #8e2b20;
+  min-height: 170px;
+  border: 14px solid transparent;
+  border-top-width: 48px;
+  border-bottom-width: 32px;
+  border-radius: 70px 70px 14px 14px / 46px 46px 14px 14px;
+  background:
+    linear-gradient(color-mix(in srgb, #efe2c2 calc(var(--hub-alpha) * 100%), transparent), color-mix(in srgb, #efe2c2 calc(var(--hub-alpha) * 100%), transparent)) padding-box,
+    linear-gradient(180deg, rgb(255 240 210 / 0.18), transparent 35%, rgb(0 0 0 / 0.3)) border-box,
+    var(--pz-tex-barn) border-box;
+  background-color: #8e2b20;
+  box-shadow: inset 0 0 0 2px #4e1510, inset 0 2px 6px rgb(0 0 0 / 0.35), 0 0 0 1px #4e1510, 0 14px 24px rgb(0 0 0 / 0.45);
+}
+.dv-tr-dial {
+  left: 12%;
+  right: 12%;
+  top: -36px;
+  height: 22px;
+  border-radius: 11px;
+  background:
+    linear-gradient(90deg, transparent calc(var(--dv-needle, 62%) - 1px), #8e2b20 calc(var(--dv-needle, 62%) - 1px) calc(var(--dv-needle, 62%) + 1px), transparent calc(var(--dv-needle, 62%) + 1px)),
+    repeating-linear-gradient(90deg, rgb(58 36 20 / 0.75) 0 1px, transparent 1px 9px) 0 100% / 100% 40% no-repeat,
+    radial-gradient(ellipse at 50% 0%, #fff6dc, #e9d39c);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.45), 0 0 0 2px #c99a66, 0 0 0 3px #4e1510;
+}
+.dv-tr-k1, .dv-tr-k2 {
+  bottom: -27px;
+  width: 22px;
+  height: 22px;
+  background: radial-gradient(circle at 35% 30%, #f6d6a2, #c99a66 45%, #6b4a2c);
+}
+.dv-tr-k1 { left: 8px; }
+.dv-tr-k2 { right: 8px; }
+.dv-tr-k1::after, .dv-tr-k2::after { background: #4e1510; }
+.hub-slot[data-frame="tableradio"] > .hub-menu-btn { top: 52px; right: 16px; }
+
+/* ---------- Military: an olive field terminal with its strap ---------- */
+.hub-frame-terminal {
+  --dv-accent: #e0c060;
+  min-height: 150px;
+  border: 12px solid transparent;
+  border-bottom-width: 30px;
+  border-radius: 10px;
+  background:
+    linear-gradient(color-mix(in srgb, #141a0c calc(var(--hub-alpha) * 100%), transparent), color-mix(in srgb, #141a0c calc(var(--hub-alpha) * 100%), transparent)) padding-box,
+    linear-gradient(180deg, rgb(255 255 220 / 0.1), transparent 40%, rgb(0 0 0 / 0.3)) border-box,
+    var(--pz-tex-olive) border-box;
+  background-color: #4b5326;
+  box-shadow: inset 0 0 0 2px #0f1208, inset 0 0 22px rgb(0 0 0 / 0.75), 0 0 0 1px #1d220e, 0 12px 22px rgb(0 0 0 / 0.5);
+  font-family: var(--pz-font-mono, monospace);
+}
+.dv-t-strap {
+  left: -20px;
+  top: -6px;
+  width: 86px;
+  height: 18px;
+  rotate: -38deg;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, rgb(230 220 170 / 0.55) 5px 8px) 0 2px / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 5px, rgb(230 220 170 / 0.55) 5px 8px) 0 15px / 100% 1px no-repeat,
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 3px),
+    linear-gradient(#8a8456, #6b663d);
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.55);
+}
+.dv-t-buckle {
+  left: 4px;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  rotate: -38deg;
+  border-radius: 3px;
+  border: 3px solid #b9bdb3;
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.6), inset 0 0 0 1px #5d615a;
+}
+.dv-t-stencil {
+  right: 40px;
+  bottom: -24px;
+  font: 800 9.5px var(--pz-font-display, sans-serif);
+  letter-spacing: 0.28em;
+  color: rgb(230 222 180 / 0.85);
+}
+.dv-t-s1, .dv-t-s2 { bottom: -20px; width: 8px; height: 8px; }
+.dv-t-s1 { left: 6px; }
+.dv-t-s2 { right: 10px; }
+.hub-slot[data-frame="terminal"] > .hub-menu-btn { top: 16px; right: 16px; }
+
+/* ---------- Occult: a crystal mirror in forged iron ---------- */
+.hub-frame-mirror {
+  --dv-accent: #c9a8ff;
+  min-height: 160px;
+  border: 16px solid transparent;
+  border-radius: 46% 46% 16px 16px / 34px 34px 16px 16px;
+  background:
+    linear-gradient(125deg, transparent 30%, rgb(220 200 255 / 0.07) 42%, transparent 52%) padding-box,
+    radial-gradient(120% 100% at 50% 20%, color-mix(in srgb, #2a1c40 calc(var(--hub-alpha) * 100%), transparent), color-mix(in srgb, #170f24 calc(var(--hub-alpha) * 100%), transparent) 70%) padding-box,
+    linear-gradient(180deg, rgb(200 180 240 / 0.14), transparent 40%, rgb(0 0 0 / 0.35)) border-box,
+    var(--pz-tex-iron) border-box;
+  background-color: #2a2531;
+  box-shadow: inset 0 0 0 2px #0d0a12, inset 0 0 0 4px rgb(185 169 214 / 0.25), inset 0 0 30px rgb(0 0 0 / 0.7), 0 0 0 1px #0d0a12, 0 14px 26px rgb(0 0 0 / 0.55);
+  font-family: var(--pz-font-display, serif);
+}
+.dv-o-c1 { left: -22px; top: 6px; }
+.dv-o-c2 { right: -22px; top: 6px; scale: -1 1; }
+.dv-o-c3 { left: -22px; bottom: -22px; scale: 1 -1; }
+.dv-o-c4 { right: -22px; bottom: -22px; scale: -1 -1; }
+.dv-o-gem {
+  left: calc(50% - 8px);
+  top: -24px;
+  width: 16px;
+  height: 16px;
+  rotate: 45deg;
+  background: linear-gradient(135deg, #f0e4ff, #9b6ee0 45%, #3a1f6a);
+  box-shadow: 0 0 10px rgb(201 168 255 / 0.55), 0 0 0 2px #0d0a12;
+}
+.hub-slot[data-frame="mirror"] > .hub-menu-btn { top: 22px; right: 22px; }
+
+/* ---------- Occult: the Doctor's self-writing parchment ---------- */
+.hub-frame-parchment {
+  --dv-accent: #7a1f1f;
+  min-height: 160px;
+  padding: 20px 24px 22px;
+  background:
+    var(--pz-tex-fibres),
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, #f1e3bd calc(var(--hub-alpha) * 100%), transparent) 55%, color-mix(in srgb, #dcc28a calc(var(--hub-alpha) * 100%), transparent) 88%, color-mix(in srgb, #9a6a34 calc(var(--hub-alpha) * 100%), transparent) 100%);
+  clip-path: polygon(0 3%, 4% 0, 18% 1.5%, 33% 0, 52% 2%, 70% 0.5%, 86% 2%, 100% 0, 99% 22%, 100% 47%, 98.5% 72%, 100% 97%, 82% 100%, 61% 98%, 40% 100%, 22% 98.5%, 3% 100%, 0 80%, 1.5% 55%, 0 30%);
+  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.45));
+  font-family: var(--pz-font-display, serif);
+}
+.dv-p-quill { right: -6px; top: -14px; width: 34px; height: 54px; animation: dv-quill 3.2s ease-in-out infinite; transform-origin: 30% 95%; }
+.dv-p-ink { left: 24px; top: 40px; height: 2px; width: 0; background: var(--dv-ink); opacity: 0.35; animation: dv-write 3.2s ease-in-out infinite; }
+@keyframes dv-quill { 0%, 100% { rotate: -4deg; translate: 0 0; } 50% { rotate: 3deg; translate: -10px 2px; } }
+@keyframes dv-write { 0% { width: 0; } 60% { width: 38%; } 100% { width: 38%; opacity: 0; } }
+.hub-slot[data-frame="parchment"] > .hub-menu-btn { top: 10px; right: 44px; }
+
+/* Fewer effects: the materials stay (they are pictures), the moving and glowing parts go. */
+[data-effects="reduced"] .hub-frame-tv::after,
+[data-effects="reduced"] .dv-p-ink { display: none; }
+[data-effects="reduced"] .dv-p-quill { animation: none; }
+[data-effects="reduced"] .hub-frame-tv,
+[data-effects="reduced"] .pz-win[data-surface="device"] { text-shadow: none; }
+[data-effects="reduced"] .hub-frame-parchment { filter: none; }
+[data-effects="reduced"] .dv-m-led, [data-effects="reduced"] .dv-o-gem { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dv-p-quill, .dv-p-ink { animation: none; }
+}
+
+/* Narrow cards: the side pieces would cover the text. */
+@container (max-width: 260px) {
+  .dv-tv-plate, .dv-crate-stencil, .dv-t-stencil { display: none; }
+}
+
+/* ---------- Windows: the "device" surface, the theme's own ---------- */
+.pz-win[data-surface="device"] { border-width: 8px; border-style: solid; }
+[data-theme="survival"] .pz-win[data-surface="device"] {
+  --dv-ink: #ffd894;
+  --dv-quiet: #d9ad62;
+  --pz-win-accent: #ffb347;
+  border-color: #4f321c;
+  border-image: var(--pz-tex-walnut) 40 round;
+  box-shadow: inset 0 0 0 2px #1c0e05, 0 24px 60px rgb(0 0 0 / 0.55);
+}
+.pz-win[data-surface="device"]:not([data-theme="survival"] *) {
+  --dv-ink: #a8f3e6;
+  --dv-quiet: #6fc9b9;
+  --pz-win-accent: #2fc7b0;
+  border-color: #8e989e;
+  border-image: linear-gradient(180deg, #c7cfd4, #98a3a9 40%, #6c777d) 1;
+  box-shadow: inset 0 0 0 1px rgb(47 199 176 / 0.4), 0 24px 60px rgb(0 0 0 / 0.5);
+}
+.pz-win[data-surface="device"] > [data-win-body] { font-family: var(--pz-font-mono, monospace); }

@@ -51,9 +51,29 @@ fn path(user_zomboid_dir: &Path) -> PathBuf {
     user_zomboid_dir.join(META_FILE)
 }
 
-/// Everything on disk, every profile's groups.
-fn read_all(user_zomboid_dir: &Path) -> ModMeta {
-    std::fs::read_to_string(path(user_zomboid_dir)).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default()
+/// Everything on disk, every profile's groups. A file that is there but cannot be read (held by
+/// another program) or does not parse is an error, never "no notes": writing after that would
+/// replace the player's notes with nothing. A file that does not parse is kept beside it first.
+fn read_all(user_zomboid_dir: &Path) -> Result<ModMeta, String> {
+    crate::load_order::ini_parser::read_json_for_write(&path(user_zomboid_dir))
+}
+
+/// One copy a day of the notes file before it changes, the last 14 kept.
+fn keep_daily_copy(user_zomboid_dir: &Path) {
+    let file = path(user_zomboid_dir);
+    if !file.is_file() {
+        return;
+    }
+    let dir = user_zomboid_dir.join("PZModStudio_Backups").join("mod_meta");
+    let copy = dir.join(format!("{}.{}.json", META_FILE.trim_end_matches(".json"), chrono::Local::now().format("%Y%m%d")));
+    if copy.exists() || std::fs::create_dir_all(&dir).is_err() || std::fs::copy(&file, &copy).is_err() {
+        return;
+    }
+    let mut all: Vec<_> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    all.sort();
+    for old in all.iter().take(all.len().saturating_sub(14)) {
+        let _ = std::fs::remove_file(old);
+    }
 }
 
 fn active_profile(user_zomboid_dir: &Path) -> Option<String> {
@@ -110,19 +130,25 @@ fn scoped(meta: &ModMeta, active: Option<&str>) -> ModMeta {
 }
 
 /// Everything on disk with the old shared groups given out, and the active profile's id.
-fn load(user_zomboid_dir: &Path) -> (ModMeta, Option<String>) {
+fn load(user_zomboid_dir: &Path) -> Result<(ModMeta, Option<String>), String> {
     let active = active_profile(user_zomboid_dir);
-    let mut all = read_all(user_zomboid_dir);
+    let mut all = read_all(user_zomboid_dir)?;
     if adopt_shared_groups(&mut all, active.as_deref(), &profiles(user_zomboid_dir)) {
         let _ = save(user_zomboid_dir, &all, active.as_deref());
     }
-    (all, active)
+    Ok((all, active))
 }
 
-/// The notes and the active profile's groups.
+/// The notes and the active profile's groups; empty while the file cannot be read (nothing is
+/// written then).
 pub fn read(user_zomboid_dir: &Path) -> ModMeta {
-    let (all, active) = load(user_zomboid_dir);
-    scoped(&all, active.as_deref())
+    try_read(user_zomboid_dir).unwrap_or_default()
+}
+
+/// [`read`], or why the file cannot be read now.
+pub fn try_read(user_zomboid_dir: &Path) -> Result<ModMeta, String> {
+    let (all, active) = load(user_zomboid_dir)?;
+    Ok(scoped(&all, active.as_deref()))
 }
 
 /// One line per note and per group; tabs and line breaks in a note become spaces (one line each).
@@ -147,6 +173,7 @@ pub fn link_text(meta: &ModMeta) -> String {
 /// game's Lua folder is there).
 fn save(user_zomboid_dir: &Path, all: &ModMeta, active: Option<&str>) -> Result<(), String> {
     let text = serde_json::to_string_pretty(all).map_err(|e| e.to_string())?;
+    keep_daily_copy(user_zomboid_dir);
     crate::load_order::ini_parser::atomic_write(path(user_zomboid_dir), text).map_err(|e| e.to_string())?;
     write_link_copy(user_zomboid_dir, &scoped(all, active));
     Ok(())
@@ -172,7 +199,7 @@ pub fn take_out_of_groups(user_zomboid_dir: &Path, gone: &std::collections::Hash
     if !file.is_file() {
         return false;
     }
-    let mut all = read_all(user_zomboid_dir);
+    let Ok(mut all) = read_all(user_zomboid_dir) else { return false };
     let before = all.groups.clone();
     for g in all.groups.iter_mut() {
         g.mods.retain(|m| !gone.contains(&m.trim_start_matches('\\').to_lowercase()));
@@ -192,11 +219,13 @@ pub fn take_out_of_groups(user_zomboid_dir: &Path, gone: &std::collections::Hash
 
 /// The Link's copy for the profile active now (called when another one is activated).
 pub fn refresh_link_copy(user_zomboid_dir: &Path) {
-    write_link_copy(user_zomboid_dir, &read(user_zomboid_dir));
+    if let Ok((all, active)) = load(user_zomboid_dir) {
+        write_link_copy(user_zomboid_dir, &scoped(&all, active.as_deref()));
+    }
 }
 
 pub fn set_note(user_zomboid_dir: &Path, mod_id: &str, note: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir);
+    let (mut all, active) = load(user_zomboid_dir)?;
     if note.trim().is_empty() {
         all.notes.remove(mod_id);
     } else {
@@ -209,7 +238,7 @@ pub fn set_note(user_zomboid_dir: &Path, mod_id: &str, note: &str) -> Result<Mod
 /// The Studio's note on a mod: written, changed, or (empty) removed. The player's note on the same
 /// mod is never touched.
 pub fn set_studio_note(user_zomboid_dir: &Path, mod_id: &str, note: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir);
+    let (mut all, active) = load(user_zomboid_dir)?;
     if note.trim().is_empty() {
         all.studio_notes.remove(mod_id);
     } else {
@@ -221,7 +250,7 @@ pub fn set_studio_note(user_zomboid_dir: &Path, mod_id: &str, note: &str) -> Res
 
 /// The Studio's note on a group of the active profile (the player's note on it is never touched).
 pub fn set_group_studio_note(user_zomboid_dir: &Path, name: &str, note: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir);
+    let (mut all, active) = load(user_zomboid_dir)?;
     let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(name)) else { return Err(format!("There is no group called {}.", name)) };
     g.studio_note = note.trim().to_string();
     save(user_zomboid_dir, &all, active.as_deref())?;
@@ -235,7 +264,7 @@ pub fn set_in_group_by_studio(user_zomboid_dir: &Path, group: &str, mod_ids: &[S
     if existed || !inside {
         return Ok(meta);
     }
-    let (mut all, active) = load(user_zomboid_dir);
+    let (mut all, active) = load(user_zomboid_dir)?;
     if let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(group.trim())) {
         g.by_studio = true;
     }
@@ -250,7 +279,7 @@ pub fn set_in_group(user_zomboid_dir: &Path, group: &str, mod_ids: &[String], in
     if name.is_empty() {
         return Err("A group needs a name.".to_string());
     }
-    let (mut all, active) = load(user_zomboid_dir);
+    let (mut all, active) = load(user_zomboid_dir)?;
     let mine = |g: &ModGroup| g.profile == active;
     let at = match all.groups.iter().position(|g| mine(g) && g.name.eq_ignore_ascii_case(name)) {
         Some(i) => i,
@@ -280,7 +309,7 @@ pub fn rename_group(user_zomboid_dir: &Path, from: &str, to: &str) -> Result<Mod
     if to.is_empty() {
         return Err("A group needs a name.".to_string());
     }
-    let (mut all, active) = load(user_zomboid_dir);
+    let (mut all, active) = load(user_zomboid_dir)?;
     if all.groups.iter().any(|g| g.profile == active && g.name.eq_ignore_ascii_case(to) && !g.name.eq_ignore_ascii_case(from)) {
         return Err(format!("There is already a group called {}.", to));
     }
@@ -294,7 +323,7 @@ pub fn rename_group(user_zomboid_dir: &Path, from: &str, to: &str) -> Result<Mod
 }
 
 pub fn set_group_note(user_zomboid_dir: &Path, name: &str, note: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir);
+    let (mut all, active) = load(user_zomboid_dir)?;
     let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name == name) else { return Err(format!("There is no group called {}.", name)) };
     g.note = note.trim().to_string();
     save(user_zomboid_dir, &all, active.as_deref())?;
@@ -302,7 +331,7 @@ pub fn set_group_note(user_zomboid_dir: &Path, name: &str, note: &str) -> Result
 }
 
 pub fn delete_group(user_zomboid_dir: &Path, name: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir);
+    let (mut all, active) = load(user_zomboid_dir)?;
     all.groups.retain(|g| !(g.profile == active && g.name == name));
     save(user_zomboid_dir, &all, active.as_deref())?;
     Ok(scoped(&all, active.as_deref()))
@@ -384,6 +413,35 @@ mod tests {
         assert_eq!(names("p1"), vec!["Cars", "Lost"], "an old group goes where its mods are, else to the active profile");
         assert_eq!(names("p2"), vec!["Cars", "Mine"]);
         assert!(!adopt_shared_groups(&mut meta, Some("p1"), &profiles), "given out once");
+    }
+
+    #[test]
+    fn a_file_that_does_not_read_is_never_written_over() {
+        let d = dir();
+        let bad = "{ \"notes\": { \"A\": \"my precious note\", } ";
+        std::fs::write(path(&d), bad).unwrap();
+        assert!(set_note(&d, "B", "new").is_err());
+        assert!(set_in_group(&d, "G", &["B".into()], true).is_err());
+        assert!(!take_out_of_groups(&d, &["a".to_string()].into_iter().collect(), &d.join("bak")));
+        assert_eq!(std::fs::read_to_string(path(&d)).unwrap(), bad, "left as it was");
+        assert_eq!(std::fs::read_to_string(path(&d).with_extension("unreadable.json")).unwrap(), bad);
+        assert!(try_read(&d).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_held_file_is_never_written_over() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = dir();
+        set_note(&d, "A", "mine").unwrap();
+        let before = std::fs::read_to_string(path(&d)).unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(path(&d)).unwrap();
+        assert!(set_note(&d, "B", "new").is_err());
+        drop(held);
+        assert_eq!(std::fs::read_to_string(path(&d)).unwrap(), before);
+        assert_eq!(set_note(&d, "B", "new").unwrap().notes.len(), 2);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

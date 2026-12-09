@@ -7,6 +7,11 @@ import { TauriService } from '../../services/tauri';
 import { AppInstance, SaveBackupEntry, SaveMaps, SaveMissingMod, SaveProfileMods, SaveSummary, SavesOverview, SessionDiff, SaveInside } from '../../types';
 import { formatBytes } from '../browse/common';
 import i18next from 'i18next';
+import { Button, PageHeader, Panel } from '../../theme/ui';
+import { useContextMenu } from '../common/ContextMenu';
+import { flashPinTarget, pinMenuItem, usePinFocus } from '../../services/pins';
+import { CopyExplainer } from '../copies/CopyExplainer';
+import { ModItemList } from '../mods/ModItem';
 
 interface SavesModuleProps {
   paths: StudioPathsUI;
@@ -43,6 +48,8 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
   /** What each save holds (characters, vehicles), read when asked; 'loading' meanwhile. */
   const [inside, setInside] = useState<Record<string, SaveInside | 'loading' | { error: string }>>({});
   const [insideOpen, setInsideOpen] = useState<Record<string, boolean>>({});
+  /** Saves whose own mod list is unfolded. */
+  const [modsOpen, setModsOpen] = useState<Record<string, boolean>>({});
   const toggleInside = async (save: SaveSummary) => {
     const open = !insideOpen[save.id];
     setInsideOpen((prev) => ({ ...prev, [save.id]: open }));
@@ -170,6 +177,17 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
   const allSaves = overview?.saves ?? [];
   const shownSaves = !activeProfile || showAll ? allSaves : allSaves.filter((s) => profileOf(s)?.id === activeProfile.id);
   const hiddenCount = allSaves.length - shownSaves.length;
+
+  const showMenu = useContextMenu();
+  // A pin of the modules column: that save open and in view (shown even when another profile's).
+  const [pinSave, pinSaveDone] = usePinFocus('save');
+  useEffect(() => {
+    if (!pinSave || !allSaves.some((s) => s.id === pinSave)) return;
+    if (!shownSaves.some((s) => s.id === pinSave)) setShowAll(true);
+    setOpen(pinSave);
+    flashPinTarget(`save:${pinSave}`);
+    pinSaveDone();
+  }, [pinSave, allSaves, shownSaves, pinSaveDone]);
 
   const free = overview?.free_bytes ?? null;
   const biggest = useMemo(() => Math.max(0, ...(overview?.saves ?? []).map((s) => s.bytes)), [overview]);
@@ -307,38 +325,36 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
   const status = (save: SaveSummary) => {
     if (save.busy || working === `backup:${save.id}`)
       return <span className="flex items-center gap-1 text-sky-300"><Loader2 className="w-3.5 h-3.5 animate-spin" />{t('saves.status.busy')}</span>;
-    if (save.backed_up) return <span className="flex items-center gap-1 text-emerald-300"><CheckCircle2 className="w-3.5 h-3.5" />{t('saves.status.backedUp')}</span>;
+    if (save.backed_up) return <span className="pz-stamp-s pz-stamp-pad flex items-center gap-1 text-emerald-300"><CheckCircle2 className="w-3.5 h-3.5" />{t('saves.status.backedUp')}</span>;
     if (save.backups.length > 0) return <span className="flex items-center gap-1 text-amber-300"><ShieldAlert className="w-3.5 h-3.5" />{t('saves.status.changed', { when: when(save.backups[0].at) })}</span>;
-    return <span className="flex items-center gap-1 text-red-300"><ShieldAlert className="w-3.5 h-3.5" />{t('saves.status.none')}</span>;
+    return <span className="pz-stamp-s pz-stamp-pad flex items-center gap-1 text-red-300"><ShieldAlert className="w-3.5 h-3.5" />{t('saves.status.none')}</span>;
   };
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Archive className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-        <h1 className="text-base font-bold text-slate-100">{t('saves.title')}</h1>
+      <PageHeader icon={<Archive className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('saves.title')}>
         {overview && <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-slate-700 text-slate-300">{t('saves.count', { count: allSaves.length })}</span>}
         <p className="flex-1 min-w-[260px] text-[11px] text-slate-400 leading-relaxed">{t('saves.blurb', { keep: overview?.keep_automatic ?? 5 })}</p>
         <div className="flex items-center gap-2 shrink-0">
-          <button onClick={() => void TauriService.openBackupsFolder(paths)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer">
+          <Button size="sm" onClick={() => void TauriService.openBackupsFolder(paths)} className="font-medium">
             <FolderOpen className="w-3.5 h-3.5" />{t('saves.openFolder')}
-          </button>
-          <button onClick={() => void refresh()} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer" aria-label={t('saves.refresh')}>
+          </Button>
+          <Button size="sm" onClick={() => void refresh()} className="px-2.5" aria-label={t('saves.refresh')}>
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          </Button>
         </div>
-      </div>
+      </PageHeader>
 
       {/* Until the first answer: say it is reading, not "0 B" and "could not read". */}
       {!overview && (
-        <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-4 py-3 flex items-center gap-3 text-xs text-slate-300">
+        <Panel className="px-4 py-3 flex items-center gap-3 text-xs text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin text-slate-400 shrink-0" aria-hidden="true" />
           {t('saves.reading')}
-        </div>
+        </Panel>
       )}
 
       {/* The room on the disk, always in view. */}
-      {overview && <div className={`rounded-lg border px-4 py-3 flex items-center gap-3 text-xs ${lowSpace ? 'border-amber-600/60 bg-amber-950/30 text-amber-200' : 'border-slate-800 bg-slate-900/60 text-slate-300'}`}>
+      {overview && <Panel className={`px-4 py-3 flex items-center gap-3 text-xs ${lowSpace ? 'border-amber-600/60 bg-amber-950/30 text-amber-200' : 'text-slate-300'}`}>
         <HardDrive className="w-4 h-4 shrink-0" />
         <div className="flex-1 min-w-0">
           {free !== null
@@ -347,11 +363,12 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
           {lowSpace && <div className="mt-0.5 font-semibold">{t('saves.lowSpace', { size: formatBytes(biggest) })}</div>}
           <div className="text-[10px] text-slate-500 font-mono truncate mt-0.5" title={overview?.backup_dir}>{overview?.backup_dir}</div>
         </div>
-      </div>}
+      </Panel>}
+      {overview && <CopyExplainer paths={paths} kind="save_backups" />}
 
       {/* The bin: removed saves wait here; emptying it is the only thing that deletes a save. */}
       {removed.length > 0 && (
-        <div className="rounded-lg border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
+        <div className="pz-panel pz-surface-glass text-xs text-slate-300">
           <div className="px-4 py-2.5 flex items-center gap-3">
             <Trash2 className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
             <button onClick={() => setBinOpen((v) => !v)} className="flex-1 min-w-0 text-left cursor-pointer hover:text-slate-100" aria-expanded={binOpen}>
@@ -390,7 +407,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
 
       {/* Backups of saves that are gone: where a save deleted by mistake comes back from. */}
       {lost.length > 0 && (
-        <div className="rounded-lg border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
+        <div className="pz-panel pz-surface-glass text-xs text-slate-300">
           <div className="px-4 py-2.5 flex items-center gap-3">
             <Archive className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
             <button onClick={() => setLostOpen((v) => !v)} className="flex-1 min-w-0 text-left cursor-pointer hover:text-slate-100" aria-expanded={lostOpen}>
@@ -439,7 +456,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
             {showAll ? t('saves.showingAll', { count: allSaves.length }) : t('saves.showingProfile', { name: activeProfile.name, count: shownSaves.length })}
           </span>
           {(showAll || hiddenCount > 0) && (
-            <button onClick={toggleShowAll} className="px-2.5 py-1.5 rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">
+            <button onClick={toggleShowAll} className="pz-btn pz-btn-pill px-2.5 py-1.5 font-normal">
               {showAll ? t('saves.onlyProfile', { name: activeProfile.name }) : t('saves.showAll', { count: hiddenCount })}
             </button>
           )}
@@ -447,7 +464,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
       )}
 
       {overview && allSaves.length === 0 && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-8 flex flex-col items-center gap-3 text-center">
+        <div className="pz-panel pz-surface-glass p-8 flex flex-col items-center gap-3 text-center">
           <div className="w-12 h-12 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center">
             <Archive className="w-6 h-6 text-slate-500" aria-hidden="true" />
           </div>
@@ -464,7 +481,15 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
           const expanded = open === save.id;
           const roomFor = free === null || free > save.bytes + 256 * 1024 * 1024;
           return (
-            <div key={save.id} className="rounded-lg border border-slate-800 bg-slate-900/70">
+            <div
+              key={save.id}
+              data-pin-target={`save:${save.id}`}
+              onContextMenu={(e) => {
+                const name = save.mode === 'Multiplayer' ? serverOf(save.world) : save.world;
+                showMenu(e, [pinMenuItem({ kind: 'save', id: save.id, name }, false)], { label: name, icon: save.mode === 'Multiplayer' ? Globe : HardDrive });
+              }}
+              className="pz-panel pz-surface-glass"
+            >
               <div className="flex items-center gap-3 px-4 py-3">
                 <button onClick={() => setOpen(expanded ? null : save.id)} className="text-slate-500 hover:text-slate-300 cursor-pointer" aria-label={t('saves.showBackups')}>
                   {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -482,7 +507,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                         }}
                         onBlur={() => setRenaming(null)}
                         aria-label={t('saves.rename')}
-                        className="min-w-0 flex-1 max-w-sm px-2 py-0.5 rounded bg-slate-950 border border-sky-700 text-sm text-slate-100"
+                        className="pz-input min-w-0 flex-1 max-w-sm px-2 py-0.5 border-sky-700 text-sm text-slate-100"
                       />
                     ) : (
                       <span className="text-sm font-semibold text-slate-100 truncate">{save.mode === 'Multiplayer' ? serverOf(save.world) : save.world}</span>
@@ -626,6 +651,27 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                       </div>
                     );
                   })()}
+                  {(() => {
+                    const list = save.kind === 'server_world' ? save.server_mod_ids : save.mods;
+                    if (list.length === 0) return null;
+                    return (
+                      <div className="mt-1 text-[11px]">
+                        <button
+                          onClick={() => setModsOpen((o) => ({ ...o, [save.id]: !o[save.id] }))}
+                          aria-expanded={!!modsOpen[save.id]}
+                          className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-200 cursor-pointer"
+                        >
+                          {modsOpen[save.id] ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                          {t('modItem.saveMods', { count: list.length })}
+                        </button>
+                        {modsOpen[save.id] && (
+                          <div className="mt-1">
+                            <ModItemList kind="save" label={t('modItem.saveMods', { count: list.length })} numbered items={list.map((id) => ({ id, on: true }))} maxHeight="min(48vh, 420px)" />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="mt-1 text-[11px]">
                     <button
                       onClick={() => void toggleInside(save)}
@@ -681,7 +727,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                   onClick={() => void backUp(save)}
                   disabled={working !== null || save.busy || !roomFor}
                   title={!roomFor ? t('saves.noRoom', { size: formatBytes(save.bytes) }) : undefined}
-                  className="shrink-0 px-2.5 py-1.5 rounded-md bg-emerald-700/70 hover:bg-emerald-600/80 text-emerald-50 text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="pz-btn pz-btn-primary shrink-0 px-2.5 py-1.5 text-xs"
                 >
                   {t('saves.backUpNow')}
                 </button>
@@ -721,7 +767,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                       <button onClick={() => void toggleKept(save, b)} disabled={working !== null} title={b.kept ? t('saves.unkeepTitle') : t('saves.keepTitle', { keep: overview?.keep_automatic ?? 5 })} className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-sky-300 disabled:opacity-40 cursor-pointer">
                         {b.kept ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
                       </button>
-                      <button onClick={() => restore(save, b)} disabled={working !== null} className="flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-40 cursor-pointer">
+                      <button onClick={() => restore(save, b)} disabled={working !== null} className="pz-btn pz-btn-pill gap-1 px-2 py-1 font-normal">
                         <RotateCcw className="w-3.5 h-3.5" />{t('saves.restore')}
                       </button>
                       <button onClick={() => remove(save, b)} disabled={working !== null} className="p-1.5 rounded hover:bg-red-950/60 text-slate-500 hover:text-red-300 disabled:opacity-40 cursor-pointer" aria-label={t('saves.delete')} title={t('saves.delete')}>

@@ -137,6 +137,9 @@ function P.sweepClasses()
                     if file then
                         local w = timed(statFor(tostring(name) .. ":" .. m, file, line), fn)
                         clocked[w] = true
+                        -- The clock is not the class's function: whoever asks where it was
+                        -- written (the Studio Link's function check) is pointed at the mod's.
+                        PZStudioInnerOf[w] = fn
                         rawset(cls, m, w)
                         count = count + 1
                     end

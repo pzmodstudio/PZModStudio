@@ -47,6 +47,9 @@ export interface VfsConflict {
   strategy?: string;
   /** The merge needs no decision (different lines, a list that adds up); false: someone must choose. */
   auto_mergeable?: boolean;
+  /** The mod whose copy the game uses requires every other mod shipping the file: it replaces
+   *  their copy on purpose, so there is nothing to merge or choose (and nothing to publish). */
+  on_purpose?: boolean;
 }
 
 export interface ChangeRegion {
@@ -265,6 +268,8 @@ export interface LiveSnapshot {
   pc_total_mb: number;
   link: LinkLive | null;
   profiler_on: boolean;
+  /** The running game loaded the profiler: it measures once in a game. */
+  profiler_loaded?: boolean;
   profiler: ProfilerLive | null;
   history: LivePoint[];
 }
@@ -511,7 +516,7 @@ export type GameLaunchMode =
 export interface TranslatedErrorCard {
   id: string;
   /** The log it came from: left out for the game's own console.txt. */
-  log?: 'server' | 'player2';
+  log?: 'server' | 'player2' | 'prerelease';
   /** The server's name, for a card from its log. */
   log_name?: string;
   raw_error: string;
@@ -583,6 +588,21 @@ export interface ModPreset {
   game_version?: string | null;
   /** The sandbox settings the sender played this list with, when they included them. */
   sandbox?: PresetSandbox | null;
+  /** What the sender's PC did to some mods so they work, as recipes (never the mods). */
+  fixes?: SharedFix[];
+}
+
+/** A fix a shared list carries: a compatible copy to make, or a jar to patch (changed bytes only). */
+export type SharedFix =
+  | { kind: 'compatible_copy'; mod_id: string; workshop_id?: string | null; changes: string[] }
+  | { kind: 'jar_patch'; mod_id: string; workshop_id?: string | null; jar: string; jar_sha256: string; note: string; entries: unknown[] };
+
+/** What happened to one shared fix on this PC. */
+export interface FixOutcome {
+  mod_id: string;
+  kind: 'compatible_copy' | 'jar_patch';
+  status: 'applied' | 'already' | 'skipped' | 'failed';
+  detail: string;
 }
 
 /** One mod whose copy here is not the copy a pack was made with. */
@@ -725,7 +745,7 @@ export const profileBuildMajor = (p: AppInstance | null | undefined): string | n
 
 export type AppProfile = AppInstance;
 
-export type ActiveTab = 'HOME' | 'MOD_LIST' | 'HEALTH' | 'BROWSE' | 'SERVERS' | 'PROFILES' | 'SAVES' | 'WHATS_NEW' | 'MAPS' | 'MERGER' | 'MONITOR' | 'DEVELOPER' | 'SETTINGS';
+export type ActiveTab = 'HOME' | 'MOD_LIST' | 'HEALTH' | 'BROWSE' | 'DOWNLOADS' | 'SERVERS' | 'PROFILES' | 'SAVES' | 'WHATS_NEW' | 'MAPS' | 'MERGER' | 'MONITOR' | 'DEVELOPER' | 'SETTINGS';
 
 /** One map folder of one mod, and its cells (map_cells::MapFolder). */
 export interface MapFolder {
@@ -1052,7 +1072,7 @@ export interface Cleanup {
 export interface DiskReport {
   units: DiskUnit[];
   /** `kind`: `game`, `workshop`, `mods`, `saves`, or the Zomboid folder's name (`Logs`, `PZModStudio_Cache`...). */
-  folders: { name: string; kind: string; path: string; bytes: number }[];
+  folders: { name: string; kind: string; path: string; bytes: number; disk: string }[];
   mods_bytes: number;
   unused_bytes: number;
   unused_count: number;
@@ -1645,6 +1665,58 @@ export interface CommunityIssue {
   seen_by?: number;
   /** The builds those reports saw it on, when more than one. */
   builds_seen?: string[];
+  /** Where it comes from (a ficha's issues carry it). */
+  prov?: FichaProv | null;
+  lifecycle?: { reported?: string; fixed_upstream_in?: string; last_seen?: string; last_verified_needed?: string } | null;
+}
+
+/** Where a ficha's fact comes from, most trusted first (rules::ficha::ProvBy). */
+export type FichaProvBy = 'measured' | 'seen_in_sessions' | 'studio_verified' | 'author' | 'workshop' | 'imported' | 'reported_by_users';
+
+export interface FichaProv {
+  by: FichaProvBy;
+  build?: string;
+  mod_version?: string;
+  date?: string;
+  /** Sessions it was seen in, or players who said it. */
+  count?: number;
+  /** A dataset's name, or the Workshop thread. */
+  source?: string;
+  licence?: string;
+}
+
+export interface FichaFact<T> {
+  value: T;
+  prov: FichaProv;
+}
+
+/** What players say in a Workshop thread: a signal, never a finding. */
+export interface FichaSignal {
+  kind: string;
+  build?: string;
+  with?: string[];
+  signature?: string;
+  reporters: number;
+  by_author?: boolean;
+  first?: string;
+  last?: string;
+  before_last_update?: boolean;
+  author_says?: string;
+  prov: FichaProv;
+}
+
+/** A mod's knowledge sheet (rules::ficha::Ficha); the parts the app shows are typed, the rest kept as is. */
+export interface CommunityFicha {
+  schema: number;
+  generated?: string;
+  observed_on?: { build?: string | null; mod_version?: string | null };
+  name?: FichaFact<string>;
+  workshop_ids?: FichaFact<string[]>;
+  kind?: FichaFact<string[]>;
+  builds?: { min?: string; max?: string; status: string; note?: string; prov: FichaProv }[];
+  issues?: CommunityIssue[];
+  signals?: FichaSignal[];
+  [key: string]: unknown;
 }
 
 /** One mod's registry in the community index (community/index/<id>.json). */
@@ -1652,13 +1724,16 @@ export interface CommunityRegistry {
   id: string;
   name?: string | null;
   workshop_id?: string | null;
+  /** Every Workshop item it is published under, when more than workshop_id. */
+  workshop_ids?: string[];
   authors: string[];
   builds: string[];
   requires: string[];
   incompatible: CommunityRelation[];
   load_after: CommunityRelation[];
-  successor?: { id: string; workshop_id?: string | null; note?: string | null } | null;
+  successor?: { id: string; workshop_id?: string | null; note?: string | null; why?: string | null; prov?: FichaProv | null } | null;
   issues: CommunityIssue[];
+  ficha?: CommunityFicha | null;
 }
 
 /** The brain (rules::brain): what the sessions this PC learned from tell, side by side. */
@@ -1701,7 +1776,7 @@ export interface BrainPrelaunch {
   more: number;
 }
 export interface BrainInsight {
-  code: 'error_onset' | 'load_slower' | 'game_update';
+  code: 'error_onset' | 'load_slower' | 'game_update' | 'game_build';
   mod_id: string;
   params: Record<string, string>;
   onset?: BrainOnset | null;
@@ -1746,6 +1821,8 @@ export interface BrainSuspect {
   without: number;
   without_bad: number;
   confidence: 'strong' | 'likely' | 'weak';
+  /** Mods on and off in exactly the same sessions: the logs cannot tell them from mod_id. */
+  together?: string[];
 }
 export interface BrainErrorBrief {
   mod_id: string;
@@ -1874,6 +1951,8 @@ export interface HealthReport {
   incomplete?: string[];
   /** A quick check's report (the slow parts borrowed from the last full one): the full one follows. */
   partial?: boolean;
+  /** The build this check judged the folder for (a frozen stable beside Steam's pre-release). */
+  judged?: import('../components/builds/judged').JudgedBuild;
 }
 
 export interface WorkshopInstallState {
@@ -2004,6 +2083,42 @@ export interface SteamDownloads {
   done_bytes: number | null;
   rate_mbps: number | null;
   finished: { at: string; items: string[]; ok: boolean; result: string } | null;
+}
+
+/** Why the app queued a Workshop download (downloads.rs); `steam`: Steam fetched it without the app asking. */
+export type DownloadOrigin =
+  | { kind: 'collection_profile'; collection: string; profile: string }
+  | { kind: 'profile'; profile: string }
+  | { kind: 'collection'; collection: string }
+  | { kind: 'list'; list: string }
+  | { kind: 'explore' }
+  | { kind: 'steam' };
+
+export type DownloadState = 'waiting' | 'downloading' | 'installing' | 'installed' | 'failed';
+
+/** One row of the Downloads page. */
+export interface DownloadRow {
+  id: string;
+  origin: DownloadOrigin;
+  state: DownloadState;
+  /** Why it failed, in Steam's words (or the app's, when Steam refused the subscription). */
+  why: string | null;
+  /** An update of a mod already on disk. */
+  update: boolean;
+  /** Other items in Steam's running job: Steam reports their bytes together. */
+  job_others: number;
+  done_bytes: number | null;
+  total_bytes: number | null;
+  finished_at: string | null;
+  queued_at: number | null;
+  asked_next: boolean;
+  can_remove: boolean;
+}
+
+export interface DownloadsView {
+  rows: DownloadRow[];
+  steam: SteamDownloads;
+  steam_running: boolean;
 }
 
 export interface WorkshopItem {
@@ -2282,6 +2397,33 @@ export interface MpSecondCheck {
   missing: string[];
   outdated: string[];
   link_outdated: boolean;
+}
+
+/** One place the multiplayer test uses (mp_places): `server_ini`, `server_log`, `second`, `second_mods`. */
+export interface MpPlace {
+  key: string;
+  path: string;
+  exists: boolean;
+  bytes: number;
+  copies: number;
+  links: number;
+}
+
+/** What "Get player 2 ready" would make, measured before anything is made. */
+export interface MpSecondPlan {
+  second_dir: string;
+  exists: boolean;
+  bytes: number;
+  to_copy: string[];
+  copy_bytes: number;
+  to_link: string[];
+  kept: string[];
+  missing: string[];
+  disk: string;
+  free_bytes: number | null;
+  total_bytes: number | null;
+  admin_password_kept: boolean;
+  places: MpPlace[];
 }
 
 /** What the multiplayer test does by itself. */

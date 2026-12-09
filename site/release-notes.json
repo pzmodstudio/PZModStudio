@@ -1,4 +1,17 @@
 {
+ "2.0.0": [
+  "The Hub: the app opens on a board of your mods, profiles, folders and disk",
+  "Two themes, Classic and Survival, your own background, and text your way",
+  "Work layouts, column views and module tiles: shape the app the way you play",
+  "Windows inside the app, a taskbar, and an optional radial right-click menu",
+  "Help that points at the screen, a new welcome tour, and First steps",
+  "Quick search (Ctrl+F) and more keyboard shortcuts",
+  "Stable and pre-release side by side: freeze your build, Play picks which one",
+  "What's new guides every game and mod update, step by step",
+  "Downloads page, and every copy the Studio makes in one place",
+  "A mod looks the same in every list, with the same right-click menu",
+  "A full review: safer files, honest checks, smarter auto-sort, a tidier Monitor"
+ ],
  "1.12.5": [
   "Mod List: the Workshop page pictures can be hidden or moved below the description",
   "Easier to read: larger, lighter text on the Monitor error cards",

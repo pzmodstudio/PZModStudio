@@ -32,6 +32,8 @@ Tocá **Activar (1 clic)** en una tarjeta. El Studio entonces:
 
 Si un mod del perfil necesita un agente Java en el archivo de inicio del juego (Zombie Buddy, por ejemplo), primero aparece una ventana con lo que sale o vuelve a ese archivo. Tocá **Activar ...** para seguir. Si el juego está abierto, esa parte espera a que se cierre. Antes se guarda una copia del archivo de inicio.
 
+Mientras corre una búsqueda del mod culpable (Centro de monitoreo, **Encontrar el mod que lo causa**), no se puede activar otro perfil: detené la búsqueda primero. Se cambia de a un perfil por vez: mientras uno se activa, los botones **Activar (1 clic)** esperan con un indicador girando.
+
 ## Aislar este perfil
 
 **Aislar este perfil** deja aparte, para ese perfil:
@@ -56,7 +58,7 @@ Cada partida y cada ajuste que la app mueve, copia o guarda en los respaldos que
 
 - El botón del lápiz (**Renombrar este perfil**) abre **Editar perfil**: cambiá el nombre, la descripción y la **Build del juego**. Dejá la build en **La última jugada** o fijá **Build 41** / **Build 42**. Con una build fijada, el Studio pregunta antes de iniciar este perfil en otra build, aun antes de haberlo jugado. Tocá **Guardar cambios**.
 - El botón de compartir guarda el perfil en un archivo `.pzpack` que podés mandarle a quien quieras. Lleva solo los mods prendidos, en orden, con sus IDs del Workshop. Quien lo abra puede suscribirse a lo que le falte.
-- El botón de la papelera borra el perfil después de confirmar. Si algunos de sus ítems del Workshop no los usa ningún otro perfil, la confirmación es una ventana que los lista (**Solo los usa este perfil**), marcados, con **Marcar todos** / **Desmarcar todos**. **Borrar y desuscribir** borra el perfil y te desuscribe de los ítems marcados (Steam tiene que estar abierto); **Borrar solo el perfil** los conserva. Los ítems que usa otro perfil, y los mods locales, nunca se tocan. Si el perfil usa paquetes de parche del Fusionador (`Z_PZModStudio_...`), una segunda pregunta ofrece borrarlos también; **Cancelar** los conserva.
+- El botón de la papelera borra el perfil después de confirmar. Si algunos de sus ítems del Workshop no los usa ningún otro perfil, la confirmación es una ventana que los lista (**Solo los usa este perfil**), marcados, con **Marcar todos** / **Desmarcar todos**. **Borrar y desuscribir** borra el perfil y te desuscribe de los ítems marcados (Steam tiene que estar abierto); **Borrar solo el perfil** los conserva. Los ítems que usa otro perfil, y los mods locales, nunca se tocan. Si el perfil usa paquetes de parche del Fusionador (`Z_PZModStudio_...`), una segunda pregunta ofrece borrarlos también; **Cancelar** los conserva. Los borrados van a la papelera del Studio con sus archivos hechos a mano, y **Diagnóstico > Disco > Las copias del Studio** los devuelve.
 
 ## Bueno saber
 

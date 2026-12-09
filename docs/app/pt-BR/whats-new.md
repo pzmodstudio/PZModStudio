@@ -2,6 +2,34 @@
 
 Os seus mods da Oficina que foram atualizados desde a última vez que você jogou, e os que têm uma atualização ainda esperando na Steam, cada um com as notas de alteração. Leia antes de carregar um save em andamento, para que uma atualização que quebra saves não pegue você de surpresa.
 
+Ele também guia você por cada atualização, passo a passo: uma pre-release nova do jogo, uma build que vira estável, o seu jogo atualizando e cada atualização de mod.
+
+## Atualizações do jogo, passo a passo
+
+Quando algo acontece com o jogo, Novidades começa por isso, acima dos mods:
+
+- **Saiu a pre-release (versão)**: preparar-se para testá-la, e depois testá-la.
+- **A (versão) agora é estável**, ou **Seu jogo atualizou para a (versão)**: o que fazer depois da atualização.
+
+Cada um é uma lista de passos lida do seu PC, com um selo por passo (**Pronto**, **Agora**, **Aguardando**, **Falta**, **Não dá**, **Não se sabe**), "N de M passos prontos" e um botão principal por passo. Quando um passo não pode ser feito, ele diz por quê e qual é a melhor alternativa.
+
+Para uma pre-release nova:
+
+1. **Congelar a estável**: uma cópia da build estável ao lado da da Steam, para você continuar jogando seus saves nela, instale a Steam o que instalar. Recomendado primeiro. Veja [Estável e pre-release](help:builds).
+2. **Quais mods estão prontos?**: cada mod ativo lido com as regras da própria build nova. **Conferir meus mods**; lido de novo depois, ele diz o que mudou ("3 → 7 de 40 mods prontos") e quais mods ficaram prontos ou deixaram de estar.
+3. **Guardar as versões de hoje**: a versão de hoje de cada mod ativo da Oficina vai para o depósito de versões. Antes ele diz quantos, mais ou menos quanto espaço e em qual pasta; arquivos já guardados não são copiados de novo.
+4. **Trocar de branch na Steam**: **Mostre como na Steam**, e o download da Steam acompanhado aqui.
+5. **Pasta de dados e jogar**: **Preparar a pasta de dados**, depois **Jogar a pre-release**.
+
+Depois que uma build vira estável ou o jogo atualiza:
+
+- Uma recomendação para os seus mods: continuar jogando a sua estável congelada até eles estarem prontos, congelar agora enquanto a Steam ainda não atualizou, ou seguir em frente.
+- **Atualizar o Doutor**: compara o código do jogo com o da build anterior, confere as chamadas dos seus mods contra a build nova e desliga os problemas conhecidos do índice que eram da build antiga. O aprendizado começa do zero na build nova.
+- **Depois da atualização**: a partir das suas próprias sessões antes e depois, quais mods quebraram, quais se consertaram sozinhos, quais ainda falham. Jogue uma vez na build nova antes.
+- **Limpar**: o que a atualização deixou para trás (builds congeladas antigas, a pasta de dados da pre-release, versões guardadas que ninguém usa), com o espaço que cada coisa libera. Cada um pergunta antes; a pasta de dados e as builds congeladas antigas vão para a Lixeira (ou para a lixeira do Studio quando a do Windows não aceita), as versões guardadas são apagadas de vez.
+
+**Terminei com isto** fecha uma atualização concluída. Cada nova é avisada uma vez: um aviso, a área de status da barra de tarefas e o número em Novidades. O cartão **Notícias do jogo** do Hub também a mostra, com **Abrir em Novidades**.
+
 ## O que você vê
 
 - No topo, três abas escolhem o período:
@@ -19,6 +47,15 @@ Os seus mods da Oficina que foram atualizados desde a última vez que você jogo
 - Uma etiqueta por perfil que tem um dos mods dele ativado, com a do perfil ativo em verde (a lista que o jogo lê). **Ativado em nenhum perfil** quando nenhum o tem ativado.
 - Abaixo das tags, as notas de alteração de cada atualização, da mais nova para a mais antiga, com a data.
 - **Todas as notas na Oficina** abre a página completa de notas de alteração do item no seu navegador.
+
+## A atualização de um mod, por etapas
+
+Cada cartão mostra em que ponto está a atualização: **Novo**, **Proteger**, **Revisar**, **Decidir**, **Aprender**, **Limpar**. Embaixo, o que cabe agora:
+
+- **Voltar à versão guardada em (data)** e, quando você voltou, **Usar a versão nova**. Não com o jogo rodando.
+- **Remover versões guardadas mais antigas (N)**: a guardada mais nova fica.
+- **Já traz 42.xx**: esta atualização traz uma pasta para a build que você está preparando.
+- Uma linha diz quando o Doutor viu um erro começar com esta atualização, ou que ele atualizou antes de uma versão ser guardada.
 
 ## Antecipando uma atualização
 
@@ -51,5 +88,5 @@ Muitos mods trazem um changelog na própria pasta (`ChangeLog.txt`, `CHANGELOG.m
 ## Bom saber
 
 - Mods que você instalou à mão não têm histórico na Oficina: eles só aparecem aqui pelo próprio changelog.
-- O contador na barra lateral conta os mods da sua lista ativa que foram atualizados desde a sua última sessão ou estão esperando na Steam.
+- O contador em Novidades conta os mods da sua lista ativa que foram atualizados desde a sua última sessão ou estão esperando na Steam, e uma atualização nova do jogo.
 - "Desde a última vez que você jogou" só é tão bom quanto as sessões que o Studio conhece: jogue com o mod Studio Link ativado para que ele as registre.

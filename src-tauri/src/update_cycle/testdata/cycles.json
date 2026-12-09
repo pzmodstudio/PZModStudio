@@ -1,0 +1,735 @@
+[
+  {
+    "name": "a new pre-release: freezing first",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "keep_missing": 5
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "prepare",
+        "current": "freeze",
+        "states": [
+          "current",
+          "todo",
+          "todo",
+          "todo",
+          "todo",
+          "todo"
+        ],
+        "done": false,
+        "try_it": "offered"
+      }
+    ]
+  },
+  {
+    "name": "frozen, checked and kept; Steam downloading the pre-release",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "pre-release",
+      "steam_updating": true,
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "frozen": [
+        {
+          "version": "42.23.1",
+          "branch": "public"
+        }
+      ],
+      "readiness": {
+        "target": "42.24",
+        "checked_at": 1500,
+        "ready": 3,
+        "total": 9
+      },
+      "keep_missing": 0
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "during",
+        "current": "switch",
+        "states": [
+          "done",
+          "done",
+          "done",
+          "waiting",
+          "todo",
+          "todo"
+        ],
+        "done": true,
+        "try_it": "open"
+      }
+    ]
+  },
+  {
+    "name": "a readiness check from before the pre-release came out does not count",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "frozen": [
+        {
+          "version": "42.23.1",
+          "branch": "public"
+        }
+      ],
+      "readiness": {
+        "target": "42.24",
+        "checked_at": 900,
+        "ready": 3,
+        "total": 9
+      }
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "prepare",
+        "current": "ready",
+        "states": [
+          "done",
+          "current",
+          "unknown",
+          "todo",
+          "todo",
+          "todo"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Steam moved before anything was frozen: the next best steps",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.24.0",
+      "steam_branch": "pre-release",
+      "steam_chosen": "pre-release",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "keep_missing": 3
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "prepare",
+        "current": "ready",
+        "states": [
+          "blocked",
+          "current",
+          "todo",
+          "done",
+          "todo",
+          "todo"
+        ],
+        "try_it": "open"
+      }
+    ]
+  },
+  {
+    "name": "everything ready: playing the pre-release",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.24.0",
+      "steam_branch": "pre-release",
+      "steam_chosen": "pre-release",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "frozen": [
+        {
+          "version": "42.23.1",
+          "branch": "public"
+        }
+      ],
+      "readiness": {
+        "target": "42.24",
+        "checked_at": 1500,
+        "ready": 7,
+        "total": 9
+      },
+      "keep_missing": 0,
+      "data_ready": true,
+      "played_pre": true
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "during",
+        "current": null,
+        "states": [
+          "done",
+          "done",
+          "done",
+          "done",
+          "done",
+          "done"
+        ],
+        "done": true
+      }
+    ]
+  },
+  {
+    "name": "the pre-release is now stable and Steam has not updated yet",
+    "facts": {
+      "now": 6000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        },
+        {
+          "at": 5000,
+          "kind": "stable_new",
+          "version": "42.24.0",
+          "branch": "public",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "will_update": true,
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "pre_release_active": false
+    },
+    "expect": [
+      {
+        "key": "stable:42.24",
+        "phase": "after",
+        "current": "update",
+        "states": [
+          "current",
+          "waiting",
+          "waiting",
+          "todo"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "updated, Doctor brought up, played and cleaned",
+    "facts": {
+      "now": 9000,
+      "events": [
+        {
+          "at": 5000,
+          "kind": "stable_new",
+          "version": "42.24.0",
+          "branch": "public",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "will_update": true,
+          "text": ""
+        },
+        {
+          "at": 5200,
+          "kind": "game_updated",
+          "version": "42.24.0",
+          "branch": "public",
+          "installed_version": "42.24.0",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.24.0",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "doctor_for": [
+        "42.24"
+      ],
+      "sessions": {
+        "42.24": 2
+      },
+      "marks": {
+        "stable:42.24": [
+          "clean"
+        ]
+      }
+    },
+    "expect": [
+      {
+        "key": "stable:42.24",
+        "phase": "after",
+        "current": null,
+        "states": [
+          "done",
+          "done",
+          "done",
+          "done"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a hotfix after the stable: the Doctor again, for the hotfix's build",
+    "facts": {
+      "now": 9000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "stable_new",
+          "version": "42.23.0",
+          "branch": "public",
+          "installed_version": "42.22.2",
+          "installed_branch": "public",
+          "text": ""
+        },
+        {
+          "at": 8000,
+          "kind": "game_updated",
+          "version": "42.24.1",
+          "branch": "public",
+          "installed_version": "42.24.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.24.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "doctor_for": [
+        "42.23"
+      ]
+    },
+    "expect": [
+      {
+        "key": "game_update:42.24",
+        "phase": "after",
+        "current": "doctor",
+        "states": [
+          "current",
+          "waiting",
+          "todo"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "protected and not trying: complete, ready for when it becomes stable",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "frozen": [
+        {
+          "version": "42.23.1",
+          "branch": "public"
+        }
+      ],
+      "readiness": {
+        "target": "42.24",
+        "checked_at": 1500,
+        "ready": 7,
+        "total": 9
+      },
+      "keep_missing": 0
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "protected",
+        "current": null,
+        "states": [
+          "done",
+          "done",
+          "done",
+          "todo",
+          "todo",
+          "todo"
+        ],
+        "done": true,
+        "try_it": "offered"
+      }
+    ]
+  },
+  {
+    "name": "not now: the optional steps hidden for this pre-release",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "frozen": [
+        {
+          "version": "42.23.1",
+          "branch": "public"
+        }
+      ],
+      "readiness": {
+        "target": "42.24",
+        "checked_at": 1500,
+        "ready": 7,
+        "total": 9
+      },
+      "keep_missing": 0,
+      "marks": {
+        "pre_release:42.24": [
+          "not_now"
+        ]
+      }
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "protected",
+        "current": null,
+        "states": [
+          "done",
+          "done",
+          "done",
+          "todo",
+          "todo",
+          "todo"
+        ],
+        "done": true,
+        "try_it": "hidden"
+      }
+    ]
+  },
+  {
+    "name": "the data folder alone, without switching branch",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "frozen": [
+        {
+          "version": "42.23.1",
+          "branch": "public"
+        }
+      ],
+      "readiness": {
+        "target": "42.24",
+        "checked_at": 1500,
+        "ready": 7,
+        "total": 9
+      },
+      "keep_missing": 0,
+      "data_ready": true
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "during",
+        "current": "switch",
+        "states": [
+          "done",
+          "done",
+          "done",
+          "current",
+          "done",
+          "todo"
+        ],
+        "done": true,
+        "try_it": "open"
+      }
+    ]
+  },
+  {
+    "name": "a skipped recommended step is never pending",
+    "facts": {
+      "now": 2000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "frozen": [],
+      "readiness": {
+        "target": "42.24",
+        "checked_at": 1500,
+        "ready": 7,
+        "total": 9
+      },
+      "keep_missing": 0,
+      "marks": {
+        "pre_release:42.24": [
+          "skip:freeze"
+        ]
+      }
+    },
+    "expect": [
+      {
+        "key": "pre_release:42.24",
+        "phase": "protected",
+        "current": null,
+        "states": [
+          "skipped",
+          "done",
+          "done",
+          "todo",
+          "todo",
+          "todo"
+        ],
+        "done": true,
+        "try_it": "offered"
+      }
+    ]
+  },
+  {
+    "name": "skipping a step after an update moves on to the next",
+    "facts": {
+      "now": 9000,
+      "events": [
+        {
+          "at": 8000,
+          "kind": "game_updated",
+          "version": "42.24.1",
+          "branch": "public",
+          "installed_version": "42.24.1",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.24.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "marks": {
+        "game_update:42.24": [
+          "skip:doctor"
+        ]
+      }
+    },
+    "expect": [
+      {
+        "key": "game_update:42.24",
+        "phase": "after",
+        "current": "summary",
+        "states": [
+          "skipped",
+          "waiting",
+          "todo"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "stable after a pre-release: uses what was protected, says what was skipped",
+    "facts": {
+      "now": 6000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "pre_release_new",
+          "version": "42.24.0",
+          "branch": "pre-release",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "text": ""
+        },
+        {
+          "at": 5000,
+          "kind": "stable_new",
+          "version": "42.24.0",
+          "branch": "public",
+          "installed_version": "42.23.1",
+          "installed_branch": "public",
+          "will_update": true,
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.1",
+      "steam_branch": "public",
+      "steam_chosen": "public",
+      "pre_release_active": false,
+      "readiness": {
+        "target": "42.24",
+        "checked_at": 1500,
+        "ready": 7,
+        "total": 9
+      },
+      "marks": {
+        "pre_release:42.24": [
+          "skip:freeze",
+          "not_now"
+        ]
+      },
+      "protected": {
+        "42.24": [
+          "ready",
+          "keep"
+        ]
+      }
+    },
+    "expect": [
+      {
+        "key": "stable:42.24",
+        "phase": "after",
+        "current": "update",
+        "states": [
+          "current",
+          "waiting",
+          "waiting",
+          "todo"
+        ],
+        "protected": [
+          [
+            "freeze",
+            "skipped",
+            null
+          ],
+          [
+            "ready",
+            "used",
+            "7/9"
+          ],
+          [
+            "keep",
+            "used",
+            ""
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "old news and a closed cycle are not shown",
+    "facts": {
+      "now": 5000000,
+      "events": [
+        {
+          "at": 1000,
+          "kind": "stable_new",
+          "version": "42.23.0",
+          "branch": "public",
+          "installed_version": "42.22.2",
+          "installed_branch": "public",
+          "text": ""
+        }
+      ],
+      "installed_version": "42.23.0",
+      "steam_branch": "public",
+      "pre_release_active": true,
+      "pre_release_version": "42.24.0",
+      "marks": {
+        "pre_release:42.24": [
+          "close"
+        ]
+      }
+    },
+    "expect": []
+  }
+]

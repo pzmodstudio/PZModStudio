@@ -235,11 +235,12 @@ pub fn issues(zomboid: &Path) -> Vec<crate::catalog::HealthIssue> {
 #[cfg(test)]
 mod live {
     /// How long a snapshot of this PC's places takes. Ignored: needs the PC's game.
+    /// `PZMS_GAME_DIR=<game folder> PZMS_ZOMBOID_DIR=<Zomboid folder> cargo test --lib -- --ignored snapshot_time --nocapture`; skipped when not set.
     #[test]
     #[ignore]
     fn snapshot_time_on_this_pc() {
-        let install = std::path::Path::new(r"D:\Apps\Steam\steamapps\common\ProjectZomboid");
-        let zomboid = std::path::Path::new(r"C:\Users\player\Zomboid");
+        let (Ok(install), Ok(zomboid)) = (std::env::var("PZMS_GAME_DIR"), std::env::var("PZMS_ZOMBOID_DIR")) else { return };
+        let (install, zomboid) = (std::path::Path::new(&install), std::path::Path::new(&zomboid));
         for (name, root, skip) in super::places(install, zomboid) {
             let t = std::time::Instant::now();
             let s = super::snapshot(&root, skip);

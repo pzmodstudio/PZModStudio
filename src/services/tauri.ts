@@ -5,8 +5,16 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import i18next from 'i18next';
 import { ChangeScope, noteChange } from './changes';
 import { StudioPathsUI } from '../components/settings/SettingsModule';
-import { BrainMarkReport, BrainModHistory, BrainOnset, BrainOverview, BrainPeriodReport, BrainPrelaunch, BrainSuspect, DocHit, LearnedSummary, MpAutomation, MpSecondCheck, MpTestStatus, MpTestPrepareReport, MpTestPrepareProgress, GameResources, LiveSnapshot } from '../types';
-import { AppInstance, MissingModsReport, VfsConflict,ModInfo, TranslatedErrorCard,DedicatedServerStatus, ConnectedPlayer, ServerQuickSettings, PZServerConfig, ModHealth, SortResult, NexusSearchResult, NexusSort, InstallResult, ModOrigin, WorkshopItem, WorkshopLookup, SteamDownloads, WorkshopSearchResult, CompatResult, AutoMergeResult, NexusCategory, NexusModDetails, WorkshopItemDetails, WorkshopComments, WorkshopBrowseQuery, SubscribeOutcome, BisectSession, HealthIssue, ServerLines, ServerModReport, ModListVersion, PolyfillSection, ShimPatch, KeptVersion, KeptVersionsSummary, KeptVersionsMoved, ModErrorStat, UserRule, CommunityIndex, LoadTimes, BootTimes, GameMemory, ProfilerStatus, ModList, ModListItem, ModValidation, DraftStatus, DraftReport, ModApiReport, WorkshopItemMeta, UploadPreview, PublishOutcome, PublishProgress, ChangedFile, DevReloadEvent, DiscordCommandsStatus, DiscordSettings, DiscordView, GameBot, ModChangelog, ModJavaPatches, NewMod, CreatedMod, MapTools, MpReport, MpModReport, UrlInstallPlan, SandboxPresetInfo, PresetSandbox, ModFile, RequireAnswer, SavesOverview, SaveBackupOutcome, SaveBackupEntry, RequiredChain, SessionDiff, SaveMissingMod, SaveMaps, SaveMapsFix, SaveProfileMods, SaveAddedProfileMods, SaveInside, ErrorHistoryView, PackageFileState, Translation, SmoothFramesReport, DiskReport, Cleanup, GameLaunchMode, WhatsNew, MapCells, MapImage, WindowPrefs, ModMeta, PublicServer, ServerRules, SavedServer, AppUpdateStatus, HealthInputs, ExcludedMod, ServerSettingsSchema, ServerSettingsValues, DedicatedView, DedicatedConfig, DedicatedInstallProgress, RestartView, RestartSchedule } from '../types';
+import { BrainMarkReport, BrainModHistory, BrainOnset, BrainOverview, BrainPeriodReport, BrainPrelaunch, BrainSuspect, DocHit, LearnedSummary, MpAutomation, MpSecondCheck, MpSecondPlan, MpTestStatus, MpTestPrepareReport, MpTestPrepareProgress, GameResources, LiveSnapshot, SharedFix, FixOutcome } from '../types';
+import { AppInstance, MissingModsReport, VfsConflict,ModInfo, TranslatedErrorCard,DedicatedServerStatus, ConnectedPlayer, ServerQuickSettings, PZServerConfig, ModHealth, SortResult, NexusSearchResult, NexusSort, InstallResult, ModOrigin, WorkshopItem, WorkshopLookup, SteamDownloads, DownloadsView, DownloadOrigin, WorkshopSearchResult, CompatResult, AutoMergeResult, NexusCategory, NexusModDetails, WorkshopItemDetails, WorkshopComments, WorkshopBrowseQuery, SubscribeOutcome, BisectSession, HealthIssue, ServerLines, ServerModReport, ModListVersion, PolyfillSection, ShimPatch, KeptVersion, KeptVersionsSummary, KeptVersionsMoved, ModErrorStat, UserRule, CommunityIndex, LoadTimes, BootTimes, GameMemory, ProfilerStatus, ModList, ModListItem, ModValidation, DraftStatus, DraftReport, ModApiReport, WorkshopItemMeta, UploadPreview, PublishOutcome, PublishProgress, ChangedFile, DevReloadEvent, DiscordCommandsStatus, DiscordSettings, DiscordView, GameBot, ModChangelog, ModJavaPatches, NewMod, CreatedMod, MapTools, MpReport, MpModReport, UrlInstallPlan, SandboxPresetInfo, PresetSandbox, ModFile, RequireAnswer, SavesOverview, SaveBackupOutcome, SaveBackupEntry, RequiredChain, SessionDiff, SaveMissingMod, SaveMaps, SaveMapsFix, SaveProfileMods, SaveAddedProfileMods, SaveInside, ErrorHistoryView, PackageFileState, Translation, SmoothFramesReport, DiskReport, Cleanup, GameLaunchMode, WhatsNew, MapCells, MapImage, WindowPrefs, ModMeta, PublicServer, ServerRules, SavedServer, AppUpdateStatus, HealthInputs, ExcludedMod, ServerSettingsSchema, ServerSettingsValues, DedicatedView, DedicatedConfig, DedicatedInstallProgress, RestartView, RestartSchedule } from '../types';
+
+/** Where a deleted package went (delete_merged_package_cmd): the Studio's bin, the Recycle Bin, or gone when no copy was on disk. */
+export interface PackageDeleted {
+  to: 'studio_bin' | 'recycle' | 'gone';
+  /** Where the main copy is now. */
+  folder: string;
+  copies: number;
+}
 
 /** A process holding a file Windows would not let the Studio touch. */
 export interface FileHolder {
@@ -92,6 +100,10 @@ export interface MasterPatchResultUI {
   patch_mod_dir: string;
   files_written: number;
   polyfill_shim_written: boolean;
+  /** The package folder that was published. */
+  package_folder?: string;
+  /** The package asked for, when it was built for another profile and the active profile's own was published instead. */
+  instead_of?: string | null;
 }
 
 export interface MasterPatchStatusInfoUI {
@@ -119,6 +131,8 @@ export interface MergedPackageInfoUI {
   version_check?: MissingModsReport | null;
   /** The profile that was active when it was last published. */
   built_for_profile?: string | null;
+  /** That profile's id: a package belongs to the profile it was built for. */
+  built_for_profile_id?: string | null;
 }
 
 const STORAGE_KEY_PATHS = 'pz_mod_studio_paths_profile';
@@ -131,10 +145,24 @@ export const reportNotice = (text: string): void => {
   window.dispatchEvent(new CustomEvent<string>(NOTICE_EVENT, { detail: text }));
 };
 
+/**
+ * A package belongs to the profile it was built for: when the one asked for was another
+ * profile's, the backend published the active profile's own instead, and the player is told.
+ */
+const tellPublishedInstead = (result: MasterPatchResultUI): MasterPatchResultUI => {
+  if (result.instead_of && result.package_folder) {
+    reportNotice(i18next.t('merger.publishedInstead', { folder: result.package_folder, other: result.instead_of }));
+  }
+  return result;
+};
+
 export interface BackendErrorDetail {
   action: string;
   message: string;
 }
+
+/** What the backend says when a write of the mod list meets a search for the guilty mod. */
+export const BISECT_LIST_HELD = 'A search for the guilty mod is running: the mod list stays as the search set it until you stop the search.';
 
 const errorMessage = (err: unknown): string =>
   typeof err === 'string' ? err : err instanceof Error ? err.message : JSON.stringify(err);
@@ -149,6 +177,9 @@ const SAID: [RegExp, string][] = [
   [/^There is nothing to halve: (?<on>\d+) of the (?<total>\d+) switched-on mods/, 'bisectNothingToHalve'],
   [/^There is no hunt in progress to answer/, 'bisectNoHuntAnswer'],
   [/^There is no hunt in progress to stop/, 'bisectNoHuntStop'],
+  [/^A search for the guilty mod is running: stop the search before switching profile/, 'bisectSwitchHeld'],
+  [/^A search for the guilty mod is running: the mod list stays/, 'bisectListHeld'],
+  [/^The search for the guilty mod was started on the profile "(?<name>.+?)": switch back/s, 'bisectOtherProfile'],
   [/^(?<mod>.+?) on its own does not do it\. Two mods together/s, 'bisectPair'],
   [/^No mod under suspicion is doing it/, 'bisectNoSuspect'],
   [/^(?<with>.+?) and (?<mod>.+?) together do not do it either/s, 'bisectPairNot'],
@@ -432,6 +463,7 @@ export const TauriService = {
         collisions: c.collisions ?? [],
         strategy: c.strategy ?? '',
         auto_mergeable: c.auto_mergeable ?? false,
+        on_purpose: c.on_purpose ?? false,
       }));
     } catch (err) {
       console.warn('Scan conflicts error:', err);
@@ -594,6 +626,16 @@ export const TauriService = {
   mpTestStop: async (paths: StudioPathsUI): Promise<number[]> => invoke<number[]>('mp_test_stop_cmd', { paths }),
   /** Whether player 2's folder has what the server needs. */
   mpTestSecondCheck: async (paths: StudioPathsUI, server: string): Promise<MpSecondCheck> => invoke<MpSecondCheck>('mp_test_second_check_cmd', { paths, server }),
+  /** What getting player 2 ready would make and take, measured, and the places the test uses. */
+  mpTestSecondPlan: async (paths: StudioPathsUI, server: string): Promise<MpSecondPlan> => invoke<MpSecondPlan>('mp_test_second_plan_cmd', { paths, server }),
+  /** Opens the folder of one place of the test, by key. */
+  mpTestOpenPlace: async (paths: StudioPathsUI, server: string, key: string): Promise<void> => {
+    try {
+      await invoke('mp_test_open_place_cmd', { paths, server, key });
+    } catch (err) {
+      reportBackendError('Opening the folder', err);
+    }
+  },
   /** Starts one game of the running test again (1 or 2). */
   mpTestRestart: async (paths: StudioPathsUI, slot: number): Promise<number> => invoke<number>('mp_test_restart_cmd', { paths, slot }),
   /** The last lines of player 2's console (Zomboid2/console.txt). */
@@ -902,6 +944,12 @@ export const TauriService = {
     } catch {
       return [];
     }
+  },
+
+  /** What a description says about multiplayer, read as the multiplayer check reads mod.info; null when it says nothing. */
+  mpDeclared: async (text: string): Promise<{ declared: 'sp_only' | 'mp_ok'; quote: string } | null> => {
+    const r = await invoke<['sp_only' | 'mp_ok', string] | null>('mp_declared_cmd', { text });
+    return r ? { declared: r[0], quote: r[1] } : null;
   },
 
   /** TileZed and WorldEd, looked for in the named folder and the usual places. */
@@ -1410,7 +1458,7 @@ export const TauriService = {
 
   /** The cache key for a search, so a page can be warmed before the user asks for it. */
   workshopSearchKey: (q: WorkshopBrowseQuery): string =>
-    `workshop:search:${q.collections ? 'c' : 'm'}:${q.sort ?? ''}:${q.days ?? ''}:${q.build ?? ''}:${q.category ?? ''}:${q.page}:${q.text ?? ''}`,
+    `workshop:search:${q.collections ? 'c' : 'm'}:${q.sort ?? ''}:${q.days ?? ''}:${q.build ?? ''}:${q.category ?? ''}:${q.page}:${q.text ?? ''}${q.perPage && q.perPage !== 30 ? `:n${q.perPage}` : ''}`,
 
   /**
    * Subscribes or unsubscribes through the Steam client that is already signed in (no API key).
@@ -1426,12 +1474,13 @@ export const TauriService = {
     }
   },
 
-  workshopSubscribe: async (paths: StudioPathsUI, ids: string[], subscribe: boolean): Promise<SubscribeOutcome> => {
+  /** `origin`: why the app queues these (the Downloads page says it on each row); give it when subscribing. */
+  workshopSubscribe: async (paths: StudioPathsUI, ids: string[], subscribe: boolean, origin?: DownloadOrigin): Promise<SubscribeOutcome> => {
     // The Workshop's own data (titles, descriptions, collections) does not change when you
     // subscribe, and whether you have a mod comes from the disk, not from here. Keeping what was
     // cached makes Back instant; clearing it made every Back ask Steam again, and a refused or
     // slow answer then read as "no connection".
-    return await invoke<SubscribeOutcome>('workshop_subscribe_cmd', { paths, ids, subscribe });
+    return await invoke<SubscribeOutcome>('workshop_subscribe_cmd', { paths, ids, subscribe, origin: origin ?? null });
   },
 
   /** Whether subscribing from here works right now (Steam running and signed in). */
@@ -1450,6 +1499,25 @@ export const TauriService = {
     } catch {
       return null;
     }
+  },
+
+  /** The Downloads page: every Workshop item waiting, downloading or finished lately; null when it cannot be read. */
+  downloadsView: async (paths: StudioPathsUI): Promise<DownloadsView | null> => {
+    try {
+      return await invoke<DownloadsView>('downloads_view_cmd', { paths });
+    } catch {
+      return null;
+    }
+  },
+
+  /** Asks Steam to download these before the rest; the ids Steam took. Throws with the reason. */
+  downloadsNext: async (paths: StudioPathsUI, ids: string[]): Promise<string[]> => {
+    return await invoke<string[]>('downloads_next_cmd', { paths, ids });
+  },
+
+  /** Takes rows off the Downloads page (Steam untouched): these, or every finished one. */
+  downloadsHide: async (paths: StudioPathsUI, ids: string[] | null): Promise<void> => {
+    await invoke('downloads_hide_cmd', { paths, ids });
   },
 
   /** A mod's own poster/icon on disk, as a data URL the webview can show. Throws with the reason. */
@@ -1535,13 +1603,15 @@ export const TauriService = {
     content: string
   ): Promise<MasterPatchResultUI> => {
     try {
-      return await invoke<MasterPatchResultUI>('publish_file_into_package_cmd', {
-        userZomboidDir: paths.user_zomboid_dir,
-        modListIniPath: paths.mod_list_ini_path,
-        packageFolderName,
-        relativePath,
-        content,
-      });
+      return tellPublishedInstead(
+        await invoke<MasterPatchResultUI>('publish_file_into_package_cmd', {
+          userZomboidDir: paths.user_zomboid_dir,
+          modListIniPath: paths.mod_list_ini_path,
+          packageFolderName,
+          relativePath,
+          content,
+        })
+      );
     } catch (err) {
       reportBackendError('Publishing the patched file', err);
       throw err;
@@ -1557,7 +1627,7 @@ export const TauriService = {
     package_folder_name?: string;
   }): Promise<MasterPatchResultUI> => {
     try {
-      return await invoke<MasterPatchResultUI>('generate_master_patch_cmd', { req });
+      return tellPublishedInstead(await invoke<MasterPatchResultUI>('generate_master_patch_cmd', { req }));
     } catch (err) {
       reportBackendError('Generating the merge package', err);
       throw err;
@@ -1669,18 +1739,19 @@ export const TauriService = {
 
 
   /**
-   * Deletes a merged package directory from disk
+   * Deletes a merged package: takes it out of the mod list and puts every copy of its folder in the
+   * Studio's bin (or the Recycle Bin), never deleted for good. Null when it failed (already shown).
    */
-  deleteMergedPackage: async (userZomboidDir: string, modListIniPath: string, folderName: string): Promise<boolean> => {
+  deleteMergedPackage: async (userZomboidDir: string, modListIniPath: string, folderName: string): Promise<PackageDeleted | null> => {
     try {
-      return await invoke<boolean>('delete_merged_package_cmd', {
+      return await invoke<PackageDeleted>('delete_merged_package_cmd', {
         userZomboidDir,
         modListIniPath,
         folderName,
       });
     } catch (err) {
       reportBackendError('Deleting the package', err);
-      return false;
+      return null;
     }
   },
 
@@ -1901,8 +1972,8 @@ export const TauriService = {
   },
 
   /** A log besides the game's (the Studio server's, player 2's) was rewritten from the top: its cards are stale. */
-  listenLogSessionStarted: async (callback: (log: 'server' | 'player2') => void): Promise<UnlistenFn> => {
-    return await listen<'server' | 'player2'>('sandbox-log-session-started', (event) => callback(event.payload));
+  listenLogSessionStarted: async (callback: (log: 'server' | 'player2' | 'prerelease') => void): Promise<UnlistenFn> => {
+    return await listen<'server' | 'player2' | 'prerelease'>('sandbox-log-session-started', (event) => callback(event.payload));
   },
 
   listenSandboxErrorCards: async (callback: (card: TranslatedErrorCard) => void): Promise<UnlistenFn> => {
@@ -1924,6 +1995,71 @@ export const TauriService = {
         filterExt,
       });
     } catch (err) {
+      return null;
+    }
+  },
+
+  /** The player's own background picture: copied into the app's folder; a data URL back. Throws with the reason. */
+  appearanceBackgroundSet: (source: string): Promise<string> => invoke<string>('appearance_background_set_cmd', { source }),
+  appearanceBackgroundGet: async (): Promise<string | null> => {
+    try {
+      return await invoke<string | null>('appearance_background_get_cmd');
+    } catch {
+      return null;
+    }
+  },
+  appearanceBackgroundClear: async (): Promise<void> => {
+    try {
+      await invoke('appearance_background_clear_cmd');
+    } catch {
+      // nothing kept
+    }
+  },
+
+  /** A module tile's own picture, copied into the app's tiles folder; the kept file name back. Throws with the reason. */
+  moduleTileSet: (id: string, source: string): Promise<string> => invoke<string>('module_tile_set_cmd', { id, source }),
+  moduleTileGet: async (id: string): Promise<string | null> => {
+    try {
+      return await invoke<string | null>('module_tile_get_cmd', { id });
+    } catch {
+      return null;
+    }
+  },
+  moduleTileClear: async (id: string): Promise<void> => {
+    try {
+      await invoke('module_tile_clear_cmd', { id });
+    } catch {
+      // nothing kept
+    }
+  },
+  moduleTilesFolder: async (): Promise<string | null> => {
+    try {
+      return await invoke<string>('module_tiles_folder_cmd');
+    } catch {
+      return null;
+    }
+  },
+
+  /** A window's or a module screen's own picture, copied into `appearance/<place>`; the kept file name back. Throws with the reason. */
+  lookImageSet: (place: 'windows' | 'screens', key: string, source: string): Promise<string> => invoke<string>('look_image_set_cmd', { place, key, source }),
+  lookImageGet: async (place: 'windows' | 'screens', key: string): Promise<string | null> => {
+    try {
+      return await invoke<string | null>('look_image_get_cmd', { place, key });
+    } catch {
+      return null;
+    }
+  },
+  lookImageClear: async (place: 'windows' | 'screens', key: string): Promise<void> => {
+    try {
+      await invoke('look_image_clear_cmd', { place, key });
+    } catch {
+      // nothing kept
+    }
+  },
+  lookImagesFolder: async (place: 'windows' | 'screens'): Promise<string | null> => {
+    try {
+      return await invoke<string>('look_images_folder_cmd', { place });
+    } catch {
       return null;
     }
   },
@@ -1952,6 +2088,9 @@ export const TauriService = {
       modName?: string | null;
       sourceFile?: string | null;
       logContext: string[];
+      /** The card's kind and values: a card with a report of its own (option_text) is written from them. */
+      code?: string | null;
+      params?: Record<string, string>;
     }
   ): Promise<string> => {
     return await invoke<string>('error_report_cmd', { paths, request });
@@ -2164,6 +2303,11 @@ export const TauriService = {
   /** Saves a pack's sandbox settings, never over one of the player's own. Returns the name. */
   writeSandboxPreset: async (userZomboidDir: string, sandbox: PresetSandbox): Promise<string> => {
     return await invoke<string>('write_sandbox_preset_cmd', { userZomboidDir, sandbox });
+  },
+
+  /** Repeats here the fixes a shared list carries (compatible copies, patched jars). */
+  applySharedFixes: async (paths: StudioPathsUI, fixes: SharedFix[]): Promise<FixOutcome[]> => {
+    return await invoke<FixOutcome[]>('apply_shared_fixes_cmd', { paths, fixes });
   },
 
   importPresetFile: async (filePath: string): Promise<any> => {
@@ -2695,7 +2839,7 @@ const WRITES: Record<string, ChangeScope> = {
   workshopSubscribe: 'mods', diskRecycle: 'mods', restoreKeptVersion: 'mods', backToWorkshopVersion: 'mods', createMod: 'mods',
   createMergedPackage: 'mods', renameMergedPackage: 'mods', deleteMergedPackage: 'mods', togglePackageInModlist: 'mods',
   importMergedPackage: 'mods', publishFileIntoPackage: 'mods', removeFileFromPackage: 'mods', generateMasterPatch: 'mods', cleanMasterPatch: 'mods',
-  restoreModListVersion: 'mods', bisectStart: 'mods', bisectAnswer: 'mods', bisectStop: 'mods', setProfiler: 'mods',
+  applySharedFixes: 'mods', restoreModListVersion: 'mods', bisectStart: 'mods', bisectAnswer: 'mods', bisectStop: 'mods', setProfiler: 'mods',
   // The profiles.
   createInstance: 'profiles', activateInstance: 'profiles', deleteInstance: 'profiles', updateInstance: 'profiles', setProfileMembers: 'profiles',
   setGameMemory: 'profiles',

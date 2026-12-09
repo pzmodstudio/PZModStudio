@@ -16,7 +16,7 @@ When no package is open, you see the **Merge Packages** list. Each card shows th
 
 - **🔍 Open / Enter Package** opens it in the workspace and scans your active mods for conflicts.
 - **Visible in ModList** / **Hidden in ModList** turns the package on or off in the game's mod list (`default.txt`).
-- The pencil edits its name and description; the bin deletes it from disk (you are asked first). Profiles that held it keep the new name after a rename.
+- The pencil edits its name and description; the bin deletes it (you are asked first): it leaves the mod list and its folder goes to the Studio's bin, with your saved decisions and any file you put in by hand. Profiles that held it keep the new name after a rename.
 - The download icon saves it as a `.pzmerge` file to share; the folder icon opens its folder in Windows Explorer.
 - **Other profiles' packages** shows packages that belong to other profiles; **Only "name"** goes back to the active profile's.
 
@@ -70,4 +70,4 @@ A mod's own file opened to patch is the exception: in a packaged package, its sa
 - The game reads a package when it starts: after publishing, relaunch the game if it is running.
 - If the game folder is not found, the screen asks you to set the paths in **App Settings** first.
 - When you leave a file with unsaved edits, you are asked whether to leave them behind.
-- A package you delete is removed from disk; the mods it merged are not touched.
+- A package you delete is never deleted for good: it goes to the Studio's bin (or the Recycle Bin), and **Diagnostics > Disk > The Studio's copies** puts it back. The mods it merged are not touched.

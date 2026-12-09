@@ -1,0 +1,209 @@
+/* A window's own look (its ⋯ menu): the background comes inline, these give each surface its ink and edge. */
+.pz-win.pz-win-looked {
+  border-color: rgb(100 116 139 / 0.55);
+}
+.pz-win-ink > .pz-win-bar,
+.pz-win-ink > [data-win-body] {
+  --pz-text: #2b2619;
+  color: #2b2619;
+  --color-slate-50: #1d190f;
+  --color-slate-100: #2b2619;
+  --color-slate-200: #3a3322;
+  --color-slate-300: #4a412b;
+  --color-slate-400: #5f5538;
+  --color-slate-500: #6b5f40;
+  --color-slate-600: #8f8260;
+  --color-slate-700: rgb(80 60 20 / 0.28);
+  --color-slate-800: rgb(80 60 20 / 0.16);
+  --color-slate-900: rgb(80 60 20 / 0.08);
+  --color-slate-950: rgb(80 60 20 / 0.06);
+  --color-emerald-200: #3d5a17;
+  --color-emerald-300: #4d6b1f;
+  --color-emerald-400: #557a22;
+  --color-amber-200: #6b4e0c;
+  --color-amber-300: #7a5a10;
+  --color-amber-400: #8a6512;
+  --color-red-300: #a33a24;
+  --color-red-400: #a33a24;
+  --color-sky-300: #2f5f7a;
+  --color-sky-400: #2f5f7a;
+  --color-cyan-300: #2a6670;
+  --color-cyan-400: #2a6670;
+  --color-teal-300: #1f6658;
+  --color-teal-400: #1f6658;
+  --color-purple-300: #6a3d80;
+  --color-purple-400: #6a3d80;
+  --color-violet-300: #5b4190;
+  --color-violet-400: #5b4190;
+  --color-indigo-300: #3d4a8a;
+  --color-indigo-400: #3d4a8a;
+  --color-lime-300: #4d6b1f;
+  --color-lime-400: #4d6b1f;
+  --color-emerald-500: #4d6b1f;
+  --color-orange-300: #8a4a12;
+  --color-orange-400: #8a4a12;
+  --color-yellow-300: #7a5a10;
+  --color-yellow-400: #7a5a10;
+  --color-rose-300: #9a2f45;
+  --color-rose-400: #9a2f45;
+  --color-emerald-800: rgb(77 107 31 / 0.35);
+  --color-emerald-900: rgb(77 107 31 / 0.16);
+  --color-emerald-950: rgb(77 107 31 / 0.1);
+  --color-amber-800: rgb(122 90 16 / 0.35);
+  --color-amber-900: rgb(122 90 16 / 0.16);
+  --color-amber-950: rgb(122 90 16 / 0.1);
+  --color-red-800: rgb(163 58 36 / 0.35);
+  --color-red-900: rgb(163 58 36 / 0.16);
+  --color-red-950: rgb(163 58 36 / 0.1);
+  --color-sky-900: rgb(47 95 122 / 0.16);
+  --color-cyan-900: rgb(42 102 112 / 0.16);
+  --pz-heading-color: #6b5a2a;
+  --pz-win-accent: #7a5a10;
+  --pz-input-bg: rgb(255 255 255 / 0.45);
+  --pz-input-border: rgb(80 60 20 / 0.3);
+  --pz-btn-pill-bg: rgb(80 60 20 / 0.12);
+  --pz-btn-pill-hover: rgb(80 60 20 / 0.2);
+  --pz-btn-pill-text: #2b2619;
+  --pz-btn-pill-border: rgb(80 60 20 / 0.25);
+}
+.pz-win[data-surface="paper"] {
+  border-color: rgb(120 110 80 / 0.7);
+  box-shadow: 0 3px 0 rgb(120 110 80 / 0.8), 0 24px 60px rgb(0 0 0 / 0.5);
+}
+.pz-win[data-surface="folder"] {
+  border: 1px solid rgb(120 95 40 / 0.8);
+  border-top: 4px solid #b89a55;
+}
+.pz-win[data-surface="crt"] {
+  border: 2px solid #1d3a22;
+}
+.pz-win[data-surface="crt"] > .pz-win-bar,
+.pz-win[data-surface="crt"] > [data-win-body] {
+  --pz-text: #9be88a;
+  --color-slate-100: #c8f5bd;
+  --color-slate-200: #b0f0a0;
+  --color-slate-300: #9be88a;
+  --color-slate-400: #7cc46c;
+  --color-slate-500: #5f9a52;
+  --color-slate-700: rgb(140 255 140 / 0.22);
+  --color-slate-800: rgb(140 255 140 / 0.12);
+  --color-slate-900: rgb(140 255 140 / 0.05);
+  --color-slate-950: rgb(0 0 0 / 0.25);
+  --pz-win-accent: #7dff6a;
+  font-family: var(--pz-font-mono);
+}
+.pz-win[data-surface="crt"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.18) 0 1px, transparent 1px 3px);
+}
+.pz-win[data-surface="radio"] {
+  border: 3px double rgb(150 160 100 / 0.7);
+  --pz-win-accent: #d8cf8a;
+}
+[data-effects="reduced"] .pz-win[data-surface="crt"]::after {
+  display: none;
+}
+
+/* The ⋯ menu itself: always solid, so it reads over any look. */
+.pz-win-look {
+  color: var(--color-slate-200);
+  background: var(--pz-solid-bg, #0f172a);
+  border: 1px solid var(--pz-solid-border, #334155);
+  font-family: var(--pz-font-ui);
+}
+[data-theme="survival"] .pz-win-look {
+  background: rgb(28 24 14 / 0.98);
+  border-color: rgb(255 225 150 / 0.25);
+}
+
+/* The taskbar's preview: hanging from the bar at the button, one still thumbnail per window, no scroll bar. */
+.pz-peek {
+  background: rgb(15 23 42);
+  border: 1px solid rgb(51 65 85);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.5);
+  animation: pz-peek-in 0.12s ease-out;
+}
+.pz-peek[data-side="top"] {
+  --pz-peek-from: -4px;
+}
+.pz-peek[data-side="bottom"] {
+  --pz-peek-from: 4px;
+}
+@keyframes pz-peek-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--pz-peek-from, 0));
+  }
+}
+.pz-peek-arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: inherit;
+  border: inherit;
+  rotate: 45deg;
+}
+.pz-peek[data-side="top"] .pz-peek-arrow {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.pz-peek[data-side="bottom"] .pz-peek-arrow {
+  bottom: -6px;
+  border-left: 0;
+  border-top: 0;
+}
+.pz-peek-card {
+  border: 1px solid transparent;
+}
+.pz-peek-card:hover,
+.pz-peek-card:focus-within,
+.pz-peek-card[data-front] {
+  border-color: color-mix(in srgb, var(--pz-win-accent) 70%, transparent);
+  background: var(--pz-win-preview);
+}
+/* Past what fits: how many more, said, not scrolled to. */
+.pz-peek-more {
+  border: 1px dashed rgb(71 85 105);
+}
+[data-theme="survival"] .pz-peek-more {
+  border-color: rgb(255 225 150 / 0.22);
+}
+.pz-peek-thumb {
+  background: rgb(2 6 23);
+  border: 1px solid rgb(30 41 59);
+}
+.pz-win.pz-win-shot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  background: var(--color-slate-950);
+  overflow: hidden;
+}
+[data-theme="survival"] .pz-peek {
+  background: rgb(30 26 16);
+  border-color: rgb(255 225 150 / 0.22);
+  border-radius: 14px;
+}
+[data-theme="survival"] .pz-peek-thumb {
+  background: rgb(20 17 10);
+  border-color: rgb(255 225 150 / 0.14);
+}
+[data-effects="reduced"] .pz-peek {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-peek {
+    animation: none;
+  }
+}

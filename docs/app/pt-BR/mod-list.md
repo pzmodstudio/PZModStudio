@@ -5,8 +5,8 @@ Os seus mods instalados: quais estão ativados e a ordem em que o jogo os carreg
 ## O que você vê
 
 - O cabeçalho conta itens da Oficina, mods, mods **ativos**, e mods de mapa, biblioteca e script. Contadores vermelhos e âmbar (**Dependências faltando**, **Dependências desativadas**, **Incompatibilidade**, **Ordem da lista**) aparecem quando há um problema; clique em um para pular entre esses mods.
-- A barra de ferramentas: busca, filtros, grupos e os botões **Ativar todos** / **Desativar todos**.
-- A lista. A barra verde no topo (**CARREGA PRIMEIRO**) é onde ficam as bibliotecas; a barra âmbar embaixo (**CARREGA POR ÚLTIMO**) é onde um mod vence qualquer arquivo que dois mods compartilhem.
+- A barra de ferramentas guarda só o que você sempre usa: [busca](ui:modlist.search), [Todos / Ativos / Desativados](ui:modlist.filters), a ordenação, [Ordenar automático](ui:modlist.autosort), [desfazer](ui:modlist.undo) / [refazer](ui:modlist.redo) e os botões [Ativar todos](ui:modlist.enableAll) / [Desativar todos](ui:modlist.disableAll). O resto fica em [Mais filtros](ui:modlist.more). O Simples tem a sua própria barra curta.
+- A lista. A barra verde no topo ([CARREGA PRIMEIRO](ui:modlist.loadsFirst)) é onde ficam as bibliotecas; a barra âmbar embaixo ([CARREGA POR ÚLTIMO](ui:modlist.loadsLast)) é onde um mod vence qualquer arquivo que dois mods compartilhem.
 - À direita, o painel do mod que você escolheu (vazio até você clicar em um). Mais abaixo, em **O painel da direita**.
 
 ## O painel da direita
@@ -34,7 +34,7 @@ O número em cada linha é o lugar do mod entre os mods **ativados**: a ordem de
 - Clique no quadradinho de uma linha, ou clique com o botão direito e escolha **Ativar** / **Desativar**.
 - Quando um mod precisa de outros mods, uma janela lista o que é ativado junto com ele (e o que é desativado junto). Escolha **Ativar todos os N**, ou **Só ...** para aquele mod sozinho.
 - **Ativar todos** e **Desativar todos** só agem nas linhas que aparecem agora (depois da busca e dos filtros), e perguntam antes.
-- **Desfazer** / **Refazer** (as setas ao lado deles, ou Ctrl+Z / Ctrl+Y) andam para trás e para a frente nas mudanças feitas aqui: movimentos, arrastos, ativações, ordenações. Cada perfil tem os seus, mesmo depois de fechar o app.
+- [Desfazer](ui:modlist.undo) / [Refazer](ui:modlist.redo) (as setas ao lado deles, ou Ctrl+Z / Ctrl+Y) andam para trás e para a frente nas mudanças feitas aqui: movimentos, arrastos, ativações, ordenações. Cada perfil tem os seus, mesmo depois de fechar o app.
 - Ctrl+clique escolhe vários mods, Shift+clique escolhe um intervalo, Esc os solta. Clique com o botão direito nos escolhidos: ative ou desative, tire do perfil ou cancele a inscrição nos itens da Oficina deles.
 - Um pacote rascunho aberto do Mesclador de Mods não pode ser ativado até ser empacotado.
 
@@ -43,11 +43,13 @@ O número em cada linha é o lugar do mod entre os mods **ativados**: a ordem de
 - Arraste uma linha pelo número e solte acima ou abaixo de outra linha. As linhas escondidas no meio são respeitadas.
 - Os botões de seta à direita: mover para o topo, subir um, descer um, mover para o fim. Subir e descer trocam com o mod seguinte da lista completa, que pode ser um mod desativado.
 - **Pos. #**: digite um número e clique em **Ir** ou aperte Enter. O mod vai para aquele lugar entre os mods ativados.
-- **Ordenar dependências**: coloca cada mod depois do que ele requer e dos mods `loadModAfter` dele, antes dos mods `loadModBefore` dele, e depois dos mods que as suas próprias regras dizem. Todo o resto mantém a sua ordem; os pacotes do PZ Mod Studio vão por último. Uma janela diz quantos mods foram movidos, com **Desfazer**.
+- [Ordenar dependências](ui:modlist.autosort): coloca cada mod depois do que ele requer e dos mods `loadModAfter` dele, antes dos mods `loadModBefore` dele, e depois dos mods que as suas próprias regras dizem. Todo o resto mantém a sua ordem; os pacotes do PZ Mod Studio vão por último. Uma janela diz quantos mods foram movidos, com **Desfazer**.
 
 ## Encontrando mods
 
 - A caixa de busca procura no nome, no ID do mod, no ID da Oficina e nas suas notas.
+- [Mais filtros](ui:modlist.more) abre uma segunda fileira com os controles menos usados: as outras abas de filtro, os grupos, a origem, a tag, **Mods do perfil** / **Todos os instalados**, as listas salvas, as listas anteriores e atualizar. Ela lembra se você a deixou aberta e conta os filtros ativos dentro dela. Um filtro ativo ali também aparece como uma etiqueta, com × para limpá-lo, enquanto a fileira está fechada.
+- [Escolher quais controles mostrar](ui:modlist.controls) (o botão de lista de seleção): os controles marcados ficam na barra de ferramentas, os outros vão para **Mais filtros**. Nada é removido; **Voltar ao padrão** os deixa como vieram.
 - Os botões de filtro: **Todos**, **Ativados**, **Desativados**, **Favoritos**, **Atualizados**, **Problemas**, **Mapas**, **Bibliotecas**, **Não carregam**. Cada um mostra a contagem.
 - Abaixo deles: **Ordenar: ordem de carregamento**, **Ordenar: nome**, **Ordenar: instalados mais recentes** ou **Ordenar: instalados mais antigos** (por quando cada mod foi instalado: quando a pasta dele foi criada; para um da Oficina, o primeiro download, que as atualizações não mudam; cada linha mostra a data e os mods não instalados vão por último), o menu **Grupos**, um dos seus grupos, a origem (**Oficina Steam**, **Seus envios para a Oficina**, **Instalados à mão**, **Cópias compatíveis**...), uma tag (erros ou avisos na última sessão, lento para carregar, pesado para o jogo, um problema do Diagnóstico) e **Mods do perfil** / **Todos os instalados**.
 - A tela de Mods do jogo (mod Studio Link) tem os mesmos filtros na mesma ordem. Atualizados, Bibliotecas, o grupo, a origem e a tag precisam do PZ Mod Studio; sem ele, o jogo avisa onde eles estariam.
@@ -69,7 +71,7 @@ Com um perfil ativo, a lista mostra os mods daquele perfil. O botão **Mods do p
 
 ## O menu do botão direito
 
-**Ativar/Desativar**, **Adicionar ao perfil** / **Tirar do perfil** (tirar também o desativa), **Mover para o topo**, **Mover para o fim**, **Abrir em Explorar Mods** (**Procurar em Explorar Mods** para um mod que não está instalado), **Abrir a pasta dele**, **Adicionar uma nota…** (**Editar a nota…** quando ele já tem uma), **Grupos…**, **Regras de ordem…**, **Guardar esta versão**, **Versões…**, **Favoritar**, **Adicionar a uma lista…**, **Adicionar a um perfil…**, **Copiar o id do mod** e **Cancelar inscrição no item da Oficina** (a Steam apaga os arquivos dele; outros mods do mesmo item vão junto).
+**Abrir numa janela** (os detalhes do mod como uma janela que fica aberta de tela em tela; clique duplo na linha faz o mesmo), **Diagnóstico** (veja [Diagnóstico](help:health)), **Fixar na barra**, **Ativar/Desativar**, **Adicionar ao perfil** / **Tirar do perfil** (tirar também o desativa), **Mover para o topo**, **Mover para o fim**, **Abrir em Explorar Mods** (**Procurar em Explorar Mods** para um mod que não está instalado), **Abrir a pasta dele**, **Adicionar uma nota…** (**Editar a nota…** quando ele já tem uma), **Grupos…**, **Regras de ordem…**, **Guardar esta versão**, **Versões…**, **Favoritar**, **Adicionar a uma lista…**, **Adicionar a um perfil…**, **Copiar o id do mod** e **Cancelar inscrição no item da Oficina** (a Steam apaga os arquivos dele; outros mods do mesmo item vão junto).
 
 - **Regras de ordem…**: diga que um mod deve carregar depois de outro (coisas que você descobriu jogando). O Ordenar automático segue a regra e o Diagnóstico avisa quando a lista a quebra. Para passar a sua ordem para outra pessoa, exporte uma predefinição: ela leva a lista na ordem que as suas regras deram.
 ## Voltando para uma versão anterior

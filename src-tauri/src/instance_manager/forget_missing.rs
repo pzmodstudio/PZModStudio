@@ -15,6 +15,10 @@
 //! folder or link of its name in `Zomboid/mods` (a mod in development whose link points at a
 //! drive that is not there now), nor a mod that is on and whose author gave it another id.
 //!
+//! Nor, at once, a big batch (more than 5 and a tenth of what is installed) that the player did
+//! not unsubscribe from: a library that did not answer looks like that. It goes only when a scan
+//! at least ten minutes later still misses the same mods (`held`, kept in `HELD_FILE`).
+//!
 //! A Workshop item the player unsubscribed from counts as gone at once, though Steam keeps its
 //! folder for a while: the scan leaves it out (see `unsubscribed`). The Mod List's groups lose
 //! the ids too; the player's notes are kept.
@@ -112,6 +116,40 @@ fn scan_is_whole(paths: &StudioPaths, installed: &[ModManifest], missing: usize)
     }
     let count = installed.iter().filter(|m| !m.not_installed).count();
     count > 0 && missing <= count / 2
+}
+
+/// A big batch of mods missing at once, waiting for a later scan to say the same.
+const HELD_FILE: &str = "PZModStudio_ForgetHeld.json";
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+struct Held {
+    ids: Vec<String>,
+    since: u64,
+}
+
+/// Whether to keep the ids missing for no reason the Studio knows (`unexplained`) for now: a
+/// batch of more than 5 and a tenth of what is installed is taken out only when a scan ten
+/// minutes or more after the first still misses every one of them. `state` is updated.
+fn held(unexplained: &[String], installed: usize, state: &mut Option<Held>, now: u64) -> bool {
+    if unexplained.len() <= (installed / 10).max(5) {
+        *state = None;
+        return false;
+    }
+    let mut ids: Vec<String> = unexplained.iter().map(|i| i.to_lowercase()).collect();
+    ids.sort();
+    match state {
+        Some(h) if ids.iter().all(|i| h.ids.contains(i)) => {
+            if now >= h.since + 600 {
+                *state = None;
+                return false;
+            }
+            true
+        }
+        _ => {
+            *state = Some(Held { ids, since: now });
+            true
+        }
+    }
 }
 
 /// Takes the ids in `gone` out of a list.
@@ -277,12 +315,36 @@ fn forget(paths: &StudioPaths, installed: &[ModManifest], write: bool) -> Vec<St
     if !write {
         return missing;
     }
+    // Which of them the player unsubscribed from (their folders still there, left out by the scan).
+    let pending = super::unsubscribed::pending(paths);
+    let unsubscribed = if pending.is_empty() { HashSet::new() } else { super::unsubscribed::mod_ids_of_items(paths, &pending) };
+    let unexplained: Vec<String> = missing.iter().filter(|id| !unsubscribed.contains(&id.to_lowercase())).cloned().collect();
+    let installed_count = installed.iter().filter(|m| !m.not_installed).count();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let held_path = z.join(HELD_FILE);
+    let mut held_now: Option<Held> = std::fs::read_to_string(&held_path).ok().and_then(|t| serde_json::from_str(&t).ok());
+    let hold = held(&unexplained, installed_count, &mut held_now, now);
+    match &held_now {
+        Some(h) => {
+            let _ = crate::load_order::ini_parser::atomic_write(&held_path, serde_json::to_string(h).unwrap_or_default());
+        }
+        None => {
+            let _ = std::fs::remove_file(&held_path);
+        }
+    }
+    if hold {
+        return Vec::new();
+    }
     let gone: HashSet<String> = missing.iter().map(|id| id.to_lowercase()).collect();
 
+    // The profiles and the master list are read and written again here: not while another write
+    // of them is going on.
+    let held = super::lock_profiles();
     for f in &profile_files {
         prune_json(f, &PROFILE_KEYS, &gone, &backups);
     }
     prune_json(&master, &["load_order", "active_mod_ids"], &gone, &backups);
+    drop(held);
     // The Mod List's groups (every profile's); the player's notes stay.
     crate::mod_meta::take_out_of_groups(z, &gone, &backups);
     let kept: Vec<String> = game_list.iter().filter(|id| !gone.contains(&key(id))).cloned().collect();
@@ -325,9 +387,6 @@ fn forget(paths: &StudioPaths, installed: &[ModManifest], write: bool) -> Vec<St
         }
     }
 
-    // Which of them the player unsubscribed from (their folders still there, left out by the scan).
-    let pending = super::unsubscribed::pending(paths);
-    let unsubscribed = if pending.is_empty() { HashSet::new() } else { super::unsubscribed::mod_ids_of_items(paths, &pending) };
     if let Ok(mut f) = FORGOTTEN.lock() {
         for id in &missing {
             if !f.iter().any(|(x, _)| x == id) {
@@ -353,12 +412,27 @@ mod tests {
     }
 
     #[test]
+    fn a_big_batch_goes_only_when_a_later_scan_still_misses_it() {
+        let ids = |n: usize| (0..n).map(|i| format!("Mod{}", i)).collect::<Vec<String>>();
+        let mut state = None;
+        assert!(!held(&ids(5), 100, &mut state, 1000), "a few go at once");
+        assert!(state.is_none());
+        assert!(held(&ids(20), 100, &mut state, 1000), "twenty of a hundred wait");
+        assert!(held(&ids(20), 100, &mut state, 1300), "too soon");
+        assert!(held(&ids(25), 100, &mut state, 1700), "more missing than before: the wait starts again");
+        assert_eq!(state.as_ref().unwrap().since, 1700);
+        assert!(!held(&ids(18), 100, &mut state, 2400), "ten minutes later, still missing: they go");
+        assert!(state.is_none());
+        assert!(!held(&ids(30), 1000, &mut state, 1000), "a tenth of a big library is no batch");
+    }
+
+    #[test]
     fn a_mod_with_no_folder_is_missing_and_one_with_a_folder_or_link_is_not() {
         let dir = std::env::temp_dir().join(format!("pzms_forget_{}", std::process::id()));
         let mods = dir.join("mods");
-        std::fs::create_dir_all(mods.join("MyNpcMod")).unwrap();
+        std::fs::create_dir_all(mods.join("SomeMod")).unwrap();
         let installed = vec![manifest("ModA"), manifest("Sub_Mod")];
-        let named: Vec<String> = ["ModA", "moda", "\\Sub_Mod", "2392709985/ModA", "Gone", "\\Gone", "12345\\Gone", "MyNpcMod", "Z_StudioLink", "Z_PZModStudio_MergedPatch", "AlsoGone"]
+        let named: Vec<String> = ["ModA", "moda", "\\Sub_Mod", "2392709985/ModA", "Gone", "\\Gone", "12345\\Gone", "SomeMod", "Z_StudioLink", "Z_PZModStudio_MergedPatch", "AlsoGone"]
             .iter()
             .map(|s| s.to_string())
             .collect();

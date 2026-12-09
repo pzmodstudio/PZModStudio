@@ -106,13 +106,13 @@ export const DiscordPanel: React.FC<{ paths: StudioPathsUI; server: string; file
             onChange={(e) => setWebhook(e.target.value)}
             placeholder={hasWebhook ? t('servers.discord.webhookSaved') : 'https://discord.com/api/webhooks/...'}
             aria-label={t('servers.discord.webhook')}
-            className="flex-1 min-w-[260px] bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
+            className="flex-1 min-w-[260px] pz-input px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
           />
           <button
             type="button"
             disabled={busy || webhook.trim() === ''}
             onClick={() => void save({ ...settings, enabled: true }, webhook)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-go-s bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50"
           >
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Check className="w-3.5 h-3.5" aria-hidden="true" />}
             {t('servers.discord.saveWebhook')}
@@ -123,7 +123,7 @@ export const DiscordPanel: React.FC<{ paths: StudioPathsUI; server: string; file
                 type="button"
                 disabled={busy}
                 onClick={() => void test()}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" aria-hidden="true" /> {t('servers.discord.test')}
               </button>
@@ -174,12 +174,12 @@ export const DiscordPanel: React.FC<{ paths: StudioPathsUI; server: string; file
           <label className="space-y-1">
             <span className="block text-[11px] text-slate-300">{t('servers.discord.commands.channel')}</span>
             <input value={cmdChannel} onChange={(e) => setCmdChannel(e.target.value)} placeholder="server-admin" spellCheck={false}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500" />
+              className="w-full pz-input px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500" />
           </label>
           <label className="space-y-1">
             <span className="block text-[11px] text-slate-300">{t('servers.discord.commands.role')}</span>
             <input value={cmdRole} onChange={(e) => setCmdRole(e.target.value)} placeholder="Admin" spellCheck={false}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500" />
+              className="w-full pz-input px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500" />
           </label>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
@@ -195,7 +195,7 @@ export const DiscordPanel: React.FC<{ paths: StudioPathsUI; server: string; file
           {settings.commands && (cmdChannel.trim() !== settings.command_channel || cmdRole.trim() !== settings.command_role) && (
             <button type="button" disabled={busy || cmdChannel.trim() === '' || cmdRole.trim() === ''}
               onClick={() => void save({ ...settings, command_channel: cmdChannel.trim(), command_role: cmdRole.trim() })}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50">
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-go-s bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50">
               <Check className="w-3.5 h-3.5" aria-hidden="true" /> {t('servers.discord.commands.save')}
             </button>
           )}

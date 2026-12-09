@@ -6,23 +6,20 @@ Der Monitor zeigt das Log des Spiels, während es geschrieben wird, und macht au
 
 - Links die Log-Ansicht, mit einem Reiter pro Log.
 - Rechts **FEHLER UND WARNUNGEN**: die Fehlerkarten, und darüber das Feld **Die Mod finden, die es auslöst**.
-- Oben öffnet **Sehen, wie das Spiel läuft** Diagnose > Spiel > Live: Arbeitsspeicher, CPU und auf welchem Bildschirm das Spiel ist.
-- Über dem Log, solange das Spiel läuft (volle Ansicht), das Feld **Live**: siehe unten.
-- Oben öffnet **📁 Log-Ordner** den Ordner mit `console.txt` und dem Unterordner `Logs` im Windows Explorer.
-- Daneben der Spamfilter-Knopf. Solange er **Spam-Filter: AKTIV** zeigt, blendet er die Zeilen über fehlende Übersetzungen aus; drück ihn, um zu **Filter: ALLES ZEIGEN** zu wechseln.
+- Oben sagt eine Zeile, was gerade passiert (**Live**, volle Ansicht: siehe unten), mit zwei Knöpfen: **Sehen, wie das Spiel läuft** öffnet Diagnose > Spiel > Live (Arbeitsspeicher, CPU und auf welchem Bildschirm das Spiel ist), und **📁 Log-Ordner** öffnet den Ordner mit `console.txt` und dem Unterordner `Logs` im Windows Explorer. Lass die Maus auf dem Seitentitel ruhen, um in einer Zeile zu lesen, was die Seite zeigt.
 
 Ist der Spielordner noch nicht gesetzt, zeigt der Bildschirm nur **Ordnerpfade in den Einstellungen festlegen**.
 
 ## Live (während das Spiel läuft)
 
-In der vollen Ansicht sitzt bei offenem Spiel ein Feld **Live** über dem Log. Seine Titelzeile fasst es zusammen (FPS, Java-Speicher, CPU, Lua-Fehler); ein Klick klappt es ein. Es wird alle 2 Sekunden gelesen:
+In der vollen Ansicht sagt die oberste Zeile der Seite, was gerade passiert: **Spiel geschlossen**, oder **Spiel läuft** mit FPS (sobald bekannt), Speicher, CPU und den Lua-Fehlern der Sitzung. Ein Klick darauf (oder auf **Details**) klappt die Details darunter auf, ein weiterer klappt sie zu; das Studio merkt sich deine Wahl. Kommst du von der Fehlermeldung des Spiels (**Im Studio ansehen**), klappen die Details für diesen Besuch zu, damit die Karte den Platz bekommt. Die Details werden alle 2 Sekunden gelesen:
 
 - **FPS, letzte Minuten**: eine Linie der letzten 10 Minuten (fahr mit der Maus darüber, um einen Moment abzulesen); die gestrichelte Linie ist 30 FPS. Darunter der durchschnittliche Frame und der längste Frame der letzten 10 Sekunden, der Speicher, den Java gegenüber seinem Limit nutzt, der Speicher des ganzen Prozesses mit dem, was der PC frei hat, und die CPU. Eine zweite Linie verfolgt den Speicher.
-- **Lua-Zeit jetzt, nach Mod**: die 5 Mods, deren Lua in den letzten 10 Sekunden die meiste Zeit gebraucht hat, in Millisekunden pro Sekunde Spielzeit. Das kommt vom Profiler des Studios. Ist der Profiler aus, wird nichts gemessen, und das Feld sagt das mit **Für den nächsten Start einschalten**: Der Profiler kommt an die erste Stelle der Mod-Liste (und des zuletzt gespielten Spielstands) und misst ab dem nächsten Spielstart.
+- **Lua-Zeit jetzt, nach Mod**: die 5 Mods, deren Lua in den letzten 10 Sekunden die meiste Zeit gebraucht hat, in Millisekunden pro Sekunde Spielzeit. Das kommt vom Profiler des Studios. Solange er keine Zahlen hat, sagt eine Zeile, was bekannt ist: Die Messung ist aus (mit **Messung einschalten**: Der Profiler kommt an die erste Stelle der Mod-Liste und des zuletzt gespielten Spielstands und misst ab dem nächsten Spielstart); der Profiler ist geladen und wartet auf eine Partie; er läuft in diesem Spiel und seine Zahlen kommen gleich; dieses Spiel läuft ohne ihn, obwohl die Liste ihn hat (das Spiel wurde vor dem Einschalten gestartet, oder der Spielstand hat seine eigene Mod-Liste ohne ihn geladen); oder die Liste hat ihn, aber noch zeigt nichts ihn in diesem Spiel.
 - **Lua-Fehler in dieser Sitzung**: wie viele, und welchen Mods das Spiel die Schuld gab, so wie der Studio Link sie im Spiel zählt; darunter die neuesten Fehlerkarten, markiert mit **neu**, wenn sie kamen, während du zugesehen hast.
 - Eine letzte Zeile sagt, ob das Overlay des Links im Spiel zu sehen ist und was sein eigener Code kostet.
 
-FPS, Java-Speicher und Fehler kommen vom Studio Link (Version 1.20 oder neuer), sobald du in einem Spiel bist. Das Feld verschwindet, wenn das Spiel sich schließt.
+FPS, Java-Speicher und Fehler kommen vom Studio Link (Version 1.20 oder neuer), sobald du in einem Spiel bist; bis dahin lassen die Details sie weg. Schließt sich das Spiel, sagt die Zeile das, und ob die Messung an ist.
 
 ### Das Overlay im Spiel
 
@@ -41,6 +38,7 @@ Unter den Reitern:
 
 - Das Suchfeld behält nur die Zeilen, die enthalten, was du eintippst.
 - Die Etiketten **Alle**, **🚨 Fehler**, **🌙 Lua** und **☕ Java** behalten nur Zeilen dieser Art. **⚡ Bridge** erscheint nur mit Entwicklerfunktionen an.
+- **Spam-Filter: AKTIV** blendet die Zeilen über fehlende Übersetzungen aus; drück ihn für **Filter: ALLES ZEIGEN**. **ZombieBuddy ausblenden** blendet die Routinezeilen von ZombieBuddy aus (Zeilen, die ein Problem melden, bleiben). Beides gilt für alle Reiter.
 - Die Fußzeile zeigt, wie viele Zeilen von der Gesamtzahl gezeigt werden.
 
 Die kleinen Knöpfe rechts neben den Reitern:
@@ -54,6 +52,8 @@ Fehlerzeilen werden rot gezeigt, Warnungen gelb.
 ## Die Fehlerkarten
 
 Eine Karte erscheint, wenn das Spiel einen Fehler wirft oder wenn es eine Warnung schreibt und eine Mod nennt. Alles andere bleibt im Log links. Karten mit geworfenem Fehler (rot) kommen zuerst, Warnungen (gelb, markiert mit **Warnung · das Spiel lief weiter**) danach. Dasselbe Problem erscheint einmal, egal wie oft das Spiel es wiederholt; die Zahl wie **600×** sagt, wie oft es im Log steht, und die, die sich wiederholen, sind die, die du zuerst beheben solltest.
+
+Kommst du von der Fehlermeldung des Spiels (**Im Studio ansehen**), leuchtet ihre Karte auf und rückt an den Anfang der Liste, damit sie ganz zu sehen ist.
 
 Über den Karten zählt ein Abzeichen die Exceptions und ein anderes die Warnungen (jede Karte sagt, ob etwas zu tun ist), mit einer Zeile, die das Log zusammenfasst. Erinnert sich das Studio an frühere Sitzungen, sagt jede Karte **neu** oder **gesehen in N Sitzungen seit** einem Datum, und **Nur die neuen** blendet den Rest aus.
 
@@ -96,6 +96,8 @@ Für Probleme, die das Log nicht nennt: ein Einfrieren, ein Rezept, das nie ersc
 Am Ende nennt das Feld die Mod, zeigt alle Zeilen, die das Log über sie hat (mit **File.lua patchen**, wenn eine Zeile eine Datei nennt, und **Ihre Zeilen in der Konsole zeigen**), und bietet **Eine Datei davon patchen**, **Deaktivieren** oder **Aktiv lassen** an. Deine ursprüngliche Liste wird zurückgesetzt, egal wie die Suche endet. **Abbrechen und Liste zurück** beendet sie vorzeitig.
 
 Verursacht die letzte Mod es nicht allein, geht die Suche von selbst weiter: Sie lässt diese Mod an und sucht die andere Mod, die es zusammen mit ihr verursacht, und nennt dann das Paar. Findet sie weder eine Mod noch ein Paar, sagt das Feld warum: eine der benötigten Mods, mehr als zwei Mods oder gar keine Mod.
+
+Solange die Suche läuft, bestimmt sie die Mod-Liste: die Mod-Liste lässt sich nicht ändern, kein anderes Profil einschalten, und **Spielen** startet den Versuch, wie er ist. Das Profil behält die ganze Zeit deine eigene Liste. Stoppe die Suche, um sie zu ändern.
 
 ## Gut zu wissen
 

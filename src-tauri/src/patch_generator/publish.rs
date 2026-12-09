@@ -102,12 +102,48 @@ pub fn join_glued_json(text: &str) -> Option<String> {
     found.then(|| serde_json::to_string_pretty(&serde_json::Value::Object(merged)).ok()).flatten().map(|s| s + "\n")
 }
 
+/// The package written is the active profile's (see `choose_package_for_profile`): one built for
+/// another profile is never written or switched on; the active profile's own package is published
+/// instead, and the result says so (`instead_of`).
 pub fn generate_master_patch(req: MasterPatchRequest) -> Result<MasterPatchResult, String> {
-    let pkg_name = req.package_folder_name
-        .clone()
-        .unwrap_or_else(|| "Z_PZModStudio_MergedPatch".to_string());
+    publish_package(req, true, None)
+}
 
-    let clean_pkg_name = to_package_folder(&pkg_name)?;
+/// Refuses a change to a package while the game runs: it holds the package's files open, so the
+/// package cannot be replaced, and a change half made is worse than none.
+pub fn refuse_package_change_while_game_runs() -> Result<(), String> {
+    match crate::sandbox::find_running_pz_pid() {
+        Some(pid) => Err(format!(
+            "The game is running (PID {}) and holds the package's files, so it cannot be changed now. Close the game, then try again. Nothing was changed.",
+            pid
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The drafts a publish writes into the package, when the caller decided them: (package folder,
+/// drafts). They go into the staged copy and reach the disk only with the package itself, so a
+/// publish that fails leaves the drafts as they were.
+type DraftsForPublish = Option<(String, std::collections::HashMap<String, DraftResolutionItem>)>;
+
+/// `for_profile`: the package is chosen for the active profile (every publish but taking a file
+/// out). Without it the named package is written in place, and one built for another profile
+/// keeps its profile, its list and its place (on or off) in the game's list.
+fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsForPublish) -> Result<MasterPatchResult, String> {
+    let requested = match req.package_folder_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+        Some(name) => Some(to_package_folder(name)?),
+        None => None,
+    };
+    let choice = if for_profile {
+        package_for_publish(&req.user_zomboid_dir, &req.mod_list_ini_path, requested.as_deref())
+    } else {
+        PackageChoice { folder: requested.clone().unwrap_or_else(|| DEFAULT_PACKAGE.to_string()), instead_of: None }
+    };
+    let clean_pkg_name = to_package_folder(&choice.folder)?;
+    // The caller's drafts count only for the package they were read from.
+    let given_drafts = drafts.filter(|(pkg, _)| *pkg == clean_pkg_name).map(|(_, d)| d);
+    let zomboid_dir = req.user_zomboid_dir.clone();
+    let drafts_now = || given_drafts.clone().unwrap_or_else(|| get_draft_resolutions(&zomboid_dir, &clean_pkg_name));
 
     let display_name = if clean_pkg_name.starts_with("Z_PZModStudio_") {
         clean_pkg_name["Z_PZModStudio_".len()..].to_string().replace('_', " ")
@@ -121,6 +157,11 @@ pub fn generate_master_patch(req: MasterPatchRequest) -> Result<MasterPatchResul
     }
 
     let primary_dir = user_dirs[0].join("mods").join(&clean_pkg_name);
+    // Built for another profile than the active one (only when written in place): what it was
+    // built for stays, and the game's list is left alone.
+    let active_profile = crate::instance_manager::active_profile(&req.user_zomboid_dir);
+    let foreign_owner = package_owner(&primary_dir)
+        .filter(|owner| active_profile.as_ref().is_some_and(|(id, _)| id != owner));
 
     // Refuse the whole request up front if any path would escape the package folder, or a text
     // file the game reads as one JSON object (Translate/*.json) is not one: the game throws on
@@ -128,7 +169,7 @@ pub fn generate_master_patch(req: MasterPatchRequest) -> Result<MasterPatchResul
     // A draft saved before the Merger knew better is mended on the way: its objects joined.
     let mut req = req;
     // A file put in on its own goes out with every publish (the request's copy wins).
-    let kept_drafts = get_draft_resolutions(&req.user_zomboid_dir, &clean_pkg_name);
+    let kept_drafts = drafts_now();
     for draft in kept_drafts.into_values().filter(|d| d.kept && d.status == "RESOLVED") {
         if !req.merged_files.iter().any(|f| f.relative_path == draft.relative_path) {
             req.merged_files.push(MergedFilePayload { relative_path: draft.relative_path, content: draft.resolved_content });
@@ -291,10 +332,17 @@ pub fn generate_master_patch(req: MasterPatchRequest) -> Result<MasterPatchResul
     // 2. The package goes last in the list the game reads, where a patch has to be to win. Its
     //    metadata and drafts are written into the staged copy, so they arrive with the files.
     let mod_list = if req.mod_list_ini_path.is_empty() { None } else { read_mod_list_ini(&req.mod_list_ini_path).ok() };
+    let previous = fs::read_to_string(stage.join("patch_metadata.json")).ok();
+    let previous_meta = previous
+        .as_deref()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok());
     let mod_list = mod_list.map(|mut mod_list| {
-        // Other packages are the user's and stay. Only this one moves.
-        mod_list.active_mods.retain(|id| id != &clean_pkg_name);
-        mod_list.active_mods.push(clean_pkg_name.clone());
+        if foreign_owner.is_none() {
+            // Other packages are the user's and stay. Only this one moves, and the package this
+            // one was published instead of (another profile's) makes way for it.
+            mod_list.active_mods.retain(|id| id != &clean_pkg_name && Some(id) != choice.instead_of.as_ref());
+            mod_list.active_mods.push(clean_pkg_name.clone());
+        }
         mod_list
     });
     if let Some(mod_list) = &mod_list {
@@ -304,20 +352,33 @@ pub fn generate_master_patch(req: MasterPatchRequest) -> Result<MasterPatchResul
             .map(|d| d.as_secs().to_string())
             .unwrap_or_default();
 
+        let previous_str = |key: &str| previous_meta.as_ref().and_then(|v| v.get(key)).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+        let (packaged_mod_ids, profile) = match &foreign_owner {
+            // Another profile's package keeps the list and the profile it was built for.
+            Some(owner) => (
+                previous_meta
+                    .as_ref()
+                    .and_then(|v| v.get("packaged_mod_ids"))
+                    .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
+                    .unwrap_or_default(),
+                Some((owner.clone(), previous_str("built_for_profile_name"))),
+            ),
+            None => (mod_list.active_mods.clone(), active_profile.clone()),
+        };
         let meta = MasterPatchMetadata {
             is_packaged: true,
             created_at: format!("Epoch-{}", timestamp),
-            packaged_mod_ids: mod_list.active_mods.clone(),
+            packaged_mod_ids,
             merged_file_paths,
         };
-        let profile = crate::instance_manager::active_profile(&req.user_zomboid_dir);
-        let previous = fs::read_to_string(stage.join("patch_metadata.json")).ok();
         let meta_json = metadata_after_publish(previous.as_deref(), &meta, profile.as_ref().map(|(id, name)| (id.as_str(), name.as_str())));
         let _ = fs::write(stage.join("patch_metadata.json"), &meta_json);
-
+    }
+    if mod_list.is_some() || given_drafts.is_some() {
         // Every merged file is kept as a resolved draft, so it stays resolved when the package is
-        // unpacked or reopened.
-        let mut draft_resolutions = get_draft_resolutions(&req.user_zomboid_dir, &clean_pkg_name);
+        // unpacked or reopened. Written into the staged copy: the drafts change only if the
+        // package itself is replaced.
+        let mut draft_resolutions = drafts_now();
         for file in &req.merged_files {
             let kept = draft_resolutions.get(&file.relative_path).is_some_and(|d| d.kept);
             draft_resolutions.insert(
@@ -337,7 +398,7 @@ pub fn generate_master_patch(req: MasterPatchRequest) -> Result<MasterPatchResul
 
     swap_into_place(&stage, &primary_dir, &staging_root.join(format!("{}.old", clean_pkg_name)))?;
 
-    if let Some(mod_list) = mod_list {
+    if let Some(mod_list) = mod_list.filter(|_| foreign_owner.is_none()) {
         // The Mod List reads the saved order, not default.txt, so put the package there too:
         // without this it comes back as disabled and the next toggle drops it again.
         remember_package_in_saved_order(&req.user_zomboid_dir, &clean_pkg_name, &mod_list.active_mods);
@@ -349,6 +410,8 @@ pub fn generate_master_patch(req: MasterPatchRequest) -> Result<MasterPatchResul
         patch_mod_dir: primary_dir.to_string_lossy().to_string(),
         files_written,
         polyfill_shim_written: true,
+        package_folder: clean_pkg_name,
+        instead_of: choice.instead_of,
     })
 }
 
@@ -402,7 +465,15 @@ fn swap_into_place(stage: &Path, live: &Path, aside: &Path) -> Result<(), String
     let _ = force_remove_dir_all(aside);
     let had_live = live.exists();
     if had_live {
-        if let Err(e) = fs::rename(live, aside) {
+        #[cfg(test)]
+        let moved = if tests_hook::SWAP_FAILS.with(|f| f.get()) {
+            Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Access is denied. (test)"))
+        } else {
+            fs::rename(live, aside)
+        };
+        #[cfg(not(test))]
+        let moved = fs::rename(live, aside);
+        if let Err(e) = moved {
             let _ = force_remove_dir_all(stage);
             return Err(format!(
                 "The package is in use and could not be replaced ({}). Close the game or any window showing its folder, then publish again.",
@@ -452,25 +523,47 @@ pub fn publish_file_into_package(
     relative_path: &str,
     content: &str,
 ) -> Result<MasterPatchResult, String> {
-    let package = to_package_folder(package_folder_name)?;
+    // No package named (an agent's call): the active profile's. One built for another profile
+    // is not written: the active profile's own package takes the file, with what it holds.
+    let requested = match package_folder_name.trim() {
+        "" => None,
+        name => Some(to_package_folder(name)?),
+    };
+    let choice = package_for_publish(user_zomboid_dir, mod_list_ini_path, requested.as_deref());
+    let package = to_package_folder(&choice.folder)?;
     let relative_path = package_relative_path(relative_path);
     let relative_path = relative_path.as_str();
-    let mut merged_files: Vec<MergedFilePayload> = get_draft_resolutions(user_zomboid_dir, &package)
-        .into_values()
+    let mut drafts = get_draft_resolutions(user_zomboid_dir, &package);
+    let mut merged_files: Vec<MergedFilePayload> = drafts
+        .values()
         .filter(|d| d.status == "RESOLVED" && d.relative_path != relative_path)
-        .map(|d| MergedFilePayload { relative_path: d.relative_path, content: d.resolved_content })
+        .map(|d| MergedFilePayload { relative_path: d.relative_path.clone(), content: d.resolved_content.clone() })
         .collect();
     merged_files.push(MergedFilePayload { relative_path: relative_path.to_string(), content: content.to_string() });
-    let result = generate_master_patch(MasterPatchRequest {
-        workshop_dir: None,
-        pz_install_dir: None,
-        user_zomboid_dir: user_zomboid_dir.to_string(),
-        mod_list_ini_path: mod_list_ini_path.to_string(),
-        merged_files,
-        package_folder_name: Some(package.clone()),
-    })?;
-    mark_draft_kept(user_zomboid_dir, &package, relative_path)?;
-    Ok(result)
+    // Put in on its own: kept for every later publish. Marked in the drafts the publish writes
+    // with the package, so a publish that fails changes no draft.
+    drafts.insert(
+        relative_path.to_string(),
+        DraftResolutionItem {
+            relative_path: relative_path.to_string(),
+            resolved_content: content.to_string(),
+            status: "RESOLVED".to_string(),
+            kept: true,
+        },
+    );
+    let result = publish_package(
+        MasterPatchRequest {
+            workshop_dir: None,
+            pz_install_dir: None,
+            user_zomboid_dir: user_zomboid_dir.to_string(),
+            mod_list_ini_path: mod_list_ini_path.to_string(),
+            merged_files,
+            package_folder_name: Some(package.clone()),
+        },
+        true,
+        Some((package.clone(), drafts)),
+    )?;
+    Ok(MasterPatchResult { instead_of: choice.instead_of, ..result })
 }
 
 /// Takes one file out of a package, published in place: its draft goes, everything else the
@@ -492,29 +585,28 @@ pub fn remove_file_from_package(
     else {
         return Err(format!("{} holds no copy of {}.", package, file));
     };
+    // The draft goes with the package: it is left out of the drafts the publish writes into the
+    // staged copy, so if the package cannot be replaced (the game holds it) the draft, the file
+    // and the metadata all stay as they were, and taking it out again works.
     drafts.remove(&path);
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    let Some(user_dir) = user_dirs.first() else {
-        return Err("No valid Zomboid user directories found.".to_string());
-    };
-    let draft_file = user_dir.join("mods").join(&package).join("draft_resolutions.json");
-    let json = serde_json::to_string_pretty(&drafts).map_err(|e| e.to_string())?;
-    fs::write(&draft_file, json).map_err(|e| e.to_string())?;
-
     let merged_files = drafts
-        .into_values()
+        .values()
         .filter(|d| d.status == "RESOLVED")
-        .map(|d| MergedFilePayload { relative_path: d.relative_path, content: d.resolved_content })
+        .map(|d| MergedFilePayload { relative_path: d.relative_path.clone(), content: d.resolved_content.clone() })
         .collect();
-    generate_master_patch(MasterPatchRequest {
-        workshop_dir: None,
-        pz_install_dir: None,
-        user_zomboid_dir: user_zomboid_dir.to_string(),
-        mod_list_ini_path: mod_list_ini_path.to_string(),
-        merged_files,
-        package_folder_name: Some(package),
-    })
+    publish_package(
+        MasterPatchRequest {
+            workshop_dir: None,
+            pz_install_dir: None,
+            user_zomboid_dir: user_zomboid_dir.to_string(),
+            mod_list_ini_path: mod_list_ini_path.to_string(),
+            merged_files,
+            package_folder_name: Some(package.clone()),
+        },
+        false,
+        Some((package, drafts)),
+    )
 }
 
 /// Takes out of a package what its publish wrote -- the merged files, the shim, the switches and
@@ -684,6 +776,14 @@ pub fn get_master_patch_status(user_zomboid_dir: &str, mod_list_ini_path: &str, 
         packaged_mods: Vec::new(),
         merged_files: Vec::new(),
         missing_active_mods: active_mods,
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests_hook {
+    thread_local! {
+        /// Makes the next package swaps on this thread fail as if the game held the package.
+        pub static SWAP_FAILS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 }
 
@@ -894,6 +994,54 @@ mod publish_keeps_files {
         let _ = fs::remove_dir_all(&zomboid);
     }
 
+    /// The package cannot be replaced (the game holds it): taking a file out changes nothing,
+    /// the draft included, and a second try once it is free works (seen 2026-12-09: the draft had
+    /// gone while the file stayed, and the next try said the package held no copy).
+    #[test]
+    fn a_removal_that_cannot_replace_the_package_changes_no_draft() {
+        let zomboid = package_dir("held");
+        let ini = zomboid.join("mods").join("default.txt");
+        fs::write(&ini, "VERSION = 1,
+
+mods
+{
+    mod = A,
+}
+").unwrap();
+        let (z, i) = (zomboid.to_string_lossy().to_string(), ini.to_string_lossy().to_string());
+        publish(&zomboid, vec![("media/lua/shared/a.lua", "a"), ("media/lua/client/b.lua", "b")]);
+        publish_file_into_package(&z, &i, "Z_PZModStudio_Test", "media/lua/shared/c.lua", "c").expect("published");
+        let pkg = zomboid.join("mods").join("Z_PZModStudio_Test");
+        let drafts_file = pkg.join("draft_resolutions.json");
+        let meta_file = pkg.join("patch_metadata.json");
+        let (drafts_before, meta_before) = (fs::read_to_string(&drafts_file).unwrap(), fs::read_to_string(&meta_file).unwrap());
+
+        super::tests_hook::SWAP_FAILS.with(|f| f.set(true));
+        let err = remove_file_from_package(&z, &i, "Z_PZModStudio_Test", "b.lua").expect_err("the package is held");
+        assert!(err.contains("in use"), "{}", err);
+        let err = remove_file_from_package(&z, &i, "Z_PZModStudio_Test", "c.lua").expect_err("the package is held");
+        assert!(err.contains("in use"), "{}", err);
+        // Putting a file in fails the same way and marks nothing kept.
+        publish_file_into_package(&z, &i, "Z_PZModStudio_Test", "media/lua/shared/d.lua", "d").expect_err("the package is held");
+        super::tests_hook::SWAP_FAILS.with(|f| f.set(false));
+
+        assert_eq!(fs::read_to_string(&drafts_file).unwrap(), drafts_before, "the drafts are as they were");
+        assert_eq!(fs::read_to_string(&meta_file).unwrap(), meta_before, "the metadata is as it was");
+        assert!(pkg.join("42").join("media").join("lua").join("client").join("b.lua").is_file(), "the file stays");
+        assert!(!pkg.join("42").join("media").join("lua").join("shared").join("d.lua").exists());
+        assert!(!zomboid.join("PZModStudio_Staging").join("Z_PZModStudio_Test.new").exists(), "no stage left behind");
+
+        // Once the package is free, the same removal works.
+        remove_file_from_package(&z, &i, "Z_PZModStudio_Test", "b.lua").expect("taken out");
+        remove_file_from_package(&z, &i, "Z_PZModStudio_Test", "c.lua").expect("taken out");
+        let drafts = get_draft_resolutions(&z, "Z_PZModStudio_Test");
+        assert_eq!(drafts.len(), 1);
+        assert!(drafts.contains_key("media/lua/shared/a.lua"));
+        assert!(!pkg.join("42").join("media").join("lua").join("client").join("b.lua").exists());
+        assert!(!pkg.join("42").join("media").join("lua").join("shared").join("c.lua").exists());
+        let _ = fs::remove_dir_all(&zomboid);
+    }
+
     #[test]
     fn a_second_publish_keeps_what_it_did_not_write_and_drops_what_it_did() {
         let zomboid = package_dir("keeps");
@@ -1014,5 +1162,101 @@ mod metadata_tests {
         let again: serde_json::Value = serde_json::from_str(&metadata_after_publish(Some(&after.to_string()), &meta, None)).unwrap();
         assert!(again.get("built_for_profile_id").is_none(), "no profile active: none recorded");
         assert!(serde_json::from_value::<MasterPatchMetadata>(again).is_ok(), "the typed reader still reads it");
+    }
+}
+
+#[cfg(test)]
+mod package_belongs_to_its_profile {
+    use super::*;
+
+    const OTHER: &str = "Z_PZModStudio_Other_Test";
+
+    /// A Zomboid folder with profile "vp" active and a package built for profile "test", off.
+    fn setup(tag: &str) -> (PathBuf, String) {
+        let z = std::env::temp_dir().join(format!("pzms-owner-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        fs::create_dir_all(z.join("mods").join(OTHER)).unwrap();
+        fs::create_dir_all(z.join("PZModStudio_Instances")).unwrap();
+        fs::write(
+            z.join("PZModStudio_Instances").join("vp.json"),
+            r#"{"id":"vp","name":"My profile","description":null,"created_at":"1","is_active":true,"active_mod_ids":["ModA"],"load_order":["ModA"]}"#,
+        )
+        .unwrap();
+        fs::write(
+            z.join("mods").join(OTHER).join("patch_metadata.json"),
+            r#"{"is_packaged":true,"created_at":"1","packaged_mod_ids":["AuthenticZ"],"merged_file_paths":["media/lua/client/other.lua"],"built_for_profile_id":"test","built_for_profile_name":"Test profile"}"#,
+        )
+        .unwrap();
+        fs::write(
+            z.join("mods").join(OTHER).join("draft_resolutions.json"),
+            r#"{"media/lua/client/other.lua":{"relative_path":"media/lua/client/other.lua","resolved_content":"-- other","status":"RESOLVED","kept":true}}"#,
+        )
+        .unwrap();
+        let ini = z.join("mods").join("default.txt");
+        fs::write(&ini, "VERSION = 1,\nmods\n{\n    mod = ModA,\n}\nmaps\n{\n}\n").unwrap();
+        let ini = ini.to_string_lossy().to_string();
+        (z, ini)
+    }
+
+    #[test]
+    fn a_publish_into_another_profiles_package_goes_to_this_profiles_own() {
+        let (z, ini) = setup("merger");
+        let result = generate_master_patch(MasterPatchRequest {
+            workshop_dir: None,
+            pz_install_dir: None,
+            user_zomboid_dir: z.to_string_lossy().to_string(),
+            mod_list_ini_path: ini.clone(),
+            merged_files: vec![MergedFilePayload { relative_path: "media/lua/client/a.lua".into(), content: "-- a".into() }],
+            package_folder_name: Some(OTHER.to_string()),
+        })
+        .expect("published");
+        assert_eq!(result.package_folder, "Z_PZModStudio_My_profile_MergePatch");
+        assert_eq!(result.instead_of.as_deref(), Some(OTHER));
+
+        let own = z.join("mods").join(&result.package_folder);
+        assert!(own.join("media/lua/client/a.lua").is_file());
+        assert!(!own.join("media/lua/client/other.lua").exists(), "the other profile's files stay out");
+        let meta: serde_json::Value = serde_json::from_str(&fs::read_to_string(own.join("patch_metadata.json")).unwrap()).unwrap();
+        assert_eq!(meta["built_for_profile_id"], "vp");
+
+        let other_meta: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(z.join("mods").join(OTHER).join("patch_metadata.json")).unwrap()).unwrap();
+        assert_eq!(other_meta["built_for_profile_id"], "test", "the other profile's package is untouched");
+        let list = fs::read_to_string(&ini).unwrap();
+        assert!(!list.contains(OTHER), "never switched on here");
+        assert!(list.contains("Z_PZModStudio_My_profile_MergePatch"));
+
+        // An agent's file with no package named lands in the same package.
+        let next = publish_file_into_package(&z.to_string_lossy(), &ini, "", "media/lua/client/b.lua", "-- b").expect("published");
+        assert_eq!(next.package_folder, "Z_PZModStudio_My_profile_MergePatch");
+        assert!(own.join("media/lua/client/a.lua").is_file() && own.join("media/lua/client/b.lua").is_file());
+        // Naming the other profile's package: still this profile's, with nothing of the other's.
+        let named = publish_file_into_package(&z.to_string_lossy(), &ini, OTHER, "media/lua/client/c.lua", "-- c").expect("published");
+        assert_eq!(named.package_folder, "Z_PZModStudio_My_profile_MergePatch");
+        assert_eq!(named.instead_of.as_deref(), Some(OTHER));
+        assert!(!own.join("media/lua/client/other.lua").exists());
+        assert!(!fs::read_to_string(&ini).unwrap().contains(OTHER));
+        let _ = fs::remove_dir_all(&z);
+    }
+
+    #[test]
+    fn taking_a_file_out_of_another_profiles_package_leaves_it_theirs_and_off() {
+        let (z, ini) = setup("remove");
+        remove_file_from_package(&z.to_string_lossy(), &ini, OTHER, "other.lua").expect("removed");
+        let meta: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(z.join("mods").join(OTHER).join("patch_metadata.json")).unwrap()).unwrap();
+        assert_eq!(meta["built_for_profile_id"], "test");
+        assert_eq!(meta["packaged_mod_ids"][0], "AuthenticZ");
+        assert!(!fs::read_to_string(&ini).unwrap().contains(OTHER));
+        let _ = fs::remove_dir_all(&z);
+    }
+
+    #[test]
+    fn the_saved_order_does_not_take_another_profiles_package() {
+        let (z, _ini) = setup("order");
+        remember_package_in_saved_order(&z.to_string_lossy(), OTHER, &["ModA".to_string(), OTHER.to_string()]);
+        let profile = fs::read_to_string(z.join("PZModStudio_Instances").join("vp.json")).unwrap();
+        assert!(!profile.contains(OTHER));
+        let _ = fs::remove_dir_all(&z);
     }
 }

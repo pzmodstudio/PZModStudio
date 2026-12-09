@@ -4,6 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { HealthIssue, ModInfo } from '../../types';
 import { AuditVerdict, auditList } from '../../utils/audit';
 import { issueText } from '../../i18n/backendText';
+import { TONE as CARD_TONE } from '../../theme/ui-browse';
+import { ModItemList } from '../mods/ModItem';
+import { bareId } from '../../utils/modItem';
+
+const CARD: Record<AuditVerdict, string> = { broken: CARD_TONE.red, choose: CARD_TONE.amber, unneeded: CARD_TONE.sky, check: CARD_TONE.violet, keep: CARD_TONE.slate };
 
 const ORDER: AuditVerdict[] = ['broken', 'choose', 'unneeded', 'check', 'keep'];
 const TONE: Record<AuditVerdict, string> = {
@@ -28,6 +33,7 @@ export const AuditPanel: React.FC<{
   const rows = useMemo(() => auditList(mods.filter((m) => m.enabled).map((m) => m.mod_id), issues), [mods, issues]);
   const [open, setOpen] = useState<Record<AuditVerdict, boolean>>({ broken: true, choose: true, unneeded: true, check: false, keep: false });
   const [expanded, setExpanded] = useState<string | null>(null);
+  const reasonsOf = useMemo(() => new Map(rows.map((r) => [bareId(r.mod_id), r.reasons])), [rows]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -36,7 +42,7 @@ export const AuditPanel: React.FC<{
         const list = rows.filter((r) => r.verdict === verdict);
         if (list.length === 0) return null;
         return (
-          <div key={verdict} className={`rounded-lg border ${TONE[verdict]}`}>
+          <div key={verdict} className={`pz-card-flat ${CARD[verdict]} rounded-lg border ${TONE[verdict]}`}>
             <button
               type="button"
               onClick={() => setOpen((o) => ({ ...o, [verdict]: !o[verdict] }))}
@@ -47,34 +53,37 @@ export const AuditPanel: React.FC<{
               <span className="text-[11px] opacity-75">{t(`health.audit.${verdict}.what`)}</span>
             </button>
             {open[verdict] && (
-              <ul className="px-3 pb-2 flex flex-col gap-1">
-                {list.map((row) => (
-                  <li key={row.mod_id} className="rounded border border-slate-800/80 bg-slate-950/40 px-2 py-1">
-                    <button
-                      type="button"
-                      disabled={row.reasons.length === 0}
-                      onClick={() => setExpanded((e) => (e === row.mod_id ? null : row.mod_id))}
-                      className="w-full flex items-center gap-2 text-left text-[11.5px] text-slate-100 cursor-pointer disabled:cursor-default"
-                    >
-                      <span className="font-bold truncate">{nameOf(row.mod_id)}</span>
-                      {row.reasons.length > 0 && <span className="text-[10px] text-slate-400 shrink-0">{t('health.audit.reasons', { count: row.reasons.length })}</span>}
-                    </button>
-                    {expanded === row.mod_id && (
-                      <ul className="mt-1 flex flex-col gap-1">
-                        {row.reasons.map((issue, i) => (
+              <div className="px-2 pb-2">
+                <ModItemList
+                  kind="diagnostics"
+                  bare
+                  label={t(`health.audit.${verdict}.title`, { count: list.length })}
+                  items={list.map((r) => ({ id: r.mod_id, name: nameOf(r.mod_id), issues: r.reasons }))}
+                  selectedId={expanded}
+                  onItemClick={(s) => {
+                    if ((reasonsOf.get(s.id)?.length ?? 0) > 0) setExpanded((e) => (e === s.id ? null : s.id));
+                  }}
+                  right={(s) => {
+                    const n = reasonsOf.get(s.id)?.length ?? 0;
+                    return n > 0 ? <span className="text-[10px] text-slate-400 shrink-0">{t('health.audit.reasons', { count: n })}</span> : null;
+                  }}
+                  below={(s) =>
+                    expanded === s.id ? (
+                      <ul className="mb-1 ml-9 flex flex-col gap-1">
+                        {(reasonsOf.get(s.id) ?? []).map((issue, i) => (
                           <li key={i} className="flex items-start gap-2 text-[11px] text-slate-300">
                             <ArrowRight className="w-3 h-3 mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
                             <span className="flex-1 min-w-0 line-clamp-2">{issueText(issue)}</span>
-                            <button type="button" onClick={() => onGo(issue)} className="shrink-0 px-2 py-0.5 rounded text-[10px] font-bold bg-sky-800 hover:bg-sky-700 text-white cursor-pointer">
+                            <button type="button" onClick={() => onGo(issue)} className="pz-go-s shrink-0 px-2 py-0.5 rounded text-[10px] font-bold bg-sky-800 hover:bg-sky-700 text-white cursor-pointer">
                               {t('health.verdict.go')}
                             </button>
                           </li>
                         ))}
                       </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                    ) : null
+                  }
+                />
+              </div>
             )}
           </div>
         );

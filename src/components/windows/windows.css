@@ -1,0 +1,230 @@
+/* Windows inside the app: Clásico plain, Supervivencia glass with amber title accents. */
+:root,
+[data-theme="classic"] {
+  --pz-win-accent: #34d399;
+  --pz-win-preview: rgb(52 211 153 / 0.14);
+  --pz-win-preview-line: rgb(52 211 153 / 0.6);
+}
+[data-theme="survival"] {
+  --pz-win-accent: #f5b942;
+  --pz-win-preview: rgb(245 185 66 / 0.14);
+  --pz-win-preview-line: rgb(245 185 66 / 0.6);
+}
+
+.pz-win-layer > * {
+  pointer-events: auto;
+}
+.pz-win-layer > .pz-win-preview {
+  pointer-events: none;
+}
+.pz-win-icon {
+  color: var(--pz-win-accent);
+}
+/* A window behind keeps its frame's own title colour, only quieter: a fixed grey read at about 2:1 on paper frames. */
+.pz-win:not([data-front]) .pz-win-bar h2 {
+  opacity: 0.75;
+}
+.pz-win[data-front] {
+  border-color: rgb(71 85 105);
+}
+.pz-win :focus-visible {
+  outline: 2px solid var(--pz-win-accent);
+  outline-offset: 1px;
+}
+.pz-win-bar {
+  touch-action: none;
+}
+.pz-win[data-front] .pz-win-bar {
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--pz-win-accent) 55%, transparent);
+}
+
+/* Edges and corners to resize. */
+.pz-win-edge {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.pz-win-edge-n,
+.pz-win-edge-s {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.pz-win-edge-n {
+  top: -3px;
+}
+.pz-win-edge-s {
+  bottom: -3px;
+}
+.pz-win-edge-e,
+.pz-win-edge-w {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.pz-win-edge-e {
+  right: -3px;
+}
+.pz-win-edge-w {
+  left: -3px;
+}
+.pz-win-edge-ne,
+.pz-win-edge-nw,
+.pz-win-edge-se,
+.pz-win-edge-sw {
+  width: 12px;
+  height: 12px;
+}
+.pz-win-edge-ne {
+  top: -3px;
+  right: -3px;
+  cursor: nesw-resize;
+}
+.pz-win-edge-sw {
+  bottom: -3px;
+  left: -3px;
+  cursor: nesw-resize;
+}
+.pz-win-edge-nw {
+  top: -3px;
+  left: -3px;
+  cursor: nwse-resize;
+}
+.pz-win-edge-se {
+  bottom: -3px;
+  right: -3px;
+  cursor: nwse-resize;
+}
+
+/* Where a drag will snap. */
+.pz-win-preview {
+  background: var(--pz-win-preview);
+  border: 2px solid var(--pz-win-preview-line);
+  backdrop-filter: blur(2px);
+  transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s;
+}
+
+/* Snap Assist, the switcher, the cards in them and in the taskbar's preview. */
+.pz-win-assist,
+.pz-win-switcher,
+.pz-win-peek {
+  background: rgb(15 23 42 / 0.94);
+  border: 1px solid rgb(51 65 85);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+}
+.pz-win-card {
+  border: 1px solid transparent;
+  outline: none;
+}
+.pz-win-card:hover,
+.pz-win-card:focus-visible,
+.pz-win-card[aria-selected="true"] {
+  border-color: var(--pz-win-accent);
+  background: var(--pz-win-preview);
+}
+
+/* The taskbar's window buttons. */
+.pz-win-task[data-front] {
+  box-shadow: inset 0 -2px 0 var(--pz-win-accent);
+}
+.pz-win-task-dot {
+  background: var(--pz-win-accent);
+}
+/* Its face: the thing's picture in the pins' 24px tile, or its kind's icon. */
+.pz-win-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.pz-win-face.has-pic {
+  box-shadow: 0 0 0 1px rgb(148 163 184 / 0.35);
+}
+.pz-win-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pz-win-face.is-min {
+  opacity: 0.6;
+}
+.pz-win-task:hover .pz-win-face.has-pic,
+.pz-win-task[data-front] .pz-win-face.has-pic {
+  box-shadow: 0 0 0 1.5px var(--pz-win-accent);
+}
+/* How many windows of that kind: a small badge on the corner, cut out from the bar behind. */
+.pz-win-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: var(--pz-win-accent);
+  color: #06281c;
+  box-shadow: 0 0 0 2px var(--pz-bar-bg, rgb(15 23 42));
+  pointer-events: none;
+}
+
+/* Supervivencia: glass windows with amber. */
+[data-theme="survival"] .pz-win {
+  background: rgb(28 24 15 / 0.94);
+  border-color: rgb(255 225 150 / 0.22);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 235 180 / 0.12);
+  backdrop-filter: blur(var(--pz-shell-blur, 12px)) saturate(1.15);
+}
+[data-theme="survival"] .pz-win[data-front] {
+  border-color: rgb(245 185 66 / 0.45);
+}
+[data-theme="survival"] .pz-win:not([data-state="maximised"]) {
+  border-radius: 16px;
+}
+[data-theme="survival"] .pz-win-bar {
+  border-color: rgb(245 185 66 / 0.22);
+  background: linear-gradient(to bottom, rgb(245 185 66 / 0.12), rgb(245 185 66 / 0.02));
+  font-family: var(--pz-font-display);
+  letter-spacing: 0.02em;
+}
+[data-theme="survival"] .pz-win-btn:hover {
+  background: rgb(226 185 59 / 0.16);
+}
+[data-theme="survival"] .pz-win-assist,
+[data-theme="survival"] .pz-win-switcher,
+[data-theme="survival"] .pz-win-peek {
+  background: rgb(30 26 16 / 0.95);
+  border-color: rgb(255 225 150 / 0.2);
+  border-radius: 18px;
+  backdrop-filter: blur(var(--pz-shell-blur, 12px));
+}
+[data-theme="survival"] .pz-win-count {
+  color: #2e2105;
+  box-shadow: 0 0 0 2px rgb(40 34 20);
+}
+[data-theme="survival"] .pz-win-face {
+  border-radius: 8px;
+}
+
+[data-effects="reduced"] .pz-win,
+[data-effects="reduced"] .pz-win-assist,
+[data-effects="reduced"] .pz-win-switcher,
+[data-effects="reduced"] .pz-win-peek,
+[data-effects="reduced"] .pz-win-preview {
+  backdrop-filter: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-win-preview {
+    transition: none;
+  }
+}

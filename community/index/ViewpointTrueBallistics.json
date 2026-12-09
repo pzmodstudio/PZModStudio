@@ -23,6 +23,9 @@
       "status": "verified",
       "mod_versions": [
         "1.4.6"
+      ],
+      "builds": [
+        "42.22"
       ]
     }
   ]

@@ -1,29 +1,45 @@
 # PZ Mod Studio
 
-PZ Mod Studio est un gestionnaire de mods gratuit pour Project Zomboid sur Windows et Linux. Il range vos mods dans des profils, fait des copies de secours de vos sauvegardes, vérifie votre liste de mods comme le jeu la lit et vous aide à réparer ce qui casse. Appuyez sur « ? » sur n'importe quel écran pour ouvrir sa page d'aide.
+PZ Mod Studio est un gestionnaire de mods gratuit pour Project Zomboid sur Windows et Linux. Il range vos mods dans des profils, fait des copies de secours de vos sauvegardes, vérifie votre liste de mods comme le jeu la lit et vous aide à réparer ce qui casse. Appuyez sur [« ? »](ui:shell.help) sur n'importe quel écran pour ouvrir sa page d'aide.
 
-La première fois que vous ouvrez le Studio, une visite guidée **Bienvenue** s'affiche : une carte en bas à droite qui passe par chaque écran, avec le vrai écran derrière et son bouton éclairé dans la barre latérale, et ce que le Studio sait déjà de votre installation (les dossiers trouvés, vos profils, les problèmes de votre liste). Avancez avec **Suivant** ou les flèches du clavier ; le X la ferme. Pour la revoir, ouvrez l'aide (« ? ») et cliquez sur **Revoir la visite guidée**.
+La première fois que vous ouvrez le Studio, une courte visite **Bienvenue** s'affiche sur la vraie app : quelques fenêtres centrées qui éclairent chacune la partie dont elles parlent (votre profil, Jouer, Diagnostic, la colonne des modules, et Paramètres > Apparence, où vous essayez un thème et un texte plus grand, puis le gardez ou revenez en arrière) et se terminent sur **Premiers pas**, une carte du Hub qui liste ce qui manque encore (dossiers du jeu et de Zomboid, Steam, un profil, une apparence à vous) avec un bouton pour chaque point ; elle disparaît d'elle-même une fois tout fait, ou avec son X. Avancez avec **Suivant** ou les flèches ; **Passer** ou Échap ferme la visite. Pour la revoir, ouvrez l'aide (« ? ») et cliquez sur **Revoir la visite guidée**. Ce qui a changé depuis la dernière version : [Nouveautés de la 2.0](help:new-in-2).
 
 ## Les écrans
 
-La barre latérale liste les écrans sous **Modules du Studio**. Les écrans avec un cadenas demandent d'abord un profil actif : créez-en un ou activez-en un dans Profils.
+La barre latérale liste les écrans sous [Modules du Studio](ui:shell.modules). Les écrans avec un cadenas demandent d'abord un [profil actif](ui:shell.profile) : créez-en un ou activez-en un dans Profils.
 
+- **Accueil** : le [Hub](help:hub), là où le Studio s'ouvre : vos mods, profils, dossiers, l'espace disque et les actualités du jeu sur un seul tableau.
 - **Profils** : des listes de mods nommées ; créez-les, passez de l'une à l'autre en un clic, partagez-les en fichiers `.pzpack`.
 - **Sauvegardes** : vos sauvegardes et leurs copies de secours ; faites-en une, gardez-en une ou restaurez-en une.
 - **Centre de surveillance** : lancez le jeu et lisez son journal, avec une fiche par erreur et le mod d'où elle vient.
 - **Liste des mods** : activez et désactivez des mods et réglez l'ordre de chargement, avec filtres, groupes, notes et annulation.
-- **Nouveautés** : vos mods du Workshop mis à jour depuis votre dernière partie, avec leurs notes de mise à jour et un avertissement quand une mise à jour peut casser des sauvegardes.
+- **Nouveautés** : vos mods du Workshop mis à jour depuis votre dernière partie, avec leurs notes de mise à jour et un avertissement quand une mise à jour peut casser des sauvegardes, et chaque mise à jour du jeu ou d'un mod sous forme de liste d'étapes.
 - **Diagnostic** : ce que l'app sait de vos mods (vérifiés comme le jeu les lit : prérequis manquants ou désactivés, mauvais ordre, mods incompatibles, mods que votre build ne peut pas charger, avec des correctifs), du jeu (mémoire, CPU, démarrage, images, disque) et du serveur qui tourne sur votre PC, avec le Docteur en première page.
 - **Parcourir les mods** : cherchez dans le Workshop de Steam, abonnez-vous, tenez vos propres listes et installez des mods téléchargés ailleurs.
+- **Téléchargements** : chaque mod du Workshop que Steam récupère, une ligne par mod, avec sa provenance, où il en est et pourquoi l’un a échoué.
 - **Cartes** : les cellules de chaque mod de carte sur le monde du jeu, et les endroits où deux mods de carte se disputent les mêmes cellules.
 - **Fusion de mods** : quand deux mods modifient le même fichier, combinez-les dans un paquet de correctifs qui se charge en dernier.
 - **Développeur** : pour les créateurs de mods : vérifiez les fichiers Lua et de script d'un mod avant le jeu, et lancez le jeu avec seulement ce mod activé. Il n'apparaît qu'avec **Fonctions pour développeurs** activé dans Paramètres de l'app.
 - **Serveurs** : hébergez et gérez un serveur dédié et gardez ses mods alignés sur les vôtres.
-- **Paramètres de l'app** : où se trouvent votre jeu et vos mods, quels avertissements vous voyez, et d'autres options.
+- [Paramètres de l'app](ui:shell.settings) : où se trouvent votre jeu et vos mods, quels avertissements vous voyez, et d'autres options.
+
+## Plus d'aide
+
+- [Le Hub](help:hub) : le tableau d'ouverture, les Premiers pas et les actualités du jeu.
+- [Stable et pré-version](help:builds) : garder la build stable, essayer la pré-version, et choisir la build quand vous jouez.
+- [Votre espace de travail](help:workspace) : la colonne des modules, la barre des tâches et les épingles, les fenêtres dans l'app, les dispositions de travail, la recherche rapide et le menu du clic droit.
+- [L'apparence du Studio](help:look) : les thèmes, votre fond, les panneaux et le texte.
+- [Raccourcis clavier](help:shortcuts).
+- [Nouveautés de la 2.0](help:new-in-2).
+
+## Recherche rapide
+
+- **Ctrl+F** : la [recherche rapide](ui:shell.search). Tapez le nom, l'id, l'id Workshop ou l'auteur d'un mod, un profil, une sauvegarde, un serveur, une de vos listes, un écran, un réglage (« langue », « thème », « texte plus grand ») ou un sujet d'aide. **↑ ↓** pour se déplacer, **Entrée** l'ouvre (un réglage s'allume là où il est), **Tab** passe au groupe suivant, **Échap** ferme. Vide, la boîte montre ce que vous avez ouvert récemment. Seul ce qui est sans risque s'exécute tout de suite (Jouer, Vérifier à nouveau) ; ce qui changerait votre liste ouvre seulement son écran. Dans les éditeurs de code du Fusionneur et de Développeur, Ctrl+F est la recherche de l'éditeur ; dans le journal du Moniteur, il va à la case de recherche du journal.
+- Toutes les autres touches, groupées selon l'endroit où elles agissent : [Raccourcis clavier](help:shortcuts) (aussi dans Paramètres › L'app).
 
 ## Lancer le jeu
 
-Le bouton vert en haut à droite lance Project Zomboid avec votre liste de mods. La flèche à côté ouvre le menu :
+[Le bouton vert en haut à droite](ui:shell.play) lance Project Zomboid avec votre liste de mods. La flèche à côté ouvre le menu :
 
 - **Modes de lancement** : avec débogage (`-debug`, le Centre de surveillance suit le journal en direct) ou le jeu normal, chacun en plein écran ou fenêtré.
 - **Destination** : **Menu principal**, comme toujours, ou **Personnalisé…**, qui ouvre **Lancement personnalisé** pour aller directement quelque part :
@@ -31,7 +47,7 @@ Le bouton vert en haut à droite lance Project Zomboid avec votre liste de mods.
   - **Un serveur** : vos serveurs enregistrés. Rejoint comme **Rejoindre** dans Serveurs, avec le mot de passe enregistré et votre nom d'utilisateur ; le jeu charge les mods du serveur.
   - **Comment** choisit le mode de lancement. **Choisir** en fait la destination du bouton ; **Choisir et lancer** lance aussi le jeu. **Retour au menu principal** l'efface.
 
-Avec une destination choisie, le bouton la nomme (**Jouer : (sauvegarde)** ou **Rejoindre : (serveur)**) et s'en souvient, comme du mode, tant que **Retenir comment le jeu se lance** est activé dans les Paramètres.
+Avec une destination choisie, le bouton la nomme ([Jouer : (sauvegarde)](ui:shell.play) ou **Rejoindre : (serveur)**) et s'en souvient, comme du mode, tant que **Retenir comment le jeu se lance** est activé dans les Paramètres.
 
 ## Le mod Studio Link dans le jeu
 

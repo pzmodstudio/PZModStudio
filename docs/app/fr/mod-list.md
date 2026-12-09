@@ -5,8 +5,8 @@ Vos mods installés : lesquels sont activés et l'ordre dans lequel le jeu les c
 ## Ce que vous voyez
 
 - L'en-tête compte les objets du Workshop, les mods, les mods **actifs**, et les mods de carte, de bibliothèque et de script. Des compteurs rouges et orange (**Dépendances manquantes**, **Dépendances désactivées**, **Incompatibilité**, **Ordre de la liste**) apparaissent quand il y a un problème ; cliquez sur l'un d'eux pour passer d'un de ces mods à l'autre.
-- La barre d'outils : recherche, filtres, groupes, et les boutons **Tout activer** / **Tout désactiver**.
-- La liste. La barre verte en haut (**SE CHARGE EN PREMIER**) est la place des bibliothèques ; la barre orange en bas (**SE CHARGE EN DERNIER**) est l'endroit où un mod l'emporte sur tout fichier partagé par deux mods.
+- La barre d'outils ne garde que ce que vous utilisez toujours : [recherche](ui:modlist.search), [Tous / Actifs / Inactifs](ui:modlist.filters), le tri, [Tri auto](ui:modlist.autosort), [annuler](ui:modlist.undo) / [rétablir](ui:modlist.redo) et les boutons [Tout activer](ui:modlist.enableAll) / [Tout désactiver](ui:modlist.disableAll). Le reste est sous [Plus de filtres](ui:modlist.more). Simple garde sa propre barre d'outils courte.
+- La liste. La barre verte en haut ([SE CHARGE EN PREMIER](ui:modlist.loadsFirst)) est la place des bibliothèques ; la barre orange en bas ([SE CHARGE EN DERNIER](ui:modlist.loadsLast)) est l'endroit où un mod l'emporte sur tout fichier partagé par deux mods.
 - À droite, le panneau du mod choisi (vide tant que vous n'en avez pas cliqué un). Plus de détails ci-dessous, dans **Le panneau de droite**.
 
 ## Le panneau de droite
@@ -34,7 +34,7 @@ Le numéro de chaque ligne est la place du mod parmi les mods **activés** : l'o
 - Cliquez sur le carré d'une ligne, ou faites un clic droit et choisissez **Activer** / **Désactiver**.
 - Quand un mod a besoin d'autres mods, une fenêtre liste ce qui s'active avec lui (et ce qui se désactive avec lui). Choisissez **Activer les N**, ou **Seulement ...** pour ce mod seul.
 - **Tout activer** et **Tout désactiver** n'agissent que sur les lignes affichées maintenant (après recherche et filtres), et demandent d'abord.
-- **Annuler** / **Rétablir** (les flèches à côté, ou Ctrl+Z / Ctrl+Y) reculent et avancent dans les modifications faites ici : déplacements, glisser-déposer, activations, tris. Chaque profil garde les siennes, même après la fermeture de l'app.
+- [Annuler](ui:modlist.undo) / [Rétablir](ui:modlist.redo) (les flèches à côté, ou Ctrl+Z / Ctrl+Y) reculent et avancent dans les modifications faites ici : déplacements, glisser-déposer, activations, tris. Chaque profil garde les siennes, même après la fermeture de l'app.
 - Ctrl+clic sélectionne plusieurs mods, Maj+clic sélectionne une plage, Échap les relâche. Clic droit sur les mods sélectionnés : les activer ou les désactiver, les retirer du profil, ou se désabonner de leurs objets du Workshop.
 - Un paquet brouillon ouvert de la Fusion de mods ne peut pas être activé tant qu'il n'est pas empaqueté.
 
@@ -43,11 +43,13 @@ Le numéro de chaque ligne est la place du mod parmi les mods **activés** : l'o
 - Faites glisser une ligne par son numéro et déposez-la au-dessus ou en dessous d'une autre ligne. Les lignes masquées entre les deux sont respectées.
 - Les boutons fléchés à droite : tout en haut, monter d'un, descendre d'un, tout en bas. Monter et descendre échangent avec le mod suivant dans la liste complète, qui peut être un mod désactivé.
 - **Pos. n°** : tapez un numéro et appuyez sur **Aller** ou Entrée. Le mod va à cette place parmi les mods activés.
-- **Trier les dépendances** : place chaque mod après ce qu'il nécessite et ses mods `loadModAfter`, avant ses mods `loadModBefore`, et après les mods indiqués par vos propres règles. Tout le reste garde votre ordre ; les paquets de PZ Mod Studio vont en dernier. Une fenêtre dit combien de mods ont bougé, avec **Annuler**.
+- [Trier les dépendances](ui:modlist.autosort) : place chaque mod après ce qu'il nécessite et ses mods `loadModAfter`, avant ses mods `loadModBefore`, et après les mods indiqués par vos propres règles. Tout le reste garde votre ordre ; les paquets de PZ Mod Studio vont en dernier. Une fenêtre dit combien de mods ont bougé, avec **Annuler**.
 
 ## Trouver des mods
 
 - Le champ de recherche cherche dans le nom, l'id du mod, l'id Workshop et vos notes.
+- [Plus de filtres](ui:modlist.more) ouvre une deuxième rangée avec les contrôles moins utilisés : les autres onglets de filtre, les groupes, la source, le tag, **Mods du profil** / **Tous les installés**, les listes enregistrées, les listes précédentes et l'actualisation. Elle retient si vous l'avez laissée ouverte, et compte les filtres réglés à l'intérieur. Un filtre réglé là s'affiche aussi en pastille, avec × pour l'effacer, tant que la rangée est fermée.
+- [Choisir les contrôles affichés](ui:modlist.controls) (le bouton à cases à cocher) : les contrôles cochés restent dans la barre d'outils, les autres vont sous **Plus de filtres**. Rien n'est supprimé ; **Par défaut** les remet comme au départ.
 - Les boutons de filtre : **Tous**, **Activés**, **Désactivés**, **Favoris**, **Mis à jour**, **Problèmes**, **Cartes**, **Bibliothèques**, **Non chargeables**. Chacun affiche son nombre.
 - En dessous : **Tri : ordre de chargement**, **Tri : nom**, **Tri : installés récemment** ou **Tri : installés il y a longtemps** (selon la date d'installation de chaque mod : la création de son dossier ; pour un mod du Workshop, le premier téléchargement, que les mises à jour ne changent pas ; chaque ligne affiche la date et les mods non installés vont en dernier), le menu **Groupes**, un de vos groupes, la source (**Steam Workshop**, **Vos publications sur le Workshop**, **Installés à la main**, **Copies compatibles**...), un tag (erreurs ou avertissements lors de la dernière session, lent à charger, lourd pour le jeu, un problème du Diagnostic) et **Mods du profil** / **Tous les installés**.
 - L'écran Mods du jeu (mod Studio Link) a les mêmes filtres dans le même ordre. Mis à jour, Bibliothèques, le groupe, la source et le tag ont besoin de PZ Mod Studio ; sans lui, le jeu le dit là où ils seraient.
@@ -69,7 +71,7 @@ Avec un profil actif, la liste montre les mods de ce profil. Le bouton **Mods du
 
 ## Le menu du clic droit
 
-**Activer/Désactiver**, **Ajouter au profil** / **Retirer du profil** (retirer le désactive aussi), **Placer tout en haut**, **Placer tout en bas**, **Ouvrir dans Parcourir les mods** (**Le chercher dans Parcourir les mods** pour un mod non installé), **Ouvrir son dossier**, **Ajouter une note…** (**Modifier la note…** une fois qu'il en a une), **Groupes…**, **Règles de chargement…**, **Garder cette version**, **Versions…**, **Favori**, **Ajouter à une liste…**, **Ajouter à un profil…**, **Copier l'id du mod** et **Se désabonner de son objet du Workshop** (Steam supprime ses fichiers ; les autres mods du même objet partent aussi).
+**Ouvrir dans une fenêtre** (les détails du mod dans une fenêtre qui reste ouverte d'un écran à l'autre ; double-cliquer sur la ligne fait pareil), **Diagnostic** (voir [Diagnostic](help:health)), **Épingler à la barre**, **Activer/Désactiver**, **Ajouter au profil** / **Retirer du profil** (retirer le désactive aussi), **Placer tout en haut**, **Placer tout en bas**, **Ouvrir dans Parcourir les mods** (**Le chercher dans Parcourir les mods** pour un mod non installé), **Ouvrir son dossier**, **Ajouter une note…** (**Modifier la note…** une fois qu'il en a une), **Groupes…**, **Règles de chargement…**, **Garder cette version**, **Versions…**, **Favori**, **Ajouter à une liste…**, **Ajouter à un profil…**, **Copier l'id du mod** et **Se désabonner de son objet du Workshop** (Steam supprime ses fichiers ; les autres mods du même objet partent aussi).
 
 - **Règles de chargement…** : indiquez qu'un mod doit se charger après un autre (ce que vous avez découvert en jouant). Le tri automatique suit la règle et le Diagnostic avertit quand la liste ne la respecte pas. Pour transmettre votre ordre à quelqu'un d'autre, exportez un préréglage : il contient la liste dans l'ordre que vos règles lui ont donné.
 ## Revenir à une version précédente

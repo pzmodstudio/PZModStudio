@@ -147,8 +147,16 @@ pub fn validate_mod(root: &Path) -> Result<ModValidation, String> {
     Ok(v)
 }
 
+/// Files opened as text when VS Code is not there; anything else (a .bat, .exe, .jar, .lnk a mod
+/// ships) is never opened with its own program, which would run it: Explorer shows it instead.
+const TEXT_TYPES: &[&str] = &["lua", "txt", "json", "info", "md", "ini", "cfg", "xml", "csv", "tsv", "log", "glsl", "vert", "frag", "properties", "yml", "yaml"];
+
+fn is_text_file(file: &Path) -> bool {
+    file.extension().and_then(|e| e.to_str()).is_some_and(|e| TEXT_TYPES.contains(&e.to_ascii_lowercase().as_str()))
+}
+
 /// Opens a file at a line in VS Code when it is on the PATH (`code --goto file:line:col`), else
-/// in whatever Windows opens the file with.
+/// a text file in Notepad and any other file selected in Explorer: never run.
 pub fn open_in_editor(file: &Path, line: Option<u32>, col: Option<u32>) -> Result<String, String> {
     if !file.is_file() {
         return Err(format!("{} is not there.", file.display()));
@@ -168,8 +176,28 @@ pub fn open_in_editor(file: &Path, line: Option<u32>, col: Option<u32>) -> Resul
             return Ok("VS Code".to_string());
         }
     }
-    open::that(&shown).map_err(|e| format!("Windows could not open that file: {}", e))?;
-    Ok("the file's own program".to_string())
+    if is_text_file(file) {
+        #[cfg(windows)]
+        {
+            std::process::Command::new("notepad.exe").arg(&shown).spawn().map_err(|e| format!("Notepad could not open that file: {}", e))?;
+            return Ok("Notepad".to_string());
+        }
+        #[cfg(not(windows))]
+        {
+            open::that(&shown).map_err(|e| format!("Could not open that file: {}", e))?;
+            return Ok("the text editor".to_string());
+        }
+    }
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe").arg(format!("/select,{}", shown)).spawn().map_err(|e| format!("Explorer could not show that file: {}", e))?;
+    }
+    #[cfg(not(windows))]
+    {
+        let folder = file.parent().ok_or("That file has no folder.")?;
+        open::that(folder).map_err(|e| format!("Could not open that folder: {}", e))?;
+    }
+    Ok("the folder (not a text file, so it was not opened)".to_string())
 }
 
 /// VS Code's executable: next to the `code` launcher on the PATH, or where its installers put it.
@@ -213,6 +241,16 @@ pub fn mod_root(p: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_text_files_are_opened_without_vs_code() {
+        for f in ["a/client/x.lua", "mod.info", "README.MD", "scripts/items.txt", "x.json"] {
+            assert!(is_text_file(Path::new(f)), "{}", f);
+        }
+        for f in ["payload.bat", "x.exe", "m.jar", "r.cmd", "s.ps1", "v.vbs", "l.lnk", "j.js", "noext", "x.lua.bat"] {
+            assert!(!is_text_file(Path::new(f)), "{}", f);
+        }
+    }
 
     #[test]
     fn a_parser_message_becomes_one_problem_per_error_with_its_place() {

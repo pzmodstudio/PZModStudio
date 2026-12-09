@@ -4,6 +4,8 @@ import { Check, Download, FolderOpen, HardDrive, Loader2, RefreshCw, X } from 'l
 import { DedicatedView, StudioPathsUI } from '../../types';
 import { TauriService, explainError } from '../../services/tauri';
 import { isWindows } from '../../utils/platform';
+import { BuildsApi } from '../builds/buildsApi';
+import { SteamBranch, branchOptions } from '../builds/gameBuilds';
 
 const gb = (bytes?: number | null) => (bytes ? `${(bytes / 1024 ** 3).toFixed(bytes > 10 * 1024 ** 3 ? 0 : 1)} GB` : '');
 const mb = (bytes?: number | null) => (bytes ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : '');
@@ -21,6 +23,11 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [askDownload, setAskDownload] = useState(false);
   const [open, setOpen] = useState(false);
+  // Steam's own names for the game's branches ("unstable" became "pre-release"): never a fixed list.
+  const [branches, setBranches] = useState<SteamBranch[]>([]);
+  useEffect(() => {
+    void BuildsApi.branches(paths).then(setBranches).catch(() => setBranches([]));
+  }, [paths]);
 
   const load = useCallback(async () => {
     const v = await TauriService.dedicatedServerView();
@@ -118,7 +125,12 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
   const chosen = view.installs.find((i) => i.dir.toLowerCase() === dir.toLowerCase()) ?? (view.chosen?.dir.toLowerCase() === dir.toLowerCase() ? view.chosen : null);
   const p = view.progress;
   const usingDedicated = Boolean(view.starts_from);
-  const branchLabel = (b?: string | null) => (b === 'unstable' ? t('servers.dedicated.branchUnstable') : b === 'public' || !b ? t('servers.dedicated.branchPublic') : b);
+  const branchLabel = (b?: string | null) => {
+    if (b === 'public' || !b) return t('servers.dedicated.branchPublic');
+    const desc = branches.find((x) => x.name === b)?.description;
+    return desc ? `${b} (${desc})` : b;
+  };
+  const options = branchOptions(branches, branch);
 
   return (
     <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-3">
@@ -164,9 +176,9 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
                 value={dir}
                 onChange={(e) => setDir(e.target.value)}
                 aria-label={t('servers.dedicated.folder')}
-                className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
+                className="flex-1 pz-input px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
               />
-              <button type="button" onClick={() => void pick()} className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer" title={t('servers.dedicated.pick')}>
+              <button type="button" onClick={() => void pick()} className="px-2.5 py-1.5 rounded-lg pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer" title={t('servers.dedicated.pick')}>
                 <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
@@ -196,11 +208,14 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
 
           <label className="flex items-center gap-2 text-[11px] text-slate-300">
             <span className="font-bold">{t('servers.dedicated.branch')}</span>
-            <select value={branch} onChange={(e) => setBranch(e.target.value)} className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200">
-              <option value="public">{t('servers.dedicated.branchPublic')}</option>
-              <option value="unstable">{t('servers.dedicated.branchUnstable')}</option>
+            <select value={branch} onChange={(e) => setBranch(e.target.value)} className="pz-input px-2 py-1 text-xs text-slate-200">
+              {options.map((o) => (
+                <option key={o.name} value={o.name}>{branchLabel(o.name)}{o.known ? '' : ` — ${t('servers.dedicated.branchGone')}`}</option>
+              ))}
             </select>
           </label>
+          {options.some((o) => o.name === branch && !o.known) && <p className="text-[11px] text-amber-300/90">{t('servers.dedicated.branchGoneHelp', { branch })}</p>}
+          {branches.length === 0 && <p className="text-[11px] text-slate-500">{t('servers.dedicated.branchesUnknown')}</p>}
           <p className="text-[11px] text-slate-500">
             {t('servers.dedicated.branchHelp')}
             {view.game_branch && <> {t('servers.dedicated.branchGame', { branch: branchLabel(view.game_branch) })}</>}
@@ -219,7 +234,7 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   {t('servers.dedicated.downloadAndInstall')}
                 </button>
-                <button type="button" onClick={() => setAskDownload(false)} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+                <button type="button" onClick={() => setAskDownload(false)} className="px-3 py-1.5 rounded-lg pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
                   {t('servers.dedicated.notNow')}
                 </button>
               </div>
@@ -231,13 +246,13 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
               type="button"
               disabled={busy || running || !dir.trim()}
               onClick={() => void install(false)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-go-s bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50"
             >
               {chosen ? <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> : <Download className="w-3.5 h-3.5" aria-hidden="true" />}
               {chosen ? t('servers.dedicated.update') : t('servers.dedicated.install')}
             </button>
             {running && (
-              <button type="button" onClick={() => void TauriService.dedicatedServerCancel().then(() => load())} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+              <button type="button" onClick={() => void TauriService.dedicatedServerCancel().then(() => load())} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 {t('servers.dedicated.cancel')}
               </button>

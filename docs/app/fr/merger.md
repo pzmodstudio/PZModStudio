@@ -16,7 +16,7 @@ Quand aucun paquet n'est ouvert, vous voyez la liste **Paquets de fusion**. Chaq
 
 - **🔍 Ouvrir / Entrer dans le paquet** l'ouvre dans l'espace de travail et analyse vos mods actifs à la recherche de conflits.
 - **Visible dans la ModList** / **Masqué dans la ModList** active ou désactive le paquet dans la liste de mods du jeu (`default.txt`).
-- Le crayon modifie son nom et sa description ; la corbeille le supprime du disque (on vous demande d'abord). Les profils qui le contenaient gardent le nouveau nom après un renommage.
+- Le crayon modifie son nom et sa description ; la corbeille le supprime (on vous demande d'abord) : il quitte la liste des mods et son dossier va dans la corbeille du Studio, avec vos décisions enregistrées et les fichiers que vous y avez mis à la main. Les profils qui le contenaient gardent le nouveau nom après un renommage.
 - L'icône de téléchargement l'enregistre en fichier `.pzmerge` à partager ; l'icône de dossier ouvre son dossier dans l'Explorateur Windows.
 - **Paquets des autres profils** montre les paquets qui appartiennent à d'autres profils ; **Seulement « nom »** revient à ceux du profil actif.
 
@@ -70,4 +70,4 @@ Un fichier d'un mod ouvert pour être corrigé est l'exception : dans un paquet 
 - Le jeu lit un paquet à son démarrage : après une publication, relancez le jeu s'il tourne.
 - Si le dossier du jeu n'est pas trouvé, l'écran vous demande d'abord de régler les chemins dans **Paramètres de l'app**.
 - Quand vous quittez un fichier avec des modifications non enregistrées, on vous demande s'il faut les abandonner.
-- Un paquet que vous supprimez est retiré du disque ; les mods qu'il fusionnait ne sont pas touchés.
+- Un paquet que vous supprimez n'est jamais effacé pour de bon : il va dans la corbeille du Studio (ou la Corbeille), et **Diagnostic > Disque > Les copies du Studio** le remet en place. Les mods qu'il fusionnait ne sont pas touchés.

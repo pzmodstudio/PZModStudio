@@ -16,7 +16,7 @@ Quando nenhum pacote está aberto, você vê a lista **Pacotes de mescla**. Cada
 
 - **🔍 Abrir / Entrar no pacote** o abre na área de trabalho e procura conflitos nos seus mods ativos.
 - **Visível na lista de mods** / **Oculto na lista de mods** ativa ou desativa o pacote na lista de mods do jogo (`default.txt`).
-- O lápis edita o nome e a descrição; a lixeira o apaga do disco (você é consultado antes). Os perfis que o tinham ficam com o novo nome depois de renomear.
+- O lápis edita o nome e a descrição; a lixeira o apaga (você é consultado antes): ele sai da lista de mods e a pasta vai para a lixeira do Studio, com as decisões salvas e os arquivos que você colocou à mão. Os perfis que o tinham ficam com o novo nome depois de renomear.
 - O ícone de download o salva como um arquivo `.pzmerge` para compartilhar; o ícone de pasta abre a pasta dele no Explorador do Windows.
 - **Pacotes de outros perfis** mostra os pacotes que pertencem a outros perfis; **Só "nome"** volta para os do perfil ativo.
 
@@ -70,4 +70,4 @@ O arquivo de um mod aberto para correção é a exceção: num pacote empacotado
 - O jogo lê um pacote quando inicia: depois de publicar, reinicie o jogo se ele estiver rodando.
 - Se a pasta do jogo não for encontrada, a tela pede para você definir os caminhos em **Configurações do App** antes.
 - Quando você sai de um arquivo com edições não salvas, você é consultado se quer deixá-las para trás.
-- Um pacote que você apaga é removido do disco; os mods que ele mesclava não são mexidos.
+- Um pacote que você apaga nunca some de vez: vai para a lixeira do Studio (ou para a Lixeira), e **Diagnóstico > Disco > As cópias do Studio** o devolve. Os mods que ele mesclava não são mexidos.

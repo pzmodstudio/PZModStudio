@@ -300,7 +300,7 @@ pub fn set_on(user_zomboid_dir: &str, workshop_dir: &str, on: bool) -> Result<Pr
             // A save is only changed after a backup of it, as everywhere else in the Studio.
             crate::save_backup::backup_save(&z_dir, &id, crate::save_backup::REASON_BEFORE_FIX, false)
                 .map_err(|e| format!("{} was not changed: its backup failed ({})", id, e))?;
-            std::fs::write(&path, changed).map_err(|e| format!("Cannot write {}: {}", path.display(), e))?;
+            crate::load_order::ini_parser::atomic_write(&path, changed).map_err(|e| format!("Cannot write {}: {}", path.display(), e))?;
         }
     }
     Ok(status(user_zomboid_dir, workshop_dir))

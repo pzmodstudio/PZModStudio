@@ -436,6 +436,7 @@ impl Store {
         let mut files: BTreeMap<String, FileEntry> = BTreeMap::new();
         let mut grew = 0u64;
         let mut to_read: Vec<(String, PathBuf, u64)> = Vec::new();
+        let mut read_bytes = 0u64;
         for entry in walkdir::WalkDir::new(root).follow_links(false) {
             let entry = entry.map_err(|e| format!("Reading {} failed: {}", root.display(), e))?;
             if !entry.file_type().is_file() {
@@ -450,7 +451,13 @@ impl Store {
                     continue;
                 }
             }
+            read_bytes += meta.len();
             to_read.push((rel, entry.path().to_path_buf(), mtime));
+        }
+        // A job (Keep this version) hears each file; a stop leaves only unlisted blobs, which gc takes.
+        let job = crate::jobs::current();
+        if let Some(j) = &job {
+            j.add_total(read_bytes, to_read.len() as u64);
         }
         // Most of the time of a file is the file system's (open, create, rename): a few at once.
         let next = std::sync::atomic::AtomicUsize::new(0);
@@ -462,7 +469,13 @@ impl Store {
                         loop {
                             let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                             let Some((rel, path, mtime)) = to_read.get(i) else { return Ok(done) };
+                            if job.as_ref().is_some_and(|j| j.cancelled()) {
+                                return Err("cancelled".to_string());
+                            }
                             let (hash, size, added) = self.put_file(path, rel).map_err(|e| format!("Keeping {} failed: {}", rel, e))?;
+                            if let Some(j) = &job {
+                                j.add(size, 1);
+                            }
                             done.push((rel.clone(), FileEntry { hash, size, mtime: *mtime }, added));
                         }
                     })

@@ -1,12 +1,23 @@
 # Diagnostic
 
-Le Diagnostic rassemble ce que l'app sait de vos mods, du jeu et du serveur. Quatre boutons en haut : **Vue d'ensemble**, **Mods**, **Jeu** et **Serveur**. Il s'ouvre toujours sur la Vue d'ensemble ; chaque partie se souvient du dernier onglet consulté.
+Le Diagnostic rassemble ce que l'app sait de vos mods, du jeu et du serveur. Quatre boutons en haut : [Vue d'ensemble](ui:health.part.overview), [Mods](ui:health.part.mods), [Jeu](ui:health.part.game) et [Serveur](ui:health.part.server). Il s'ouvre toujours sur la Vue d'ensemble ; chaque partie se souvient du dernier onglet consulté.
 
 ## Vue d'ensemble et le Docteur
 
 - Trois cartes, une par partie, chacune disant en une ligne comment ça va. **Mods** : quelque chose qui casse le jeu, quelque chose qui vaut la peine d'être corrigé, ou tout est en ordre. **Jeu** : ouvert ou fermé, combien de mémoire il utilise, le dernier démarrage, la limite de mémoire et si une session a manqué de mémoire. **Serveur** : s'il y en a un qui tourne sur ce PC et comment il va. Cliquez sur une carte pour ouvrir cette partie.
 - En dessous, **le Docteur** : il demande ce qui ne va pas (**Le jeu plante ou ne démarre pas**, **Un mod ne marche pas**, **C'est lent**, **Autre chose**) et vous guide pas à pas avec ce que l'app sait déjà : ce que la vérification des mods a trouvé, les erreurs du Centre de surveillance et les fois où le jeu a manqué de mémoire. Quand une étape vous envoie ailleurs, en revenant vous retrouvez la même étape. **Recommencer** revient à la question.
-- Le bouton **Docteur**, tout en haut, ouvre cette page depuis n'importe quel écran.
+- Le bouton [Diagnostic](ui:shell.diagnostics), tout en haut, ouvre cette page depuis n'importe quel écran. Quand un mod est sélectionné (Liste des mods) ou ouvert (sa fenêtre ou sa page du Workshop), il devient « Diagnostic du mod » et ouvre le diagnostic de ce mod dans une fenêtre.
+
+## Diagnostic du mod
+
+Tout ce que le Studio sait et a appris sur un mod, dans une fenêtre : s'il est activé dans votre profil et sa place dans l'ordre de chargement, les constats du Diagnostic à son sujet, ce que ce PC a appris de vos parties, l'index du Studio, le multijoueur, la vérification de l'API Lua, la pré-version et ses versions conservées. Chaque partie mène à sa place complète (**Liste des mods**, **Diagnostic**, **Page du Workshop**, **Vérification de la pré-version**).
+
+- Ouvrez-le avec le bouton [Diagnostic](ui:shell.diagnostics) quand un mod est sélectionné ou ouvert (il affiche alors **Diagnostic du mod**), ou par un clic droit sur un mod dans la Liste des mods ou sur une carte du Workshop dans Parcourir les mods > **Diagnostic**.
+- Pour un mod du Workshop que vous n'avez pas, il répond à **Peut-il fonctionner dans (profil) ?** point par point, chacun marqué **Connu** (lu directement dans les données), **Probable** (ce que les données indiquent, pas un test) ou **Inconnu** (aucune donnée dans un sens ni dans l'autre). Jamais un simple oui.
+
+## Quelle build il vérifie
+
+À côté du titre, le Diagnostic nomme la build qu'il vérifie. Avec la stable et la pré-version sur ce PC (voir [Stable et pré-version](help:builds)), il affiche **Vérifié pour 42.xx** avec un interrupteur pour choisir la build : par défaut, celle que votre dossier Zomboid joue vraiment. Une build que votre dossier Zomboid ne joue pas est un aperçu : aucune copie compatible n'est faite ni retirée pour elle, et une ligne le dit. Pendant que Steam est sur la pré-version, une ligne de plus nomme les fichiers laissés dans le dossier du jeu que Steam n'y a pas mis.
 
 ## Mods
 
@@ -14,13 +25,13 @@ Vérifie vos mods actifs comme le jeu les lit, et liste chaque problème trouvé
 
 - En haut : votre **Build du jeu** et le nombre de mods actifs.
 - **Notes du Studio** (par exemple **Notes du Studio : 22 mods**) : les règles d'ordre de chargement, les paires incompatibles et les problèmes connus que l'app contient. Quand vous avez marqué des avertissements avec **N'arrive plus**, un bouton à côté dit combien et les réaffiche tous.
-- **Revérifier** relance la vérification. Elle se lance aussi d'elle-même quand votre liste change.
+- [Revérifier](ui:health.recheck) relance la vérification. Elle se lance aussi d'elle-même quand votre liste change.
 - Cinq onglets ; les trois premiers disent combien de lignes demandent quelque chose :
-  - **À faire maintenant** : ce qui casse le jeu ou le cassera (prérequis manquants ou désactivés, ordre de chargement, mods que votre build ne peut pas charger, paires incompatibles). **Corriger N problème(s) automatiquement** se trouve ici. Replié en dessous : ce que le Studio a déjà corrigé et ce qui est seulement bon à savoir.
-  - **Conflits** : deux mods qui fournissent le même fichier, objet, recette ou texte ; le jeu en utilise un, et lequel, c'est à vous de choisir. **Fusionner N fichiers automatiquement** se trouve ici.
-  - **Sécurité** : ce qu'un mod pourrait faire au-delà du modding (voir plus bas).
-  - **Bilan** : votre liste mod par mod, chacun sous un verdict : **Cassé**, **À choisir**, **Inutile**, **À vérifier** ou **À garder**. Cliquez sur un mod pour voir pourquoi, et sur **Aller** pour aller à l'avertissement.
-  - **Temps par mod** : quels mods ralentissent le jeu pendant que vous jouez (voir plus bas).
+  - [À faire maintenant](ui:health.tab.problems) : ce qui casse le jeu ou le cassera (prérequis manquants ou désactivés, ordre de chargement, mods que votre build ne peut pas charger, paires incompatibles). [Corriger N problème(s) automatiquement](ui:health.fixAll) se trouve ici. Replié en dessous : ce que le Studio a déjà corrigé et ce qui est seulement bon à savoir.
+  - [Conflits](ui:health.tab.conflicts) : deux mods qui fournissent le même fichier, objet, recette ou texte ; le jeu en utilise un, et lequel, c'est à vous de choisir. **Fusionner N fichiers automatiquement** se trouve ici.
+  - [Sécurité](ui:health.tab.security) : ce qu'un mod pourrait faire au-delà du modding (voir plus bas).
+  - [Bilan](ui:health.tab.audit) : votre liste mod par mod, chacun sous un verdict : **Cassé**, **À choisir**, **Inutile**, **À vérifier** ou **À garder**. Cliquez sur un mod pour voir pourquoi, et sur **Aller** pour aller à l'avertissement.
+  - [Temps par mod](ui:health.tab.modtime) : quels mods ralentissent le jeu pendant que vous jouez (voir plus bas).
 - Chaque ligne montre le mod, ce qui ne va pas, un code court (comme `missing_dependency`) et ses boutons de correction à droite. **Copier pour un assistant** copie la ligne avec une question, à coller dans n'importe quel assistant de discussion ; rien n'est envoyé depuis le Studio. Une pastille de problème dans la Liste des mods ouvre l'onglet qui la contient.
 
 Si rien ne va mal, vous voyez **Aucun problème trouvé dans vos N mods actifs.**
@@ -49,7 +60,9 @@ Chaque section se replie en cliquant sur son titre.
 - `two_mod_managers` : un autre gestionnaire de mods qui dessine l'écran Mods du jeu est activé à côté de Studio Link.
 - `workshop_update_pending` : Steam a une version plus récente pas encore téléchargée. Les serveurs refusent les joueurs dont les versions de mods diffèrent.
 - `file_conflict` : deux mods contiennent le même fichier et le jeu n'utilise que le dernier.
-- `function_overridden` (**Écrase un autre mod**) : un mod remplace une fonction du jeu, ou d'un autre mod, après qu'un autre mod l'a modifiée, si bien que cette modification ne s'exécute jamais. Quand beaucoup de fonctions d'un mod sont coupées par un autre (deux versions du même mod activées en même temps), cela fait une seule ligne. Avec Studio Link activé, c'est vérifié dans le jeu en cours : la ligne dit **Vu dans le jeu en cours**, ou `function_seen_other` (**Une autre version dans le jeu**) apparaît quand le jeu a la version d'un autre mod.
+- `file_conflict_on_purpose` (**Remplace un fichier de son mod de base**) : le mod dont le jeu utilise la copie requiert l'autre (un patch de son mod de base), il remplace donc ce fichier exprès. Rien à faire ni à fusionner : une fusion ramènerait ce que le patch a retiré.
+- `file_conflict_on_purpose_stale` (**Fusion devenue inutile**) : votre paquet contient encore une fusion d'un fichier qu'un patch remplace exprès, et un mod a changé ce fichier depuis, donc le jeu lit une copie périmée. Retirez le fichier du paquet (**Retirer du paquet**) : le jeu utilise alors la copie du patch lui-même.
+- `function_overridden` (**Écrase un autre mod**) : un mod remplace une fonction du jeu, ou d'un autre mod, après qu'un autre mod l'a modifiée, si bien que cette modification ne s'exécute jamais. Quand beaucoup de fonctions d'un mod sont coupées par un autre (deux versions du même mod activées en même temps), cela fait une seule ligne. Avec Studio Link activé, c'est vérifié dans le jeu en cours : la ligne dit **Vu dans le jeu en cours**, ou `function_seen_other` (**Une autre version dans le jeu**) apparaît quand le jeu a la version d'un autre mod. Quand le mod qui gagne requiert le mod qu'il écrase (un patch de son mod de base), c'est voulu : la ligne dit qu'il n'y a rien à faire et ne propose aucun déplacement, car le jeu charge toujours d'abord ce qu'un mod requiert.
 - `java_link_broken` (**Java plus ancien que cette build**) : le Java du mod utilise des classes, méthodes ou champs que le jeu installé n'a plus (une mise à jour les a changés). Ce code échoue quand il s'exécute. Si le Centre de surveillance le montre en échec, cherchez une mise à jour du mod ou désactivez-le ; s'il fonctionne, le mod vérifie d'abord.
 - `tiledef_clash` : deux mods rangent leurs tuiles sous le même numéro `tiledef` avec des planches différentes, si bien que certaines tuiles s'affichent comme celles de l'autre mod ou disparaissent. Gardez-en un seul activé, ou demandez à un auteur de changer le numéro. Les lignes `file_conflict` disent aussi si le journal de la dernière session (avec cette même liste) confirme quelle copie le jeu a utilisée.
 - `game_folder_changed` (**Le dossier du jeu a changé**) : pendant que le jeu tournait, des fichiers de son propre dossier ont changé, là où le jeu n'écrit jamais. L'app compare le dossier du jeu, le dossier Zomboid (sans les sauvegardes ni les journaux) et celui de ZombieBuddy à l'ouverture et à la fermeture du jeu, seulement quand l'app est ouverte.
@@ -62,6 +75,7 @@ Chaque section se replie en cliquant sur son titre.
 - `package_file_stale` : votre paquet contient une ancienne copie d'un fichier d'un mod, et le mod a modifié ce fichier depuis. Le jeu lit l'ancienne copie.
 - `package_file_differs`, `package_file_orphan` : votre paquet contient un fichier qu'un seul mod de la liste fournit, ou qu'aucun mod de la liste ne fournit. Retirez-le si vous n'en avez plus besoin.
 - `security_executable`, `security_script`, `security_java`, `security_lua` : ce qu'un mod pourrait faire au-delà du modding, dans l'onglet **Sécurité** (voir plus bas).
+- `security_java_unreadable` (**Java non vérifié**) : le jar d'un mod n'a pas pu être lu (pas un zip valide, ou trop gros), donc l'analyse de sécurité ne l'a pas vérifié. Non vérifié ne veut pas dire sain ; rien à faire.
 - `compatible_copy`, `shadowed_copy`, `updated_since_last_play` : des notes sur la copie d'un mod utilisée et ce qui a changé.
 
 Les lignes sur une même définition peuvent s'ouvrir avec **Par fichier** pour voir le fichier de chaque mod. Cliquez sur une définition pour l'ouvrir dans la Fusion.
@@ -93,7 +107,7 @@ Le Studio contient des règles d'ordre de chargement, des paires de mods qui ne 
 
 En plus de l'index qu'elle contient, chaque app apprend de son propre PC. En arrière-plan, elle lit les journaux de session du jeu et du serveur que le jeu garde (`Zomboid/Logs`) et note quels mods étaient activés, dans quelle version, et quelles erreurs le jeu leur a attribuées (les mêmes que celles du Centre de surveillance). Elle garde cela dans `Zomboid/PZModStudio_Learned.json` et n'envoie rien.
 
-Quand un mod donne la même erreur dans 3 sessions ou plus, avec la même version et sur la build installée, il apparaît dans le Diagnostic comme **Appris sur ce PC** (`learned_issue`), avec le compte comme preuve : « dans 8 de vos 14 sessions ». Quand l'index de l'app parle déjà de ce problème, seule la ligne de l'index s'affiche. Un correctif Java que le journal attribue à plusieurs mods à la fois n'est pas appris, car on ne peut pas dire à qui il appartient. Quand le mod se met à jour, le compte repart de zéro ; quand ses 5 dernières sessions se sont passées sans l'erreur (corrigée, ou un correctif qui a marché), elle n'est plus affichée. **N'arrive plus** la retire à la main. La première page du Diagnostic dit de combien de sessions il a appris.
+Quand un mod donne la même erreur dans 3 sessions ou plus, avec la même version et sur la build installée, il apparaît dans le Diagnostic comme **Appris sur ce PC** (`learned_issue`), avec le compte comme preuve : « dans 8 de vos 14 sessions ». Quand l'index de l'app parle déjà de ce problème, seule la ligne de l'index s'affiche. Un correctif Java que le journal attribue à plusieurs mods à la fois n'est pas appris, car on ne peut pas dire à qui il appartient. Quand le mod se met à jour, le compte repart de zéro ; quand ses 5 dernières sessions qui pouvaient la montrer se sont passées sans l'erreur (corrigée, ou un correctif qui a marché), elle n'est plus affichée. Seules comptent les sessions du même genre allées aussi loin : un serveur, ou un jeu resté au menu, ne disent rien d'une erreur vue seulement avec une partie chargée. **N'arrive plus** la retire à la main. La première page du Diagnostic dit de combien de sessions il a appris.
 
 
 ### Le Docteur et le cerveau
@@ -108,7 +122,7 @@ Aussi :
 - **Chercher par moitiés** depuis la discussion : il désactive la moitié de vos mods (ce dont les autres ont besoin reste activé), vous laisse jouer l'essai et vous répondez « ça arrive encore » ou « ça n'arrive plus » jusqu'à ce qu'il en reste un. Votre liste est gardée et revient à la fin.
 - **Le compte rendu** : quand vous ouvrez la discussion après avoir joué, il raconte comment s'est passée votre dernière session (temps joué, comment elle s'est terminée, nouvelles erreurs, correctifs qui ont marché). « Que s'est-il passé cette semaine ? » fait de même pour une période.
 - **Questions sur l'app** (« comment je crée un profil ? », « c'est quoi une copie compatible ? ») : il répond avec le paragraphe de ce guide et un bouton vers cet écran.
-- **Groupes, profils et Workshop** : « VP Base » dit comment va ce groupe, « profil MyNpcMod » si ses dernières sessions se sont bien passées ; « y a-t-il une nouvelle version de X ? » et « que disent les commentaires de X ? » lisent sa page.
+- **Groupes, profils et Workshop** : « VP Base » dit comment va ce groupe, « profil Survival » si ses dernières sessions se sont bien passées ; « y a-t-il une nouvelle version de X ? » et « que disent les commentaires de X ? » lisent sa page.
 - **Plusieurs questions à la fois** (« qu'est-ce qui a changé et quels mods échouent ? »), des **surnoms** qu'il apprend quand vous choisissez parmi plusieurs mods, **« annule ça »** pour sa dernière modification, et la **mémoire** : la fois suivante, il vous rappelle de quel mod vous avez parlé et comment il va maintenant.
 
 **Avec le jeu (Studio Link) :**
@@ -122,7 +136,7 @@ Il peut aussi changer des choses, toujours avec votre **Le faire** : créer, ren
 Ce que le cerveau tire des sessions :
 
 - **Ce qui a changé** : quand une erreur se répète, quand elle a commencé et ce qui était différent de la dernière session sans elle (mods ajoutés, retirés ou mis à jour, sa place dans l'ordre, la build du jeu). Il le dit comme ce qui a changé à ce moment-là, pas comme la cause. Cela s'affiche sur la ligne du Diagnostic et dans l'historique du mod.
-- **Correctifs mémorisés** : chaque correctif appliqué depuis le Diagnostic est noté, et les sessions suivantes disent si l'erreur du mod a cessé.
+- **Correctifs mémorisés** : chaque correctif appliqué (depuis le Diagnostic, **Corriger N problèmes automatiquement**, la Liste des mods ou le Moniteur) est noté une fois fait : un correctif annulé ou qui échoue ne l'est pas. Le même correctif pressé de nouveau dans les 10 minutes compte une fois. Les sessions suivantes qui pouvaient montrer l'erreur disent si elle a cessé.
 - **Avant de jouer** : quand les dernières sessions avec presque la même liste n'ont même pas atteint le menu ou ont manqué de mémoire, l'app le dit quand vous appuyez sur Jouer, avec ce qui diffère de la dernière qui est arrivée dans une sauvegarde, et demande s'il faut jouer quand même.
 - **L'historique d'un mod** : dans la Liste des mods, la section **Sur ce PC** du panneau de droite.
 - **Chargement plus lent** et une **mise à jour du jeu** qui a fait échouer plusieurs mods d'un coup.
@@ -140,11 +154,11 @@ Les fenêtres, barres et actions chronométrées d'un mod comptent aussi (comme 
 
 ## Jeu
 
-Ce que l'app sait du jeu lui-même, en dehors des mods. Cinq onglets : **En direct**, **Mémoire**, **Démarrage**, **Images** et **Disque**.
+Ce que l'app sait du jeu lui-même, en dehors des mods. Cinq onglets : [En direct](ui:health.tab.live), [Mémoire](ui:health.tab.memory), [Démarrage](ui:health.tab.boot), [Images](ui:health.tab.frames) et [Disque](ui:health.tab.disk).
 
 ### En direct
 
-Ce que le jeu utilise maintenant : en haut, la mémoire libre du PC (la jauge de la barre du haut mène à cet onglet). En dessous, une carte par jeu ouvert : la mémoire face à sa limite Java, le CPU, l'écran où il se trouve (menu, connexion, en jeu), la dernière ligne de son journal, combien d'erreurs il a, et des boutons pour ouvrir son dossier et son journal. Avec le jeu fermé, il montre ce qu'on sait de la dernière fois : le dernier démarrage, la limite de mémoire, les sessions qui ont manqué de mémoire et les fois où Windows a manqué de mémoire.
+Ce que le jeu utilise maintenant : en haut, la mémoire libre du PC (la jauge de la [barre du haut](ui:shell.topbar) mène à cet onglet). En dessous, une carte par jeu ouvert : la mémoire face à sa limite Java, le CPU, l'écran où il se trouve (menu, connexion, en jeu), la dernière ligne de son journal, combien d'erreurs il a, et des boutons pour ouvrir son dossier et son journal. Avec le jeu fermé, il montre ce qu'on sait de la dernière fois : le dernier démarrage, la limite de mémoire, les sessions qui ont manqué de mémoire et les fois où Windows a manqué de mémoire.
 
 ### Mémoire
 

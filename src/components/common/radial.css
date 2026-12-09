@@ -1,0 +1,288 @@
+/* The radial right-click menu. Classic: plain slate. Survival: a glass ring, amber when lit. */
+.pz-radial {
+  --r-fill: #0f172a;
+  --r-stroke: #64748b;
+  --r-hi: #334155;
+  --r-hi-stroke: #e2e8f0;
+  --r-empty: rgb(15 23 42 / 0.5);
+  --r-danger: #2a1018;
+  --r-danger-hi: #8a1c3a;
+  --r-danger-text: #fda4af;
+  --r-text: #f1f5f9;
+  --r-muted: #94a3b8;
+  --r-chip: #0f172a;
+  --r-chip-border: #475569;
+  --r-font: inherit;
+  --r-scrim: rgb(2 6 23 / 0.42);
+  cursor: default;
+  user-select: none;
+  /* A soft shade around the ring: its labels read as the menu, not as part of the list under them. */
+  background: radial-gradient(circle at var(--r-x, 50%) var(--r-y, 50%), var(--r-scrim) 0, var(--r-scrim) 150px, transparent 230px);
+}
+[data-theme="survival"] .pz-radial {
+  --r-fill: rgb(36 31 20 / 0.72);
+  --r-stroke: rgb(226 185 59 / 0.7);
+  --r-hi: rgb(226 185 59 / 0.42);
+  --r-hi-stroke: #e2b93b;
+  --r-empty: rgb(36 31 20 / 0.35);
+  --r-danger: rgb(64 24 16 / 0.85);
+  --r-danger-hi: rgb(168 58 36 / 0.9);
+  --r-danger-text: #ffb4a2;
+  --r-text: #f3ead2;
+  --r-muted: #c9bc98;
+  --r-chip: rgb(36 31 20 / 0.96);
+  --r-chip-border: rgb(226 185 59 / 0.45);
+  --r-font: var(--pz-font-display);
+  --r-scrim: rgb(12 10 5 / 0.45);
+}
+
+.pz-radial-ring {
+  position: absolute;
+  animation: pz-radial-in 110ms ease-out;
+}
+.pz-radial-ring svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.pz-radial-glass {
+  position: absolute;
+  border-radius: 999px;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
+}
+[data-theme="survival"] .pz-radial-glass {
+  backdrop-filter: blur(10px);
+}
+[data-effects="reduced"] .pz-radial-glass {
+  backdrop-filter: none;
+}
+[data-effects="reduced"][data-theme="survival"] .pz-radial {
+  --r-fill: rgb(36 31 20 / 0.97);
+}
+
+.pz-radial-wedge {
+  fill: var(--r-fill);
+  stroke: var(--r-stroke);
+  stroke-width: 1.5;
+}
+.pz-radial-wedge.is-empty {
+  fill: var(--r-empty);
+  stroke-opacity: 0.45;
+  stroke-dasharray: 3 3;
+}
+/* The second ring holds only what "More…" had: its empty places are no ring of dashes. */
+.pz-radial-wedge.is-void {
+  fill: var(--r-empty);
+  stroke: none;
+  opacity: 0.5;
+}
+.pz-radial-wedge.is-danger {
+  fill: var(--r-danger);
+}
+.pz-radial-wedge.is-hi {
+  fill: var(--r-hi);
+  stroke: var(--r-hi-stroke);
+  stroke-width: 2.5;
+}
+.pz-radial-wedge.is-danger.is-hi {
+  fill: var(--r-danger-hi);
+  stroke: var(--r-danger-text);
+}
+.pz-radial-wedge.is-off.is-hi {
+  fill: var(--r-fill);
+}
+.pz-radial-hub {
+  fill: var(--r-chip);
+  stroke: var(--r-stroke);
+  stroke-width: 1.5;
+}
+
+.pz-radial-caption {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.15;
+  color: var(--r-text);
+  pointer-events: none;
+}
+.pz-radial-why {
+  color: var(--r-muted);
+}
+/* The first ring's centre at rest: what the menu acts on. */
+.pz-radial-subject {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  color: var(--r-text);
+}
+.pz-radial-subject-img {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.pz-radial-subject-name {
+  font-weight: 700;
+}
+/* Centre text in fitted lines (radialRules fitCentre): each line clipped only if a font runs wider than estimated. */
+.pz-radial-fit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  line-height: 1.12;
+}
+.pz-radial-fit-line {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pz-radial-back-title {
+  color: var(--r-text);
+  font-weight: 400;
+}
+/* The second ring's centre: back to the first. */
+.pz-radial-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--r-muted);
+  font-weight: 700;
+}
+
+.pz-radial-icon {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  color: var(--r-text);
+  pointer-events: none;
+  animation: pz-radial-in 110ms ease-out;
+}
+.pz-radial-icon.is-danger {
+  color: var(--r-danger-text);
+}
+.pz-radial-icon.is-off {
+  opacity: 0.5;
+}
+/* Unavailable: still readable, dashed and muted; the reason shows in the label on hover. */
+.pz-radial-label.is-off {
+  color: var(--r-muted);
+  border-style: dashed;
+}
+.pz-radial-label-why {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--r-muted);
+}
+
+.pz-radial-label {
+  position: absolute;
+  max-width: 128px;
+  width: max-content;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--r-chip-border);
+  background: var(--r-chip);
+  color: var(--r-text);
+  font-family: var(--r-font);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
+  animation: pz-radial-in 110ms ease-out;
+}
+[data-theme="survival"] .pz-radial-label {
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+}
+[data-theme="survival"] .pz-radial-label:has(.pz-radial-label-why) {
+  border-radius: 12px;
+}
+.pz-radial-label.is-danger {
+  color: var(--r-danger-text);
+}
+.pz-radial-label.is-hi {
+  border-color: var(--r-hi-stroke);
+  box-shadow: 0 0 0 1px var(--r-hi-stroke), 0 4px 12px rgb(0 0 0 / 0.45);
+}
+.pz-radial-label.is-off {
+  cursor: default;
+}
+.pz-radial-label:focus-visible {
+  outline: 2px solid var(--r-hi-stroke);
+  outline-offset: 2px;
+}
+
+@keyframes pz-radial-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-radial-ring,
+  .pz-radial-icon,
+  .pz-radial-label {
+    animation: none;
+  }
+}
+[data-effects="reduced"] .pz-radial-ring,
+[data-effects="reduced"] .pz-radial-icon,
+[data-effects="reduced"] .pz-radial-label {
+  animation: none;
+}
+
+@media (forced-colors: active) {
+  .pz-radial-wedge,
+  .pz-radial-hub {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .pz-radial-wedge.is-empty {
+    stroke: GrayText;
+  }
+  .pz-radial-wedge.is-hi {
+    fill: Highlight;
+    stroke: CanvasText;
+  }
+  .pz-radial-label {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+  .pz-radial-label.is-hi {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .pz-radial-label.is-off,
+  .pz-radial-icon.is-off {
+    color: GrayText;
+    opacity: 1;
+  }
+  .pz-radial-caption,
+  .pz-radial-icon {
+    color: CanvasText;
+  }
+  .pz-radial-glass {
+    box-shadow: none;
+  }
+  .pz-radial {
+    background: none;
+  }
+}

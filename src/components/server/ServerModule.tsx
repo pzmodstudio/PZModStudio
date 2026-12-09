@@ -48,6 +48,9 @@ import { MpTestPanel } from './MpTestPanel';
 import { ServerOptionsEditor } from './ServerOptionsEditor';
 import { RestartsPanel } from './RestartsPanel';
 import { DedicatedServerPanel } from './DedicatedServerPanel';
+import { useContextMenu } from '../common/ContextMenu';
+import { ModItemList } from '../mods/ModItem';
+import { flashPinTarget, pinMenuItem, usePinFocus } from '../../services/pins';
 
 interface ServerModuleProps {
   paths: StudioPathsUI;
@@ -63,19 +66,26 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
   const changeRev = useChangeRevision();
   const [servers, setServers] = useState<PZServerConfig[]>([]);
   const [selectedServer, setSelectedServer] = useState<PZServerConfig | null>(null);
+  const showMenu = useContextMenu();
+  // A pin of the modules column: that server picked and in view.
+  const [pinServer, pinServerDone] = usePinFocus('server');
+  useEffect(() => {
+    const srv = pinServer ? servers.find((s) => s.name === pinServer) : undefined;
+    if (!srv) return;
+    setSelectedServer(srv);
+    flashPinTarget(`server:${srv.name}`);
+    pinServerDone();
+  }, [pinServer, servers, pinServerDone]);
   const [newServerName, setNewServerName] = useState('');
   const [activeSubTab, setActiveSubTab] = useState<ServerSubTab>('HOST');
-  // The multiplayer test is a tool for people making or testing mods: it shows with
-  // "Developer features" in Settings, as the Developer screen does.
+  // The one-player test is for everyone; its second player (a Zomboid folder of its own) shows
+  // with "Developer features" in Settings, as the Developer screen does.
   const [developer, setDeveloper] = useState(() => localStorage.getItem('pz_show_advanced') === 'true');
   useEffect(() => {
     const onChange = (e: Event) => setDeveloper(Boolean((e as CustomEvent<boolean>).detail));
     window.addEventListener('pzms-advanced-changed', onChange);
     return () => window.removeEventListener('pzms-advanced-changed', onChange);
   }, []);
-  useEffect(() => {
-    if (!developer && activeSubTab === 'MPTEST') setActiveSubTab('HOST');
-  }, [developer, activeSubTab]);
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -441,9 +451,9 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
   return (
     <div className="space-y-6">
       {/* The hosted server's state, and what to do with it */}
-      <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900/60">
+      <div className="pz-panel pz-surface-glass flex flex-wrap items-center gap-3 px-4 py-2.5">
         {serverStatus.is_running ? (
-          <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-600/60 px-2.5 py-0.5 rounded-full">
+          <span className="pz-stamp-s flex items-center gap-1.5 text-[11px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-600/60 px-2.5 py-0.5 rounded-full">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>{t('servers.header.online', { pid: serverStatus.pid })}</span>
           </span>
@@ -457,7 +467,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
         {onShowPerformance && (
           <button
             onClick={onShowPerformance}
-            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 pz-pill-s bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             title={t('servers.header.performanceTitle')}
           >
             <Activity className="w-3.5 h-3.5" />
@@ -467,7 +477,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
         {selectedServer && (
           <button
             onClick={handleCopyInviteLink}
-            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-800/50 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow"
+            className="px-3 py-1.5 pz-pill-s bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-800/50 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow"
             title={t('servers.header.shareTitle')}
           >
             {copiedInvite ? (
@@ -486,7 +496,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
         <button
           onClick={() => loadServerConfigs(true)}
-          className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition cursor-pointer"
+          className="p-2 pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition cursor-pointer"
           title={t('servers.header.reload')}
         >
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
@@ -516,7 +526,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
       {/* Main Grid: Server Explorer & Control Center */}
       <div className="grid grid-cols-12 gap-6">
         {/* Left Column: Server (.ini) Files */}
-        <div className="col-span-12 lg:col-span-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-lg flex flex-col">
+        <div className="col-span-12 lg:col-span-4 pz-panel pz-surface-glass p-5 space-y-4 flex flex-col">
           <div className="border-b border-slate-800 pb-3 flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
               <FileText className="w-4 h-4 text-purple-400" />
@@ -534,11 +544,11 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
               placeholder={t('servers.list.placeholder')}
               value={newServerName}
               onChange={(e) => setNewServerName(e.target.value)}
-              className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-medium"
+              className="flex-1 pz-input px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-medium"
             />
             <button
               onClick={handleCreateServer}
-              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow"
+              className="px-3 py-1.5 pz-go-s bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow"
             >
               <Plus className="w-4 h-4" />
               <span>{t('servers.list.create')}</span>
@@ -554,8 +564,10 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                 return (
                   <div
                     key={idx}
-                    onClick={() => setSelectedServer(srv)}
-                    className={`p-3.5 rounded-xl border transition cursor-pointer flex items-center justify-between ${
+                    data-pin-target={`server:${srv.name}`}
+                    onContextMenu={(e) => showMenu(e, [pinMenuItem({ kind: 'server', id: srv.name, name: srv.name }, false)], { label: srv.name, icon: Server })}
+                    onClick={() => setSelectedServer(srv)} data-on={isSelected}
+                    className={`pz-pick p-3.5 rounded-xl border transition cursor-pointer flex items-center justify-between ${
                       isSelected
                         ? 'bg-purple-950/70 border-purple-500 text-purple-200 shadow-md font-bold'
                         : 'bg-slate-950/80 hover:bg-slate-800/80 border-slate-800 text-slate-300'
@@ -619,7 +631,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
         </div>
 
         {/* Right Column: Multi-tab Dedicated Control Center */}
-        <div className="col-span-12 lg:col-span-8 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-5 shadow-lg flex flex-col">
+        <div className="col-span-12 lg:col-span-8 pz-panel pz-surface-glass p-5 space-y-5 flex flex-col">
           {selectedServer ? (
             <div className="space-y-4 flex-1 flex flex-col">
               {/* Navigation Sub-Tabs */}
@@ -627,7 +639,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                 <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
                   <button
                     onClick={() => setActiveSubTab('HOST')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    aria-pressed={activeSubTab === 'HOST'}
+                    className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'HOST'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -639,7 +652,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('RESTARTS')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    aria-pressed={activeSubTab === 'RESTARTS'}
+                    className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'RESTARTS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -651,7 +665,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('MODS')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    aria-pressed={activeSubTab === 'MODS'}
+                    className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'MODS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -663,7 +678,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('PLAYERS')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    aria-pressed={activeSubTab === 'PLAYERS'}
+                    className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'PLAYERS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -680,7 +696,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('SETTINGS')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    aria-pressed={activeSubTab === 'SETTINGS'}
+                    className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'SETTINGS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -692,7 +709,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('OPTIONS')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    aria-pressed={activeSubTab === 'OPTIONS'}
+                    className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'OPTIONS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -704,7 +722,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('DISCORD')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    aria-pressed={activeSubTab === 'DISCORD'}
+                    className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'DISCORD'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -714,9 +733,10 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                     <span>{t('servers.tabs.discord')}</span>
                   </button>
 
-                  {developer && <button
+                  <button
                     onClick={() => setActiveSubTab('MPTEST')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    aria-pressed={activeSubTab === 'MPTEST'}
+                    className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'MPTEST'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -724,7 +744,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                   >
                     <Users className="w-3.5 h-3.5" />
                     <span>{t('servers.tabs.mpTest')}</span>
-                  </button>}
+                  </button>
                 </div>
 
                 <div className="text-[11px] font-mono text-purple-300 font-bold bg-purple-950/60 px-2.5 py-1 rounded-lg border border-purple-800/40">
@@ -752,7 +772,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                             <button
                               key={ram}
                               onClick={() => setSelectedRam(ram)}
-                              className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              aria-pressed={selectedRam === ram}
+                              className={`pz-seg py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                                 selectedRam === ram
                                   ? 'bg-purple-600 text-white shadow'
                                   : 'bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800'
@@ -776,7 +797,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                             placeholder={t('servers.host.adminPlaceholder')}
                             value={adminPassword}
                             onChange={(e) => handleAdminPasswordChange(e.target.value)}
-                            className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-2.5 pr-8 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
+                            className="w-full pz-input pl-2.5 pr-8 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
                             title={t('servers.host.adminTitle')}
                           />
                           <button
@@ -852,7 +873,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                       <button
                         onClick={handleLaunchDedicatedServer}
                         disabled={isLaunching || isStopping}
-                        className="flex-1 w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2"
+                        className="pz-btn pz-btn-primary flex-1 w-full py-3.5 text-xs"
                       >
                         <Play className="w-4 h-4 fill-white" />
                         <span>{t('servers.host.launch', { name: selectedServer.name })}</span>
@@ -900,6 +921,13 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                         <div className="text-purple-400 text-[11px]">{t('servers.mods.workshopItems', { count: selectedServer.workshop_items.length })}</div>
                       </div>
                     </div>
+
+                    {/* The server's own Mods= line, as the shared mod rows (picture, state, right-click). */}
+                    {selectedServer.mods.length > 0 && (
+                      <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+                        <ModItemList kind="server" numbered label={t('modItem.serverMods', { count: selectedServer.mods.length })} items={selectedServer.mods.map((id) => ({ id, on: true }))} maxHeight="min(46vh, 420px)" />
+                      </div>
+                    )}
 
                     {/* What the .ini gets wrong: the three lines only work together. */}
                     {modReport && (
@@ -986,7 +1014,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                               .then((r) => setMpReports(r))
                               .finally(() => setMpBusy(false));
                           }}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
                           title={t('servers.mods.mpTooltip')}
                         >
                           {mpBusy ? t('servers.mods.checking') : mpReports ? t('servers.mods.checkAgain') : t('servers.mods.check')}
@@ -1009,7 +1037,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                   {/* 1-Click Sync Button */}
                   <button
                     onClick={handleSyncToServer}
-                    className="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2 mt-4"
+                    className="w-full py-3 bg-gradient-to-r pz-go-s from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2 mt-4"
                   >
                     <Zap className="w-4 h-4 fill-white" />
                     <span>{t('servers.mods.syncButton')}</span>
@@ -1036,13 +1064,13 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                         onChange={(e) => setBroadcast(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') void moderate('message', null); }}
                         placeholder={t('servers.players.messagePlaceholder')}
-                        className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-purple-600 disabled:opacity-50"
+                        className="flex-1 pz-input px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-purple-600 disabled:opacity-50"
                       />
                       <button
                         type="button"
                         disabled={!serverStatus.is_running || modBusy || !broadcast.trim()}
                         onClick={() => void moderate('message', null)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg pz-go-s bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default"
                       >
                         <Send className="w-3.5 h-3.5" aria-hidden="true" /> {t('servers.players.sendMessage')}
                       </button>
@@ -1140,7 +1168,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
               {activeSubTab === 'RESTARTS' && <RestartsPanel paths={paths} server={selectedServer.name} />}
               {activeSubTab === 'DISCORD' && <DiscordPanel paths={paths} server={selectedServer.name} filePath={selectedServer.file_path} />}
 
-              {developer && activeSubTab === 'MPTEST' && <MpTestPanel paths={paths} server={selectedServer.name} />}
+              {activeSubTab === 'MPTEST' && <MpTestPanel paths={paths} server={selectedServer.name} developer={developer} />}
 
               {activeSubTab === 'SETTINGS' && quickSettings && (
                 <div className="space-y-4 flex-1 flex flex-col justify-between">
@@ -1151,7 +1179,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                         type="text"
                         value={quickSettings.public_name}
                         onChange={(e) => setQuickSettings({ ...quickSettings, public_name: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500"
+                        className="w-full pz-input px-3 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500"
                       />
                     </div>
 
@@ -1163,7 +1191,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                           placeholder={t('servers.settings.passwordPlaceholder')}
                           value={quickSettings.password}
                           onChange={(e) => setQuickSettings({ ...quickSettings, password: e.target.value })}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-3 pr-8 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
+                          className="w-full pz-input pl-3 pr-8 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
                         />
                         <button
                           type="button"
@@ -1184,7 +1212,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                           placeholder={t('servers.settings.adminPlaceholder')}
                           value={adminPassword}
                           onChange={(e) => handleAdminPasswordChange(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-3 pr-8 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
+                          className="w-full pz-input pl-3 pr-8 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
                         />
                         <button
                           type="button"
@@ -1207,7 +1235,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                         onChange={(e) =>
                           setQuickSettings({ ...quickSettings, max_players: parseInt(e.target.value) || 16 })
                         }
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
+                        className="w-full pz-input px-3 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
                       />
                     </div>
 
@@ -1219,7 +1247,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                         onChange={(e) =>
                           setQuickSettings({ ...quickSettings, port: parseInt(e.target.value) || 16261 })
                         }
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
+                        className="w-full pz-input px-3 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
                       />
                     </div>
 
@@ -1229,7 +1257,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                         type="text"
                         value={quickSettings.public_description}
                         onChange={(e) => setQuickSettings({ ...quickSettings, public_description: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500"
+                        className="w-full pz-input px-3 py-1.5 text-slate-200 focus:outline-none focus:border-purple-500"
                       />
                     </div>
 
@@ -1239,7 +1267,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                         type="checkbox"
                         checked={quickSettings.pvp}
                         onChange={(e) => setQuickSettings({ ...quickSettings, pvp: e.target.checked })}
-                        className="rounded border-slate-700 text-purple-600 bg-slate-900 cursor-pointer"
+                        className="pz-input text-purple-600 cursor-pointer"
                       />
                     </div>
 
@@ -1249,7 +1277,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                         type="checkbox"
                         checked={quickSettings.pause_empty}
                         onChange={(e) => setQuickSettings({ ...quickSettings, pause_empty: e.target.checked })}
-                        className="rounded border-slate-700 text-purple-600 bg-slate-900 cursor-pointer"
+                        className="pz-input text-purple-600 cursor-pointer"
                       />
                     </div>
                   </div>
@@ -1257,7 +1285,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                   <button
                     onClick={handleSaveSettings}
                     disabled={isSavingSettings}
-                    className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2 mt-4"
+                    className="w-full py-3 pz-go-s bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-lg flex items-center justify-center gap-2 mt-4"
                   >
                     <Sliders className="w-4 h-4" />
                     <span>{t('servers.settings.save')}</span>

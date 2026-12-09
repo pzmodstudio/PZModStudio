@@ -7,6 +7,7 @@ import { SourceBadge, sourceOf } from '../common/SourceBadge';
 import { Tip, TipBody } from '../common/Tip';
 import { RichText } from '../common/RichText';
 import { RowHealthChips } from './RowHealth';
+import { DownloadBadge } from '../common/DownloadBadge';
 import { useUiMode } from '../../hooks/useUiMode';
 import { ArrowDown, ArrowUp, Brain, Check, ChevronsDown, ChevronsUp, Hash, Layers, ListOrdered, MapPin, Package, Star, StickyNote } from 'lucide-react';
 
@@ -36,6 +37,8 @@ export interface ModRowBodyProps {
   gameShares?: Map<string, number>;
   /** In the player's Favorites list. */
   isFavorite?: boolean;
+  /** Stars it or takes the star off (shown on the row while the pointer is on it, or when starred). */
+  onToggleFavorite?: () => void;
   /** The player's note on it, and the groups they put it in. */
   note?: string;
   /** The Studio's note (the Doctor's): an icon whose tip says it, apart from the player's note. */
@@ -91,6 +94,7 @@ export const ModRowBody: React.FC<ModRowBodyProps> = ({
   loadTimes: allLoadTimes,
   gameShares: allGameShares,
   isFavorite = false,
+  onToggleFavorite,
   note: ownNote,
   studioNote: ownStudioNote,
   groups: allGroups = [],
@@ -192,11 +196,29 @@ export const ModRowBody: React.FC<ModRowBodyProps> = ({
         <span className={`truncate min-w-0 ${mod.enabled ? 'font-bold text-slate-100' : 'font-medium text-slate-300'}`} title={mod.name}>
           {mod.name}
         </span>
-        {isFavorite && <Star className="w-3 h-3 shrink-0 text-amber-400 fill-amber-400" aria-label="In Favorites" />}
+        {onToggleFavorite ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavorite();
+            }}
+            aria-pressed={isFavorite}
+            title={isFavorite ? t('dialogs.keep.starOn') : t('starred.starOff')}
+            aria-label={isFavorite ? t('dialogs.keep.starOn') : t('starred.starOff')}
+            className={`shrink-0 cursor-pointer transition ${isFavorite ? 'text-amber-400' : 'text-slate-500 hover:text-amber-300 opacity-0 group-hover:opacity-100 focus:opacity-100'}`}
+          >
+            <Star className={`w-3 h-3 ${isFavorite ? 'fill-amber-400' : ''}`} aria-hidden="true" />
+          </button>
+        ) : (
+          isFavorite && <Star className="w-3 h-3 shrink-0 text-amber-400 fill-amber-400" aria-label={t('starred.title')} />
+        )}
         {groups.slice(0, 2).map((g) => (
           <span key={g} className="shrink-0 text-[9px] px-1.5 py-px rounded bg-violet-900/50 text-violet-200 border border-violet-700/50">{g}</span>
         ))}
         {groups.length > 2 && <span className="shrink-0 text-[9px] text-violet-300" title={groups.join(', ')}>+{groups.length - 2}</span>}
+        {/* Steam fetching an update of it (or it failed): its own state, a click opens Downloads. */}
+        <DownloadBadge workshopId={mod.workshop_id && mod.workshop_id !== '9999999999' ? mod.workshop_id : null} className="shrink-0" />
       </div>
 
       <div className="flex items-start gap-2 min-w-0">

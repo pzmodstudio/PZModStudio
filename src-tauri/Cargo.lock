@@ -3100,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "pz-mod-studio"
-version = "1.12.5"
+version = "2.0.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -3108,6 +3108,7 @@ dependencies = [
  "ed25519-dalek",
  "flate2",
  "full_moon",
+ "getrandom 0.3.4",
  "keyring-core",
  "open",
  "png 0.17.16",

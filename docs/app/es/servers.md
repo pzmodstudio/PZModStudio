@@ -130,6 +130,15 @@ Apagados salvo que los actives. Con el bot de arriba configurado, escribí un **
 
 Le hablan al servidor por RCON: un servidor que creó el juego no tiene contraseña RCON, así que el Studio le pone una al azar la próxima vez que lo inicia (antes guarda una copia del `.ini`); eso también hace que **Detener** guarde antes de cerrar. Solo funcionan mientras PZ Mod Studio está abierto, y nunca corren un comando de consola escrito a mano. Usá un canal que solo vean los admins: el canal del chat también entra al juego.
 
+## Prueba multijugador en esta PC
+
+La pestaña **Prueba multijugador** inicia el servidor elegido y abre un juego conectado a él, con Steam, como un servidor real. Está para todos.
+
+- **Dos jugadores** es una opción de desarrollador (Configuración > Funciones para desarrolladores). El jugador 2 necesita su propia carpeta Zomboid, `Zomboid2`, al lado de la tuya. No se crea nada hasta que apretás **Crear la carpeta del jugador 2**: antes la tarjeta te dice dónde va, qué va adentro (options.ini, el Studio Link, copias de los mods del servidor; los mods en desarrollo van enlazados, casi 0 B), el espacio que ocupa, medido de esos mods, y el espacio libre en esa unidad. **Quitar la carpeta del jugador 2** la manda a la Papelera de reciclaje (no se puede mientras corre la prueba).
+- **Quién es admin.** El jugador 1 entra como `admin` con la contraseña de admin que escribiste en **Host y lanzador** la última vez que iniciaste este servidor con una; el Studio la guarda en el Administrador de credenciales de Windows y nunca la muestra (un asistente por MCP puede dar un archivo). Sin ella, el jugador 1 usa una cuenta de prueba. El jugador 2 entra como `jugador2` con una contraseña que el Studio crea una vez y guarda en el Administrador de credenciales.
+- **Archivos de inicio de sesión.** Cada juego recibe su cuenta en `Lua/PZModStudio_MpLogin.txt` dentro de su propia carpeta; el Studio Link lo borra apenas se conecta, y el Studio lo borra cuando un juego se cierra o termina la prueba.
+- **Dónde está cada cosa** lista el .ini del servidor, su log (`server-console.txt`) y, con dos jugadores, `Zomboid2` y sus mods, cada uno con su tamaño y un botón para abrir su carpeta.
+
 ## Bueno saber
 
 - Discord solo recibe mensajes mientras PZ Mod Studio está abierto y alojando el servidor.

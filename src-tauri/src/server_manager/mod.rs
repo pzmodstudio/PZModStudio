@@ -7,6 +7,7 @@ use crate::load_order::mod_info::get_all_user_zomboid_dirs;
 pub mod dedicated;
 pub mod java_mods;
 pub mod mod_sync;
+pub mod mp_places;
 pub mod mp_test;
 pub mod restarts;
 pub mod unreachable;
@@ -165,7 +166,7 @@ pub fn check_server_mods(
     report.issues.extend(java_mods::agent_issue(&content, &program_dir, Path::new(&crate::vfs::trusted_install_dir()), dedicated));
     report.issues.extend(java_mods::copy_issues(&java_mods::copies_needed(&catalog, &report.mods, nosteam.unwrap_or(false))));
     if !nosteam.unwrap_or(false) {
-        let log = fs::read_to_string(primary_dir(&paths.user_zomboid_dir).join("server-console.txt")).unwrap_or_default();
+        let log = crate::sandbox::read_log_text(&primary_dir(&paths.user_zomboid_dir).join("server-console.txt")).unwrap_or_default();
         report.issues.extend(unreachable::issues(&unreachable::find(&catalog, &content, &log, &unreachable::ask_steam)));
     }
     report.issues.sort_by(|a, b| a.severity.cmp(&b.severity));
@@ -242,7 +243,7 @@ fn random_password() -> String {
 }
 
 /// A server name the game, the file system and cmd.exe all take as it is.
-fn is_valid_server_name(name: &str) -> bool {
+pub(crate) fn is_valid_server_name(name: &str) -> bool {
     !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
@@ -356,7 +357,7 @@ pub fn delete_server_config(
 
     let primary_user_dir = primary_dir(&user_zomboid_dir);
     if let Some(state) = read_server_state(&primary_user_dir.join("pz_server_state.json")) {
-        if state.server_name.as_deref() == Some(srv_name.as_str()) && state.pid.is_some_and(server_pid_alive) {
+        if state.server_name.as_deref() == Some(srv_name.as_str()) && tracked_server_pid(&state).is_some() {
             return Err(format!("The server '{}' is running: stop it before deleting it.", srv_name));
         }
     }
@@ -406,7 +407,8 @@ pub fn save_server_log_snapshot(
     // Format: "servertest - 2026-08-24_10-48-00.txt"
     let now = chrono::Local::now();
     let timestamp_str = now.format("%Y-%m-%d_%H-%M-%S").to_string();
-    let clean_srv = if server_name.trim().is_empty() { "server" } else { server_name.trim() };
+    // A name that is no server's (empty, or with a path in it) must not choose where the file goes.
+    let clean_srv = if is_valid_server_name(server_name.trim()) { server_name.trim() } else { "server" };
     let filename = format!("{} - {}.txt", clean_srv, timestamp_str);
     let target_path = logs_dir.join(&filename);
 
@@ -418,7 +420,7 @@ pub fn save_server_log_snapshot(
         recent_lines.join("\r\n")
     };
 
-    fs::write(&target_path, content_to_write)
+    crate::load_order::ini_parser::atomic_write(&target_path, content_to_write)
         .map_err(|e| format!("Failed to write server log snapshot: {}", e))?;
 
     Ok(target_path.to_string_lossy().to_string())
@@ -530,7 +532,7 @@ pub fn launch_dedicated_server(
 
     // A second server on the same port, with the first one's PID forgotten, could never be stopped.
     if let Some(state) = read_server_state(&primary_user_dir.join("pz_server_state.json")) {
-        if let Some(pid) = state.pid.filter(|&p| server_pid_alive(p)) {
+        if let Some(pid) = tracked_server_pid(&state) {
             return Err(format!(
                 "A server is already running (PID {}): stop it before starting another.",
                 pid
@@ -665,7 +667,7 @@ pub fn launch_dedicated_server(
         };
 
         let state_file = primary_user_dir.join("pz_server_state.json");
-        let _ = fs::write(&state_file, serde_json::to_string_pretty(&state).unwrap_or_default());
+        let _ = crate::load_order::ini_parser::atomic_write(&state_file, serde_json::to_string_pretty(&state).unwrap_or_default());
 
         Ok(child_pid)
     }
@@ -682,6 +684,23 @@ const SERVER_PROCESS_IMAGES: &[&str] = &["java", "bash", "sh", "dash", "projectz
 
 fn is_tracked_server_alive(pid: u32) -> bool {
     crate::platform::process_image_name(pid).is_some_and(|img| SERVER_PROCESS_IMAGES.contains(&img.as_str()))
+}
+
+/// A process the launcher could have started that was created when the state file says the
+/// server started. Windows gives a PID to another program once it is free (after a reboot, a
+/// crash): a terminal or another Java with the same PID was created at another time.
+fn is_our_server(pid: u32, started: Option<u64>) -> bool {
+    let (Some(started), true) = (started, is_tracked_server_alive(pid)) else { return false };
+    crate::platform::process_started_unix(pid).is_some_and(|created| created_with(created, started))
+}
+
+fn created_with(created: u64, started: u64) -> bool {
+    created.abs_diff(started) <= 120
+}
+
+/// The PID of the state file's server, while that process is still the one the Studio started.
+fn tracked_server_pid(state: &DedicatedServerStatus) -> Option<u32> {
+    state.pid.filter(|&pid| is_our_server(pid, state.start_timestamp))
 }
 
 /// One RCON command to a server this Studio runs (its .ini's RCONPort and RCONPassword).
@@ -795,7 +814,8 @@ pub fn stop_dedicated_server(user_zomboid_dir: String, _pid: Option<u32>) -> Res
         let srv_name = state.server_name.clone().unwrap_or_else(|| "servertest".to_string());
 
         let mut stopped = false;
-        if let Some(pid) = state.pid.filter(|&p| is_tracked_server_alive(p)) {
+        let started = state.start_timestamp;
+        if let Some(pid) = tracked_server_pid(&state) {
             // Automatically archive the full server session log with timestamp
             let _ = save_server_log_snapshot(user_zomboid_dir.clone(), srv_name.clone(), None);
 
@@ -803,11 +823,11 @@ pub fn stop_dedicated_server(user_zomboid_dir: String, _pid: Option<u32>) -> Res
             // server that does not answer, or does not go, is killed.
             if quit_over_rcon(&primary_user_dir, &srv_name) {
                 let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
-                while std::time::Instant::now() < deadline && is_tracked_server_alive(pid) {
+                while std::time::Instant::now() < deadline && is_our_server(pid, started) {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
             }
-            if !is_tracked_server_alive(pid) {
+            if !is_our_server(pid, started) {
                 let _ = fs::remove_file(primary_user_dir.join("Lua").join("pz_server_players.json"));
                 let _ = fs::remove_file(primary_user_dir.join("pz_server_players.json"));
                 let _ = fs::remove_file(&state_file);
@@ -816,7 +836,7 @@ pub fn stop_dedicated_server(user_zomboid_dir: String, _pid: Option<u32>) -> Res
 
             // The tree also ends the java.exe child when the server was started through the .bat
             if let Err(e) = crate::platform::kill(pid, true, true) {
-                if is_tracked_server_alive(pid) {
+                if is_our_server(pid, started) {
                     return Err(format!("Could not stop server process {}: {}", pid, e));
                 }
             }
@@ -863,6 +883,19 @@ fn gave_up(log_tail: &str, log_mtime: u64, started: Option<u64>, now: u64) -> bo
     this_run && quiet && said && !last.contains("SERVER STARTED")
 }
 
+/// Whether a save (`mode/world`) is the world of the server by this name.
+fn is_server_world(save_id: &str, server: &str) -> bool {
+    save_id.strip_prefix("Multiplayer/").is_some_and(|w| !server.is_empty() && w.eq_ignore_ascii_case(server))
+}
+
+/// Why a save cannot be moved, removed or restored now: it is the world of the Studio's server,
+/// which is running. None when it is not.
+pub fn running_world_refusal(user_zomboid_dir: &str, save_id: &str) -> Option<String> {
+    let st = get_dedicated_server_status(user_zomboid_dir.to_string()).ok().filter(|s| s.is_running)?;
+    let name = st.server_name.unwrap_or_default();
+    is_server_world(save_id, &name).then(|| format!("This is the world of the server {}, which is running: stop the server first (Servers), then try again.", name))
+}
+
 #[tauri::command(async)]
 pub fn get_dedicated_server_status(user_zomboid_dir: String) -> Result<DedicatedServerStatus, String> {
     let primary_user_dir = if !user_zomboid_dir.is_empty() {
@@ -901,7 +934,7 @@ pub fn get_dedicated_server_status(user_zomboid_dir: String) -> Result<Dedicated
 
     {
         // Only the process this app launched counts; any other java.exe is not our server.
-        let alive = state.pid.is_some_and(is_tracked_server_alive);
+        let alive = tracked_server_pid(&state).is_some();
         // A server that gave up ("Server Terminated": its world could not be made) can keep its
         // process: it is not running, and the process is ended so it frees its ports.
         if alive && server_gave_up(&primary_user_dir, state.start_timestamp) {
@@ -1351,12 +1384,14 @@ pub fn send_server_command(
     // 1. Write to Zomboid/Lua/ (where PZ getFileReader reads)
     let lua_dir = primary_user_dir.join("Lua");
     let _ = fs::create_dir_all(&lua_dir);
-    let _ = fs::write(lua_dir.join("pz_server_commands.json"), &json_text);
-    let _ = fs::write(lua_dir.join("pz_ipc_queue.json"), &json_text);
+    // Whole or not at all: the game never reads half a command.
+    let write = |p: PathBuf| crate::load_order::ini_parser::atomic_write(p, &json_text);
+    let _ = write(lua_dir.join("pz_server_commands.json"));
+    let _ = write(lua_dir.join("pz_ipc_queue.json"));
 
     // 2. Write to root Zomboid/ (fallback)
-    let _ = fs::write(primary_user_dir.join("pz_server_commands.json"), &json_text);
-    let _ = fs::write(primary_user_dir.join("pz_ipc_queue.json"), &json_text);
+    let _ = write(primary_user_dir.join("pz_server_commands.json"));
+    let _ = write(primary_user_dir.join("pz_ipc_queue.json"));
 
     // 3. If setting role / access level, persist to pz_player_roles.json
     if action == "set_access_level" || action == "grant_admin" || action == "set_role" {
@@ -1379,8 +1414,8 @@ pub fn send_server_command(
             }
 
             if let Ok(serialized) = serde_json::to_string_pretty(&roles_map) {
-                let _ = fs::write(&roles_file, &serialized);
-                let _ = fs::write(primary_user_dir.join("pz_player_roles.json"), &serialized);
+                let _ = crate::load_order::ini_parser::atomic_write(&roles_file, &serialized);
+                let _ = crate::load_order::ini_parser::atomic_write(primary_user_dir.join("pz_player_roles.json"), &serialized);
             }
         }
     }
@@ -1531,6 +1566,35 @@ pub fn save_server_quick_settings(file_path: String, settings: ServerQuickSettin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_running_server_s_own_world_is_its_world() {
+        assert!(is_server_world("Multiplayer/servertest", "servertest"));
+        assert!(is_server_world("Multiplayer/ServerTest", "servertest"));
+        assert!(!is_server_world("Multiplayer/servertest_player", "servertest"));
+        assert!(!is_server_world("Survival/servertest", "servertest"));
+        assert!(!is_server_world("Multiplayer/x", ""));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_reused_pid_is_not_the_studio_s_server() {
+        let mut child = std::process::Command::new("cmd.exe").args(["/c", "ping", "-n", "6", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        let pid = child.id();
+        assert!(is_our_server(pid, Some(now)), "the process started now is the one the state file names");
+        let stale = DedicatedServerStatus { is_running: true, pid: Some(pid), server_name: None, memory_gb: None, start_timestamp: Some(now - 3 * 86_400), nosteam: None, program_dir: None };
+        assert_eq!(tracked_server_pid(&stale), None, "a terminal that got the PID of a server from days ago");
+        assert_eq!(tracked_server_pid(&DedicatedServerStatus { start_timestamp: None, ..stale }), None);
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+
+    #[test]
+    fn created_at_the_start_or_not() {
+        assert!(created_with(1_000, 1_002));
+        assert!(!created_with(1_000, 5_000));
+    }
 
     #[test]
     fn a_server_that_gave_up_is_told_from_one_that_runs() {

@@ -1,0 +1,96 @@
+/* One mod in any list. Colours come from the slate/emerald/amber tokens, so a paper, folder or
+   device surface (which redefine them) draws its rows in its own ink and keeps them readable. */
+.pz-mi-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pz-mi-head { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.pz-mi-count {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-slate-400);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pz-mi-density { display: inline-flex; border: 1px solid var(--color-slate-700); border-radius: 6px; overflow: hidden; }
+.pz-mi-density button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 20px;
+  color: var(--color-slate-400);
+  cursor: pointer;
+}
+.pz-mi-density button svg { width: 13px; height: 13px; }
+.pz-mi-density button[aria-checked="true"] { background: var(--color-slate-800); color: var(--color-slate-100); }
+.pz-mi-density button:focus-visible { outline: 2px solid var(--color-sky-400); outline-offset: -2px; }
+
+.pz-mi-scroll { overflow-y: auto; overscroll-behavior: contain; contain: content; }
+
+.pz-mi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--color-slate-200);
+  font-size: 12px;
+  cursor: default;
+  user-select: none;
+  contain: layout style;
+}
+.pz-mi:hover { background: var(--color-slate-800); }
+.pz-mi:focus-visible { outline: 2px solid var(--color-sky-400); outline-offset: -2px; }
+.pz-mi.is-selected { background: var(--color-slate-800); box-shadow: inset 2px 0 0 var(--color-emerald-400); }
+.pz-mi-rank { width: 28px; flex: none; text-align: right; font: 10.5px var(--pz-font-mono, monospace); color: var(--color-slate-400); }
+
+.pz-mi-pic {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-slate-900);
+  border: 1px solid var(--color-slate-700);
+}
+.pz-mi[data-density="big"] .pz-mi-pic { width: 46px; height: 46px; border-radius: 6px; }
+.pz-mi-pic img { width: 100%; height: 100%; object-fit: cover; }
+.pz-mi-kind { width: 13px; height: 13px; color: var(--color-cyan-400); }
+.pz-mi[data-density="big"] .pz-mi-kind { width: 20px; height: 20px; }
+
+.pz-mi-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.pz-mi-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--color-slate-100); }
+.pz-mi[data-density="big"] .pz-mi-name { font-size: 13px; font-weight: 700; }
+.pz-mi-sub { display: flex; gap: 4px; min-width: 0; font-size: 11px; color: var(--color-slate-400); white-space: nowrap; overflow: hidden; }
+.pz-mi-why { overflow: hidden; text-overflow: ellipsis; }
+
+.pz-mi-badges { display: inline-flex; gap: 3px; flex: none; }
+.pz-mi-badge { display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; border-radius: 4px; background: var(--color-slate-800); }
+.pz-mi-badge svg { width: 11px; height: 11px; }
+.pz-mi-badge-favorite svg { color: var(--color-amber-300); fill: currentColor; }
+.pz-mi-badge-java svg { color: var(--color-orange-300); }
+.pz-mi-badge-map svg { color: var(--color-amber-300); }
+.pz-mi-badge-library svg { color: var(--color-purple-300); }
+
+.pz-mi-state { flex: none; width: 16px; display: inline-flex; justify-content: center; }
+.pz-mi-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-slate-600, #475569); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25); }
+.pz-mi[data-state="on"] .pz-mi-state i { background: var(--color-emerald-400); }
+.pz-mi[data-state="missing"] .pz-mi-state i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-slate-500); }
+.pz-mi-state svg { width: 13px; height: 13px; color: var(--color-amber-300); }
+
+/* Off: the name dims but stays readable (slate-300 on the panels is above 4.5:1). */
+.pz-mi[data-state="off"] .pz-mi-name { color: var(--color-slate-300); font-weight: 500; }
+.pz-mi[data-state="missing"] .pz-mi-name { color: var(--color-slate-300); font-style: italic; font-weight: 500; }
+.pz-mi[data-state="off"] .pz-mi-pic img,
+.pz-mi[data-state="missing"] .pz-mi-pic img { filter: grayscale(0.7); opacity: 0.75; }
+
+/* Survival: a thin pencil rule between rows, like a ruled notebook. */
+[data-theme="survival"] .pz-mi { border-bottom: 1px dashed rgb(255 225 150 / 0.08); border-radius: 0; }
+[data-theme="survival"] .pz-mi-pic { border-color: rgb(255 225 150 / 0.22); box-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+[data-effects="reduced"] .pz-mi-pic { box-shadow: none; }

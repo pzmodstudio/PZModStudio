@@ -686,10 +686,6 @@ fn run_order(r: &Redefinition, position: usize) -> (u8, u8, usize, String, u32) 
     (when_rank(r), phase(&r.file), if r.replaces_game_file { 0 } else { position + 1 }, r.file.to_lowercase(), r.line)
 }
 
-fn plain(id: &str) -> &str {
-    id.trim().trim_start_matches('\\')
-}
-
 /// Every function two or more active mods redefine, in run order, with who cuts whom: the game's
 /// own, and those of a mod's table that another mod redefines without either requiring the other
 /// (a mod that requires the other builds on it on purpose).
@@ -708,19 +704,22 @@ pub fn shared_functions(install_dir: &Path, catalog: &crate::catalog::ModCatalog
     let mut resets: Vec<(usize, String, Redefinition)> = Vec::new();
     // The mods that make each global table of their own at file level, in load order.
     let mut makers: HashMap<String, Vec<String>> = HashMap::new();
-    let mut requires: HashMap<String, HashSet<String>> = HashMap::new();
     // Which mod's copy of each Lua path the game runs: the last in the list that has it (the
     // game logs `mod "B" overrides media/lua/...` and loads only B's file). The Studio's packages
     // count here too: a file they carry replaces the mod's.
     let mut runs_copy_of: HashMap<String, String> = HashMap::new();
+    // And when: in the turn of the first mod that has the path (LuaManager.LoadDirBase runs each
+    // path once, where it first comes in the load order, with the last copy's contents).
+    let mut first_turn: HashMap<String, usize> = HashMap::new();
     let mut listed = HashSet::new();
-    for entry in active {
+    for (position, entry) in active.iter().enumerate() {
         let Some(m) = catalog.resolve(entry.trim()) else { continue };
         if m.loadability != crate::catalog::Loadability::Loadable || !listed.insert(m.id.clone()) {
             continue;
         }
         for f in &mod_defs(m, &game, version).files {
             runs_copy_of.insert(f.clone(), m.id.clone());
+            first_turn.entry(f.clone()).or_insert(position);
         }
     }
     let mut seen = HashSet::new();
@@ -732,10 +731,10 @@ pub fn shared_functions(install_dir: &Path, catalog: &crate::catalog::ModCatalog
         if m.loadability != crate::catalog::Loadability::Loadable || !seen.insert(m.id.clone()) {
             continue;
         }
-        requires.insert(m.id.clone(), m.info.require.iter().map(|r| plain(r).to_string()).collect());
         let defs = mod_defs(m, &game, version);
         // A file of this mod that a later mod's copy replaces never runs: nothing in it counts.
         let runs = |file: &str| runs_copy_of.get(&file.to_lowercase()).is_none_or(|owner| *owner == m.id);
+        let turn = |file: &str| first_turn.get(&file.to_lowercase()).copied().unwrap_or(position);
         let stops_before = |file: &str, line: u32| defs.returns.iter().any(|(f, at)| f == file && *at < line);
         let redef = |d: &ModDef| Redefinition {
             mod_id: m.id.clone(),
@@ -750,10 +749,10 @@ pub fn shared_functions(install_dir: &Path, catalog: &crate::catalog::ModCatalog
             conditional: stops_before(&d.1, d.2),
         };
         for d in defs.game.iter().filter(|d| runs(&d.1)) {
-            by_function.entry(d.0.clone()).or_default().push((position, redef(d)));
+            by_function.entry(d.0.clone()).or_default().push((turn(&d.1), redef(d)));
         }
         for d in defs.other.iter().filter(|d| runs(&d.1)) {
-            other.entry(d.0.clone()).or_default().push((position, redef(d)));
+            other.entry(d.0.clone()).or_default().push((turn(&d.1), redef(d)));
         }
         for (table, file, line, at_game_path) in defs.resets.iter().filter(|r| runs(&r.1)) {
             let r = Redefinition {
@@ -768,7 +767,7 @@ pub fn shared_functions(install_dir: &Path, catalog: &crate::catalog::ModCatalog
                 reset: true,
                 conditional: stops_before(file, *line),
             };
-            resets.push((position, table.clone(), r));
+            resets.push((turn(file), table.clone(), r));
         }
         for g in &defs.globals {
             makers.entry(g.clone()).or_default().push(m.id.clone());
@@ -777,22 +776,7 @@ pub fn shared_functions(install_dir: &Path, catalog: &crate::catalog::ModCatalog
     // A function of a mod's table that another mod redefines: kept when some active mod makes the
     // table and two of the mods redefining it have no requirement between them.
     // Through a library in between too: an addon of a framework it reaches by another library.
-    let reaches = |from: &str, to: &str| -> bool {
-        let mut seen: HashSet<&str> = HashSet::new();
-        let mut stack = vec![from];
-        while let Some(m) = stack.pop() {
-            if !seen.insert(m) {
-                continue;
-            }
-            for r in requires.get(m).into_iter().flatten() {
-                if r == to {
-                    return true;
-                }
-                stack.push(r.as_str());
-            }
-        }
-        false
-    };
+    let reaches = |from: &str, to: &str| crate::catalog::requires_reach(catalog, from, to);
     let related = |a: &str, b: &str| reaches(a, b) || reaches(b, a);
     let mut owner_of: HashMap<String, String> = HashMap::new();
     for (name, defs) in other {
@@ -832,6 +816,11 @@ pub fn shared_functions(install_dir: &Path, catalog: &crate::catalog::ModCatalog
             let owner = owner_of.remove(&function);
             let mut v = verdict(function, defs);
             v.owner = owner;
+            // A winner that requires a mod it cuts can never load before it (the game loads a
+            // requirement first, wherever the list has it): no move in the list fixes that cut.
+            if v.winner.as_deref().is_some_and(|w| v.cut.iter().any(|c| reaches(w, c))) {
+                v.fixed_by_moving_before = None;
+            }
             v
         })
         .collect()
@@ -903,9 +892,14 @@ fn probe_names(shared: &[SharedFunction]) -> Vec<&str> {
 fn list_key(shared: &[SharedFunction]) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for name in probe_names(shared) {
-        // With the mod expected last: after a reorder a reply about the old order is not this one's.
-        let last = shared.iter().find(|f| f.function == name).and_then(|f| f.redefinitions.last()).map(|r| r.mod_id.as_str()).unwrap_or("");
-        let entry = format!("{}|{}", name, last);
+        // With every redefinition in run order (mod, file, line): after a reorder or a mod update
+        // that moves one, a reply about the old files is not this one's.
+        let defs = shared
+            .iter()
+            .find(|f| f.function == name)
+            .map(|f| f.redefinitions.iter().map(|r| format!("{}:{}:{}", r.mod_id, r.file, r.line)).collect::<Vec<_>>().join(","))
+            .unwrap_or_default();
+        let entry = format!("{}|{}", name, defs);
         for b in entry.bytes().chain(std::iter::once(b'\n')) {
             h ^= b as u64;
             h = h.wrapping_mul(0x100000001b3);
@@ -971,8 +965,21 @@ fn mod_of_file(file: &str, f: &SharedFunction, roots: &HashMap<String, String>) 
     roots.iter().filter(|(_, root)| n.contains(root.as_str())).max_by_key(|(_, root)| root.len()).map(|(id, _)| id.clone())
 }
 
+/// The Studio's own mods that wrap other mods' functions without being a version of them: the
+/// profiler clocks every class's render / prerender / update by putting a wrapper in its place,
+/// so the running game shows the wrapper's file for a function a mod wrote. Their file says
+/// nothing of whose version runs. (The Studio's patch packages are not here: a package's file is
+/// the version the player chose.)
+fn is_studio_wrapper(mod_id: &str) -> bool {
+    mod_id == crate::sandbox::profiler::PROFILER_ID
+        || mod_id == crate::studio_link::LINK_MOD_ID
+        || mod_id == crate::patch_generator::BRIDGE_FOLDER
+        || mod_id == crate::claude_agent::MOD_ID
+}
+
 /// Adds what the running game had, from the Link's latest reply for this very list: a save's
-/// (all handlers have run) over the menu's.
+/// (all handlers have run) over the menu's. A reply that gives one of the Studio's own wrappers
+/// (the profiler's clock) is no answer for that function.
 pub fn attach_checks(user_zomboid_dir: &Path, catalog: &crate::catalog::ModCatalog, shared: &mut [SharedFunction]) {
     if shared.is_empty() {
         return;
@@ -1005,6 +1012,9 @@ pub fn attach_checks(user_zomboid_dir: &Path, catalog: &crate::catalog::ModCatal
             let Some((file, line)) = found.get(&f.function) else { continue };
             let expected = f.redefinitions.iter().rev().find(|r| *when == "game" || runs_by_menu(r)).map(|r| r.mod_id.clone());
             let mod_id = mod_of_file(file, f, &roots);
+            if mod_id.as_deref().is_some_and(is_studio_wrapper) {
+                continue;
+            }
             let agrees = mod_id == expected;
             f.checked = Some(Checked { when: when.to_string(), mod_id, file: file.clone(), line: *line, agrees, at: *at });
             break;
@@ -1041,6 +1051,79 @@ mod live {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The profiler clocks a class's prerender by putting its wrapper in the table, and the Link
+    /// reads the wrapper's file: that is no answer, never "the version that runs is the
+    /// profiler's". A real mod's file still is, and the menu's reply counts when the save's gave
+    /// the wrapper.
+    #[test]
+    fn the_profilers_wrapper_is_no_answer() {
+        let root = std::env::temp_dir().join(format!("pzms-overrides-checks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for id in ["Alpha", "Beta", crate::sandbox::profiler::PROFILER_ID] {
+            let dir = root.join("mods").join(id).join("42");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("mod.info"), format!("name={}
+id={}
+", id, id)).unwrap();
+        }
+        std::fs::create_dir_all(root.join("Lua")).unwrap();
+        let catalog = crate::catalog::build_catalog(&root.join("workshop").to_string_lossy(), &root.to_string_lossy(), None);
+        let redef = |mod_id: &str, file: &str| Redefinition {
+            mod_id: mod_id.into(),
+            mod_name: mod_id.into(),
+            file: file.into(),
+            line: 3,
+            keeps_original: false,
+            deferred: false,
+            replaces_game_file: false,
+            event: None,
+            reset: false,
+            conditional: false,
+        };
+        let function = |name: &str| SharedFunction {
+            function: name.into(),
+            owner: None,
+            redefinitions: vec![redef("Alpha", "client/A.lua"), redef("Beta", "client/B.lua")],
+            winner: Some("Beta".into()),
+            cut: vec!["Alpha".into()],
+            fixed_by_moving_before: None,
+            checked: None,
+        };
+        let mut shared = vec![function("ISFoo.prerender"), function("ISBar.render"), function("ISBaz.update")];
+        let key = list_key(&shared);
+        let mods = root.join("mods").to_string_lossy().replace('\\', "/");
+        let profiler = format!("{}/{}/42/media/lua/shared/PZModStudio_Profiler.lua", mods, crate::sandbox::profiler::PROFILER_ID);
+        let beta = format!("{}/Beta/42/media/lua/client/B.lua", mods);
+        std::fs::write(
+            root.join("Lua").join(PROBE_GAME_FILE),
+            format!("list={}
+at=100
+fn=ISFoo.prerender	{}	93
+fn=ISBar.render	{}	3
+fn=ISBaz.update	{}	93
+", key, profiler, beta, profiler),
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("Lua").join(PROBE_MENU_FILE),
+            format!("list={}
+at=50
+fn=ISFoo.prerender	{}	93
+fn=ISBar.render	{}	3
+fn=ISBaz.update	{}	3
+", key, profiler, beta, beta),
+        )
+        .unwrap();
+        attach_checks(&root, &catalog, &mut shared);
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert_eq!(shared[0].checked, None, "only the profiler's wrapper was seen");
+        let bar = shared[1].checked.as_ref().expect("a mod's own file is an answer");
+        assert_eq!((bar.when.as_str(), bar.mod_id.as_deref(), bar.agrees), ("game", Some("Beta"), true));
+        let baz = shared[2].checked.as_ref().expect("the menu's answer counts");
+        assert_eq!((baz.when.as_str(), baz.mod_id.as_deref(), baz.agrees), ("menu", Some("Beta"), true));
+    }
 
     fn defs(text: &str) -> Vec<(String, bool)> {
         scan(text).defs.into_iter().map(|d| (d.0, d.2)).collect()
@@ -1194,6 +1277,36 @@ function ISBaseTimedAction:start() end
         assert_eq!(with_other[0].cut, ["ModB"]);
     }
 
+    /// A path two mods ship runs once, in the turn of the first of them, with the last one's
+    /// contents (LuaManager.LoadDirBase): a mod loading between them wraps that copy, not cut.
+    #[test]
+    fn a_shared_path_runs_in_the_first_mod_s_turn() {
+        let root = std::env::temp_dir().join(format!("pzms-overrides-turn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let write = |rel: &str, text: &str| {
+            let p = root.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        };
+        write("game/media/lua/client/ISUI/ISFoo.lua", "ISFoo = {}\nfunction ISFoo.bar() end\n");
+        for (id, file, text) in [
+            ("ModA", "X.lua", "function ISFoo.bar() return 1 end\n"),
+            ("ModM", "M.lua", "local old = ISFoo.bar\nfunction ISFoo.bar() return old() end\n"),
+            ("ModB", "X.lua", "function ISFoo.bar() return 2 end\n"),
+        ] {
+            write(&format!("zomboid/mods/{}/mod.info", id), &format!("name={}\nid={}\n", id, id));
+            write(&format!("zomboid/mods/{}/media/lua/client/{}", id, file), text);
+        }
+        std::fs::create_dir_all(root.join("workshop")).unwrap();
+        let catalog = crate::catalog::build_catalog(&root.join("workshop").to_string_lossy(), &root.join("zomboid").to_string_lossy(), Some(41_078));
+        let list: Vec<String> = ["ModA", "ModM", "ModB"].iter().map(|s| s.to_string()).collect();
+        let shared = shared_functions(&root.join("game"), &catalog, &list);
+        let _ = std::fs::remove_dir_all(&root);
+        let bar = shared.iter().find(|f| f.function == "ISFoo.bar").expect("bar");
+        assert_eq!(bar.redefinitions.iter().map(|r| r.mod_id.as_str()).collect::<Vec<_>>(), ["ModB", "ModM"], "B's copy runs in A's turn");
+        assert_eq!(bar.winner, None, "M wraps B's copy: no one is cut");
+    }
+
     /// Measured on two players' collections (2026-11-18): an alert library replaces
     /// `MainScreen.onEnterFromGame` and an addon that requires it wraps it, but the list had the
     /// addon first: read in list order the library "cut" the addon, while the game loads a
@@ -1230,6 +1343,52 @@ function ISBaseTimedAction:start() end
         assert_eq!(bar.winner, None, "the addon wraps the library's version: no one is cut");
         let baz = shared.iter().find(|f| f.function == "ISFoo.baz").expect("the requirement that is off is loaded too");
         assert_eq!((baz.winner.as_deref(), baz.cut.clone()), (Some("Framework"), vec!["Wrapper".to_string()]));
+    }
+
+    /// Audit 2.0 (M2): a mod that requires the mod it cuts can never load before it (the game
+    /// loads a requirement first), so "load it before" was a move that changed nothing and that
+    /// Auto-Sort undid. It replaces that version on purpose: nothing to do. A cut between two mods
+    /// with no requirement between them keeps its move.
+    #[test]
+    fn a_cut_of_a_required_mod_offers_no_move() {
+        let root = std::env::temp_dir().join(format!("pzms-overrides-on-purpose-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let write = |rel: &str, text: &str| {
+            let p = root.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        };
+        write("game/media/lua/client/ISUI/ISFoo.lua", "ISFoo = {}\nfunction ISFoo.bar() end\nfunction ISFoo.baz() end\n");
+        for (id, info, text) in [
+            ("Base", "", "local old = ISFoo.bar\nfunction ISFoo.bar() old() end\n"),
+            ("Addon", "require=\\Base\n", "function ISFoo.bar() end\n"),
+            ("Wrapper", "", "local old = ISFoo.baz\nfunction ISFoo.baz() old() end\n"),
+            ("Other", "", "function ISFoo.baz() end\n"),
+        ] {
+            write(&format!("zomboid/mods/{}/mod.info", id), &format!("name={}\nid={}\n{}", id, id, info));
+            write(&format!("zomboid/mods/{}/media/lua/client/{}.lua", id, id), text);
+        }
+        std::fs::create_dir_all(root.join("workshop")).unwrap();
+        let catalog = crate::catalog::build_catalog(&root.join("workshop").to_string_lossy(), &root.join("zomboid").to_string_lossy(), Some(41_078));
+        let list: Vec<String> = ["Base", "Addon", "Wrapper", "Other"].iter().map(|s| s.to_string()).collect();
+        let shared = shared_functions(&root.join("game"), &catalog, &list);
+        let _ = std::fs::remove_dir_all(&root);
+        let bar = shared.iter().find(|f| f.function == "ISFoo.bar").expect("both redefine bar");
+        assert_eq!((bar.winner.as_deref(), bar.cut.clone()), (Some("Addon"), vec!["Base".to_string()]));
+        assert_eq!(bar.fixed_by_moving_before, None, "Addon requires Base: no move puts it first");
+        let baz = shared.iter().find(|f| f.function == "ISFoo.baz").expect("both redefine baz");
+        assert_eq!(baz.fixed_by_moving_before.as_deref(), Some("Wrapper"), "unrelated mods: the move fixes it, as before");
+
+        let mut report = crate::catalog::HealthReport { game_version: None, install: None, community: None, active_count: 4, errors: 0, warnings: 0, issues: vec![], incomplete: vec![], judged: None };
+        crate::catalog::add_override_issues(&mut report, &catalog, &shared);
+        let of = |w: &str| report.issues.iter().find(|i| i.code == "function_overridden" && i.mod_id.as_deref() == Some(w)).unwrap();
+        let addon = of("Addon");
+        assert_eq!(addon.severity, crate::catalog::Severity::Info);
+        assert!(addon.fixes.is_empty(), "{:?}", addon.fixes);
+        assert_eq!(addon.params.get("howKey").map(String::as_str), Some("fo_on_purpose"));
+        let other = of("Other");
+        assert_eq!(other.severity, crate::catalog::Severity::Warning);
+        assert!(matches!(&other.fixes[..], [crate::catalog::SuggestedFix::MoveBefore { .. }]));
     }
 
     /// What makes a cut certain (Mod Health's certainty chip): measured on three collections
@@ -1337,5 +1496,18 @@ function ISBaseTimedAction:start() end
         assert_eq!(mod_of_file(r"C:\mods\B\42\media\lua\client\B\Patch.lua", &f, &roots).as_deref(), Some("B"));
         assert_eq!(mod_of_file("media/lua/client/ISUI/ISFoo.lua", &f, &roots).as_deref(), Some("A"));
         assert_eq!(mod_of_file("D:/game/media/lua/client/Other.lua", &f, &roots), None);
+    }
+
+    /// A reply is this list's only while every redefinition is where it was: a mod update that
+    /// moves one makes the game's answer an old one.
+    #[test]
+    fn a_reply_about_older_files_is_not_this_list_s() {
+        let f = |line: u32| {
+            let mut b = r("B", false, false);
+            b.line = line;
+            vec![verdict("ISFoo.bar".into(), vec![(0, r("A", true, false)), (1, b)])]
+        };
+        assert_eq!(list_key(&f(3)), list_key(&f(3)));
+        assert_ne!(list_key(&f(3)), list_key(&f(9)));
     }
 }

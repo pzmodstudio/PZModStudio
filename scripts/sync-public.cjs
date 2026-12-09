@@ -34,6 +34,47 @@ console.log('rules.json ok');
 node(path.join(__dirname, 'build-site.cjs'));
 
 const files = run(root, 'ls-files', '-co', '--exclude-standard').split('\n').filter((f) => f && !isPrivate(f) && fs.existsSync(path.join(root, f)));
+
+// The maintainer's own data never goes public: his Windows user name and his own folders (the
+// Zomboid folder when it lives outside his home, the folder the project sits in, Steam's), read
+// from this PC so this file names none of them, plus any `personal` regexes in the private list.
+// A file that must carry a match on purpose goes in ALLOW (or `personal_allow` in the private list).
+const ALLOW = [/^scripts\/sync-public\.cjs$/];
+const privateConf = JSON.parse(fs.readFileSync(privateList, 'utf8'));
+const allowed = (f) => ALLOW.some((re) => re.test(f)) || (privateConf.personal_allow || []).some((p) => new RegExp(p).test(f));
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const asPath = (p) => esc(p.replace(/[\\/]+$/, '')).replace(/\\\\|\//g, '[\\\\/]+') + '(?![\\w])';
+const personal = [];
+const user = os.userInfo().username;
+if (user && user.length >= 3) personal.push(esc(user));
+const ownFolders = [];
+try { const z = fs.realpathSync(path.join(os.homedir(), 'Zomboid')); if (!z.toLowerCase().startsWith(os.homedir().toLowerCase())) ownFolders.push(z); } catch (e) { /* no Zomboid folder */ }
+ownFolders.push(path.dirname(root));
+if (process.platform === 'win32') {
+  try {
+    const out = execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const m = out.match(/SteamPath\s+REG_SZ\s+(.+)/);
+    if (m) ownFolders.push(m[1].trim());
+  } catch (e) { /* no Steam */ }
+}
+for (const f of ownFolders) if (f.replace(/[\\/]+$/, '').length > 3 && !/^[a-z]:[\\/]+(program files( \(x86\))?|users)$/i.test(f.replace(/[\\/]+$/, ''))) personal.push(asPath(f));
+for (const p of privateConf.personal || []) personal.push(p);
+const ownData = new RegExp(personal.join('|'), 'i');
+const leaks = [];
+for (const f of files) {
+  if (allowed(f)) continue;
+  const b = fs.readFileSync(path.join(root, f));
+  if (b.length > 20 * 1024 * 1024 || b.includes(0)) continue;
+  const m = b.toString('utf8').match(ownData);
+  if (m) leaks.push(f + '  (' + m[0] + ')');
+}
+if (leaks.length) {
+  console.error('Not syncing: these files carry the maintainer\'s own user name or folders:\n  ' + leaks.join('\n  '));
+  console.error('Replace them with neutral data, or add the file to ALLOW in scripts/sync-public.cjs (or personal_allow in private/sync-private.json).');
+  process.exit(1);
+}
+console.log('own data: none in ' + files.length + ' files');
+
 const keep = new Set(files);
 
 // Remove what the public copy has and the project no longer ships.

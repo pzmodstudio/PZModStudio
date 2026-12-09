@@ -97,6 +97,9 @@ pub struct MergedPackageInfo {
     /// The profile that was active when it was last published (its merges settle that list).
     #[serde(default)]
     pub built_for_profile: Option<String>,
+    /// That profile's id (`built_for_profile_id`): a package belongs to the profile it was built for.
+    #[serde(default)]
+    pub built_for_profile_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -123,6 +126,13 @@ pub struct MasterPatchResult {
     pub files_written: usize,
     /// Whether the Build 42 compatibility shim was written into the package.
     pub polyfill_shim_written: bool,
+    /// The package folder that was published.
+    #[serde(default)]
+    pub package_folder: String,
+    /// The package asked for, when it was built for another profile and the active profile's own
+    /// package was published instead (a package belongs to the profile it was built for).
+    #[serde(default)]
+    pub instead_of: Option<String>,
 }
 
 mod assets;

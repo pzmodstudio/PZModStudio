@@ -244,12 +244,12 @@ mod tests {
 
     #[test]
     fn the_user_name_is_masked_only_where_it_is_a_name() {
-        let t = "C:\\Users\\player\\Zomboid and D:/Users/player/x, jordan is someone else, player_mod stays, user player.";
+        let t = "C:\\Users\\sam\\Zomboid and D:/Users/Sam/x, samuel is someone else, sam_mod stays, user sam.";
         assert_eq!(
-            mask_word(t, "player", "<user>"),
-            "C:\\Users\\<user>\\Zomboid and D:/Users/<user>/x, jordan is someone else, player_mod stays, user player."
+            mask_word(t, "sam", "<user>"),
+            "C:\\Users\\<user>\\Zomboid and D:/Users/<user>/x, samuel is someone else, sam_mod stays, user sam."
         );
-        assert_eq!(mask_word("player", "player", "<user>"), "<user>");
+        assert_eq!(mask_word("sam", "sam", "<user>"), "<user>");
         assert_eq!(mask_word("abc", "a", "<user>"), "abc", "one letter is never masked");
     }
 

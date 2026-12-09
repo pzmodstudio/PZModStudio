@@ -28,7 +28,7 @@ export const ChooseDialog: React.FC<ChooseDialogProps> = ({ title, blurb, option
   const [busy, setBusy] = useState(false);
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={onClose}>
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="pz-dialog bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-100">{title}</h3>
@@ -73,9 +73,9 @@ export const ChooseDialog: React.FC<ChooseDialogProps> = ({ title, blurb, option
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder={allowNew.placeholder}
-              className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+              className="pz-input flex-1 px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
             />
-            <button type="submit" disabled={busy || !newName.trim()} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={busy || !newName.trim()} className="pz-go-s px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50">
               {t('dialogs.keep.newList')}
             </button>
           </form>

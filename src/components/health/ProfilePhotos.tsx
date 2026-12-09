@@ -90,7 +90,7 @@ export const ProfilePhotos: React.FC<{
     );
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 flex flex-col gap-2">
+    <div className="pz-card rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2 text-[11px]">
         <span className="font-bold text-slate-200">{t('photos.title')}</span>
         <button
@@ -98,7 +98,7 @@ export const ProfilePhotos: React.FC<{
           onClick={() => void take()}
           disabled={busy || !now}
           title={t('photos.takeTitle')}
-          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer disabled:opacity-50"
+          className="pz-pill-s flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer disabled:opacity-50"
         >
           <Camera className="w-3 h-3" aria-hidden="true" /> {t('photos.take')}
         </button>
@@ -111,7 +111,7 @@ export const ProfilePhotos: React.FC<{
                 setDiff(null);
               }}
               aria-label={t('photos.pick')}
-              className="px-2 py-1 rounded bg-slate-950 border border-slate-800 text-slate-200 max-w-[320px]"
+              className="pz-input px-2 py-1 rounded text-slate-200 max-w-[320px]"
             >
               {entries.map((e) => (
                 <option key={e.file} value={e.file}>
@@ -123,7 +123,7 @@ export const ProfilePhotos: React.FC<{
               type="button"
               onClick={() => void compare()}
               disabled={busy || !now}
-              className="flex items-center gap-1 px-2 py-1 rounded bg-sky-700 hover:bg-sky-600 text-white font-bold cursor-pointer disabled:opacity-50"
+              className="pz-go-s flex items-center gap-1 px-2 py-1 rounded bg-sky-700 hover:bg-sky-600 text-white font-bold cursor-pointer disabled:opacity-50"
             >
               {busy ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <GitCompare className="w-3 h-3" aria-hidden="true" />} {t('photos.compare')}
             </button>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VfsConflict } from '../types';
-import { publishPlan } from './publishPlan';
+import { needsChoice, publishPlan } from './publishPlan';
 
 const c = (relative_path: string, status: VfsConflict['status'], auto_mergeable: boolean, merged = `merged ${relative_path}`): VfsConflict => ({
   id: relative_path,
@@ -42,5 +42,15 @@ describe('what a publish puts in the package', () => {
       { relative_path: 'same-file-twice.lua', content: 'merged same-file-twice.lua' },
     ]);
     expect(plan.waiting.map((w) => w.relative_path)).toEqual(['same-lines.lua']);
+  });
+
+  it('leaves out a file a patch replaces on purpose: it neither ships nor waits, on a publish or an Update patch', () => {
+    const onPurpose: VfsConflict = { ...c('patched.txt', 'MANUAL_CONFLICT', false), on_purpose: true };
+    const decidedBefore: VfsConflict = { ...c('kept.txt', 'RESOLVED', false, 'merge from before'), on_purpose: true };
+    expect(needsChoice(onPurpose)).toBe(false);
+    for (const plan of [publishPlan([onPurpose, decidedBefore]), publishPlan([onPurpose, decidedBefore], { stalePaths: new Set(['patched.txt', 'kept.txt']) })]) {
+      expect(plan.ship).toEqual([]);
+      expect(plan.waiting).toEqual([]);
+    }
   });
 });

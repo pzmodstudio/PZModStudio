@@ -4,17 +4,17 @@ App Settings is where you tell the Studio where your game and mods live, and cho
 
 ## Simple and Complete
 
-The card at the top, **How much of the Studio to show**, picks one of two views. The same switch is always at the foot of the left bar, under **View**. Changing it never deletes or switches off anything: it only shows or hides screens, and you can go back and forth whenever you like.
+The card at the top, [How much of the Studio to show](ui:settings.mode), picks one of two views. The same switch is always at the foot of the left bar, under [View](ui:shell.view). Changing it never deletes or switches off anything: it only shows or hides screens, and you can go back and forth whenever you like.
 
-- **Simple** shows what you need to play with mods:
-  - **Home**: the profile in use, **Play**, **Continue** (your last game with this profile, once you have one) and the check-up in one line: green when there is nothing to do, red with **See what to do** when something needs fixing first.
+- [Simple](ui:settings.mode.simple) shows what you need to play with mods:
+  - **Home**, the [Hub](help:hub): on top the profile in use, **Play**, **Continue** (your last game with this profile, once you have one) and the check-up in one line: green when there is nothing to do, red with **See what to do** when something needs fixing first. Below, a smaller board of cards.
   - **Profiles**, **Mod List**, **Browse Mods**, **Saves** and **Diagnostics**.
   - The **Mod List** lets you switch mods on and off, order them (by hand or with **Auto-Sort**), search, and filter by on, off and with a problem. Each mod is marked in red, in plain words, only for what needs fixing, with its button beside it. Groups, notes, presets, the other filters and load times stay in Complete.
   - **Diagnostics** opens straight on what you need to act on, each with one button. Optional suggestions (the game works without them) and what is only good to know or already fixed are counted under the list, not shown; **Show everything (Complete)** shows them. **Fix N problem(s) automatically** counts and fixes only the rows of the list you see: the hidden suggestions are left alone.
-  - Here, Settings keeps the **Directory Paths**, **Alerts** and **The app** tabs.
-- **Complete** is the whole Studio: every screen in the sidebar (Monitor Center, What's new, Maps, Mod Merger, Servers, Developer), every Diagnostics tab and every Settings tab.
+  - Here, Settings keeps the [Directory Paths](ui:settings.tab.paths), [Alerts](ui:settings.tab.alerts), [The app](ui:settings.tab.app) and [Appearance](ui:settings.tab.look) tabs.
+- [Complete](ui:settings.mode.advanced) is the whole Studio: every screen in the sidebar (Monitor Center, What's new, Maps, Mod Merger, Servers, Developer), every Diagnostics tab and every Settings tab.
 
-A new install starts in **Simple**, with a three-step welcome: where your game was found, make or choose a profile, play. If the Studio was already used on this PC, it starts in **Complete**, as it always looked, and the first time a line at the top offers to try Simple: **Try Simple** or **No, thanks**. It shows once, and never if you already chose a view. The choice is remembered on this PC.
+A new install starts in **Simple**, with the welcome tour (see [PZ Mod Studio](help:index)). If the Studio was already used on this PC, it starts in **Complete**, as it always looked, and the first time a line at the top offers to try Simple: **Try Simple** or **No, thanks**. It shows once, and never if you already chose a view. The choice is remembered on this PC.
 
 A link from another screen can still open a screen Simple hides (the Doctor's steps, for example); it shows in the sidebar while it is open.
 
@@ -22,16 +22,17 @@ A link from another screen can still open a screen Simple hides (the Doctor's st
 
 The screen has tabs at the top, side by side:
 
-- **Directory Paths**: where the game, the Workshop, your Zomboid folder and the mod list are.
-- **Alerts**: which warnings the Studio shows you.
-- **The app**: how the Studio starts, its window and close button, the language, remembering how the game starts, the game's Mods screen, checking for new versions and translation.
-- **Advanced**: the app's diagnostics, developer features and, with them, the Java mods you allowed in ZombieBuddy.
-- **Build 42 fixes**: what the Build 42 compatibility shim covers, with a switch per mod it patches.
-- **MCP Agent Server**: only shown with **Developer features** on.
+- [Directory Paths](ui:settings.tab.paths): where the game, the Workshop, your Zomboid folder and the mod list are.
+- [Alerts](ui:settings.tab.alerts): which warnings the Studio shows you.
+- [The app](ui:settings.tab.app): how the Studio starts, its window and close button, the right-click menu, the language, remembering how the game starts, the game's Mods screen, checking for new versions, translation, earlier versions of mods and the keyboard shortcuts.
+- [Appearance](ui:settings.tab.look): the theme, the background, the panels, the text, the work layouts and the taskbar.
+- [Advanced](ui:settings.tab.advanced): the app's diagnostics, developer features and, with them, the Java mods you allowed in ZombieBuddy.
+- [Build 42 fixes](ui:settings.tab.shim): what the Build 42 compatibility shim covers, with a switch per mod it patches.
+- [MCP Agent Server](ui:settings.tab.mcp): only shown with **Developer features** on.
 
 ## Folders
 
-Press **Auto-Detect Paths** to let the Studio find everything by itself. To set a folder by hand, press **Browse...** next to it. A **Saved.** note confirms the change.
+Press [Auto-Detect Paths](ui:settings.paths.autodetect) to let the Studio find everything by itself. To set a folder by hand, press **Browse...** next to it. A **Saved.** note confirms the change.
 
 - **Project Zomboid Installation Directory**: the folder with `ProjectZomboid64.exe`. It shows **Found the game** when the folder is right, and **The Studio cannot find the game here** when it is not. Steam, GOG and manual installs all work.
 - **Steam Workshop Folder (Optional if not using Steam)**: where Steam downloads Workshop mods (`workshop/content/108600`). Leave it empty if you play on GOG or put mods in `Zomboid/mods` by hand.
@@ -42,7 +43,7 @@ Without a valid game folder, screens such as the Mod Merger ask you to come here
 
 ## Warnings
 
-Under **System Notifications and Warnings** you can silence or bring back three messages:
+Under [System Notifications and Warnings](ui:settings.alerts.notifications) you can silence or bring back three messages:
 
 - **Warning at launch about unmerged mod conflicts**: the warning before launching when your active mods share files that no active merge package merges (or merges from older versions of the mods).
 - **Notice at launch about mods that define the same things**: the notice before launching when two active mods define the same item, recipe or text differently and no package decides which stays. Nothing breaks: the one loading last wins.
@@ -52,13 +53,20 @@ Each has **Silence Warning** / **Restore Warning** (or **Silence Notification** 
 
 ## How the Studio starts and its window
 
-- **What should open when the Studio starts?**: **Profiles Screen (Start)** (recommended) shows the profile manager; **Open Last Profile Directly** loads the last active profile and opens the Mod List.
+- [What should open when the Studio starts?](ui:settings.app.start):
+  - **Back to the Hub (default)**: the [Hub](help:hub) opens every time, with or without a profile.
+  - **A profile's module**: opens straight on one screen of a **Profile** (**The active one**, or one by name) and a **Module**. Choosing a profile by name makes the Studio switch your game's mod list to it when it opens, as Activate does in Profiles. It does not switch while the game is running, or when that would change the game's launch file (that waits for your OK in Profiles). When it cannot open there (no active profile, the profile is gone, the game is running, that screen is hidden in this view), the Hub opens with one line saying why.
+  - The old choices carried over: **Profiles Screen** became Profiles with the active profile, **Open Last Profile Directly** the Mod List with the active profile.
 - **Open the window as I left it**: same size, place and monitor, maximized or fullscreen if it was. If that monitor is gone, it opens on the main one.
 - **The close button (X)**: **Closes the Studio** quits it (the game keeps running if it is open). **Keeps it in the tray, next to the clock** hides the window and the Studio keeps watching the game (backups when you exit, the profile in the game's Mods screen). Click the tray icon to open it again; its menu has **Quit**.
 
+## Right-click menu
+
+[Right-click menu](ui:settings.app.menuStyle): **List** (the usual menu, the default) or **Radial** (a ring around the pointer: hold the right button, move toward an action and let go). Both offer the same actions; from the keyboard (Shift+F10 or the Menu key) the list always opens. More in [Your workspace](help:workspace).
+
 ## Language
 
-Pick the app's language under **Language**: English, Español, Português (Brasil), Français, Deutsch, Русский or 简体中文. A line missing in a language shows in English. The game's own messages (errors, warnings, the Monitor's log lines) stay as the game writes them.
+Pick the app's language under [Language](ui:settings.app.language): English, Español, Português (Brasil), Français, Deutsch, Русский or 简体中文. A line missing in a language shows in English. The game's own messages (errors, warnings, the Monitor's log lines) stay as the game writes them.
 
 ## Game start and the game's Mods screen
 
@@ -72,6 +80,14 @@ Pick the app's language under **Language**: English, Español, Português (Brasi
 ## Earlier versions of mods
 
 - **Keep earlier versions of mods** (the app asks the first time, saying how much space it would take and on which drive; nothing is kept before you answer): Steam keeps no old versions of a Workshop mod. The Studio keeps a copy of the installed version of every Workshop mod a profile uses, in `Zomboid/PZModStudio_Versions`, before Steam replaces it; the Mod List's **Versions…** puts one back. **Up to** sets the space it may take (10 GB at first; a limit you chose stays as you chose it); each file is kept once, so a version after an update costs only what changed. Past the limit, the oldest earlier versions go first, then copies of mods not in the active profile; versions kept by hand stay. Whatever the limit, the Studio never fills the drive: a round always leaves 15% of the drive's size free, and when that is what holds the store back the card says **Limited by free space on D:** (with the limit that applies for now). **Folder** shows where the copies are and how much they take; **Choose folder…** moves them, for example to another drive: every file is copied and checked against the original, and only then is the old folder removed (on the same drive it is just renamed). A folder that already has other files gets a `PZModStudio_Versions` folder inside it. Moving is refused while the game runs or a round is running, and for the root of a drive, Steam's Workshop folder, the game's folder, `Zomboid/mods` and `Zomboid/Saves`. The line below says how much is used and how many of your Workshop mods are covered; mods left without a copy for lack of room are named. **Keep now** runs a round at once (it also runs by itself a little after the Studio starts and whenever Steam updates something). Nothing is done while the game runs, and the Workshop folder is only read.
+
+## Keyboard shortcuts
+
+[Keyboard shortcuts](ui:settings.app.shortcuts) lists every key the app answers to, read-only: the same list as the help page [Keyboard shortcuts](help:shortcuts).
+
+## Appearance
+
+The [Appearance](ui:settings.tab.look) tab: the [theme](ui:settings.look.theme), the [text](ui:settings.look.text), the [background](ui:settings.look.background), the [panels](ui:settings.look.panels) and [fewer effects](ui:settings.look.effects), explained in [How the Studio looks](help:look); the [work layouts](ui:settings.look.layouts) and the [taskbar](ui:settings.look.taskbar), explained in [Your workspace](help:workspace). All of it is kept on this PC only.
 
 ## Diagnostics
 

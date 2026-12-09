@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useChangeRevision } from '../../services/changes';
 import { ChevronLeft, ChevronRight, Copy, Globe, Info, Lock, Play, RefreshCw, Search, Square, Star, Trash2, UserPlus, Users, Wifi, X } from 'lucide-react';
 import { useContextMenu, MenuItem } from '../common/ContextMenu';
+import { flashPinTarget, getPins, pinMenuItem, usePinFocus } from '../../services/pins';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, explainError } from '../../services/tauri';
+import { ModItemList } from '../mods/ModItem';
 import { AppInstance, ModInfo, PublicServer, SavedServer, ServerRules } from '../../types';
 
 interface JoinServersProps {
@@ -215,15 +217,27 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
   const menuFor = (p: Picked): MenuItem[] => {
     const kept = savedOf(p.address);
     const items: MenuItem[] = [
-      { label: t('join.menuDetails'), icon: Info, onSelect: () => void pick(p) },
-      { label: t('join.join'), icon: Play, onSelect: () => { void pick(p); void joinNow(p); } },
-      { label: kept?.starred ? t('join.unstar') : t('join.star'), icon: Star, onSelect: () => void keep(p, !(kept?.starred ?? false), null), separatorBefore: true },
-      { label: t('join.menuCopy'), icon: Copy, onSelect: () => copyAddress(p.address) },
+      { label: t('join.menuDetails'), icon: Info, slot: 'E', onSelect: () => void pick(p) },
+      { label: t('join.join'), icon: Play, slot: 'N', onSelect: () => { void pick(p); void joinNow(p); } },
+      { label: kept?.starred ? t('join.unstar') : t('join.star'), icon: Star, slot: 'W', onSelect: () => void keep(p, !(kept?.starred ?? false), null), separatorBefore: true },
+      { label: t('join.menuCopy'), icon: Copy, slot: 'NE', onSelect: () => copyAddress(p.address) },
       { label: kept && kept.mods.length > 0 ? t('join.makeProfile', { count: kept.mods.length }) : t('join.menuProfileAnnounced'), icon: UserPlus, onSelect: () => void makeProfileFor(p), separatorBefore: true },
     ];
-    if (kept) items.push({ label: t('join.forget'), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => void TauriService.forgetServer(paths, p.address).then(setSaved) });
+    items.push(pinMenuItem({ kind: 'join', id: p.address, name: p.name || p.address }));
+    if (kept) items.push({ label: t('join.forget'), icon: Trash2, danger: true, slot: 'SE', separatorBefore: true, onSelect: () => void TauriService.forgetServer(paths, p.address).then(setSaved) });
     return items;
   };
+
+  // A pin of the modules column: that server picked, its details shown.
+  const [pinJoin, pinJoinDone] = usePinFocus('join');
+  useEffect(() => {
+    if (!pinJoin) return;
+    const name = savedOf(pinJoin)?.name ?? getPins().pins.find((x) => x.kind === 'join' && x.id === pinJoin)?.name ?? pinJoin;
+    void pick({ name, address: pinJoin, queryAddress: pinJoin });
+    flashPinTarget(`join:${pinJoin}`);
+    pinJoinDone();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinJoin]);
 
   /** The profile played on the server when joining from here: the server's mods go into it. */
   const activeProfile = profiles.find((p) => p.is_active);
@@ -270,7 +284,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
   const recent = saved.filter((s) => !s.starred);
 
   const row = (s: SavedServer) => (
-    <button key={s.address} onClick={() => void pick({ name: s.name, address: s.address, queryAddress: s.address })} onContextMenu={(e) => showMenu(e, menuFor({ name: s.name, address: s.address, queryAddress: s.address }))} className={`w-full text-left rounded-md border px-3 py-2 cursor-pointer ${picked?.address === s.address ? 'border-emerald-600 bg-emerald-950/30' : 'border-slate-800 bg-slate-900/60 hover:bg-slate-900'}`}>
+    <button key={s.address} data-pin-target={`join:${s.address}`} onClick={() => void pick({ name: s.name, address: s.address, queryAddress: s.address })} onContextMenu={(e) => showMenu(e, menuFor({ name: s.name, address: s.address, queryAddress: s.address }), { label: s.name || s.address, icon: Globe })} className={`w-full text-left rounded-md border px-3 py-2 cursor-pointer ${picked?.address === s.address ? 'border-emerald-600 bg-emerald-950/30' : 'border-slate-800 bg-slate-900/60 hover:bg-slate-900'}`}>
       <div className="flex items-center gap-2 text-xs text-slate-100">
         {s.starred && <Star className="w-3 h-3 text-amber-300 fill-amber-300" />}
         <span className="truncate">{s.name}</span>
@@ -285,7 +299,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
       <div className="flex-[3] min-w-0 w-full space-y-3">
         {!sourceProp && <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-900 border border-slate-800 w-fit">
           {(['public', 'mine'] as const).map((k) => (
-            <button key={k} onClick={() => setSource(k)} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs cursor-pointer ${source === k ? 'bg-emerald-700/40 text-emerald-100' : 'text-slate-400 hover:text-slate-200'}`}>
+            <button key={k} onClick={() => setSource(k)} aria-pressed={source === k} className={`pz-seg flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs cursor-pointer ${source === k ? 'bg-emerald-700/40 text-emerald-100' : 'text-slate-400 hover:text-slate-200'}`}>
               {k === 'public' ? <Globe className="w-3.5 h-3.5" /> : <Star className="w-3.5 h-3.5" />}
               {t(`join.source_${k}`)}
               {k === 'mine' && saved.length > 0 && <span className="text-[10px] text-slate-500">{saved.length}</span>}
@@ -297,11 +311,11 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
           <>
             <div className="flex flex-wrap items-center gap-2">
               {searching ? (
-                <button onClick={() => void TauriService.stopServerSearch()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 text-xs text-slate-200 hover:bg-slate-700 cursor-pointer">
+                <button onClick={() => void TauriService.stopServerSearch()} className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 text-xs text-slate-200 hover:bg-slate-700 cursor-pointer">
                   <Square className="w-3.5 h-3.5" />{t('join.stop')}
                 </button>
               ) : (
-                <button onClick={() => void search()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer">
+                <button onClick={() => void search()} className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer">
                   <Search className="w-3.5 h-3.5" />{list.length > 0 ? t('join.searchAgain') : t('join.search')}
                 </button>
               )}
@@ -315,7 +329,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
             {list.length === 0 && !searching && !searchError && <p className="text-[11px] text-slate-500 max-w-2xl">{t('join.searchBlurb')}</p>}
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
               <div className="relative">
-                <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setText(''); }} placeholder={t('join.filterPlaceholder')} className="pl-2 pr-7 py-1 rounded-md bg-slate-950 border border-slate-700 text-xs text-slate-100 w-56" />
+                <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setText(''); }} placeholder={t('join.filterPlaceholder')} data-screen-search className="pz-input pl-2 pr-7 py-1 text-xs text-slate-100 w-56" />
                 {text && (
                   <button onClick={() => setText('')} title={t('join.clearSearch')} aria-label={t('join.clearSearch')} className="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
                 )}
@@ -324,12 +338,12 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
             <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} className="accent-emerald-500" />{t('join.hideEmpty')}</label>
             <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={hideFull} onChange={(e) => setHideFull(e.target.checked)} className="accent-emerald-500" />{t('join.hideFull')}</label>
             <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={hideLocked} onChange={(e) => setHideLocked(e.target.checked)} className="accent-emerald-500" />{t('join.hideLocked')}</label>
-            <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="px-1.5 py-1 rounded-md bg-slate-950 border border-slate-700 text-xs">
+            <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="pz-input px-1.5 py-1 text-xs">
               <option value="all">{t('join.kind_all')}</option>
               <option value="modded">{t('join.kind_modded')}</option>
               <option value="vanilla">{t('join.kind_vanilla')}</option>
             </select>
-            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="px-1.5 py-1 rounded-md bg-slate-950 border border-slate-700 text-xs">
+            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="pz-input px-1.5 py-1 text-xs">
               <option value="players">{t('join.sort_players')}</option>
               <option value="ping">{t('join.sort_ping')}</option>
               <option value="name">{t('join.sort_name')}</option>
@@ -337,7 +351,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
             </div>
             {list.length > 0 && (
               <>
-                <div className="rounded-lg border border-slate-800 overflow-hidden">
+                <div className="pz-panel pz-surface-solid overflow-hidden">
                   {pages > 1 && pager('border-b')}
                   <table className="w-full text-xs">
                     <thead className="bg-slate-900 text-slate-400 text-[10px] uppercase tracking-wide">
@@ -345,7 +359,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
                     </thead>
                     <tbody>
                       {filtered.slice(shownPage * PAGE, shownPage * PAGE + PAGE).map((s) => (
-                        <tr key={s.address} onClick={() => void pick({ name: s.name, address: s.address, queryAddress: s.query_address, listed: s })} onContextMenu={(e) => showMenu(e, menuFor({ name: s.name, address: s.address, queryAddress: s.query_address, listed: s }))} className={`cursor-pointer border-t border-slate-800/70 ${picked?.address === s.address ? 'bg-emerald-950/40' : 'hover:bg-slate-900/80'}`}>
+                        <tr key={s.address} onClick={() => void pick({ name: s.name, address: s.address, queryAddress: s.query_address, listed: s })} onContextMenu={(e) => showMenu(e, menuFor({ name: s.name, address: s.address, queryAddress: s.query_address, listed: s }), { label: s.name || s.address, icon: Globe })} className={`cursor-pointer border-t border-slate-800/70 ${picked?.address === s.address ? 'bg-emerald-950/40' : 'hover:bg-slate-900/80'}`}>
                           <td className="px-3 py-1.5 max-w-0 w-full">
                             <div className="flex items-center gap-1.5 min-w-0">
                               {s.password && <Lock className="w-3 h-3 shrink-0 text-slate-400" />}
@@ -371,13 +385,13 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
 
         {source === 'mine' && (
           <div className="space-y-3">
-            <form onSubmit={(e) => { e.preventDefault(); if (!direct.address.trim()) return; const p = { name: direct.name.trim() || direct.address.trim(), address: direct.address.trim(), queryAddress: direct.address.trim() }; void keep(p, true, direct.password || null).then(() => { setDirect({ name: '', address: '', password: '' }); void pick(p); }); }} className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 space-y-2">
+            <form onSubmit={(e) => { e.preventDefault(); if (!direct.address.trim()) return; const p = { name: direct.name.trim() || direct.address.trim(), address: direct.address.trim(), queryAddress: direct.address.trim() }; void keep(p, true, direct.password || null).then(() => { setDirect({ name: '', address: '', password: '' }); void pick(p); }); }} className="pz-panel pz-surface-glass p-3 space-y-2">
               <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5"><UserPlus className="w-3.5 h-3.5" />{t('join.addTitle')}</div>
               <div className="flex flex-wrap gap-2">
-                <input value={direct.address} onChange={(e) => setDirect({ ...direct, address: e.target.value })} placeholder={t('join.addressPlaceholder')} className="px-2 py-1 rounded-md bg-slate-950 border border-slate-700 text-xs text-slate-100 w-52 font-mono" />
-                <input value={direct.name} onChange={(e) => setDirect({ ...direct, name: e.target.value })} placeholder={t('join.namePlaceholder')} className="px-2 py-1 rounded-md bg-slate-950 border border-slate-700 text-xs text-slate-100 w-44" />
-                <input type="password" value={direct.password} onChange={(e) => setDirect({ ...direct, password: e.target.value })} placeholder={t('join.passwordPlaceholder')} autoComplete="off" className="px-2 py-1 rounded-md bg-slate-950 border border-slate-700 text-xs text-slate-100 w-44" />
-                <button type="submit" className="px-3 py-1 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer">{t('join.add')}</button>
+                <input value={direct.address} onChange={(e) => setDirect({ ...direct, address: e.target.value })} placeholder={t('join.addressPlaceholder')} className="pz-input px-2 py-1 text-xs text-slate-100 w-52 font-mono" />
+                <input value={direct.name} onChange={(e) => setDirect({ ...direct, name: e.target.value })} placeholder={t('join.namePlaceholder')} className="pz-input px-2 py-1 text-xs text-slate-100 w-44" />
+                <input type="password" value={direct.password} onChange={(e) => setDirect({ ...direct, password: e.target.value })} placeholder={t('join.passwordPlaceholder')} autoComplete="off" className="pz-input px-2 py-1 text-xs text-slate-100 w-44" />
+                <button type="submit" className="pz-go-s px-3 py-1 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer">{t('join.add')}</button>
               </div>
               <p className="text-[10px] text-slate-500">{t('join.addBlurb')}</p>
             </form>
@@ -392,7 +406,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
         {!picked ? (
           <div className="rounded-lg border border-dashed border-slate-800 p-6 text-center text-[11px] text-slate-500">{t('join.pickOne')}</div>
         ) : (
-          <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+          <div className="pz-panel pz-surface-glass p-4 space-y-3">
             <div>
               <div className="flex items-start gap-2">
                 <h3 className="text-sm font-bold text-slate-100 break-words flex-1">{picked.name}</h3>
@@ -426,22 +440,12 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
                   {missing > 0 && <span className="ml-1 font-normal text-slate-400">· {t('join.missing', { count: missing })}</span>}
                 </div>
                 {!fullMods && <p className="text-[10px] text-slate-500">{t('join.partialBlurb')}</p>}
-                <div className="flex flex-wrap gap-1 max-h-36 overflow-y-auto">
-                  {shownMods.map((id) => {
-                    const m = byId.get(bare(id));
-                    return <span key={id} title={m ? m.name : t('join.notInstalled')} className={`rounded px-1.5 py-0.5 text-[10px] font-mono ${!m ? 'bg-slate-800 text-slate-400' : m.enabled ? 'bg-emerald-900/50 text-emerald-200' : 'bg-sky-900/40 text-sky-200'}`}>{bare(id)}</span>;
-                  })}
-                </div>
-                <div className="flex gap-3 text-[10px] text-slate-500">
-                  <span><span className="inline-block w-2 h-2 rounded-sm bg-emerald-700 mr-1" />{t('join.legendOn')}</span>
-                  <span><span className="inline-block w-2 h-2 rounded-sm bg-sky-800 mr-1" />{t('join.legendInstalled')}</span>
-                  <span><span className="inline-block w-2 h-2 rounded-sm bg-slate-700 mr-1" />{t('join.legendDownload')}</span>
-                </div>
+                <ModItemList kind="join" label={t('modItem.mods', { count: shownMods.length })} items={shownMods.map((id) => ({ id: bare(id) }))} maxHeight="min(40vh, 320px)" />
               </div>
             )}
 
             <div className="space-y-2 pt-1 border-t border-slate-800">
-              <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t('join.usernamePlaceholder')} title={t('join.usernameTitle')} autoComplete="off" className="w-full px-2 py-1 rounded-md bg-slate-950 border border-slate-700 text-xs text-slate-100" />
+              <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t('join.usernamePlaceholder')} title={t('join.usernameTitle')} autoComplete="off" className="pz-input w-full px-2 py-1 text-xs text-slate-100" />
               {pickedSaved?.has_password && !changingPw ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-md border border-emerald-800/60 bg-emerald-950/30 px-2.5 py-1.5 text-[11px] text-emerald-200">
                   <Lock className="w-3.5 h-3.5 shrink-0" />
@@ -459,7 +463,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={changingPw ? t('join.passwordNew') : t('join.passwordPlaceholder')} autoComplete="off" className="px-2 py-1 rounded-md bg-slate-950 border border-slate-700 text-xs text-slate-100 w-48" />
+                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={changingPw ? t('join.passwordNew') : t('join.passwordPlaceholder')} autoComplete="off" className="pz-input px-2 py-1 text-xs text-slate-100 w-48" />
                   <label className="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-emerald-500" />{t('join.remember')}</label>
                   {changingPw && (
                     <button type="button" onClick={() => { setChangingPw(false); setPassword(''); setRemember(false); }} className="text-[11px] text-slate-400 hover:text-slate-200 underline cursor-pointer">
@@ -468,7 +472,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
                   )}
                 </div>
               )}
-              <button onClick={() => void join()} disabled={joining} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50 cursor-pointer">
+              <button onClick={() => void join()} disabled={joining} className="pz-go-s w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50 cursor-pointer">
                 <Play className="w-4 h-4" />{t('join.join')}
               </button>
               <p className="text-[10px] text-slate-500">{t('join.joinBlurb')}</p>

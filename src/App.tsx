@@ -1,5 +1,7 @@
 import { doctorBrief, prelaunchText } from './utils/brain';
 import { HelpButton } from './components/common/HelpPanel';
+import { QuickSearch } from './components/quick/QuickSearch';
+import { HELP_REVEAL_EVENT } from './components/common/helpPlaces';
 import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { ActiveTab, VfsConflict, ModInfo, TranslatedErrorCard, GameLaunchMode, LaunchTarget, AppProfile, ModErrorStat, HealthIssue, AuthorLink, profileBuildMajor, profileMembers, STUDIO_LINK_MOD_ID, PZServerConfig } from './types';
 import { fixReach, reachLines } from './utils/fixReach';
@@ -15,37 +17,55 @@ import { UpdateNotice } from './components/layout/UpdateNotice';
 import { StudioSidebar } from './components/layout/StudioSidebar';
 import { LoadOrderModule } from './components/load_order/LoadOrderModule';
 import { SandboxModule } from './components/sandbox/SandboxModule';
+import { parseNoticePayload, type NoticeError } from './utils/noticeCard';
 import { SettingsModule, StudioPathsUI } from './components/settings/SettingsModule';
-import { TauriService, reportBackendError, reportNotice } from './services/tauri';
+import { TauriService, reportBackendError, reportNotice, BISECT_LIST_HELD } from './services/tauri';
+import type { MasterPatchResultUI } from './services/tauri';
 import { startLiveConsole } from './services/liveConsole';
 import { errorShape } from './utils/errorShape';
 
 import { ServerModule } from './components/server/ServerModule';
 import { JoinServers } from './components/server/JoinServers';
 import { InstanceModule } from './components/instances/InstanceModule';
-import { ChangeScope, onChange } from './services/changes';
+import { ChangeScope, onChange, noteChange } from './services/changes';
 import { SavesModule } from './components/saves/SavesModule';
 import { WhatsNewModule } from './components/whatsnew/WhatsNewModule';
+import { useCycleNotice } from './components/whatsnew/cycle/useCycleNotice';
 import { SEEN_EVENT, readSeen, updateKey } from './utils/seenUpdates';
 import { MapsModule } from './components/maps/MapsModule';
 import { ChangePreview } from './components/common/ChangePreview';
 import { TogglePlan, applyPlan, enableWithRequirements, planIsSimple, planToggle } from './utils/planner';
 import { SplashScreen } from './components/layout/SplashScreen';
-import { SHOW_WELCOME_EVENT, WelcomeTour, welcomeSeen } from './components/common/WelcomeTour';
+import { WelcomeTour } from './components/onboarding/WelcomeTour';
+import { TourOffer } from './components/onboarding/TourOffer';
+import { SHOW_WELCOME_EVENT, readTourStart } from './components/onboarding/tour';
 import { BackendErrorToasts } from './components/layout/BackendErrorToasts';
 import { SteamDownloadsBar } from './components/layout/SteamDownloadsBar';
+import { Taskbar } from './components/layout/taskbar/Taskbar';
+import { WindowLayer } from './components/windows/WindowLayer';
+import { openWorkshopWindow } from './components/windows/open';
+import { requestPinFocus } from './services/pins';
+import { useTaskbar } from './services/taskbar';
 import { HealthModule, HealthTab } from './components/health/HealthModule';
 import { useModHealth } from './hooks/useModHealth';
 import { BrowseModule } from './components/browse/BrowseModule';
 import { issuesByModOf, linkModsText, modTagsOf } from './components/load_order/modFacets';
 import { syncFavouritesWithGame } from './services/modLists';
+import { useStarredEntries } from './components/common/Starred';
 import { mergeLinks } from './components/common/SupportLinks';
 import { ContextMenuProvider } from './components/common/ContextMenu';
-import { SimpleHome } from './components/home/SimpleHome';
+import { HubScreen } from './components/hub/HubScreen';
+import { OLD_START_KEY, START_KEY, moduleKey, readStart, startStep } from './utils/startScreen';
+import { activateAtStart, orderForProfile } from './services/startProfile';
+import { StartNote, StartNoteData } from './components/hub/StartNote';
 import { SimpleOffer } from './components/layout/SimpleOffer';
 import { KeptVersionsOffer } from './components/layout/KeptVersionsOffer';
 import { useUiMode } from './hooks/useUiMode';
-import { readUiMode, tabAfterSwitch } from './utils/uiMode';
+import { GameLiveProvider } from './hooks/useGameLive';
+import { installGlobalKeys } from './services/globalKeys';
+import { setLayoutProfile } from './services/layoutStore';
+import { LiveStrip } from './components/common/LiveStrip';
+import { readUiMode, shouldOfferSimple, tabAfterSwitch } from './utils/uiMode';
 
 // The Merger bundles the Monaco editor (~4 MB): load it only when its tab is opened.
 const MergerModule = lazy(() => import('./components/merger/MergerModule').then((m) => ({ default: m.MergerModule })));
@@ -58,14 +78,34 @@ import { tHtml } from './i18n/html';
 import { issueText } from './i18n/backendText';
 import { labelFor } from './components/load_order/RowHealth';
 import { issueStateOf } from './utils/issueState';
+import { DownloadsProvider } from './services/downloads';
+import { DownloadsModule } from './components/downloads/DownloadsModule';
+import { useTrayJobs } from './services/jobs';
+import { OPEN_COPIES_EVENT } from './services/studioCopies';
+import { Backdrop } from './theme/Backdrop';
+import { ScreenBackdrop } from './components/layout/ScreenBackdrop';
+import { ScreenMain } from './components/layout/ScreenMain';
+import { PageHeader } from './theme/ui';
+import { GameBuildsDialog } from './components/builds/GameBuildsDialog';
+import { BuildsApi, errText } from './components/builds/buildsApi';
+import { BuildChoice, LAUNCHED_EVENT, SAVED_KEY, choiceLabel, needsBuildRoute, openGameBuilds, pickChoice, problemCode, problemText } from './components/builds/gameBuilds';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('PROFILES');
+  /** Why the Hub opened instead of the module chosen in Settings > App. */
+  const [startNote, setStartNote] = useState<StartNoteData | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'HOME') setStartNote(null);
+  }, [activeTab]);
+  // Ctrl+1…9 / Ctrl+0 / Ctrl+Enter / "/" (every key: utils/shortcuts.ts).
+  useEffect(() => installGlobalKeys(() => setActiveTab('HOME')), []);
   /** Simple or Complete (Settings, or the switch at the foot of the sidebar). */
   const [uiMode] = useUiMode();
   const [conflicts, setConflicts] = useState<VfsConflict[]>([]);
   const [mods, setMods] = useState<ModInfo[]>([]);
   const [activeProfile, setActiveProfile] = useState<AppProfile | null>(null);
+  // Work layouts can be kept per profile.
+  useEffect(() => setLayoutProfile(activeProfile?.id ?? null), [activeProfile?.id]);
   /** Every saved profile, so the Mod List can say which of them a mod belongs to. */
   const [profiles, setProfiles] = useState<AppProfile[]>([]);
   const [openedPackageFolder, setOpenedPackageFolder] = useState<string | null>(null);
@@ -81,6 +121,8 @@ export const App: React.FC = () => {
   const [browseFocusWorkshopId, setBrowseFocusWorkshopId] = useState<string | null>(null);
   const [browseFocusSearch, setBrowseFocusSearch] = useState<string | null>(null);
   const [errorCards, setErrorCards] = useState<TranslatedErrorCard[]>([]);
+  /** The error the game's notice showed when "See in the Studio" was pressed: the Monitor lights up its card. */
+  const [monitorFocus, setMonitorFocus] = useState<{ error: NoticeError; token: number } | null>(null);
   const [autoMergeResultModal, setAutoMergeResultModal] = useState<{
     patch_mod_dir: string;
     total_conflicts: number;
@@ -129,7 +171,9 @@ export const App: React.FC = () => {
       const seen = readSeen();
       setWhatsNewCount(w ? w.items.filter((i) => i.active && !seen.has(updateKey(i))).length : 0);
     });
-  }, [paths, mods, whatsNewTick, activeTab]);
+  }, [paths, mods, whatsNewTick]);
+  // A new game build (pre-release out, now stable, game updated) is told once and counted too.
+  const openCycles = useCycleNotice(paths, whatsNewTick);
 
   // ZombieBuddy's list of Java mods over the game's menu: hidden unless the player asked to see it
   // (Settings, with developer features). A value they set in the game themselves is left alone.
@@ -288,21 +332,42 @@ export const App: React.FC = () => {
   const [healthFocus, setHealthFocus] = useState<HealthIssue | null>(null);
   /** A Diagnóstico tab another screen sends the player to (the Doctor's steps, the header). */
   const [healthTabFocus, setHealthTabFocus] = useState<HealthTab | null>(null);
+  // The live strip's click: the Monitor with its Live panel open and in view.
+  const [liveFocus, setLiveFocus] = useState<number | null>(null);
 
   /** Whether the profiles were read once (until then "none active" is not known yet). */
   const [profilesRead, setProfilesRead] = useState(false);
-  /** The welcome tour: once by itself on the first run, again from Help. */
+  /** The welcome tour: once by itself on a new install, offered once to a PC that saw the old one, again from Help. */
   const [welcomeOpen, setWelcomeOpen] = useState(false);
-  const [tourHighlight, setTourHighlight] = useState<ActiveTab | null>(null);
+  /** The splash waits for a key or a click: the tour opens once it has left. */
+  const [splashGone, setSplashGone] = useState(false);
   // Not waiting for the profiles: with no Zomboid folder found they are never read, and that
   // player needs the tour most.
   useEffect(() => {
-    if (!isInitializing && !welcomeSeen()) setWelcomeOpen(true);
-  }, [isInitializing]);
+    if (!isInitializing && splashGone && readTourStart() === 'open') setWelcomeOpen(true);
+  }, [isInitializing, splashGone]);
   useEffect(() => {
     const open = () => setWelcomeOpen(true);
     window.addEventListener(SHOW_WELCOME_EVENT, open);
     return () => window.removeEventListener(SHOW_WELCOME_EVENT, open);
+  }, []);
+  // A help reference asks for a screen whose part is not in front.
+  useEffect(() => {
+    const go = (e: Event) => {
+      const screen = (e as CustomEvent<{ screen?: ActiveTab }>).detail?.screen;
+      if (screen) setActiveTab(screen);
+    };
+    window.addEventListener(HELP_REVEAL_EVENT, go);
+    return () => window.removeEventListener(HELP_REVEAL_EVENT, go);
+  }, []);
+  // "How to delete it" under a copy: the Studio's copies, in Diagnostics > Disk.
+  useEffect(() => {
+    const go = () => {
+      setHealthTabFocus('disk');
+      setActiveTab('HEALTH');
+    };
+    window.addEventListener(OPEN_COPIES_EVENT, go);
+    return () => window.removeEventListener(OPEN_COPIES_EVENT, go);
   }, []);
   const refreshActiveProfile = useCallback(async (customUserDir?: string): Promise<AppProfile | null> => {
     const userDir = customUserDir || paths.user_zomboid_dir;
@@ -322,10 +387,10 @@ export const App: React.FC = () => {
     return null;
   }, [paths.user_zomboid_dir]);
 
-  // Every screen but Profiles and Settings is about a profile (the sidebar locks them without
-  // one): with none active, whatever was open goes back to Profiles.
+  // Every screen but the Hub, Profiles and Settings is about a profile (the sidebar locks them
+  // without one): with none active, whatever was open goes back to the Hub.
   useEffect(() => {
-    if (profilesRead && !activeProfile && activeTab !== 'PROFILES' && activeTab !== 'SETTINGS') setActiveTab('PROFILES');
+    if (profilesRead && !activeProfile && activeTab !== 'PROFILES' && activeTab !== 'SETTINGS' && activeTab !== 'HOME') setActiveTab('HOME');
   }, [profilesRead, activeProfile, activeTab]);
   // Switching Simple / Complete keeps the screen in front when the new mode shows it, else goes
   // to that mode's front page.
@@ -333,7 +398,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (shownMode.current === uiMode) return;
     shownMode.current = uiMode;
-    setActiveTab((tab) => tabAfterSwitch(tab, uiMode, !!activeProfile));
+    setActiveTab((tab) => tabAfterSwitch(tab, uiMode));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uiMode]);
 
@@ -362,17 +427,35 @@ export const App: React.FC = () => {
           setConflicts([]);
           setInitProgress(90);
 
-          // Determine initial startup screen based on settings and active profile presence
-          const startupBehavior = localStorage.getItem('pz_startup_behavior') || 'SHOW_STARTUP_SCREEN';
-          if (!active) {
-            setActiveTab('PROFILES');
-          } else if (readUiMode() === 'simple') {
-            // Simple starts on its own front page: the profile, Play and the Doctor's verdict.
+          // The Hub, or the module of a profile chosen in Settings (switched on first when needed).
+          const choice = readStart(localStorage.getItem(START_KEY), localStorage.getItem(OLD_START_KEY));
+          const list = choice.kind === 'module' && choice.profile !== 'active' ? await TauriService.listInstances(savedProfile.user_zomboid_dir).catch(() => [] as AppProfile[]) : [];
+          const named = list.find((p) => choice.kind === 'module' && p.id === choice.profile);
+          const step = startStep(choice, {
+            mode: readUiMode(),
+            developer: localStorage.getItem('pz_show_advanced') === 'true',
+            activeId: active?.id ?? null,
+            profileIds: list.map((p) => p.id),
+            gameRunning: named && !named.is_active ? (await TauriService.gameStatus()) !== null : false,
+          });
+          const noteFor = (reason: StartNoteData['reason'], error?: string): StartNoteData | null =>
+            choice.kind === 'module' ? { reason, module: moduleKey(choice.module), name: named?.name ?? choice.profileName, error } : null;
+          if ('reason' in step) {
+            setStartNote(noteFor(step.reason));
             setActiveTab('HOME');
-          } else if (startupBehavior === 'OPEN_LAST_PROFILE') {
-            setActiveTab('MOD_LIST');
+          } else if (step.activate && named) {
+            setInitStatusMessage(i18next.t('settings.startAt.switching', { name: named.name }));
+            const done = await activateAtStart(savedProfile, named, allSubscribedMods);
+            if ('mods' in done) {
+              setMods(done.mods);
+              await refreshActiveProfile(savedProfile.user_zomboid_dir);
+              setActiveTab(step.tab);
+            } else {
+              setStartNote(noteFor(done.reason, done.error));
+              setActiveTab('HOME');
+            }
           } else {
-            setActiveTab('PROFILES');
+            setActiveTab(step.tab);
           }
         } else {
           setInitStatusMessage(i18next.t('app.init.setup'));
@@ -469,17 +552,26 @@ export const App: React.FC = () => {
     let unlistenNavigate: (() => void) | null = null;
     TauriService.listenStudioNavigate((screen) => {
       if (screen === 'monitor') setActiveTab('MONITOR');
+      // Link 1.21.3+: the error the notice showed comes after plain "monitor", for its card.
+      const noticed = parseNoticePayload(screen);
+      if (noticed) {
+        setMonitorFocus({ error: noticed, token: Date.now() });
+        setActiveTab('MONITOR');
+      }
       // Joining a server failed over a mod's version: What's new has its updates.
       if (screen === 'whats-new') setActiveTab('WHATS_NEW');
     }).then((u) => {
       unlistenNavigate = u;
     });
+    // The game's Mods screen, the MCP server, a script or Steam changed the profiles, notes or
+    // installed mods: every screen reads its lists again, as after a change made in the app.
     TauriService.listenProfileChangedInGame(async () => {
       const current = pathsRef.current;
       if (!current.is_valid) return;
       await refreshActiveProfile(current.user_zomboid_dir);
       const scanned = await TauriService.scanAllInstalledMods(current);
       if (scanned.length > 0) setMods([...scanned]);
+      noteChange('other');
     }).then((u) => {
       unlisten = u;
     });
@@ -580,6 +672,12 @@ export const App: React.FC = () => {
       })),
     [batchTotals, awaitedItems, profiles]
   );
+  /** Opens the Downloads page (from the bar, or a mod's own download badge). */
+  const openDownloads = useCallback(() => setActiveTab('DOWNLOADS'), []);
+  /** Items taken out on the Downloads page: nothing waits for them any more. */
+  const stopWaitingFor = useCallback((workshopIds: string[]) => {
+    setAwaitedItems((prev) => new Map([...prev].filter(([id]) => !workshopIds.includes(id))));
+  }, []);
   /** Stops waiting for what a profile still waits on (the player's call, from the downloads bar). */
   const stopWaiting = useCallback((profileId: string) => {
     setAwaitedItems((prev) => new Map([...prev].filter(([, w]) => w.profileId !== profileId)));
@@ -694,8 +792,11 @@ export const App: React.FC = () => {
 
   /** A profile with the mods a server loaded, in its order. */
   /** Explore Mods, on one Workshop item / on a Workshop search. */
-  const openInBrowser = (workshopId: string) => {
-    setBrowseFocusWorkshopId(workshopId);
+  const openInBrowser = (workshopId: string) => openWorkshopWindow('workshop', workshopId);
+  /** Explore Mods, on My lists > Favorites (the starred mods of every profile). */
+  const [browseFavorites, setBrowseFavorites] = useState(0);
+  const openFavorites = () => {
+    setBrowseFavorites((n) => n + 1);
     setActiveTab('BROWSE');
   };
   const searchInBrowser = (text: string) => {
@@ -828,7 +929,19 @@ export const App: React.FC = () => {
    * kept with the package come back as they were), then published with what is decided or merges
    * by itself; what now needs a choice is said, and left out.
    */
-  const handleUpdatePatch = async (packageFolderName: string): Promise<boolean> => {
+  /**
+   * After a publish: a package belongs to the profile it was built for, so when the one asked for
+   * was another profile's the backend published this profile's own instead. The Merger follows
+   * it. Returns the folder published.
+   */
+  const followPublished = (asked: string | undefined, result: MasterPatchResultUI): string => {
+    const folder = result.package_folder || asked || 'Z_PZModStudio_MergedPatch';
+    if (result.instead_of) setOpenedPackageFolder((open) => (open === result.instead_of ? folder : open));
+    return folder;
+  };
+
+  /** Resolves to the package folder published, or false when nothing was. */
+  const handleUpdatePatch = async (packageFolderName: string): Promise<string | false> => {
     if (!paths.is_valid) return false;
     try {
       const fresh = await TauriService.scanConflicts(paths, packageFolderName);
@@ -850,13 +963,13 @@ export const App: React.FC = () => {
       tellWaiting(plan.waiting);
       await handleRefreshMods();
       void health.recheck();
-      return true;
+      return followPublished(packageFolderName, result);
     } catch {
       return false;
     }
   };
 
-  const handleAutoMergeAll = async (packageFolderName?: string): Promise<boolean> => {
+  const handleAutoMergeAll = async (packageFolderName?: string): Promise<string | false> => {
     if (!paths.is_valid) {
       alert(i18next.t('app.pathsFirst'));
       return false;
@@ -874,7 +987,8 @@ export const App: React.FC = () => {
         user_zomboid_dir: paths.user_zomboid_dir,
         mod_list_ini_path: paths.mod_list_ini_path,
         merged_files: mergedFiles,
-        package_folder_name: packageFolderName || 'Z_PZModStudio_MergedPatch',
+        // None named: the backend picks the active profile's package.
+        package_folder_name: packageFolderName || undefined,
       });
       if (!result.success) return false;
       tellWaiting(plan.waiting);
@@ -887,7 +1001,7 @@ export const App: React.FC = () => {
       });
 
       await handleRefreshMods();
-      return true;
+      return followPublished(packageFolderName, result);
     } catch {
       // Already shown to the user by TauriService.
       return false;
@@ -895,7 +1009,7 @@ export const App: React.FC = () => {
   };
 
   // Writes the merge package to disk and puts it in the mod list the game reads.
-  const handleOptimizeAndResolve = async (packageFolderName?: string): Promise<boolean> => {
+  const handleOptimizeAndResolve = async (packageFolderName?: string): Promise<string | false> => {
     const totalCount = conflicts.length;
 
     // Call Rust to generate synthetic Master Patch mod on disk
@@ -937,7 +1051,7 @@ export const App: React.FC = () => {
         files_written: result.files_written,
         polyfill_shim_written: result.polyfill_shim_written,
       });
-      return true;
+      return followPublished(packageFolderName, result);
     }
     return false;
   };
@@ -946,6 +1060,8 @@ export const App: React.FC = () => {
   /** Where the launch going on goes (the launcher's Custom): read by executeLaunch, which a
    * warning dialog may call later. */
   const launchTargetRef = useRef<LaunchTarget>({ kind: 'menu' });
+  /** The build the launch going on starts when it is not Steam's stable install (a frozen copy). */
+  const launchBuildRef = useRef<BuildChoice | null>(null);
   // Read again on every launch: Settings can switch them while the app is open.
   const [skipNoMergeWarning, setSkipNoMergeWarning] = useState<boolean>(() => localStorage.getItem('pz_skip_no_merge_warning') === 'true');
   const [skipDefinitionWarning, setSkipDefinitionWarning] = useState<boolean>(() => localStorage.getItem('pz_skip_definition_warning') === 'true');
@@ -954,14 +1070,26 @@ export const App: React.FC = () => {
   const unmergedFiles = (health.report?.issues ?? []).filter((i) => i.code === 'file_conflict' || i.code === 'file_conflict_stale');
   /** Items, recipes or texts two active mods define differently, with no package settling which wins
    * (or settled before a mod changed). Not broken, the last mod decides: so a softer notice. */
+  // Only what asks for something stops Play: a merge made from older copies of the mods. A plain
+  // difference (the last mod wins, nothing breaks) is good to know in Diagnostics, not a stop.
   const unsettledDefinitions = (health.report?.issues ?? []).filter((i) =>
-    ['script_definition_conflict', 'script_definition_stale', 'translation_conflict', 'translation_stale'].includes(i.code));
+    ['script_definition_stale', 'translation_stale'].includes(i.code));
 
   const executeLaunch = async (mode: GameLaunchMode = 'DEBUG_FULLSCREEN', onlyIds?: string[]) => {
     try {
-      // A caller that has just changed the list passes it: `mods` here is still the old render's.
-      const activeModIds = onlyIds ?? mods.filter((m) => m.enabled).map((m) => m.mod_id);
-      await TauriService.writeModListIni(paths.mod_list_ini_path, activeModIds);
+      // A search for the guilty mod owns the game's list: Play launches its trial as it is, and a
+      // launch with a list of its own waits until the search is stopped.
+      const hunt = await TauriService.bisectState(paths);
+      if (hunt && hunt.phase !== 'Done') {
+        if (onlyIds) {
+          reportBackendError(i18next.t('monitor.bisect.title'), BISECT_LIST_HELD);
+          return;
+        }
+      } else {
+        // A caller that has just changed the list passes it: `mods` here is still the old render's.
+        const activeModIds = onlyIds ?? mods.filter((m) => m.enabled).map((m) => m.mod_id);
+        await TauriService.writeModListIni(paths.mod_list_ini_path, activeModIds);
+      }
 
       // The save the Link loads at the main menu (Custom), or none: a request left from an
       // earlier launch must not load a save now.
@@ -975,14 +1103,20 @@ export const App: React.FC = () => {
         }
       }
 
-      await TauriService.launchSandbox({
-        pz_install_dir: paths.pz_install_dir,
-        user_zomboid_dir: paths.user_zomboid_dir,
-        test_mode: mode,
-      });
+      const build = launchBuildRef.current;
+      if (build) {
+        await startBuild(build, mode);
+      } else {
+        await TauriService.launchSandbox({
+          pz_install_dir: paths.pz_install_dir,
+          user_zomboid_dir: paths.user_zomboid_dir,
+          test_mode: mode,
+        });
+      }
 
-      // The profile now carries the build it was played on, for the day the game is updated.
-      if (activeProfile) {
+      // The profile now carries the build it was played on, for the day the game is updated
+      // (Steam's install only: a frozen copy is not the installed build).
+      if (activeProfile && !build) {
         await TauriService.markProfilePlayed(paths.user_zomboid_dir, activeProfile.id);
         void refreshActiveProfile();
       }
@@ -997,8 +1131,42 @@ export const App: React.FC = () => {
     }
   };
 
+  /** Starts one build through game_builds; a failure is told and stops the launch. */
+  const startBuild = async (build: BuildChoice, mode: GameLaunchMode) => {
+    try {
+      await BuildsApi.launch(paths, build.key, mode);
+      window.dispatchEvent(new Event(LAUNCHED_EVENT));
+    } catch (err) {
+      reportBackendError(i18next.t('builds.play.failed', { name: choiceLabel(build, i18next.t) }), problemText(errText(err), i18next.t));
+      throw err;
+    }
+  };
+
   const handleRunSandbox = async (mode: GameLaunchMode = 'DEBUG_FULLSCREEN', target: LaunchTarget = { kind: 'menu' }) => {
     launchTargetRef.current = target;
+    // Which build Play starts: the pre-release only ever with its own data folder, a frozen
+    // stable with the Zomboid folder. Without a choice it is Steam's install, as always.
+    const build = await BuildsApi.view(paths).then((v) => pickChoice(v, localStorage.getItem(SAVED_KEY))).catch(() => null);
+    launchBuildRef.current = null;
+    if (build?.problem) {
+      reportNotice(problemText(build.problem, i18next.t));
+      openGameBuilds(problemCode(build.problem) === 'data_missing' ? 'data' : '');
+      return;
+    }
+    if (needsBuildRoute(build) && target.kind === 'server') {
+      reportNotice(i18next.t('builds.play.menuOnly'));
+      return;
+    }
+    if (build && build.data === 'prerelease') {
+      // Nothing of the stable profile applies there: its list was built when the folder was made.
+      if (target.kind !== 'menu') {
+        reportNotice(i18next.t('builds.play.menuOnly'));
+        return;
+      }
+      await startBuild(build, mode).catch(() => undefined);
+      return;
+    }
+    if (needsBuildRoute(build)) launchBuildRef.current = build;
     // A server loads its own mods: none of the list's checks apply. Joined the way Servers does
     // (kept password, username, Favorites), in the launcher's mode.
     if (target.kind === 'server') {
@@ -1106,6 +1274,8 @@ export const App: React.FC = () => {
       await TauriService.saveMasterLoadOrder(userDir, fullLoadOrder, activeModIds, forget);
     } catch (err) {
       reportBackendError('Saving the load order', err);
+      // Not saved (a search for the guilty mod holds the list, say): the list shows what is on disk.
+      void handleRefreshMods();
     }
   };
 
@@ -1118,6 +1288,11 @@ export const App: React.FC = () => {
   const [pendingPlan, setPendingPlan] = useState<TogglePlan | null>(null);
   /** A mod another screen wants shown in the Mod List. */
   const [modListFocus, setModListFocus] = useState<string | null>(null);
+  /** The Hub asked Profiles to open its new-profile form with these mods. */
+  const [profileCreate, setProfileCreate] = useState<{ start: 'current' | 'none'; at: number } | null>(null);
+  // Favorites at hand in the sidebar: the star is one list, shown against the active profile.
+  const starMembers = useMemo(() => (activeProfile ? profileMembers(activeProfile) : null), [activeProfile]);
+  const starred = useStarredEntries(paths.user_zomboid_dir, mods, starMembers);
   const applyTogglePlan = (plan: TogglePlan, withExtras: boolean) => {
     const updated = applyPlan(mods, plan, withExtras);
     setPendingPlan(null);
@@ -1192,27 +1367,9 @@ export const App: React.FC = () => {
   };
 
   const handleApplyPresetLoadOrder = (presetLoadOrder: string[], activeIds: string[]) => {
-    {
-      const modMap = new Map(mods.map((m) => [m.mod_id, m]));
-      const activeSet = new Set(activeIds);
-
-      const reordered: ModInfo[] = [];
-      presetLoadOrder.forEach((id) => {
-        const found = modMap.get(id);
-        if (found) {
-          reordered.push({ ...found, enabled: activeSet.has(id) });
-          modMap.delete(id);
-        }
-      });
-
-      // Append remaining mods
-      modMap.forEach((m) => {
-        reordered.push({ ...m, enabled: activeSet.has(m.mod_id) });
-      });
-
-      setMods(reordered);
-      autoPersistProfileChanges(reordered);
-    }
+    const reordered = orderForProfile(mods, presetLoadOrder, activeIds);
+    setMods(reordered);
+    autoPersistProfileChanges(reordered);
     refreshActiveProfile();
   };
 
@@ -1309,17 +1466,46 @@ export const App: React.FC = () => {
     }
   };
 
+  // The bar at the window's edge: pins on the left, what is going on at the right (Settings > Appearance).
+  const taskbar = useTaskbar();
+  const trayJobs = useTrayJobs(openDownloads);
+  const taskbarProps = {
+    paths,
+    jobs: trayJobs,
+    gameBuild: health.report?.game_version ?? null,
+    batches: downloadBatches,
+    onStopWaiting: stopWaiting,
+    // Simple has no Monitor or Servers: the game opens Diagnostics' live tab, the server only says it runs.
+    onOpenGame: () => {
+      if (uiMode === 'simple') {
+        setHealthTabFocus('live');
+        setActiveTab('HEALTH');
+        return;
+      }
+      setLiveFocus(Date.now());
+      setActiveTab('MONITOR');
+    },
+    onOpenServer: uiMode === 'simple' ? undefined : () => {
+      setServersView('HOST');
+      setActiveTab('SERVERS');
+    },
+  };
   return (
     <ContextMenuProvider>
+    <DownloadsProvider paths={paths} openPage={openDownloads}>
+    <GameLiveProvider paths={paths} enabled={uiMode !== 'simple' && !isInitializing}>
       <SplashScreen
         isLoading={isInitializing}
         statusMessage={initStatusMessage}
         progress={initProgress}
+        onGone={() => setSplashGone(true)}
       />
-      <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden font-sans">
+      <div className="pz-app h-screen w-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden font-sans">
+      <Backdrop />
       {/* Studio Header */}
+      <GameBuildsDialog paths={paths} />
       <StudioHeader
-        conflictCount={conflicts.filter((c) => c.status !== 'RESOLVED' && c.status !== 'AUTO_MERGED').length}
+        conflictCount={conflicts.filter((c) => c.status !== 'RESOLVED' && c.status !== 'AUTO_MERGED' && !c.on_purpose).length}
         resolvedConflictCount={conflicts.filter((c) => c.status === 'RESOLVED' || c.status === 'AUTO_MERGED').length}
         onNavigateToMerger={() => setActiveTab('MERGER')}
         activeProfileName={activeProfile?.name}
@@ -1340,25 +1526,43 @@ export const App: React.FC = () => {
           setActiveTab('HEALTH');
         }}
       />
+      <Taskbar where="top" {...taskbarProps} />
+      {/* While the game runs: how it runs, on every screen. */}
+      <LiveStrip
+        mods={mods}
+        onOpen={() => {
+          setLiveFocus(Date.now());
+          setActiveTab('MONITOR');
+        }}
+      />
       {/* A newer PZ Mod Studio on GitHub (once a day; Settings can switch it off). */}
       {!isInitializing && <UpdateNotice userZomboidDir={paths.user_zomboid_dir} />}
       {/* Once, for a player who used the Studio before Simple existed: try it? */}
       {!isInitializing && !welcomeOpen && <SimpleOffer />}
+      {/* Once, for a PC that used the Studio before 2.0: what changed, and the new tour. */}
+      {!isInitializing && !welcomeOpen && !shouldOfferSimple() && <TourOffer />}
       {/* Once, on a PC that has not decided: keep earlier versions of the mods, and where? */}
       {!isInitializing && !welcomeOpen && <KeptVersionsOffer paths={paths} />}
       {/* The help of the screen in front: "?" in the corner, or F1. */}
       <HelpButton tab={activeTab} />
-      <WelcomeTour
-        open={welcomeOpen}
-        onClose={() => setWelcomeOpen(false)}
+      {/* Ctrl+F (or the top bar's field): one box that finds anything in the app. */}
+      <QuickSearch
         paths={paths}
-        activeProfileName={activeProfile?.name ?? null}
-        profileCount={profiles.length}
-        installedMods={mods.length}
-        health={health.report}
-        onShowTab={setActiveTab}
-        onHighlight={setTourHighlight}
+        mods={mods}
+        profiles={profiles}
+        hasActiveProfile={!!activeProfile}
+        go={(tab, healthTab) => {
+          if (healthTab) setHealthTabFocus(healthTab);
+          setActiveTab(tab);
+        }}
+        openMod={(modId) => {
+          setModListFocus(modId);
+          setActiveTab('MOD_LIST');
+        }}
+        openServers={setServersView}
+        recheck={() => void health.recheck()}
       />
+      <WelcomeTour open={welcomeOpen} onClose={() => setWelcomeOpen(false)} onShowHome={() => setActiveTab('HOME')} />
 
 
       {/* Main Studio Body */}
@@ -1368,21 +1572,32 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           hasActiveProfile={!!activeProfile}
-          highlightTab={tourHighlight}
           conflictCount={conflicts.length}
           errorCardCount={errorCards.filter((c) => c.severity !== 'WARNING').length}
           healthErrorCount={health.report?.errors ?? 0}
-          whatsNewCount={whatsNewCount}
+          whatsNewCount={whatsNewCount + openCycles}
+          starred={starred}
+          onOpenStarred={(modId) => {
+            setModListFocus(modId);
+            setActiveTab('MOD_LIST');
+          }}
+          onOpenFavorites={openFavorites}
+          paths={paths}
+          mods={mods}
+          profiles={profilesRead ? profiles : null}
+          onOpenServers={setServersView}
         />
 
         {/* Tab Modules */}
-        <main className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden bg-slate-950 pb-[var(--downloads-bar-h,0px)]">
+        <ScreenMain tab={activeTab} className="pz-main flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden bg-slate-950 pb-[var(--downloads-bar-h,0px)]">
+          <ScreenBackdrop tab={activeTab} />
           {activeTab === 'PROFILES' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 font-sans">
               <InstanceModule
                 paths={paths}
                 mods={mods}
                 onApplyInstanceLoadOrder={handleApplyPresetLoadOrder}
+                createWith={profileCreate}
                 onProfileDeleted={() => {
                   setActiveProfile(null);
                   setActiveTab('PROFILES');
@@ -1399,23 +1614,37 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {activeTab === 'HOME' && activeProfile && (
-            <SimpleHome
+          {activeTab === 'HOME' && startNote && <StartNote note={startNote} onClose={() => setStartNote(null)} />}
+          {activeTab === 'HOME' && (
+            <HubScreen
+              uiMode={uiMode}
               paths={paths}
-              profile={activeProfile}
               mods={mods}
+              profile={activeProfile}
+              profiles={profiles}
+              starred={starred}
               report={health.report}
               checking={health.checking}
               onPlay={(mode, target) => void handleRunSandbox(mode, target)}
-              onGo={(tab) => {
-                // From Home, Diagnostics opens on the list of what to fix, not on its front page.
-                if (tab === 'HEALTH') setHealthTabFocus('problems');
+              go={(tab, healthTab) => {
+                if (healthTab) setHealthTabFocus(healthTab);
                 setActiveTab(tab);
               }}
+              onShowMod={(modId) => {
+                setModListFocus(modId);
+                setActiveTab('MOD_LIST');
+              }}
+              onCreateProfile={(start) => {
+                setProfileCreate({ start, at: Date.now() });
+                setActiveTab('PROFILES');
+              }}
+              onCollectionProfile={(title, ids) => void handleMakeProfileFromCollection(title, ids)}
             />
           )}
           {activeTab === 'SAVES' && <SavesModule paths={paths} onOpenWorkshopItem={openInBrowser} onSearchWorkshop={searchInBrowser} />}
           {activeTab === 'WHATS_NEW' && <WhatsNewModule paths={paths} />}
+
+          {activeTab === 'DOWNLOADS' && <DownloadsModule paths={paths} onRemoved={stopWaitingFor} />}
           {activeTab === 'MAPS' && (
             <MapsModule
               paths={paths}
@@ -1466,6 +1695,7 @@ export const App: React.FC = () => {
               onProfilesChanged={() => void refreshActiveProfile()}
               onOpenInBrowser={openInBrowser}
               onSearchInBrowser={searchInBrowser}
+              onOpenFavorites={openFavorites}
               focusModId={modListFocus}
               onFocusHandled={() => setModListFocus(null)}
             />
@@ -1473,11 +1703,11 @@ export const App: React.FC = () => {
 
           {activeTab === 'SERVERS' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <Server className="w-5 h-5 text-purple-400 shrink-0" aria-hidden="true" />
-                <h1 className="text-base font-bold text-slate-100">{i18next.t('nav.servers')}</h1>
-                <span className="text-[11px] text-slate-400">{i18next.t(`join.blurb_${serversView}`)}</span>
-              </div>
+              <PageHeader
+                icon={<Server className="w-5 h-5 text-purple-400 shrink-0" aria-hidden="true" />}
+                title={i18next.t('nav.servers')}
+                blurb={i18next.t(`join.blurb_${serversView}`)}
+              />
               <div role="tablist" className="flex flex-wrap items-center gap-1.5">
                 {(['PUBLIC', 'MINE', 'HOST'] as const).map((k) => {
                   const Icon = k === 'PUBLIC' ? Globe : k === 'MINE' ? Star : Server;
@@ -1488,7 +1718,7 @@ export const App: React.FC = () => {
                       role="tab"
                       aria-selected={serversView === k}
                       onClick={() => setServersView(k)}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold border cursor-pointer transition ${
+                      className={`pz-seg flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold border cursor-pointer transition ${
                         serversView === k ? 'bg-sky-900/40 border-sky-600 text-sky-100' : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:text-slate-200 hover:border-slate-600'
                       }`}
                     >
@@ -1529,6 +1759,7 @@ export const App: React.FC = () => {
               onFocusHandled={() => setBrowseFocusWorkshopId(null)}
               focusSearch={browseFocusSearch}
               onSearchHandled={() => setBrowseFocusSearch(null)}
+              focusFavorites={browseFavorites}
               onMakeProfile={handleMakeProfileFromCollection}
               onCollectionProfile={handleCollectionProfile}
               activeProfileName={activeProfile?.name ?? null}
@@ -1570,7 +1801,7 @@ export const App: React.FC = () => {
               }}
               onToggleMod={handleToggleMod}
               onOpenPage={(page) => {
-                const tab: Record<string, ActiveTab> = { profiles: 'PROFILES', saves: 'SAVES', monitor: 'MONITOR', 'mod-list': 'MOD_LIST', health: 'HEALTH', browse: 'BROWSE', maps: 'MAPS', merger: 'MERGER', servers: 'SERVERS', settings: 'SETTINGS', 'whats-new': 'WHATS_NEW', developer: 'DEVELOPER' };
+                const tab: Record<string, ActiveTab> = { profiles: 'PROFILES', saves: 'SAVES', monitor: 'MONITOR', 'mod-list': 'MOD_LIST', health: 'HEALTH', browse: 'BROWSE', maps: 'MAPS', merger: 'MERGER', servers: 'SERVERS', settings: 'SETTINGS', 'whats-new': 'WHATS_NEW', developer: 'DEVELOPER', downloads: 'DOWNLOADS' };
                 if (tab[page]) setActiveTab(tab[page]);
               }}
               onGoServers={() => {
@@ -1646,6 +1877,9 @@ export const App: React.FC = () => {
               mods={mods}
               onRefreshMods={handleRefreshMods}
               errorCards={errorCards}
+              focus={monitorFocus}
+              liveFocus={liveFocus}
+              onFocusDone={() => setMonitorFocus(null)}
               onOpenMerger={() => setActiveTab('MERGER')}
               onPatchMod={(modId, fileHint, fix) => {
                 setMergerPatchFocus({ modId, fileHint: fileHint ?? null, fix: fix ?? null });
@@ -1697,14 +1931,58 @@ export const App: React.FC = () => {
               />
             </div>
           )}
-        </main>
+        </ScreenMain>
       </div>
+      <Taskbar where="bottom" {...taskbarProps} />
+      {/* Mods, Workshop pages, collections and profiles open as windows over the screens. */}
+      <WindowLayer
+        host={{
+          paths,
+          mods,
+          profiles,
+          catalog: health.catalog,
+          catalogById: health.catalogById,
+          healthIssues: health.report?.issues ?? null,
+          errorStats,
+          loadTimes,
+          gameShares,
+          installedBuild: health.report?.game_version ?? null,
+          install: health.report?.install ?? null,
+          activeProfileName: activeProfile?.name ?? null,
+          onToggleMod: handleToggleMod,
+          onApplyList: handleReorderMods,
+          onOpenMerger: (relativePath) => {
+            setMergerFocusPath(relativePath);
+            setActiveTab('MERGER');
+          },
+          onGoToHealth: (issue) => {
+            setHealthFocus(issue ?? null);
+            setActiveTab('HEALTH');
+          },
+          onShowInModList: (modId) => {
+            setModListFocus(modId);
+            setActiveTab('MOD_LIST');
+          },
+          onShowProfiles: (profileId) => {
+            requestPinFocus('profile', profileId);
+            setActiveTab('PROFILES');
+          },
+          onSearchInBrowser: searchInBrowser,
+          onInstalled: handleRefreshMods,
+          onSubscribed: handleSubscribed,
+          onUnsubscribed: handleUnsubscribed,
+          onCollectionProfile: handleCollectionProfile,
+          onMakeProfile: handleMakeProfileFromCollection,
+          onProfilesChanged: () => void refreshActiveProfile(),
+          onNote: reportNotice,
+        }}
+      />
 
 
       {/* Sleek Native Auto-Merge Completion Modal */}
       {autoMergeResultModal && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl animate-fade-in text-slate-200">
+          <div className="pz-dialog bg-slate-900 border border-emerald-500/40 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl animate-fade-in text-slate-200">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
                 <Sparkles className="w-5 h-5 text-emerald-400" />
@@ -1771,7 +2049,7 @@ export const App: React.FC = () => {
 
         return (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className={`bg-slate-900 border rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl animate-fade-in text-slate-200 ${soft ? 'border-sky-500/50' : 'border-amber-500/50'}`}>
+          <div className={`pz-dialog bg-slate-900 border rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl animate-fade-in text-slate-200 ${soft ? 'border-sky-500/50' : 'border-amber-500/50'}`}>
             <div className="flex items-start gap-3.5">
               <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${soft ? 'bg-sky-500/10 border-sky-500/30' : 'bg-amber-500/10 border-amber-500/30'}`}>
                 {soft ? <Info className="w-5 h-5 text-sky-400" /> : <AlertTriangle className="w-5 h-5 text-amber-400" />}
@@ -1899,8 +2177,10 @@ export const App: React.FC = () => {
         onClose={() => setPendingPlan(null)}
       />
     )}
-    <SteamDownloadsBar paths={paths} batches={downloadBatches} onStopWaiting={stopWaiting} />
+    {!taskbar.on && <SteamDownloadsBar batches={downloadBatches} onStopWaiting={stopWaiting} />}
     <BackendErrorToasts />
+    </GameLiveProvider>
+    </DownloadsProvider>
     </ContextMenuProvider>
   );
 };

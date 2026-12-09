@@ -152,7 +152,8 @@ export const ServerOptionsEditor: React.FC<Props> = ({ paths, server }) => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('servers.options.search')}
-            className="pl-7 pr-2 py-1 rounded bg-slate-950 border border-slate-700 text-xs text-slate-200 w-56"
+            data-screen-search
+            className="pz-input pl-7 pr-2 py-1 text-xs text-slate-200 w-56"
           />
         </div>
         <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
@@ -221,7 +222,7 @@ export const ServerOptionsEditor: React.FC<Props> = ({ paths, server }) => {
           type="button"
           onClick={() => void save()}
           disabled={busy || pending === 0}
-          className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2"
+          className="px-4 py-2 pz-go-s bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2"
         >
           <Save className="w-4 h-4" aria-hidden="true" />
           {t('servers.options.save', { count: pending })}

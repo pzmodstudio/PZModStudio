@@ -130,6 +130,15 @@ Aus, bis du sie einschaltest. Mit dem oben eingerichteten Bot schreibst du einen
 
 Sie sprechen über RCON mit dem Server: Ein Server, den das Spiel erstellt hat, hat kein RCON-Passwort, also gibt ihm das Studio beim nächsten Start ein zufälliges (die `.ini` wird vorher gesichert); damit kann **Stoppen** auch vor dem Beenden speichern. Sie funktionieren nur, solange PZ Mod Studio offen ist, und führen nie einen von Hand getippten Konsolenbefehl aus. Nimm einen Kanal, den nur Admins sehen: Der Chat-Kanal geht auch ins Spiel.
 
+## Mehrspieler-Test auf diesem PC
+
+Der Reiter **Mehrspieler-Test** startet den gewählten Server und öffnet ein damit verbundenes Spiel, mit Steam, wie ein echter Server. Er ist für alle da.
+
+- **Zwei Spieler** ist eine Entwickleroption (Einstellungen > Entwicklerfunktionen). Spieler 2 braucht einen eigenen Zomboid-Ordner, `Zomboid2` neben deinem. Nichts wird angelegt, bevor du **Ordner von Spieler 2 anlegen** drückst: vorher sagt die Karte, wo er hinkommt, was hineinkommt (options.ini, der Studio Link, Kopien der Server-Mods; Mods in Entwicklung werden verknüpft, etwa 0 B), wie viel Platz er braucht, gemessen an diesen Mods, und den freien Platz auf dem Laufwerk. **Ordner von Spieler 2 entfernen** schickt ihn in den Papierkorb (nicht während der Test läuft).
+- **Wer Admin ist.** Spieler 1 meldet sich als `admin` an, mit dem Admin-Passwort, das unter **Hosten & Starten** beim letzten Start dieses Servers mit einem eingegeben wurde; das Studio bewahrt es in der Windows-Anmeldeinformationsverwaltung auf und zeigt es nie (ein Assistent über MCP kann eine Datei angeben). Ohne es nutzt Spieler 1 ein Testkonto. Spieler 2 meldet sich als `jugador2` an, mit einem Passwort, das das Studio einmal erzeugt und dort aufbewahrt.
+- **Login-Dateien.** Jedes Spiel bekommt sein Konto in `Lua/PZModStudio_MpLogin.txt` im eigenen Ordner; der Studio Link löscht sie nach dem Verbinden, und das Studio löscht sie, wenn ein Spiel schließt oder der Test endet.
+- **Wo die Dinge liegen** listet die .ini des Servers, sein Log (`server-console.txt`) und bei zwei Spielern `Zomboid2` und seine Mods, jeweils mit Größe und einem Knopf zum Öffnen des Ordners.
+
 ## Gut zu wissen
 
 - In Discord gepostet wird nur, solange PZ Mod Studio offen ist und den Server hostet.

@@ -1,0 +1,431 @@
+/* The Hub: a board of cards. Frames are drawn with borders and anchored corners, so any card
+   stretches: the middle grows, the clip, tab, grille and lamp stay where they belong. */
+
+.hub-board {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 22px 16px;
+  align-items: stretch;
+}
+.hub-size-s { grid-column: span 4; }
+.hub-size-m { grid-column: span 6; }
+.hub-size-l { grid-column: span 8; }
+.hub-size-xl { grid-column: 1 / -1; }
+.hub-board-simple .hub-size-s,
+.hub-board-simple .hub-size-m { grid-column: span 6; }
+.hub-board-simple .hub-size-l { grid-column: 1 / -1; }
+@container (max-width: 900px) {
+  .hub-size-s, .hub-size-m { grid-column: span 6; }
+  .hub-size-l { grid-column: 1 / -1; }
+}
+@container (max-width: 620px) {
+  .hub-board > * { grid-column: 1 / -1 !important; }
+}
+
+.hub-slot { position: relative; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.hub-card {
+  --hub-alpha: 1;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 120px;
+  padding: 14px 16px 16px;
+}
+.hub-slot.hub-dragging { opacity: 0.45; }
+.hub-slot.hub-drop-before { box-shadow: -4px 0 0 0 var(--color-amber-400); border-radius: 12px; }
+.hub-slot.hub-drop-after { box-shadow: 4px 0 0 0 var(--color-amber-400); border-radius: 12px; }
+
+/* The theme's own panel, its transparency changed per card. */
+.hub-frame-glass {
+  background: color-mix(in srgb, var(--pz-glass-bg) calc(var(--hub-alpha) * 100%), transparent);
+  backdrop-filter: blur(var(--pz-shell-blur, 0px));
+}
+
+.hub-menu-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.35);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 120ms;
+  cursor: pointer;
+}
+.hub-slot:hover > .hub-menu-btn,
+.hub-slot:focus-within > .hub-menu-btn,
+.hub-menu-btn[aria-expanded="true"] { opacity: 1; }
+
+/* Text on light frames: the palette turned dark (Classic too). */
+.hub-ink {
+  --pz-text: #2b2619;
+  color: #2b2619;
+  --color-slate-100: #2b2619;
+  --color-slate-200: #3a3322;
+  --color-slate-300: #4a412b;
+  --color-slate-400: #5f5538;
+  --color-slate-500: #776b49;
+  --color-slate-600: #8f8260;
+  --color-slate-700: rgb(80 60 20 / 0.28);
+  --color-slate-800: rgb(80 60 20 / 0.16);
+  --color-slate-900: rgb(80 60 20 / 0.08);
+  --color-emerald-300: #4d6b1f;
+  --color-emerald-400: #557a22;
+  --color-amber-300: #7a5a10;
+  --color-amber-400: #8a6512;
+  --color-red-300: #a33a24;
+  --color-red-400: #a33a24;
+  --color-sky-300: #2f5f7a;
+  --pz-heading-color: #6b5a2a;
+}
+.hub-ink .pz-btn-pill { --pz-btn-pill-bg: rgb(80 60 20 / 0.12); --pz-btn-pill-hover: rgb(80 60 20 / 0.2); --pz-btn-pill-text: #2b2619; --pz-btn-pill-border: rgb(80 60 20 / 0.25); }
+.hub-ink .hub-row { border-bottom: 1px dashed rgb(120 100 60 / 0.45); }
+
+/* Paper: a sheet with a strip of tape in the middle of its top edge. */
+.hub-frame-paper {
+  background: color-mix(in srgb, #efe6cc calc(var(--hub-alpha) * 100%), transparent);
+  border-radius: 6px;
+  box-shadow: 0 3px 0 rgb(120 110 80 / 0.8), 0 14px 26px rgb(0 0 0 / 0.35);
+  rotate: var(--pz-paper-tilt, 0deg);
+}
+.hub-frame-paper::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: calc(50% - 35px);
+  width: 70px;
+  height: 20px;
+  background: rgb(235 220 160 / 0.75);
+  transform: rotate(-3deg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  pointer-events: none;
+}
+
+/* Folder: manila with a named tab on the top left and a ruled bottom edge. */
+.hub-frame-folder {
+  margin-top: 20px;
+  background: color-mix(in srgb, #d6c08a calc(var(--hub-alpha) * 100%), transparent);
+  border-radius: 2px 10px 10px 10px;
+  box-shadow: 0 2px 0 #9c8758, 0 12px 24px rgb(0 0 0 / 0.35);
+}
+.hub-frame-folder::before {
+  content: attr(data-label);
+  position: absolute;
+  top: -20px;
+  left: 0;
+  height: 21px;
+  max-width: 70%;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 3px 28px 0 14px;
+  font: 700 10.5px var(--pz-font-display, sans-serif);
+  letter-spacing: 0.18em;
+  color: #5a4a1c;
+  background: color-mix(in srgb, #d6c08a calc(var(--hub-alpha) * 100%), transparent);
+  border-radius: 8px 14px 0 0;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%);
+}
+.hub-frame-folder::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, rgb(90 74 28 / 0.25) 0 1px, transparent 1px 6px);
+  border-radius: 0 0 10px 10px;
+  pointer-events: none;
+}
+
+/* Clipboard: a brown board, the sheet inside, a metal clip centred on top. */
+.hub-frame-clip {
+  margin-top: 8px;
+  min-height: 170px;
+  background: color-mix(in srgb, #efe6cc calc(var(--hub-alpha) * 100%), transparent);
+  border: 12px solid #7a5532;
+  border-top-width: 30px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15), 0 12px 24px rgb(0 0 0 / 0.4);
+}
+.hub-frame-clip::before {
+  content: "";
+  position: absolute;
+  top: -38px;
+  left: calc(50% - 48px);
+  width: 96px;
+  height: 30px;
+  border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(#e8e8e8, #9a9a9a 50%, #cfcfcf);
+  box-shadow: 0 3px 4px rgb(0 0 0 / 0.45), inset 0 1px 0 #fff;
+  pointer-events: none;
+}
+.hub-slot[data-frame="clip"] > .hub-menu-btn { top: 12px; right: 4px; }
+.hub-slot[data-frame="folder"] > .hub-menu-btn { top: 26px; }
+
+/* Old monitor: a beige case, a green screen with scan lines, a name plate and a power lamp. */
+.hub-frame-crt {
+  min-height: 160px;
+  background: color-mix(in srgb, #07120a calc(var(--hub-alpha) * 100%), transparent);
+  background-image: repeating-linear-gradient(0deg, rgb(140 255 140 / 0.05) 0 1px, transparent 1px 3px);
+  border: 14px solid #cbc3ad;
+  border-bottom-width: 34px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 40px rgb(0 0 0 / 0.85), inset 0 0 0 2px #2b2b22, 0 12px 24px rgb(0 0 0 / 0.45);
+  font-family: var(--pz-font-mono, monospace);
+  text-shadow: 0 0 6px rgb(120 255 120 / 0.35);
+  color: #8ff58a;
+  --pz-text: #8ff58a;
+  --pz-heading-color: #b6ffb0;
+  --color-slate-100: #b6ffb0;
+  --color-slate-200: #a6f8a0;
+  --color-slate-300: #8ff58a;
+  --color-slate-400: #6fcf6a;
+  --color-slate-500: #57a653;
+  --color-slate-700: rgb(140 255 140 / 0.3);
+  --color-slate-800: rgb(140 255 140 / 0.15);
+  --color-emerald-300: #b6ffb0;
+  --color-amber-300: #ffd27a;
+  --color-red-300: #ff9a7a;
+  --pz-btn-pill-bg: transparent;
+  --pz-btn-pill-hover: rgb(140 255 140 / 0.12);
+  --pz-btn-pill-border: #7dff6a;
+  --pz-btn-pill-text: #b6ffb0;
+  --pz-btn-pill-shadow: none;
+}
+.hub-frame-crt::after {
+  content: "PZ-386";
+  position: absolute;
+  bottom: -28px;
+  left: 6px;
+  font: 700 10px var(--pz-font-display, sans-serif);
+  letter-spacing: 0.2em;
+  color: #7a735f;
+  text-shadow: none;
+}
+.hub-frame-crt::before {
+  content: "";
+  position: absolute;
+  bottom: -21px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #7dff6a;
+  box-shadow: 0 0 8px #7dff6a;
+}
+.hub-frame-crt .pz-heading-mark { background: #7dff6a; box-shadow: 0 0 8px #7dff6a; }
+.hub-frame-crt .hub-row { border-bottom: 1px dashed rgb(140 255 140 / 0.2); }
+
+/* Radio: an olive case, a speaker grille down the right side, an antenna on top. */
+.hub-frame-radio {
+  min-height: 140px;
+  padding-right: 92px;
+  background: color-mix(in srgb, #3b4024 calc(var(--hub-alpha) * 100%), transparent);
+  color: #e6e4d2;
+  border: 3px solid #23261a;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 12px 24px rgb(0 0 0 / 0.4);
+}
+.hub-frame-radio::before {
+  content: "";
+  position: absolute;
+  right: 14px;
+  top: 16px;
+  bottom: 16px;
+  width: 62px;
+  border-radius: 8px;
+  background: radial-gradient(circle, #15170e 2.2px, transparent 2.6px) 0 0 / 8px 8px, #2b2f1a;
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+.hub-frame-radio::after {
+  content: "";
+  position: absolute;
+  right: 26px;
+  top: -22px;
+  width: 5px;
+  height: 22px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #222, #555, #222);
+  pointer-events: none;
+}
+.hub-slot[data-frame="radio"] > .hub-menu-btn { right: 96px; }
+@container (max-width: 300px) {
+  .hub-frame-radio { padding-right: 16px; }
+  .hub-frame-radio::before { display: none; }
+}
+
+.hub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 13px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+}
+.hub-row:last-child { border-bottom: 0; }
+.hub-row > .hub-r { margin-left: auto; opacity: 0.8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hub-big { font-size: 32px; font-weight: 700; line-height: 1; font-family: var(--pz-heading-font); }
+[data-theme="survival"] .hub-big { font-variation-settings: "wdth" 80; }
+.hub-link { cursor: pointer; text-align: left; border-radius: 6px; }
+.hub-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The week: a tape strip, a perforated separator, six steps. */
+.hub-tape { display: none; }
+[data-theme="survival"] .hub-tape {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: rgb(10 10 5 / 0.55);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.6);
+  color: #c8f08a;
+  font: 600 12px var(--pz-font-mono, monospace);
+  text-shadow: 0 0 6px rgb(160 230 80 / 0.3);
+}
+.hub-reel {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#5a4f30 0 20deg, #2c271a 20deg 60deg);
+  box-shadow: 0 0 0 3px rgb(226 185 59 / 0.5);
+  animation: hub-spin 6s linear infinite;
+}
+[data-effects="reduced"] .hub-reel { animation: none; }
+@keyframes hub-spin { to { transform: rotate(360deg); } }
+.hub-perf { display: none; }
+[data-theme="survival"] .hub-perf {
+  display: block;
+  height: 0;
+  border-top: 2px dashed rgb(255 225 150 / 0.25);
+  margin: 0 -16px 12px;
+  position: relative;
+}
+[data-theme="survival"] .hub-perf::before,
+[data-theme="survival"] .hub-perf::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #1a160c;
+}
+.hub-perf::before { left: -8px; }
+.hub-perf::after { right: -8px; }
+.hub-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+@container (max-width: 720px) { .hub-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 380px) { .hub-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hub-step {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--color-slate-800);
+  background: var(--color-slate-900);
+  text-align: left;
+}
+[data-theme="survival"] .hub-step { background: rgb(10 10 5 / 0.35); box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.35); border-radius: 16px; }
+.hub-step-n { font: 700 24px/1 var(--pz-font-mono, monospace); }
+[data-theme="survival"] .hub-step-n { color: #c8f08a; text-shadow: 0 0 6px rgb(160 230 80 / 0.3); }
+
+/* Favourites as trading cards: the border by kind, faded when off. */
+.hub-tcg-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; }
+.hub-tcg {
+  --rar: #e2b93b;
+  flex: none;
+  width: 104px;
+  aspect-ratio: 63 / 88;
+  border-radius: 9px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: linear-gradient(160deg, #2c2618, #14110a);
+  border: 3px solid var(--rar);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), 0 6px 14px rgb(0 0 0 / 0.45), inset 0 0 12px color-mix(in srgb, var(--rar) 30%, transparent);
+  color: #f3ead2;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.hub-tcg:hover { transform: translateY(-6px) rotate(-1.5deg); }
+[data-effects="reduced"] .hub-tcg:hover { transform: none; }
+.hub-tcg.off { filter: grayscale(0.8) brightness(0.75); }
+.hub-tcg-name { font: 700 10px/1.15 var(--pz-font-display, sans-serif); min-height: 23px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hub-tcg-art { flex: 1; border-radius: 5px; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--rar) 70%, #fff), var(--rar) 45%, #1a160c 100%); }
+.hub-tcg-art { overflow: hidden; min-height: 0; }
+.hub-tcg-art img { width: 100%; height: 100%; object-fit: cover; }
+.hub-tcg.off .hub-tcg-art img { filter: grayscale(0.7); }
+.hub-tcg-art span { font: 800 19px var(--pz-font-display, sans-serif); color: rgb(0 0 0 / 0.55); }
+.hub-tcg-type { font-size: 9px; opacity: 0.75; border-top: 1px solid rgb(255 255 255 / 0.12); padding-top: 3px; }
+.hub-tcg-state { font-size: 9px; color: #9ccc5a; }
+.hub-tcg.off .hub-tcg-state { color: #aaa; }
+.hub-tcg-map { --rar: #9ccc5a; }
+.hub-tcg-library { --rar: #7fd3ff; }
+.hub-tcg-vehicle { --rar: #d9a066; }
+[data-theme="classic"] .hub-tcg { background: #0f172a; border-width: 2px; color: #e2e8f0; }
+
+/* Face down: no profile yet. Survival flips the card with a stamp; Classic shows a plain lock. */
+.hub-locked { display: grid; place-items: center; gap: 8px; min-height: 120px; text-align: center; }
+[data-theme="survival"] .hub-card.is-locked {
+  background: repeating-linear-gradient(45deg, rgb(226 185 59 / 0.12) 0 10px, rgb(0 0 0 / 0.25) 10px 20px), #1d190e !important;
+  box-shadow: inset 0 0 0 6px rgb(226 185 59 / 0.25) !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  padding-right: 16px !important;
+  rotate: 0deg !important;
+}
+[data-theme="survival"] .hub-card.is-locked::before,
+[data-theme="survival"] .hub-card.is-locked::after { display: none; }
+.hub-secret {
+  font: 800 22px var(--pz-font-display, sans-serif);
+  letter-spacing: 0.3em;
+  color: #c0472f;
+  border: 3px solid #c0472f;
+  padding: 4px 14px;
+  transform: rotate(-8deg);
+  opacity: 0.85;
+}
+
+.hub-pop {
+  position: absolute;
+  z-index: 40;
+  top: 38px;
+  right: 8px;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-family: var(--pz-font-ui);
+  text-shadow: none;
+  color: var(--color-slate-200);
+  background: var(--pz-solid-bg, #0f172a);
+  border: 1px solid var(--pz-solid-border, #1e293b);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.5);
+}
+[data-theme="survival"] .hub-pop { background: rgb(28 24 14 / 0.97); border-color: rgb(255 225 150 / 0.25); color: #f3ead2; }
+.hub-pop label { display: flex; flex-direction: column; gap: 4px; }
+
+/* First steps: a checklist on paper (Survival) or a plain panel (Classic). */
+.hub-first { position: relative; }
+.hub-first-bar { height: 6px; border-radius: 999px; background: var(--color-slate-800); overflow: hidden; }
+.hub-first-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-emerald-400); transition: width 0.4s ease; }
+[data-theme="survival"] .hub-first-bar > span { background: #c0472f; }
+.hub-first-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.hub-first-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--color-slate-700); }
+.hub-first-item.is-done { border-style: solid; opacity: 0.8; }
+.hub-first-stamp { font-size: 11px; }
+[data-effects="reduced"] .hub-first-bar > span { transition: none; }
+@media (prefers-reduced-motion: reduce) { .hub-first-bar > span { transition: none; } }
+[data-theme="survival"][data-paper="paper"] .hub-first .pz-btn-pill { --pz-btn-pill-bg: rgb(80 60 20 / 0.12); --pz-btn-pill-hover: rgb(80 60 20 / 0.2); --pz-btn-pill-text: #2b2619; --pz-btn-pill-border: rgb(80 60 20 / 0.25); }

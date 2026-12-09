@@ -3,6 +3,7 @@ import { Activity, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ModInfo, ProfileReport, SmoothFramesReport } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
+import { Panel } from '../../theme/ui';
 import { TauriService } from '../../services/tauri';
 
 interface FramesPanelProps {
@@ -46,7 +47,7 @@ export const FramesPanel: React.FC<FramesPanelProps> = ({ paths, mods }) => {
   const ms = (n: number) => n.toFixed(n >= 10 ? 0 : 1);
 
   return (
-    <section className="flex flex-col gap-3 p-5 rounded-xl border border-slate-800 bg-slate-900/60">
+    <Panel as="section" className="flex flex-col gap-3 p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
@@ -158,6 +159,6 @@ export const FramesPanel: React.FC<FramesPanelProps> = ({ paths, mods }) => {
           <p className="text-[10px] text-slate-500">{t('frames.note')}</p>
         </>
       )}
-    </section>
+    </Panel>
   );
 };

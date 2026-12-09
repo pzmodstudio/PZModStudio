@@ -138,10 +138,11 @@ function Live.errorsByMod(sinceClear)
     local byMod, list = {}, {}
     for _, err in ipairs(Errors.history or {}) do
         if (err.n or 0) > from then
-            local key = err.mod or ""
+            -- An error the stack names no mod for, in a mod's option text, is that mod's.
+            local key = err.mod or err.textMod or ""
             local g = byMod[key]
             if not g then
-                g = { mod = err.mod, count = 0 }
+                g = { mod = err.mod or err.textMod, count = 0 }
                 byMod[key] = g
                 table.insert(list, g)
             end

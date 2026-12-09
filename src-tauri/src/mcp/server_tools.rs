@@ -55,7 +55,7 @@ pub fn tools() -> Vec<McpTool> {
                     "address": { "type": "string", "description": "ip:port or ip (port 16261). Default: this PC's running Studio server" },
                     "nosteam": { "type": "boolean", "description": "Launch with -nosteam (default: how the running server was started, else false)" },
                     "debug": { "type": "boolean", "description": "Launch with -debug (default false; only admins may join with it)" },
-                    "extra_args": { "type": "array", "items": { "type": "string" }, "description": "Optional extra game arguments" },
+                    "extra_args": { "type": "array", "items": { "type": "string" }, "description": "Optional extra game options (the game's own only, as launch_game)" },
                     "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" }
                 }
             }),
@@ -89,14 +89,14 @@ pub fn tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "dedicated_server".to_string(),
-            description: "The official dedicated server program (Steam app 380870) as an alternative to starting servers from the game's own folder. action info (default): which program starts the Studio's servers (source game/dedicated), the chosen folder and branch, steamcmd.exe when found on this PC, dedicated servers found (the chosen folder, Steam libraries' steamapps/common/Project Zomboid Dedicated Server, beside SteamCMD) with build id, branch and size from SteamCMD's appmanifest_380870.acf, the install job's progress (phase, percent, bytes, folder size, last SteamCMD line, error) and the SteamCMD command an update runs. action set: source (game/dedicated: dedicated needs the program installed there), dir, branch (default: the branch the installed game is on, given as game_branch; public, unstable or another; a branch Steam keeps behind a password is refused with bad_branch), steamcmd (a steamcmd.exe path). action install: installs or updates into dir (an empty folder or an existing dedicated server; not the game's or the Zomboid folder) with SteamCMD: +force_install_dir <dir> +login anonymous +app_update 380870 -beta <branch> [validate] +quit, in the background (poll with info; action cancel stops it). action copy_zombiebuddy: copies ZombieBuddy's zbNative.dll and ZombieBuddy.jar from the game's folder into the dedicated server's folder (servers started from it then load Java mods; refused while the Studio's server runs from it, or when the game's folder lacks them). Downloads several GB from Steam. When SteamCMD is not on this PC it is downloaded from Valve's address (https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip, about 3 MB, its Valve signature checked) only with allow_download: true; ask the user first. Refused while the Studio's server runs from that folder.".to_string(),
+            description: "The official dedicated server program (Steam app 380870) as an alternative to starting servers from the game's own folder. action info (default): which program starts the Studio's servers (source game/dedicated), the chosen folder and branch, steamcmd.exe when found on this PC, dedicated servers found (the chosen folder, Steam libraries' steamapps/common/Project Zomboid Dedicated Server, beside SteamCMD) with build id, branch and size from SteamCMD's appmanifest_380870.acf, the install job's progress (phase, percent, bytes, folder size, last SteamCMD line, error) and the SteamCMD command an update runs. action set: source (game/dedicated: dedicated needs the program installed there), dir, branch (default: the branch the installed game is on, given as game_branch; public or another name Steam lists for the game (pre-release today; game_builds and the Servers screen read them from Steam's own cache); a branch Steam keeps behind a password is refused with bad_branch), steamcmd (a steamcmd.exe path). action install: installs or updates into dir (an empty folder or an existing dedicated server; not the game's or the Zomboid folder) with SteamCMD: +force_install_dir <dir> +login anonymous +app_update 380870 -beta <branch> [validate] +quit, in the background (poll with info; action cancel stops it). action copy_zombiebuddy: copies ZombieBuddy's zbNative.dll and ZombieBuddy.jar from the game's folder into the dedicated server's folder (servers started from it then load Java mods; refused while the Studio's server runs from it, or when the game's folder lacks them). Downloads several GB from Steam. When SteamCMD is not on this PC it is downloaded from Valve's address (https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip, about 3 MB, its Valve signature checked) only with allow_download: true; ask the user first. Refused while the Studio's server runs from that folder.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["info", "set", "install", "cancel", "copy_zombiebuddy"], "description": "Default info" },
                     "source": { "type": "string", "enum": ["game", "dedicated"], "description": "set: which program starts servers" },
                     "dir": { "type": "string", "description": "set/install: the dedicated server's folder" },
-                    "branch": { "type": "string", "description": "set/install: public, unstable or another branch name (default: the branch the installed game is on)" },
+                    "branch": { "type": "string", "description": "set/install: public or another branch name Steam lists (pre-release today) (default: the branch the installed game is on)" },
                     "steamcmd": { "type": "string", "description": "set: path of a steamcmd.exe already on this PC" },
                     "validate": { "type": "boolean", "description": "install: check every file (many minutes for ~7 GB; mends a broken install). Default: true when the folder has no complete install, else false (an update then only fetches what changed)" },
                     "allow_download": { "type": "boolean", "description": "install: download SteamCMD from Valve when it is not on this PC. Default false" }
@@ -266,8 +266,8 @@ fn admin_password(server: &str, file: Option<&str>) -> Result<(Option<String>, &
 
 fn start(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> {
     let name = args.get("name").and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
-    if name.is_empty() {
-        return Err("name is required (a config in Zomboid/Server/<name>.ini).".to_string());
+    if !server_manager::is_valid_server_name(&name) {
+        return Err("name is required: a config in Zomboid/Server/<name>.ini, letters, digits, '_' and '-' only.".to_string());
     }
     let zomboid = zomboid_dir(paths);
     let ini = zomboid.join("Server").join(format!("{}.ini", name));
@@ -385,6 +385,9 @@ fn schedule(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, Stri
     let zomboid = zomboid_dir(paths);
     let running = server_manager::get_dedicated_server_status(zomboid.to_string_lossy().to_string()).ok().filter(|s| s.is_running).and_then(|s| s.server_name);
     let server = args.get("server").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).or(running).ok_or("server is required (no Studio server is running).")?;
+    if !server_manager::is_valid_server_name(&server) {
+        return Err(format!("'{}' is not a server name.", server));
+    }
     if !zomboid.join("Server").join(format!("{}.ini", server)).is_file() {
         return Err(format!("There is no Zomboid/Server/{}.ini.", server));
     }
@@ -528,7 +531,9 @@ fn join(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> 
 
     let mut extra: Vec<String> = vec!["+connect".to_string(), format!("{}:{}", host, port)];
     if let Some(more) = args.get("extra_args").and_then(Value::as_array) {
-        extra.extend(more.iter().filter_map(|v| v.as_str().map(str::to_string)));
+        let more: Vec<String> = more.iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+        super::tools::checked_game_args(&more)?;
+        extra.extend(more);
     }
     let prev_foreground = crate::claude_agent::current_foreground_window();
     crate::claude_agent::keep_std_handles_private();

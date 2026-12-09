@@ -278,9 +278,9 @@ const KEYWORDS: &[&str] = &[
 ];
 
 /// Bumped when what the game API holds changes (v2: Kahlua's own `newrandom` and string/random
-/// methods; v4: the methods each game Lua file calls), so an API kept by an older Studio is read
-/// again instead of reused.
-const GAME_API_VERSION: u32 = 4;
+/// methods; v4: the methods each game Lua file calls; v5: a file that is not valid UTF-8 is read,
+/// not skipped), so an API kept by an older Studio is read again instead of reused.
+const GAME_API_VERSION: u32 = 5;
 
 /// The game API cache key: the jar's size and date, and the version of what is kept.
 fn game_api_key(jar: &Path) -> Option<String> {
@@ -412,6 +412,10 @@ pub struct Defs {
     /// that mod's names, which exist then.
     #[serde(default)]
     pub mod_flags: BTreeSet<String>,
+    /// Names set from a test of the game's version (`Compat.B41 = v:getMajor() < 42`): a test of
+    /// one is a version test.
+    #[serde(default)]
+    pub version_flags: BTreeSet<String>,
 }
 
 impl Defs {
@@ -421,6 +425,7 @@ impl Defs {
         self.locals.extend(other.locals.iter().cloned());
         self.events.extend(other.events.iter().cloned());
         self.mod_flags.extend(other.mod_flags.iter().cloned());
+        self.version_flags.extend(other.version_flags.iter().cloned());
     }
 }
 
@@ -454,6 +459,56 @@ fn word_before(chars: &[char], i: usize) -> Option<String> {
         k -= 1;
     }
     Some(chars[k..j].iter().collect())
+}
+
+/// The string literals of a text that read as an event's name ("OnFletcherKill").
+fn on_strings(raw: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for q in ['"', '\''] {
+        for piece in raw.split(q).skip(1).step_by(2) {
+            let rest = piece.strip_prefix("On").unwrap_or("");
+            if rest.starts_with(|c: char| c.is_ascii_uppercase()) && piece.chars().all(is_ident) {
+                out.push(piece.to_string());
+            }
+        }
+    }
+    out
+}
+
+/// Whether a test reads the game's version (`getMajor`, `GameVersionNewerThan`, `isB41`).
+fn reads_version(test: &str) -> bool {
+    let lower = test.to_lowercase();
+    ["gameversion", "getversion", "versionnumber", "getmajor", "isb41", "isb42", "build41", "build42"].iter().any(|w| lower.contains(w))
+}
+
+/// Names set to the answer of a version test, in a text with comments and strings blanked:
+/// `Compat.B41 = version ~= nil and version:getMajor() < 42` gives `B41`. The value must compare
+/// (or be a call that answers yes or no, `isB41()`): `local v = getCore():getGameVersion()` is the
+/// version itself, not a test.
+fn version_flags_in(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if !reads_version(line) {
+            continue;
+        }
+        let bytes = line.as_bytes();
+        let Some(eq) = (0..bytes.len()).find(|&i| bytes[i] == b'=' && bytes.get(i + 1) != Some(&b'=') && (i == 0 || !matches!(bytes[i - 1], b'=' | b'~' | b'<' | b'>'))) else { continue };
+        let (target, value) = (line[..eq].trim(), &line[eq + 1..]);
+        let target = target.strip_prefix("local ").unwrap_or(target).trim();
+        if target.is_empty() || !target.chars().all(|c| is_ident(c) || c == '.') || target.contains(',') {
+            continue;
+        }
+        let lower = value.to_lowercase();
+        let compares = ["<", ">", "==", "~="].iter().any(|o| value.contains(o)) || ["isb41", "isb42", "newerthan", "olderthan"].iter().any(|w| lower.contains(w));
+        if !compares {
+            continue;
+        }
+        let name = target.rsplit('.').next().unwrap_or(target);
+        if !name.is_empty() && !KEYWORDS.contains(&name) {
+            out.push(name.to_string());
+        }
+    }
+    out
 }
 
 /// The string a name is set to in the text (`name = "X"`, `local name = 'X'`), first found.
@@ -501,12 +556,17 @@ pub fn definitions(raw: &str) -> Defs {
                 if !var.is_empty() {
                     if let Some(name) = string_assigned_to(raw, &var) {
                         d.events.insert(name);
+                    } else {
+                        // `for _, e in ipairs({ "OnA", "OnB" }) do AddEvent(e) end`: the names
+                        // are the file's "On..." strings.
+                        d.events.extend(on_strings(raw));
                     }
                 }
             }
         }
     }
     let text = blank_comments_and_strings(raw);
+    d.version_flags.extend(version_flags_in(&text));
     // `name = getActivatedMods():contains(...)` (a field too): a flag for another mod being on.
     for (at, _) in text.match_indices("getActivatedMods") {
         let call: String = text[at..].chars().take(48).filter(|c| !c.is_whitespace()).collect();
@@ -690,8 +750,7 @@ struct Block {
 /// `not a`, a comparison or a call): all of them must be there for the branch to run.
 fn test_tokens(test: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let lower = test.to_lowercase();
-    if ["gameversion", "getversion", "versionnumber", "getmajor", "isb41", "isb42", "build41", "build42"].iter().any(|w| lower.contains(w)) {
+    if reads_version(test) {
         out.push("version".to_string());
     }
     if test.contains("getActivatedMods") {
@@ -1016,7 +1075,7 @@ pub fn game_api(pz_install_dir: &Path, user_zomboid_dir: &Path) -> Result<GameAp
     }
     let lua_root = pz_install_dir.join("media").join("lua");
     for f in files {
-        let Ok(text) = std::fs::read_to_string(&f) else { continue };
+        let Ok(text) = crate::sandbox::read_log_text(&f) else { continue };
         api.lua_files += 1;
         let rel = f.strip_prefix(&lua_root).map(|r| r.to_string_lossy().replace('\\', "/").to_lowercase()).unwrap_or_default();
         let d = definitions(&text);
@@ -1054,7 +1113,7 @@ pub struct ModLua {
 /// The mod's Lua files the installed build reads: its layers for that build, else the root. A
 /// path both `common/` and the version folder have is read from the version folder only, as the
 /// game does: the `common/` copy never runs, so what it calls is not checked.
-fn mod_lua_files(root: &Path, game_version: Option<u32>) -> Vec<PathBuf> {
+pub(crate) fn mod_lua_files(root: &Path, game_version: Option<u32>) -> Vec<PathBuf> {
     let layers = crate::load_order::mod_info::media_layers_for_build(root, game_version);
     // Layers come common first, then the version folder: the later one replaces a path.
     let mut by_path: BTreeMap<String, PathBuf> = BTreeMap::new();
@@ -1285,8 +1344,10 @@ fn derived_mod_flags(texts: &[String], known: &BTreeSet<String>) -> BTreeSet<Str
 /// Bumped when what `read_mod` keeps changes, so older caches are read again (v4: calls inside
 /// `pcall(function() ... end)` and `x.f == nil` checks are guarded; a `common/` copy the version
 /// folder replaces is not read; v6: the tests a call runs under, and the mod's flags for other
-/// mods being on; v7: flags set through the mod's own check of whether a mod is on).
-const MOD_CACHE_VERSION: u32 = 7;
+/// mods being on; v7: flags set through the mod's own check of whether a mod is on; v8: names
+/// set from a version test, events added in a loop; v9: a file that is not valid UTF-8, a Latin-1
+/// comment say, is read rather than skipped).
+const MOD_CACHE_VERSION: u32 = 9;
 
 pub fn read_mod(user_zomboid_dir: &Path, mod_id: &str, root: &Path, game_version: Option<u32>) -> ModLua {
     let (fp, _) = crate::security::fingerprint(root);
@@ -1300,7 +1361,7 @@ pub fn read_mod(user_zomboid_dir: &Path, mod_id: &str, root: &Path, game_version
     let mut m = ModLua { fingerprint: fp, ..Default::default() };
     let mut blanked: Vec<String> = Vec::new();
     for f in mod_lua_files(root, game_version) {
-        let Ok(text) = std::fs::read_to_string(&f) else { continue };
+        let Ok(text) = crate::sandbox::read_log_text(&f) else { continue };
         let rel = f.strip_prefix(root).unwrap_or(&f).to_string_lossy().replace('\\', "/");
         m.defs.absorb(&definitions(&text));
         let c = calls(&text);
@@ -1426,8 +1487,11 @@ pub fn check(api: &GameApi, this: &ModLua, others: &Defs) -> ModApiReport {
         Some(("m", n)) => api.methods.contains(n),
         _ => false,
     };
+    // A name set from a version test (`if Compat.B41 then`) is a version test.
+    let vflag = |t: &str| t.split_once(':').is_some_and(|(_, n)| this.defs.version_flags.contains(n));
     let tested_away = |c: &Call| {
-        c.when.iter().any(|t| t == "version" || t == "activated" || flag(t) || missing(t)) || c.unless.iter().any(|t| t == "version" || t.split(' ').all(|n| in_game(n)))
+        c.when.iter().any(|t| t == "version" || t == "activated" || flag(t) || vflag(t) || missing(t))
+            || c.unless.iter().any(|t| t == "version" || t.split(' ').all(|n| in_game(n)) || t.split(' ').all(|n| vflag(n)))
     };
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
     for (file, calls) in &this.calls {
@@ -1655,6 +1719,42 @@ mod tests {
         // ...and its own event, added under a name kept in a variable.
         let config = "local minuteEventName = \"OnRealisticColdMinuteUpdate\"\nif LuaEventManager and LuaEventManager.AddEvent then\n    LuaEventManager.AddEvent(minuteEventName)\nend";
         assert!(definitions(config).events.contains("OnRealisticColdMinuteUpdate"));
+    }
+
+    /// GoProne 42/media/lua/shared/GoProne/Compat.lua and Fletcher Shots.lua / LooseEnds.lua as
+    /// published: B41 calls behind a version test kept in a field, events added in a loop.
+    #[test]
+    fn a_version_test_kept_in_a_name_and_events_added_in_a_loop_are_known() {
+        let mut api = GameApi::default();
+        api.globals.extend(["getCore", "ipairs"].map(String::from));
+        api.methods.extend(["getGameVersion", "getMajor", "setX", "setY", "setLastX", "Add"].map(String::from));
+        let compat = "local Compat = {}
+local version = getCore and getCore():getGameVersion()
+Compat.B41 = version ~= nil and version:getMajor() < 42
+function Compat.setPos(player, x, y)
+    player:setX(x)
+    if Compat.B41 then
+        player:setLx(x)
+        player:setNy(y)
+    else
+        player:setLastX(x)
+    end
+    player:setGone(x)
+end";
+        let shots = "if LuaEventManager and not F.eventsAdded then
+    for _, e in ipairs({ \"OnFletcherShot\", \"OnFletcherKill\", \"OnFletcherTrapSet\" }) do LuaEventManager.AddEvent(e) end
+end";
+        let loose = "Events.OnFletcherKill.Add(function() end)\nEvents.OnFletcherTrapSet.Add(function() end)\nEvents.OnNoSuchThing.Add(function() end)";
+        let mut defs = definitions(compat);
+        defs.absorb(&definitions(shots));
+        assert!(defs.version_flags.contains("B41") && !defs.version_flags.contains("version"), "{:?}", defs.version_flags);
+        let this = ModLua {
+            fingerprint: String::new(),
+            defs,
+            calls: [("Compat.lua".to_string(), calls(compat)), ("LooseEnds.lua".to_string(), calls(loose))].into_iter().collect(),
+        };
+        let names: Vec<String> = check(&api, &this, &Defs::default()).findings.iter().map(|f| f.name.clone()).collect();
+        assert_eq!(names, vec!["OnNoSuchThing".to_string(), "setGone".to_string()], "only what the build lacks on its own branch");
     }
 
     /// The Studio's shim gives back names a build renamed (`PropertyContainer:Is`, `:Val`). A mod
@@ -1973,17 +2073,15 @@ NoSuchThing()
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// Live: `cargo test --lib -- --ignored live_MyNpcMod_jar --nocapture`. Reads MyNpcMod' jar.
+    /// Live: `PZMS_MOD_JAR=<a mod's .jar> cargo test --lib -- --ignored live_mod_jar --nocapture`.
+    /// Reads that jar's Lua globals; skipped when the variable is not set.
     #[test]
     #[ignore]
-    fn live_MyNpcMod_jar() {
-        let jar = Path::new(r"D:\Projects\MyNpcMod\42\media\java\MyNpcMod.jar");
-        let j = jar_names_uncached(jar).unwrap();
+    fn live_mod_jar() {
+        let Ok(jar) = std::env::var("PZMS_MOD_JAR") else { return };
+        let j = jar_names_uncached(Path::new(&jar)).unwrap();
         println!("{} classes, {} globals: {:?}", j.class_files, j.globals.len(), j.globals);
-        for n in ["MyNpcModCarRestore", "MyNpcModCarStored", "MyNpcModDriveControls"] {
-            println!("global {} {}", n, j.globals.contains(n));
-            assert!(j.globals.contains(n));
-        }
+        assert!(j.class_files > 0);
     }
 
     /// Live: `cargo test --lib -- --ignored live_api_index --nocapture`. Reads the installed game.

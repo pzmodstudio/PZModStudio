@@ -5,6 +5,7 @@ import { Info, ListOrdered, Map as MapIcon, Maximize, Power, RefreshCw, Triangle
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
 import { MapCells, MapImage } from '../../types';
+import { Button, PageHeader } from '../../theme/ui';
 
 interface MapsModuleProps {
   paths: StudioPathsUI;
@@ -20,6 +21,7 @@ const key = (c: [number, number]) => `${c[0]},${c[1]}`;
 /** A colour per map, far apart on the wheel, never red (red is for cells two maps share). */
 const colour = (i: number, alpha = 0.85) => `hsla(${45 + ((i * 137.5) % 255)}, 70%, 55%, ${alpha})`;
 const VANILLA = 'rgba(71, 85, 105, 0.9)';
+const VANILLA_WARM = 'rgba(118, 109, 82, 0.9)';
 const CLASH = 'rgba(239, 68, 68, 1)';
 const SQUARES_PER_CELL = 256;
 /** The tick "only mods on in my list", kept between visits. */
@@ -204,7 +206,8 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
     const g = el.getContext('2d');
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#020617';
+    const warm = document.documentElement.dataset.theme === 'survival';
+    g.fillStyle = warm ? '#16130c' : '#020617';
     g.fillRect(0, 0, width, VIEW_HEIGHT);
     const s = view.scale;
     const gap = s > 4 ? 1 : 0;
@@ -238,7 +241,7 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
       for (const m of shown) for (const c of m.cells) cell(c, colour(m.idx, 0.45));
       for (const c of clashes) for (const x of c.cells) cell(x, 'rgba(239, 68, 68, 0.7)');
     } else {
-      for (const c of data.vanilla) cell(c, VANILLA);
+      for (const c of data.vanilla) cell(c, warm ? VANILLA_WARM : VANILLA);
       for (const m of shown) for (const c of m.cells) cell(c, colour(m.idx));
       for (const c of clashes) for (const x of c.cells) cell(x, CLASH);
     }
@@ -298,19 +301,17 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
       {/* Header: the screen's name, how many map mods, the filter and reload */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <MapIcon className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-        <h1 className="text-base font-bold text-slate-100">{t('maps.title')}</h1>
+      <PageHeader icon={<MapIcon className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('maps.title')}>
         {data && <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-slate-700 text-slate-300">{t('maps.count', { count: data.maps.length })}</span>}
         <span className="flex-1 min-w-[220px] text-[11px] text-slate-400">{t('maps.blurbShort')}</span>
         <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
           <input type="checkbox" checked={onlyActive} onChange={(e) => pickOnlyActive(e.target.checked)} className="accent-emerald-500" />
           {t('maps.onlyActive')}
         </label>
-        <button onClick={() => void load()} disabled={loading} aria-label={t('maps.refresh')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-50 cursor-pointer">
+        <Button size="sm" onClick={() => void load()} disabled={loading} aria-label={t('maps.refresh')} className="px-2.5">
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
-      </div>
+        </Button>
+      </PageHeader>
 
       <details className="text-[11.5px] text-slate-400">
         <summary className="cursor-pointer select-none text-sky-300 hover:text-sky-200 w-fit">{t('maps.howToRead')}</summary>
@@ -346,7 +347,7 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
         </div>
       )}
       {(ifClashes.length > 0 || ifTiledef.length > 0) && (
-        <details className="rounded-md border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
+        <details className="pz-panel pz-surface-glass text-xs text-slate-300">
           <summary className="cursor-pointer select-none px-3 py-2 flex items-center gap-2">
             <Info className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
             {t('maps.ifLine', { count: ifClashes.length + ifTiledef.length })}
@@ -376,7 +377,7 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
       {data && (
         <div className="flex flex-col xl:flex-row gap-4 items-start">
           <div className="flex-[3] min-w-0 w-full">
-            <div ref={box} className="relative rounded-lg border border-slate-800 bg-slate-950 overflow-hidden">
+            <div ref={box} className="pz-panel pz-surface-solid relative overflow-hidden">
               <canvas
                 ref={canvas}
                 onPointerDown={onPointerDown}
@@ -391,14 +392,14 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
                 className={`block touch-none select-none ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
                 aria-label={t('maps.gridLabel')}
               />
-              <button onClick={() => setView(fit())} aria-label={t('maps.fit')} title={t('maps.fit')} className="absolute top-2 right-2 p-1.5 rounded-md border border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 cursor-pointer">
+              <button onClick={() => setView(fit())} aria-label={t('maps.fit')} title={t('maps.fit')} className="pz-float absolute top-2 right-2 p-1.5 rounded-md border border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 cursor-pointer">
                 <Maximize className="w-3.5 h-3.5" />
               </button>
               {hover && !armed && (
-                <div className="absolute bottom-2 left-2 pointer-events-none rounded-md border border-slate-700 bg-slate-900/90 px-2 py-1 text-[10px] text-slate-400">{t('maps.clickToZoom')}</div>
+                <div className="pz-float absolute bottom-2 left-2 pointer-events-none rounded-md border border-slate-700 bg-slate-900/90 px-2 py-1 text-[10px] text-slate-400">{t('maps.clickToZoom')}</div>
               )}
               {hover && !dragging && (hoverVanilla || hoverMaps.length > 0) && (
-                <div className="absolute pointer-events-none rounded-md border border-slate-700 bg-slate-900/95 px-2 py-1 text-[11px] text-slate-200 shadow-lg" style={{ left: Math.min(hover.px + 18, width - 180), top: hover.py + 8 }}>
+                <div className="pz-float absolute pointer-events-none rounded-md border border-slate-700 bg-slate-900/95 px-2 py-1 text-[11px] text-slate-200 shadow-lg" style={{ left: Math.min(hover.px + 18, width - 180), top: hover.py + 8 }}>
                   <div className="font-mono text-slate-400">{t('maps.cell', { x: hover.x, y: hover.y })}</div>
                   {hoverVanilla && <div className="text-slate-400">{t('maps.vanillaCell')}</div>}
                   {hoverMaps.map((name) => <div key={name}>{name}</div>)}

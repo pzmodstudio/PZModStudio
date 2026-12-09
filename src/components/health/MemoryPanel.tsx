@@ -5,6 +5,7 @@ import i18next from 'i18next';
 import { useChangeRevision } from '../../services/changes';
 import { GameMemory } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
+import { Panel } from '../../theme/ui';
 import { TauriService } from '../../services/tauri';
 
 const GB = 1024;
@@ -64,7 +65,7 @@ export const MemoryPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
   const updateUndid = mem.chosen_mb !== null && current !== null && mem.chosen_mb !== current;
 
   return (
-    <section className="flex flex-col gap-3 p-5 rounded-xl border border-slate-800 bg-slate-900/60">
+    <Panel as="section" className="flex flex-col gap-3 p-5">
       <div className="flex items-start gap-3">
         <MemoryStick className="w-5 h-5 text-sky-400 mt-0.5" aria-hidden="true" />
         <div>
@@ -116,7 +117,7 @@ export const MemoryPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
           id="game-memory"
           value={pick ?? ''}
           onChange={(e) => setPick(Number(e.target.value))}
-          className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-slate-100"
+          className="pz-input-s bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-slate-100"
         >
           {choices.map((mb) => (
             <option key={mb} value={mb}>
@@ -129,7 +130,7 @@ export const MemoryPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
           type="button"
           onClick={() => void apply()}
           disabled={busy || pick === null || pick === current || mem.game_running}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
           {t('gameMemory.apply')}
@@ -142,6 +143,6 @@ export const MemoryPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
       )}
 
       <p className="text-[11px] text-slate-500 max-w-3xl">{t('gameMemory.how', { max: gb(mem.max_mb) })}</p>
-    </section>
+    </Panel>
   );
 };

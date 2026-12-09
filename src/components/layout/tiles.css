@@ -1,0 +1,57 @@
+/* Module tiles (grid and banner): plain in Clásico; glass with an amber edge in Supervivencia. */
+.pz-tile {
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+.pz-tile:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+.pz-tile-on {
+  box-shadow: inset 0 0 0 1px rgb(52 211 153 / 0.6);
+}
+.pz-tile-name {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+[data-theme="survival"] .pz-tile {
+  border-radius: 16px;
+  border-color: rgb(255 225 150 / 0.16);
+  backdrop-filter: blur(6px) saturate(1.1);
+  box-shadow: inset 0 1px 0 rgb(255 235 180 / 0.1);
+  font-family: var(--pz-font-display);
+  letter-spacing: 0.02em;
+}
+[data-theme="survival"] .pz-tile:not(:disabled):hover {
+  border-color: rgb(255 225 150 / 0.4);
+}
+[data-theme="survival"] .pz-tile-on {
+  border-color: var(--pz-amber);
+  box-shadow: inset 0 1px 0 rgb(255 235 170 / 0.3), 0 0 0 1px var(--pz-amber);
+}
+[data-theme="survival"] .pz-tile-on svg {
+  color: var(--pz-amber);
+}
+[data-theme="survival"] .pz-tile:focus-visible {
+  --tw-ring-color: var(--pz-amber);
+}
+/* The bar's module group. */
+.pz-bar-mod[aria-current="page"] {
+  box-shadow: inset 0 -2px 0 rgb(52 211 153 / 0.9);
+}
+[data-theme="survival"] .pz-bar-mod[aria-current="page"] {
+  box-shadow: inset 0 -2px 0 var(--pz-amber);
+  background: rgb(226 185 59 / 0.16);
+}
+[data-effects="reduced"] .pz-tile {
+  transition: none;
+  backdrop-filter: none;
+}
+[data-effects="reduced"] .pz-tile:not(:disabled):hover {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-tile {
+    transition: none;
+  }
+  .pz-tile:not(:disabled):hover {
+    transform: none;
+  }
+}

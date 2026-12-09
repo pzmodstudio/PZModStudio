@@ -32,6 +32,8 @@ Clique em **Ativar (1 clique)** num cartão. O Studio então:
 
 Se um mod do perfil precisa de um agente Java no arquivo de inicialização do jogo (o Zombie Buddy, por exemplo), uma janela mostra primeiro o que sai ou volta para esse arquivo. Clique em **Ativar ...** para seguir. Se o jogo estiver rodando, essa parte espera até o jogo fechar. Antes, uma cópia do arquivo de inicialização é guardada.
 
+Enquanto roda uma busca pelo mod culpado (Central de Monitoramento, **Achar o mod que causa isso**), nenhum outro perfil pode ser ativado: pare a busca primeiro. Só uma troca roda por vez: enquanto uma está em andamento, os botões **Ativar (1 clique)** esperam com um indicador girando.
+
 ## Isolar este perfil
 
 **Isolar este perfil** mantém separados, para aquele perfil:
@@ -56,7 +58,7 @@ Todo save e configuração que o app move, copia ou guarda nos backups é anotad
 
 - O botão do lápis (**Renomear este perfil**) abre **Editar perfil de mods**: mude o nome, a descrição e a **Build do jogo**. Deixe a build em **Como foi jogado por último** ou defina **Build 41** / **Build 42**. Com uma build definida, o Studio pergunta antes de iniciar este perfil em outra build, mesmo antes de ele ter sido jogado. Clique em **Salvar alterações**.
 - O botão de compartilhar salva o perfil num arquivo `.pzpack` que você pode mandar para qualquer pessoa. Ele tem só os mods ativados, em ordem, com os IDs da Oficina. Quem abrir pode se inscrever no que estiver faltando.
-- O botão da lixeira apaga o perfil depois de uma confirmação. Se alguns dos itens da Oficina dele não são usados por nenhum outro perfil, a confirmação é uma janela que os lista (**Só este perfil usa**), marcados, com **Marcar todos** / **Desmarcar todos**. **Apagar e cancelar inscrição** apaga o perfil e cancela a inscrição nos itens marcados (a Steam precisa estar aberta); **Excluir só o perfil** os mantém. Itens que outro perfil usa, e mods locais, nunca são mexidos. Se o perfil usa pacotes de patch do Mesclador de Mods (`Z_PZModStudio_...`), uma segunda pergunta quer saber se eles também devem ser apagados; **Cancelar** os mantém.
+- O botão da lixeira apaga o perfil depois de uma confirmação. Se alguns dos itens da Oficina dele não são usados por nenhum outro perfil, a confirmação é uma janela que os lista (**Só este perfil usa**), marcados, com **Marcar todos** / **Desmarcar todos**. **Apagar e cancelar inscrição** apaga o perfil e cancela a inscrição nos itens marcados (a Steam precisa estar aberta); **Excluir só o perfil** os mantém. Itens que outro perfil usa, e mods locais, nunca são mexidos. Se o perfil usa pacotes de patch do Mesclador de Mods (`Z_PZModStudio_...`), uma segunda pergunta quer saber se eles também devem ser apagados; **Cancelar** os mantém. Os apagados vão para a lixeira do Studio com os arquivos feitos à mão, e **Diagnóstico > Disco > As cópias do Studio** os devolve.
 
 ## Bom saber
 

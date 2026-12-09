@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Download, ExternalLink, FileArchive, Heart, Languages, Layers, ListOrdered, Loader2, MessageSquare, Newspaper, Play, Plus, Trash2, Users, X } from 'lucide-react';
-import { AuthorLink, NexusMod, NexusModDetails, Translation, WorkshopComment, WorkshopInstallState, WorkshopItem, WorkshopItemDetails, WorkshopLookup } from '../../types';
+import { AuthorLink, DownloadOrigin, NexusMod, NexusModDetails, Translation, WorkshopComment, WorkshopInstallState, WorkshopItem, WorkshopItemDetails, WorkshopLookup } from '../../types';
+import { DownloadBadge, GroupDownloadBadge } from '../common/DownloadBadge';
 import { TRANSLATION_SERVICES, appLanguage, languageName, scriptLanguage, translateErrorText } from '../../utils/language';
 import { SupportLinks } from '../common/SupportLinks';
 import { TauriService, reportBackendError } from '../../services/tauri';
@@ -10,9 +11,11 @@ import i18next from 'i18next';
 import { CommunityIndexSection } from './CommunityIndexSection';
 import { KeepActions, StarButton } from '../common/keep';
 import { registriesForItem, useCommunityIndex } from '../../services/communityIndex';
-import { BuildChips, CardGrid, Chip, InstalledChip, ModCard, UpdateChips, cardHover, formatBytes, formatCount, formatIsoDate, formatUnixDate, workshopItemMenu } from './common';
-import { useContextMenu } from '../common/ContextMenu';
+import { BuildChips, Chip, InstalledChip, UpdateChips, formatBytes, formatCount, formatIsoDate, formatUnixDate, workshopItemMenu } from './common';
+import { ModItemList } from '../mods/ModItem';
+import { bareId } from '../../utils/modItem';
 import { tHtml } from '../../i18n/html';
+import { Clamp, HeightFold, ShortList } from '../common/Condensed';
 
 export type DetailTarget =
   | { kind: 'workshop'; id: string; preview?: WorkshopItem }
@@ -25,7 +28,7 @@ interface ModDetailProps {
   /** True when the Steam client can take subscriptions right now. */
   steamReady: boolean;
   /** Subscribes or unsubscribes through Steam; resolves once Steam has taken it. */
-  onSubscribe: (ids: string[], subscribe: boolean) => Promise<void>;
+  onSubscribe: (ids: string[], subscribe: boolean, origin?: DownloadOrigin) => Promise<void>;
   canGoBack: boolean;
   onBack: () => void;
   onClose: () => void;
@@ -44,6 +47,8 @@ interface ModDetailProps {
   keep?: KeepActions;
   /** Opens the Mod List on this installed mod. */
   onShowInModList?: (modId: string) => void;
+  /** The page's title and picture once read (a window's title bar and taskbar preview). */
+  onMeta?: (title: string, thumb?: string) => void;
 }
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
@@ -173,7 +178,7 @@ export const Description: React.FC<{ source?: string | null; fallback?: string |
           </>
         ) : (
           <button type="button" onClick={() => void translate()} disabled={busy} title={i18next.t('browse.detail.translateTitle')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer disabled:opacity-50 ${script ? 'border-sky-700 text-sky-200 bg-sky-950/40 hover:bg-sky-950' : 'border-slate-800 text-slate-400 hover:text-slate-200'}`}>
+            className={`pz-pill-s flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer disabled:opacity-50 ${script ? 'border-sky-700 text-sky-200 bg-sky-950/40 hover:bg-sky-950' : 'border-slate-800 text-slate-400 hover:text-slate-200'}`}>
             {busy ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <Languages className="w-3 h-3" aria-hidden="true" />}
             {script
               ? i18next.t('browse.detail.translateFrom', { from: languageName(script), to: languageName(target) })
@@ -182,7 +187,9 @@ export const Description: React.FC<{ source?: string | null; fallback?: string |
         )}
         {error && <span className="text-red-300">{translateErrorText(error)}</span>}
       </div>
-      <BBCode source={translation && !showOriginal ? translation.texts[0] : source} />
+      <HeightFold>
+        <BBCode source={translation && !showOriginal ? translation.texts[0] : source} />
+      </HeightFold>
     </div>
   );
 };
@@ -282,7 +289,7 @@ export const Comments: React.FC<{ id: string }> = ({ id }) => {
       ) : (
         !error && left > 0 && comments.length > 0 && (
           <button type="button" onClick={() => void load(comments.length)}
-            className="self-start flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-800 text-[11px] text-slate-300 hover:text-slate-100 hover:border-slate-600 cursor-pointer">
+            className="pz-pill-s self-start flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-800 text-[11px] text-slate-300 hover:text-slate-100 hover:border-slate-600 cursor-pointer">
             {i18next.t('browse.detail.commentsMore', { left: formatCount(left) })}
           </button>
         )
@@ -316,7 +323,7 @@ const PageTabs: React.FC<{ view: 'page' | 'comments'; onView: (v: 'page' | 'comm
 const ShowInListButton: React.FC<{ modId: string; onShow?: (modId: string) => void }> = ({ modId, onShow }) =>
   onShow ? (
     <button type="button" onClick={() => onShow(modId)} title={i18next.t('browse.detail.showInListTitle')}
-      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700">
+      className="pz-pill-s w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700">
       <ListOrdered className="w-3.5 h-3.5" aria-hidden="true" /> {i18next.t('browse.detail.showInList')}
     </button>
   ) : null;
@@ -336,10 +343,12 @@ const SubscribeButton: React.FC<{
   ids: string[];
   installed: boolean;
   steamReady: boolean;
-  onSubscribe: (ids: string[], subscribe: boolean) => Promise<void>;
+  onSubscribe: (ids: string[], subscribe: boolean, origin?: DownloadOrigin) => Promise<void>;
   /** Wording for a collection ("Subscribe to all 67"). */
   allLabel?: string;
-}> = ({ ids, installed, steamReady, onSubscribe, allLabel }) => {
+  /** Why these are subscribed (a collection's page says which collection). */
+  origin?: DownloadOrigin;
+}> = ({ ids, installed, steamReady, onSubscribe, allLabel, origin }) => {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<'subscribed' | 'unsubscribed' | null>(null);
   if (!steamReady || ids.length === 0) return null;
@@ -348,7 +357,7 @@ const SubscribeButton: React.FC<{
   const run = async () => {
     setBusy(true);
     try {
-      await onSubscribe(ids, subscribing);
+      await onSubscribe(ids, subscribing, origin);
       setDone(subscribing ? 'subscribed' : 'unsubscribed');
     } catch {
       // Already shown; the button stays as it was.
@@ -366,7 +375,7 @@ const SubscribeButton: React.FC<{
     <div className="flex flex-col gap-1">
       <ActionButton
         onClick={run}
-        className={subscribing ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'}
+        className={subscribing ? 'pz-go-s bg-emerald-600 hover:bg-emerald-500 text-white' : 'pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200'}
         title={subscribing ? i18next.t('browse.detail.subscribeTitle') : i18next.t('browse.detail.unsubscribeTitle')}
       >
         {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -419,7 +428,7 @@ const InstalledSupport: React.FC<{ paths: StudioPathsUI; modId: string; more?: A
   return <SupportLinks links={links} more={more} />;
 };
 
-const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } & DetailTarget }> = ({ target, paths, installedByItem, stateByItem, onOpen, steamReady, onSubscribe, installedBuild = null, keep, onShowInModList }) => {
+const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } & DetailTarget }> = ({ target, paths, installedByItem, stateByItem, onOpen, steamReady, onSubscribe, installedBuild = null, keep, onShowInModList, onMeta }) => {
   const [view, setView] = useState<'page' | 'comments'>('page');
   const { data, loading } = useDetails<WorkshopItemDetails>(() => TauriService.workshopItemDetails(target.id), target.id, i18next.t('browse.detail.loadingWorkshop'));
   const index = useCommunityIndex(paths);
@@ -432,6 +441,9 @@ const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } &
   const [translatedTitle, setTranslatedTitle] = useState<string | null>(null);
   const originalTitle = item?.title ?? i18next.t('browse.detail.workshopItem', { id: target.id });
   const by = data?.author ? i18next.t('browse.detail.by', { author: data.author }) : undefined;
+  useEffect(() => {
+    if (item?.title) onMeta?.(item.title, item.preview_url ?? undefined);
+  }, [item?.title, item?.preview_url, onMeta]);
 
   return (
     <DetailLayout
@@ -459,8 +471,9 @@ const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } &
         <>
           <div className="flex flex-col gap-2">
             <SubscribeButton ids={[target.id]} installed={installed.length > 0} steamReady={steamReady} onSubscribe={onSubscribe} />
+            <DownloadBadge workshopId={target.id} />
             <ActionButton onClick={() => TauriService.openExternalUrl(item?.page_url ?? `https://steamcommunity.com/sharedfiles/filedetails/?id=${target.id}`)}
-              className="bg-sky-700 hover:bg-sky-600 text-white"
+              className="pz-pill-s bg-sky-700 hover:bg-sky-600 text-white"
               title={i18next.t('browse.detail.openWorkshopTitle')}>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {steamReady || installed.length > 0 ? i18next.t('browse.detail.openWorkshop') : i18next.t('browse.detail.openToSubscribe')}
             </ActionButton>
@@ -491,7 +504,7 @@ const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } &
                     <button key={r.workshop_id} type="button" onClick={() => onOpen({ kind: 'workshop', id: r.workshop_id })}
                       className="flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-slate-800 bg-slate-950/60 hover:border-slate-600 text-left cursor-pointer">
                       <span className="text-[11px] text-slate-200 line-clamp-2">{r.title || r.workshop_id}</span>
-                      {have ? <InstalledChip /> : <Chip className="border-amber-500/60 text-amber-300">{i18next.t('browse.detail.missing')}</Chip>}
+                      {have ? <InstalledChip /> : <Chip className="pz-stamp-s border-amber-500/60 text-amber-300">{i18next.t('browse.detail.missing')}</Chip>}
                     </button>
                   );
                 })}
@@ -541,12 +554,12 @@ const NexusDetail: React.FC<ModDetailProps & { target: { kind: 'nexus' } & Detai
         <>
           <div className="flex flex-col gap-2">
             {m && (
-              <ActionButton onClick={() => onNexusDownload(m)} className="bg-orange-700 hover:bg-orange-600 text-white"
+              <ActionButton onClick={() => onNexusDownload(m)} className="pz-go-s bg-orange-700 hover:bg-orange-600 text-white"
                 title={i18next.t('browse.detail.downloadNexusTitle')}>
                 <Download className="w-3.5 h-3.5" aria-hidden="true" /> {i18next.t('browse.detail.downloadNexus')}
               </ActionButton>
             )}
-            <ActionButton onClick={() => TauriService.openExternalUrl(pageUrl)} className="bg-slate-800 hover:bg-slate-700 text-slate-200">
+            <ActionButton onClick={() => TauriService.openExternalUrl(pageUrl)} className="pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200">
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {i18next.t('browse.detail.openNexus')}
             </ActionButton>
             {installed.length > 0 && <ShowInListButton modId={installed[0]} onShow={onShowInModList} />}
@@ -612,8 +625,7 @@ const NexusDetail: React.FC<ModDetailProps & { target: { kind: 'nexus' } & Detai
 };
 
 /** A Workshop collection: what it holds and what you are missing. */
-const CollectionDetail: React.FC<ModDetailProps & { target: { kind: 'collection' } & DetailTarget }> = ({ target, installedByItem, stateByItem, onOpen, steamReady, onSubscribe, onMakeProfile, keep }) => {
-  const showContextMenu = useContextMenu();
+const CollectionDetail: React.FC<ModDetailProps & { target: { kind: 'collection' } & DetailTarget }> = ({ target, installedByItem, stateByItem, onOpen, steamReady, onSubscribe, onMakeProfile, keep, onMeta }) => {
   // The browse list already told us which mods the collection holds, so ask Steam once.
   const known = target.preview?.children ?? [];
   const { data, loading } = useDetails<WorkshopLookup>(
@@ -625,9 +637,25 @@ const CollectionDetail: React.FC<ModDetailProps & { target: { kind: 'collection'
     i18next.t('browse.detail.loadingCollection')
   );
   const info = data?.collection ?? target.preview;
-  const items = data?.items ?? [];
+  const items = React.useMemo(() => data?.items ?? [], [data]);
   const missing = items.filter((i) => !installedByItem.has(i.workshop_id));
+  // One shared mod row per item: an installed one is its first mod (picture, state, the Mod List's menu); the rest the Workshop item.
+  const { rows, byKey } = React.useMemo(() => {
+    const byKey = new Map<string, WorkshopItem>();
+    const rows = items.map((i) => {
+      const mine = installedByItem.get(i.workshop_id)?.[0];
+      const id = mine ?? i.workshop_id;
+      byKey.set(bareId(id), i);
+      return mine
+        ? { id: mine, name: i.title, workshopId: i.workshop_id, preview: i.preview_url ?? null }
+        : { id: i.workshop_id, name: i.found ? i.title : i18next.t('browse.card.item', { id: i.workshop_id }), mod: null, workshopId: i.workshop_id, preview: i.preview_url ?? null };
+    });
+    return { rows, byKey };
+  }, [items, installedByItem]);
   const pageUrl = info?.page_url ?? `https://steamcommunity.com/sharedfiles/filedetails/?id=${target.id}`;
+  useEffect(() => {
+    if (info?.title) onMeta?.(info.title, info.preview_url ?? undefined);
+  }, [info?.title, info?.preview_url, onMeta]);
 
   return (
     <DetailLayout
@@ -644,37 +672,41 @@ const CollectionDetail: React.FC<ModDetailProps & { target: { kind: 'collection'
       loading={loading}
       main={
         <>
-          {info?.summary && <p className="text-xs text-slate-400">{info.summary}</p>}
+          {info?.summary && <Clamp className="text-xs text-slate-400">{info.summary}</Clamp>}
           {items.length === 0 && !loading && <p className="text-xs text-slate-500">{i18next.t('browse.detail.noItems')}</p>}
-          <CardGrid>
-            {items.map((i) => (
-              <ModCard
-                key={i.workshop_id}
-                image={i.preview_url}
-                title={i.found ? i.title : i18next.t('browse.card.item', { id: i.workshop_id })}
-                subtitle={i18next.t('browse.card.updated', { date: formatUnixDate(i.time_updated) })}
-                chips={
-                  <>
-                    {installedByItem.has(i.workshop_id)
-                      ? <InstalledChip />
-                      : <Chip className="border-amber-500/60 text-amber-300">{i18next.t('browse.detail.missing')}</Chip>}
+          {items.length > 0 && (
+            <ModItemList
+              kind="collection"
+              label={i18next.t('modItem.mods', { count: items.length })}
+              items={rows}
+              maxHeight="min(70vh, 900px)"
+              menuFor={(r) => {
+                const i = byKey.get(r.key);
+                return i && !(installedByItem.get(i.workshop_id)?.length) && i.found ? workshopItemMenu(i, [], steamReady, onSubscribe, keep) : null;
+              }}
+              onOpen={(r) => {
+                const i = byKey.get(r.key);
+                if (i) onOpen({ kind: 'workshop', id: i.workshop_id, preview: i });
+              }}
+              right={(r) => {
+                const i = byKey.get(r.key);
+                return i ? (
+                  <span className="flex items-center gap-1 shrink-0">
                     <UpdateChips state={stateByItem.get(i.workshop_id)} />
                     <BuildChips builds={i.builds} source={i18next.t('browse.card.workshopSource')} />
-                  </>
-                }
-                summary={i.summary}
-                hover={i.found ? cardHover(i) : null}
-                onOpen={() => onOpen({ kind: 'workshop', id: i.workshop_id, preview: i })}
-                onContextMenu={i.found ? (e) => showContextMenu(e, workshopItemMenu(i, installedByItem.get(i.workshop_id) ?? [], steamReady, onSubscribe, keep)) : undefined}
-              />
-            ))}
-          </CardGrid>
+                  </span>
+                ) : null;
+              }}
+            />
+          )}
         </>
       }
       side={
         <>
+          <GroupDownloadBadge workshopIds={items.map((i) => i.workshop_id)} />
           {missing.length > 0 && (
             <SubscribeButton ids={missing.map((i) => i.workshop_id)} installed={false} steamReady={steamReady} onSubscribe={onSubscribe}
+              origin={{ kind: 'collection', collection: info?.title ?? target.id }}
               allLabel={i18next.t('browse.detail.subscribeMissing', { count: missing.length })} />
           )}
           {items.length > 0 && missing.length === 0 && (
@@ -683,13 +715,13 @@ const CollectionDetail: React.FC<ModDetailProps & { target: { kind: 'collection'
           {onMakeProfile && items.length > 0 && (
             <ActionButton
               onClick={() => onMakeProfile(info?.title ?? i18next.t('browse.detail.collection', { id: target.id }), items.map((i) => i.workshop_id), target.id)}
-              className="bg-violet-800 hover:bg-violet-700 text-white"
+              className="pz-go-s bg-violet-800 hover:bg-violet-700 text-white"
               title={i18next.t('browse.detail.makeProfileTitle')}
             >
               <Layers className="w-3.5 h-3.5" aria-hidden="true" /> {i18next.t('browse.detail.makeProfile')}
             </ActionButton>
           )}
-          <ActionButton onClick={() => TauriService.openExternalUrl(pageUrl)} className="bg-sky-700 hover:bg-sky-600 text-white"
+          <ActionButton onClick={() => TauriService.openExternalUrl(pageUrl)} className="pz-pill-s bg-sky-700 hover:bg-sky-600 text-white"
             title={i18next.t('browse.detail.openCollectionTitle')}>
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {i18next.t('browse.detail.openCollectionPage')}
           </ActionButton>
@@ -708,14 +740,14 @@ const CollectionDetail: React.FC<ModDetailProps & { target: { kind: 'collection'
           )}
           {missing.length > 0 && (
             <Section title={i18next.t('browse.detail.missingSection', { count: missing.length })}>
-              <div className="flex flex-col gap-1">
+              <ShortList max={6}>
                 {missing.map((i) => (
                   <button key={i.workshop_id} type="button" onClick={() => onOpen({ kind: 'workshop', id: i.workshop_id, preview: i })}
                     className="px-2 py-1.5 rounded border border-slate-800 bg-slate-950/60 hover:border-slate-600 text-left text-[11px] text-slate-200 cursor-pointer line-clamp-2">
                     {i.found ? i.title : i.workshop_id}
                   </button>
                 ))}
-              </div>
+              </ShortList>
             </Section>
           )}
         </>
@@ -746,12 +778,20 @@ const DetailLayout: React.FC<{
       </div>
       {support}
     </div>
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] mt-3">
+    <div className="grid gap-5 @3xl:grid-cols-[minmax(0,1fr)_280px] mt-3">
       <div className="flex flex-col gap-4 min-w-0">{main}</div>
       <aside className="flex flex-col gap-4">{side}</aside>
     </div>
   </>
 );
+
+/** The page itself, in the dialog or in a window. Keyed by item: a button's "subscribed" must not carry over to the next item opened. */
+export const DetailBody: React.FC<ModDetailProps> = (props) => {
+  const { target } = props;
+  if (target.kind === 'workshop') return <WorkshopDetail key={`w:${target.id}`} {...props} target={target} />;
+  if (target.kind === 'collection') return <CollectionDetail key={`c:${target.id}`} {...props} target={target} />;
+  return <NexusDetail key={`n:${target.modId}`} {...props} target={target} />;
+};
 
 /** Full-page detail view over the Browse tab (Esc closes). */
 export const ModDetail: React.FC<ModDetailProps> = (props) => {
@@ -771,7 +811,7 @@ export const ModDetail: React.FC<ModDetailProps> = (props) => {
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl max-h-full flex flex-col rounded-xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden">
+        className="pz-dialog w-full max-w-5xl max-h-full flex flex-col rounded-xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-slate-800 bg-slate-950/60">
           <div className="flex items-center gap-2">
             {canGoBack && (
@@ -787,11 +827,8 @@ export const ModDetail: React.FC<ModDetailProps> = (props) => {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div ref={scrollRef} className="overflow-y-auto p-5">
-          {/* Keyed by item: a button's "subscribed" must not carry over to the next item opened. */}
-          {target.kind === 'workshop' && <WorkshopDetail key={`w:${target.id}`} {...props} target={target} />}
-          {target.kind === 'collection' && <CollectionDetail key={`c:${target.id}`} {...props} target={target} />}
-          {target.kind === 'nexus' && <NexusDetail key={`n:${target.modId}`} {...props} target={target} />}
+        <div ref={scrollRef} className="@container overflow-y-auto p-5">
+          <DetailBody {...props} />
         </div>
       </div>
     </div>

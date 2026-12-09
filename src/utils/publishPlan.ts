@@ -9,6 +9,10 @@ import type { VfsConflict } from '../types';
  *   same file twice): `auto_mergeable`, or identical copies.
  * The rest wait for a choice and are left out: the game then does what it does without a
  * package, the last loaded mod's copy wins, and the player is told which files wait.
+ *
+ * A file a patch replaces on purpose (`on_purpose`: the mod whose copy the game uses requires
+ * every other mod that ships it) neither ships nor waits: there is nothing to merge, and a merge
+ * would bring back what the patch took out (a Lua file run twice, a script defined twice).
  */
 export interface PublishPlan {
   ship: { relative_path: string; content: string }[];
@@ -16,7 +20,10 @@ export interface PublishPlan {
   waiting: VfsConflict[];
 }
 
-export const needsChoice = (c: VfsConflict) => c.status !== 'RESOLVED' && c.status !== 'AUTO_MERGED' && !c.is_identical_noise && !c.auto_mergeable;
+/** A patch replaces its base mod's file on purpose: nothing to merge, nothing to choose. */
+export const isOnPurpose = (c: VfsConflict) => c.on_purpose === true;
+
+export const needsChoice = (c: VfsConflict) => !isOnPurpose(c) && c.status !== 'RESOLVED' && c.status !== 'AUTO_MERGED' && !c.is_identical_noise && !c.auto_mergeable;
 
 /**
  * `refresh` (Update patch, after mods changed): a merge that needs no decision is made again
@@ -35,6 +42,7 @@ export const publishPlan = (conflicts: VfsConflict[], refresh?: { stalePaths: Se
   const ship: PublishPlan['ship'] = [];
   const waiting: VfsConflict[] = [];
   for (const c of conflicts) {
+    if (isOnPurpose(c)) continue;
     if (refresh && c.auto_mergeable && !isAChoice(c)) {
       ship.push({ relative_path: c.relative_path, content: c.auto_ast_output || c.merged_output || c.base_content });
     } else if (needsChoice(c) || (refresh && refresh.stalePaths.has(c.relative_path))) {

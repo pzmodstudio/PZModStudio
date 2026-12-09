@@ -6,6 +6,7 @@ import { STATE_ORDER, STATE_STYLE, issueStateOf } from '../../utils/issueState';
 import { TauriService } from '../../services/tauri';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { applyFix } from '../../utils/healthFix';
+import { fixNoteOf, rememberFixes } from '../../utils/fixMemory';
 import i18next from 'i18next';
 import { issueText } from '../../i18n/backendText';
 import { Tip, TipBody } from '../common/Tip';
@@ -129,9 +130,12 @@ export const makeFixRunner = ({ paths, mods, onApplyList, onOpenMerger, onGoToHe
         );
         return;
       case 'enable_shim_patch':
-        void TauriService.setShimPatch(paths.user_zomboid_dir, fix.name, true).then((written) =>
-          onNote?.(i18next.t('modList.health.shimOn', { name: fix.name, count: written }))
-        );
+        void TauriService.setShimPatch(paths.user_zomboid_dir, fix.name, true).then((written) => {
+          rememberFixes(paths, [fixNoteOf(fix, issue)]);
+          onNote?.(i18next.t('modList.health.shimOn', { name: fix.name, count: written }));
+        }, () => {
+          // Already shown by TauriService: not applied, not remembered.
+        });
         return;
       case 'merge_files':
       case 'make_compatible_copy':
@@ -149,7 +153,10 @@ export const makeFixRunner = ({ paths, mods, onApplyList, onOpenMerger, onGoToHe
         break;
     }
     const next = applyFix(mods, fix);
-    if (next) onApplyList(next);
+    if (!next) return;
+    onApplyList(next);
+    // Remembered once applied: the sessions after it say whether the mod's error stopped.
+    rememberFixes(paths, [fixNoteOf(fix, issue)]);
   };
 };
 

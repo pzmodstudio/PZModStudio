@@ -128,7 +128,7 @@ pub fn parse(workshop_log: &str, content_log: &str) -> SteamDownloads {
 }
 
 /// Where Steam itself is installed (its `logs` folder): the registry, else above the Workshop folder.
-fn steam_root(workshop_dir: &str) -> Option<PathBuf> {
+pub(crate) fn steam_root(workshop_dir: &str) -> Option<PathBuf> {
     let has_logs = |p: &Path| p.join("logs").join("workshop_log.txt").is_file();
     if let Some(p) = crate::vfs::steam_path().filter(|p| has_logs(p)) {
         return Some(p);
@@ -137,7 +137,7 @@ fn steam_root(workshop_dir: &str) -> Option<PathBuf> {
 }
 
 /// The last `bytes` of a log, from a line start.
-fn tail(path: &Path, bytes: u64) -> String {
+pub(crate) fn tail(path: &Path, bytes: u64) -> String {
     use std::io::{Read, Seek, SeekFrom};
     let Ok(mut f) = std::fs::File::open(path) else { return String::new() };
     let len = f.metadata().map(|m| m.len()).unwrap_or(0);
@@ -230,7 +230,7 @@ fn steam_pid() -> Option<u32> {
 }
 
 #[cfg(windows)]
-fn steam_running() -> bool {
+pub(crate) fn steam_running() -> bool {
     steam_pid().is_some()
 }
 
@@ -253,7 +253,7 @@ fn steam_bytes_written() -> Option<u64> {
 }
 
 #[cfg(not(windows))]
-fn steam_running() -> bool {
+pub(crate) fn steam_running() -> bool {
     crate::platform::processes().iter().any(|p| p.name == "steam" || p.name == "steamwebhelper")
 }
 

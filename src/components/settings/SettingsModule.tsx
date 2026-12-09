@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { DiagnosticsCard } from './DiagnosticsCard';
 import { KeptVersionsCard } from './KeptVersionsCard';
-import { Settings, FolderOpen, CheckCircle, AlertTriangle, RefreshCw, HardDrive, Wrench, Bell, Bot, Copy, Check, Terminal, Radio, Code2, Layers, Info, Lightbulb, ExternalLink, Loader2, Languages } from 'lucide-react';
+import { AppearanceCard } from './AppearanceCard';
+import { Settings, FolderOpen, CheckCircle, AlertTriangle, RefreshCw, HardDrive, Wrench, Bell, Bot, Copy, Check, Terminal, Radio, Code2, Layers, Info, Lightbulb, ExternalLink, Loader2, Languages, Palette } from 'lucide-react';
 import { AppUpdateStatus, PolyfillSection, ShimPatch } from '../../types';
 import { TauriService } from '../../services/tauri';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +12,13 @@ import { tHtml } from '../../i18n/html';
 import { UpdateNowButton } from '../layout/UpdateNotice';
 import { useUiMode } from '../../hooks/useUiMode';
 import { isWindows } from '../../utils/platform';
+import { PageHeader } from '../../theme/ui';
+import { StartChoicePanel } from './StartChoicePanel';
+import { MenuStylePanel } from './MenuStylePanel';
+import { ShortcutsCard } from './ShortcutsCard';
+import { TaskbarPanel } from './TaskbarPanel';
+import { WorkLayoutPanel } from './WorkLayoutPanel';
+import { useHelpReveal } from '../common/helpPlaces';
 
 export interface StudioPathsUI {
   pz_install_dir: string;
@@ -40,7 +48,7 @@ const MCP_GUIDES: Record<string, { key: string; steps: number; tip?: 'cyan' | 'e
 const formatKb = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 /** The tabs of the Settings screen. */
-type SettingsTab = 'PATHS' | 'ALERTS' | 'APP' | 'ADVANCED' | 'POLYFILLS' | 'MCP';
+type SettingsTab = 'PATHS' | 'ALERTS' | 'APP' | 'LOOK' | 'ADVANCED' | 'POLYFILLS' | 'MCP';
 
 export const SettingsModule: React.FC<SettingsModuleProps> = ({
   paths,
@@ -73,6 +81,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
     void (async () => setShimSections(await TauriService.polyfillSections()))();
   }, []);
   const [activeSubTab, setActiveSubTab] = useState<SettingsTab>('PATHS');
+  useHelpReveal('SETTINGS', (sub) => setActiveSubTab(sub as SettingsTab));
   /** Simple or Complete. Simple keeps the tabs a player needs: folders, notices, the app. */
   const [uiMode, setUiMode] = useUiMode();
   const simple = uiMode === 'simple';
@@ -230,15 +239,6 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
     void TauriService.setWindowPrefs({ remember_window, close_to_tray });
   };
 
-  const [startupBehavior, setStartupBehavior] = useState<'SHOW_STARTUP_SCREEN' | 'OPEN_LAST_PROFILE'>(() => {
-    return (localStorage.getItem('pz_startup_behavior') as any) || 'SHOW_STARTUP_SCREEN';
-  });
-
-  const handleSetStartupBehavior = (behavior: 'SHOW_STARTUP_SCREEN' | 'OPEN_LAST_PROFILE') => {
-    setStartupBehavior(behavior);
-    localStorage.setItem('pz_startup_behavior', behavior);
-  };
-
   const handleRestoreNotice = () => {
     localStorage.removeItem('pz_hide_autosort_notice');
     setNoticeSilenced(false);
@@ -382,13 +382,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
     <div className="flex-1 flex flex-col bg-slate-950 text-slate-100 overflow-y-auto p-6 font-sans">
       <div className="max-w-6xl w-full space-y-6">
         {/* Header like the other screens, then the tabs side by side */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Settings className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-          <h1 className="text-base font-bold text-slate-100">{t('settings.title')}</h1>
-          <span className="text-[11px] text-slate-400">{simple ? t('simple.settings.headerBlurb') : t('settings.blurb')}</span>
-        </div>
+        <PageHeader
+          icon={<Settings className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />}
+          title={t('settings.title')}
+          blurb={simple ? t('simple.settings.headerBlurb') : t('settings.blurb')}
+        />
         {/* Simple or Complete: how much of the Studio is shown. Nothing is removed in Simple. */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div data-help="settings.mode" className="pz-panel pz-surface-glass p-4 space-y-3">
           <div>
             <div className="text-xs font-bold text-slate-200">{t('simple.settings.title')}</div>
             <p className="text-[11px] text-slate-400 max-w-3xl">{t('simple.settings.blurb')}</p>
@@ -401,6 +401,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 role="radio"
                 aria-checked={uiMode === mode}
                 onClick={() => setUiMode(mode)}
+                data-help={mode === 'simple' ? 'settings.mode.simple' : 'settings.mode.advanced'}
                 className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
                   uiMode === mode
                     ? 'bg-emerald-950/40 border-emerald-500 text-slate-100 ring-1 ring-emerald-500/50'
@@ -423,6 +424,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
               ['PATHS', HardDrive, 'settings.tabPaths'],
               ['ALERTS', Bell, 'settings.tabAlerts'],
               ['APP', Layers, 'settings.tabApp'],
+              ['LOOK', Palette, 'settings.tabLook'],
               ...(simple ? [] : ([['ADVANCED', Code2, 'settings.tabAdvanced'], ['POLYFILLS', Wrench, 'settings.tabShim']] as const)),
               ...(showAdvanced && !simple ? [['MCP', Bot, 'settings.tabMcp'] as const] : []),
             ] as const
@@ -433,7 +435,18 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
               role="tab"
               aria-selected={activeSubTab === id}
               onClick={() => setActiveSubTab(id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold border cursor-pointer transition ${
+              data-help={
+                {
+                  PATHS: 'settings.tab.paths',
+                  ALERTS: 'settings.tab.alerts',
+                  APP: 'settings.tab.app',
+                  LOOK: 'settings.tab.look',
+                  ADVANCED: 'settings.tab.advanced',
+                  POLYFILLS: 'settings.tab.shim',
+                  MCP: 'settings.tab.mcp',
+                }[id]
+              }
+              className={`pz-seg flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold border cursor-pointer transition ${
                 activeSubTab === id ? 'bg-sky-900/40 border-sky-600 text-sky-100' : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:text-slate-200 hover:border-slate-600'
               }`}
             >
@@ -461,7 +474,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   onClick={onAutoDetect}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition cursor-pointer"
+                  data-help="settings.paths.autodetect"
+                  className="pz-pill-s flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
                   {t('settings.autoDetect')}
@@ -470,7 +484,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             </div>
 
             {/* Card 1: PZ Installation Path */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2">
+            <div data-help="settings.paths.game" className="pz-panel pz-surface-glass p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-200">
                   {t('settings.gameDir')}
@@ -496,11 +510,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                   type="text"
                   readOnly
                   value={formData.pz_install_dir}
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
+                  className="pz-input flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
                 />
                 <button
                   onClick={() => handlePickFolder('pz_install_dir', formData.pz_install_dir)}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition cursor-pointer"
+                  className="pz-pill-s flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition cursor-pointer"
                 >
                   <FolderOpen className="w-4 h-4 text-emerald-400" />
                   {t('settings.browse')}
@@ -509,7 +523,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             </div>
 
             {/* Card 2: Steam Workshop / External Mods Path */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2">
+            <div data-help="settings.paths.workshop" className="pz-panel pz-surface-glass p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-200">
                   {t('settings.workshopDir')}
@@ -529,11 +543,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                   readOnly
                   value={formData.workshop_dir}
                   placeholder={t('settings.workshopPlaceholder')}
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
+                  className="pz-input flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
                 />
                 <button
                   onClick={() => handlePickFolder('workshop_dir', formData.workshop_dir)}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition cursor-pointer"
+                  className="pz-pill-s flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition cursor-pointer"
                 >
                   <FolderOpen className="w-4 h-4 text-emerald-400" />
                   {t('settings.browse')}
@@ -542,7 +556,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             </div>
 
             {/* Card 3: User Zomboid Directory */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2">
+            <div data-help="settings.paths.user" className="pz-panel pz-surface-glass p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-200">
                   {t('settings.userDir')}
@@ -563,11 +577,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                   type="text"
                   readOnly
                   value={formData.user_zomboid_dir}
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
+                  className="pz-input flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
                 />
                 <button
                   onClick={() => handlePickFolder('user_zomboid_dir', formData.user_zomboid_dir)}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition cursor-pointer"
+                  className="pz-pill-s flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition cursor-pointer"
                 >
                   <FolderOpen className="w-4 h-4 text-emerald-400" />
                   {t('settings.browse')}
@@ -577,7 +591,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
 
             {/* Card 4: ModListData.ini Path. Simple shows it only while it is missing: it is found by itself. */}
             {!(simple && formData.mod_list_ini_path) && (
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2">
+            <div data-help="settings.paths.modlist" className="pz-panel pz-surface-glass p-4 space-y-2">
               <label className="text-xs font-bold text-slate-200">
                 {t('settings.modListFile')}
               </label>
@@ -587,11 +601,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                   type="text"
                   readOnly
                   value={formData.mod_list_ini_path}
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
+                  className="pz-input flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
                 />
                 <button
                   onClick={() => handlePickModListFile()}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition cursor-pointer"
+                  className="pz-pill-s flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition cursor-pointer"
                 >
                   <FolderOpen className="w-4 h-4 text-emerald-400" />
                   {t('settings.browse')}
@@ -607,7 +621,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
         {activeSubTab === 'ALERTS' && (
           <div className="space-y-4">
             {/* Card 5: Unified App Notification & Warning Preferences */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-4">
+            <div data-help="settings.alerts.notifications" className="pz-panel pz-surface-glass p-4 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
                 <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                   <Bell className="w-4 h-4 text-emerald-400" />
@@ -638,14 +652,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                     {noMergeWarningSilenced ? (
                       <button
                         onClick={handleRestoreNoMergeWarning}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow"
+                        className="pz-go-s px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow"
                       >
                         {t('settings.restoreWarning')}
                       </button>
                     ) : (
                       <button
                         onClick={handleSilenceNoMergeWarning}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700 transition cursor-pointer"
+                        className="pz-pill-s px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700 transition cursor-pointer"
                       >
                         {t('settings.silenceWarning')}
                       </button>
@@ -669,14 +683,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                     {definitionWarningSilenced ? (
                       <button
                         onClick={handleRestoreDefinitionWarning}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow"
+                        className="pz-go-s px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow"
                       >
                         {t('settings.restoreWarning')}
                       </button>
                     ) : (
                       <button
                         onClick={handleSilenceDefinitionWarning}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700 transition cursor-pointer"
+                        className="pz-pill-s px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700 transition cursor-pointer"
                       >
                         {t('settings.silenceWarning')}
                       </button>
@@ -700,7 +714,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                     {noticeSilenced ? (
                       <button
                         onClick={handleRestoreNotice}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow"
+                        className="pz-go-s px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow"
                       >
                         {t('settings.restoreNotification')}
                       </button>
@@ -710,7 +724,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                           localStorage.setItem('pz_hide_autosort_notice', 'true');
                           setNoticeSilenced(true);
                         }}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700 transition cursor-pointer"
+                        className="pz-pill-s px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700 transition cursor-pointer"
                       >
                         {t('settings.silenceNotification')}
                       </button>
@@ -727,72 +741,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
         {activeSubTab === 'APP' && (
           <div className="space-y-4">
             {/* Card 6: Startup Screen Behavior */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                  <Layers className="w-4 h-4 text-emerald-400" />
-                  {t('settings.startup')}
-                </label>
-                <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-slate-950 text-emerald-300 border border-slate-800">
-                  {startupBehavior === 'SHOW_STARTUP_SCREEN' ? t('settings.profilesScreen') : t('settings.lastProfile')}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                {t('settings.startupQuestion')}
-              </p>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                <div
-                  onClick={() => handleSetStartupBehavior('SHOW_STARTUP_SCREEN')}
-                  className={`p-3.5 rounded-xl border transition cursor-pointer flex items-start gap-3 ${
-                    startupBehavior === 'SHOW_STARTUP_SCREEN'
-                      ? 'bg-emerald-950/40 border-emerald-500 text-slate-100 ring-1 ring-emerald-500/50'
-                      : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="startupBehavior"
-                    checked={startupBehavior === 'SHOW_STARTUP_SCREEN'}
-                    onChange={() => handleSetStartupBehavior('SHOW_STARTUP_SCREEN')}
-                    className="mt-1 text-emerald-500 focus-visible:outline-2 focus-visible:outline-emerald-400 focus-visible:outline-offset-2 cursor-pointer"
-                  />
-                  <div className="space-y-1 text-left">
-                    <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                      <span>{t('settings.profilesStart')}</span>
-                      <span className="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-1.5 py-0.5 rounded font-mono">{t('settings.recommended')}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      {t('settings.profilesStartBlurb')}
-                    </p>
-                  </div>
-                </div>
-
-                <div
-                  onClick={() => handleSetStartupBehavior('OPEN_LAST_PROFILE')}
-                  className={`p-3.5 rounded-xl border transition cursor-pointer flex items-start gap-3 ${
-                    startupBehavior === 'OPEN_LAST_PROFILE'
-                      ? 'bg-emerald-950/40 border-emerald-500 text-slate-100 ring-1 ring-emerald-500/50'
-                      : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="startupBehavior"
-                    checked={startupBehavior === 'OPEN_LAST_PROFILE'}
-                    onChange={() => handleSetStartupBehavior('OPEN_LAST_PROFILE')}
-                    className="mt-1 text-emerald-500 focus-visible:outline-2 focus-visible:outline-emerald-400 focus-visible:outline-offset-2 cursor-pointer"
-                  />
-                  <div className="space-y-1 text-left">
-                    <div className="text-xs font-bold text-slate-200">
-                      {t('settings.openLast')}
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      {t('settings.openLastBlurb')}
-                    </p>
-                  </div>
-                </div>
-              </div>
+            <div data-help="settings.app.start" className="pz-panel pz-surface-glass p-4 space-y-3">
+              <StartChoicePanel userZomboidDir={paths.user_zomboid_dir} />
 
               <div className="flex items-start justify-between gap-4 pt-2 border-t border-slate-800">
                 <div className="space-y-1">
@@ -829,9 +779,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
           </div>
         )}
 
+        {activeSubTab === 'APP' && <MenuStylePanel />}
+
         {/* SUB-TAB 2: what the Build 42 compatibility shim covers */}
         {activeSubTab === 'APP' && (
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-4">
+          <div data-help="settings.app.language" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-bold text-slate-200">{t('settings.language.title')}</div>
               <p className="text-[11px] text-slate-400 max-w-2xl">{t('settings.language.blurb')}</p>
@@ -841,7 +793,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
               value={currentLanguageCode()}
               onChange={(e) => setLanguage(e.target.value)}
               aria-label={t('settings.language.title')}
-              className="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 cursor-pointer"
+              className="pz-input shrink-0 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
             >
               {AVAILABLE_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </select>
@@ -849,7 +801,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
         )}
 
         {activeSubTab === 'APP' && (
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-4">
+          <div data-help="settings.app.remember" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-bold text-slate-200">{t('settings.rememberMode')}</div>
               <p className="text-[11px] text-slate-400 max-w-2xl">
@@ -872,7 +824,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
         )}
 
         {activeSubTab === 'APP' && (
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-4">
+          <div data-help="settings.app.modsScreen" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-bold text-slate-200">{t('settings.modsScreen')}</div>
               <p className="text-[11px] text-slate-400 max-w-2xl">{t('settings.modsScreenBlurb')}</p>
@@ -885,7 +837,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 void TauriService.setLinkScreenChoice(paths, v);
               }}
               aria-label={t('settings.modsScreen')}
-              className="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 cursor-pointer"
+              className="pz-input shrink-0 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
             >
               <option value="ask">{t('settings.modsScreenAsk')}</option>
               <option value="studio">{t('settings.modsScreenStudio')}</option>
@@ -895,7 +847,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
         )}
 
         {activeSubTab === 'APP' && (
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-4">
+          <div data-help="settings.app.updates" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-bold text-slate-200">{t('settings.updateCheck')}</div>
               <p className="text-[11px] text-slate-400 max-w-2xl">{t('settings.updateCheckBlurb')}</p>
@@ -941,12 +893,20 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
           </div>
         )}
 
+        {activeSubTab === 'LOOK' && <AppearanceCard paths={paths} />}
+
+        {activeSubTab === 'LOOK' && <WorkLayoutPanel />}
+
+        {activeSubTab === 'LOOK' && <TaskbarPanel />}
+
         {activeSubTab === 'APP' && <KeptVersionsCard paths={paths} />}
+
+        {activeSubTab === 'APP' && <ShortcutsCard />}
 
         {activeSubTab === 'ADVANCED' && <DiagnosticsCard paths={paths} />}
 
         {activeSubTab === 'APP' && (
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div data-help="settings.app.translate" className="pz-panel pz-surface-glass p-4 space-y-3">
             <div className="space-y-1">
               <div className="text-xs font-bold text-slate-200 flex items-center gap-2">
                 <Languages className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" /> {t('settings.translate.title')}
@@ -966,14 +926,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             ) : (
               <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void saveDeeplKey(); }}>
                 <button type="button" onClick={() => TauriService.openExternalUrl('https://www.deepl.com/pro-api')}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+                  className="pz-pill-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
                   <ExternalLink className="w-3 h-3" aria-hidden="true" /> {t('settings.translate.get')}
                 </button>
                 <input type="password" autoComplete="off" spellCheck={false} value={deeplInput} onChange={(e) => setDeeplInput(e.target.value)}
                   placeholder={t('settings.translate.paste')} aria-label={t('settings.translate.label')}
-                  className="flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-sky-700 text-[11px] text-slate-100 outline-none placeholder:text-slate-600" />
+                  className="pz-input flex-1 min-w-[220px] px-2.5 py-1.5 focus:border-sky-700 text-[11px] text-slate-100 outline-none placeholder:text-slate-600" />
                 <button type="submit" disabled={deeplBusy || !deeplInput.trim()}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-50">
+                  className="pz-go-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-50">
                   {deeplBusy && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />} {t('settings.checkAndSave')}
                 </button>
               </form>
@@ -1001,7 +961,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
         )}
 
         {activeSubTab === 'ADVANCED' && (
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-4">
+          <div data-help="settings.advanced.developer" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-bold text-slate-200">{t('settings.developer')}</div>
               <p className="text-[11px] text-slate-400 max-w-2xl">
@@ -1024,7 +984,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
         )}
 
         {activeSubTab === 'ADVANCED' && showAdvanced && zbState?.known && (
-          <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-4">
+          <div className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-bold text-slate-200">{t('settings.zbList')}</div>
               <p className="text-[11px] text-slate-400 max-w-2xl">
@@ -1049,7 +1009,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
 
         {activeSubTab === 'POLYFILLS' && (
           <div className="space-y-4">
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div className="pz-panel pz-surface-glass p-4 space-y-3">
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
                   <Wrench className="w-4 h-4 text-emerald-400" aria-hidden="true" />
@@ -1155,7 +1115,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             </div>
 
             {/* Quick Setup / Client Configuration */}
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-4">
+            <div className="pz-panel pz-surface-glass p-5 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
@@ -1297,7 +1257,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             {/* The tool and resource catalogue */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* Exposed Tools (Span 2 cols) */}
-              <div className="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="lg:col-span-2 pz-panel pz-surface-glass p-4 space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                   <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                     <Code2 className="w-4 h-4 text-emerald-400" />
@@ -1435,7 +1395,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 </div>
 
               {/* Exposed Resources (1 col) */}
-              <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="pz-panel pz-surface-glass p-4 space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                   <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                     <Layers className="w-4 h-4 text-purple-400" />

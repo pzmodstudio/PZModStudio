@@ -45,6 +45,10 @@ pub struct ModPreset {
     /// The sandbox settings the sender played this list with, when they chose to include them.
     #[serde(default)]
     pub sandbox: Option<sandbox_presets::PresetSandbox>,
+    /// What the sender's PC did to some of these mods so they work (compatible copies, patched
+    /// jars), as recipes the receiver's Studio repeats on their own copies. Never the mods.
+    #[serde(default)]
+    pub fixes: Vec<crate::shared_fixes::SharedFix>,
 }
 
 /// One mod whose copy here is not the copy the pack was made with.
@@ -100,6 +104,9 @@ pub fn export_preset_file(
             entry.updated_at = m.workshop_state.as_ref().and_then(|s| s.installed_time);
         }
     }
+    // The fixes are read here too, for the mods switched on in the pack.
+    let on: Vec<String> = stamped.mods.iter().filter(|m| m.enabled).map(|m| m.mod_id.clone()).collect();
+    stamped.fixes = crate::shared_fixes::collect(&catalog, &paths.user_zomboid_dir, &on);
     let json = serde_json::to_string_pretty(&stamped).map_err(|e| e.to_string())?;
     fs::write(Path::new(&file_path), json)
         .map_err(|e| format!("Cannot write {}: {}", file_path, e))?;
@@ -231,7 +238,7 @@ mod tests {
             load_order: mods.iter().map(|m| m.mod_id.clone()).collect(),
             mods,
             game_version: game.map(str::to_string),
-            sandbox: None,
+            sandbox: None, fixes: Vec::new(),
         }
     }
 
@@ -342,7 +349,7 @@ mod live_tests {
             load_order: mods.iter().map(|m| m.mod_id.clone()).collect(),
             mods,
             game_version: catalog.game_version.clone(),
-            sandbox: None,
+            sandbox: None, fixes: Vec::new(),
         };
         let with_version = pack.mods.iter().filter(|m| m.version.is_some()).count();
         let with_time = pack.mods.iter().filter(|m| m.updated_at.is_some()).count();

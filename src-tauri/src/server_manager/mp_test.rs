@@ -4,7 +4,7 @@
 //! only `Zomboid/mods`), the game joined at this PC's LAN address (a Steam client refuses
 //! 127.0.0.1). Two players: without Steam, as below.
 //!
-//! What a NoSteam test needs, learned by doing it by hand (MyNpcMod, November 2026):
+//! What a NoSteam test needs, learned by doing it by hand (November 2026):
 //! - Two games on one PC cannot both be Steam clients of one account, so the test runs without
 //!   Steam: the server with `-nosteam`, the games with `-nosteam +connect 127.0.0.1:<port>`.
 //! - A NoSteam server and a NoSteam game read mods only from `<cachedir>/mods`. The second game
@@ -96,7 +96,7 @@ pub fn second_dir(primary: &Path) -> PathBuf {
     primary.parent().map(|p| p.join(format!("{}2", name))).unwrap_or_else(|| PathBuf::from(format!("{}2", name)))
 }
 
-fn is_link(path: &Path) -> bool {
+pub(crate) fn is_link(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| {
         #[cfg(windows)]
         {
@@ -171,7 +171,7 @@ pub fn prepare_second_with(catalog: &ModCatalog, primary: &Path, server: &str, p
     if !menu_mods.iter().any(|m| m == crate::studio_link::LINK_MOD_ID) {
         menu_mods.push(crate::studio_link::LINK_MOD_ID.to_string());
     }
-    std::fs::write(mods_dir.join("default.txt"), crate::load_order::ini_parser::build_default_txt(&menu_mods, &[]))
+    crate::load_order::ini_parser::atomic_write(mods_dir.join("default.txt"), crate::load_order::ini_parser::build_default_txt(&menu_mods, &[]))
         .map_err(|e| format!("Cannot write {}: {}", mods_dir.join("default.txt").display(), e))?;
     let mut report = PrepareReport { second_dir: second.to_string_lossy().to_string(), ..Default::default() };
     for id in super::mod_sync::ini_list(&content, "Mods") {
@@ -358,6 +358,11 @@ $procs = @($list | ForEach-Object { $g = Get-Process -Id $_.ProcessId -ErrorActi
         let (total, free) = crate::platform::memory_bytes();
         Snapshot { total_kb: total / 1024, free_kb: free / 1024, procs }
     }
+}
+
+/// The command lines of the running games and servers (what folder each runs from and in).
+pub(crate) fn running_command_lines() -> Vec<String> {
+    snapshot().procs.into_iter().filter_map(|p| p.cmd).collect()
 }
 
 /// The game's client among the listed processes: ProjectZomboid64.exe on Windows; on Linux the
@@ -606,7 +611,39 @@ pub fn write_login(zomboid: &Path, ip: &str, port: u16, username: &str, password
     let dir = zomboid.join("Lua");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let text = format!("ip={}\nport={}\nuser={}\npassword={}\nconnect=1\n", ip, port, username, password);
-    std::fs::write(dir.join("PZModStudio_MpLogin.txt"), text).map_err(|e| format!("Cannot write the login file: {}", e))
+    std::fs::write(dir.join(LOGIN_FILE), text).map_err(|e| format!("Cannot write the login file: {}", e))
+}
+
+const LOGIN_FILE: &str = "PZModStudio_MpLogin.txt";
+
+/// Takes the account out of a game's folder: every mod's Lua can read that folder, and player 1's
+/// password is the server's admin password. The Link empties it once it filled the window; this
+/// covers a game that never got there (closed, crashed, out of memory) and the test's end.
+pub fn forget_login(zomboid: &Path) {
+    let _ = std::fs::remove_file(zomboid.join("Lua").join(LOGIN_FILE));
+}
+
+/// At the app's start, with no game running: no test needs an account any more.
+pub fn forget_logins_left(primary: &Path) {
+    if crate::sandbox::find_running_pz_pid().is_none() {
+        forget_login(primary);
+        forget_login(&second_dir(primary));
+    }
+}
+
+/// A password of `len` letters and digits (no look-alikes) from the operating system's random
+/// numbers. None when the system gives none.
+fn random_password(len: usize) -> Option<String> {
+    const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+    // Bytes past the last whole multiple of the alphabet are skipped: every letter equally likely.
+    let limit = 256 - 256 % ALPHABET.len();
+    let mut out = String::with_capacity(len);
+    let mut buf = [0u8; 64];
+    while out.len() < len {
+        getrandom::fill(&mut buf).ok()?;
+        out.extend(buf.iter().filter(|b| (**b as usize) < limit).take(len - out.len()).map(|b| ALPHABET[*b as usize % ALPHABET.len()] as char));
+    }
+    Some(out)
 }
 
 /// The account each player of the test signs in with: player 1 the server's admin (its admin
@@ -621,20 +658,7 @@ pub fn test_account(server: &str, slot: u32, admin_password: Option<&str>) -> Op
     let password = match stored {
         Some(p) => p,
         None => {
-            let p: String = {
-                use std::time::{SystemTime, UNIX_EPOCH};
-                let seed = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0) ^ (std::process::id() as u128) << 32;
-                let alphabet = b"abcdefghjkmnpqrstuvwxyz23456789";
-                let mut x = seed;
-                (0..12)
-                    .map(|_| {
-                        x ^= x << 13;
-                        x ^= x >> 7;
-                        x ^= x << 17;
-                        alphabet[(x % alphabet.len() as u128) as usize] as char
-                    })
-                    .collect()
-            };
+            let p = random_password(12)?;
             crate::secrets::set(&key, &p).ok()?;
             p
         }
@@ -737,8 +761,12 @@ pub fn ensure_link_on_server(ini: &Path) -> Result<bool, String> {
     if !found {
         return Err(format!("{} has no Mods= line.", ini.display()));
     }
-    let _ = std::fs::copy(ini, ini.with_extension("ini.bak-before-studio-link"));
-    std::fs::write(ini, lines.join(eol) + eol).map_err(|e| format!("Cannot write {}: {}", ini.display(), e))?;
+    // The first backup is the server's own list: never written over by a later one.
+    let backup = ini.with_extension("ini.bak-before-studio-link");
+    if !backup.exists() {
+        std::fs::copy(ini, &backup).map_err(|e| format!("Cannot back up {}: {}", ini.display(), e))?;
+    }
+    crate::load_order::ini_parser::atomic_write(ini, lines.join(eol) + eol).map_err(|e| format!("Cannot write {}: {}", ini.display(), e))?;
     Ok(true)
 }
 
@@ -802,6 +830,7 @@ fn watch_games(primary: PathBuf, settings: TestSettings, mut watched: Vec<Watche
     while std::time::Instant::now() < watch_until {
         std::thread::sleep(std::time::Duration::from_secs(2));
         if read_phase(&primary).as_deref() == Some("stopped") {
+            watched.iter().for_each(|w| forget_login(&w.dir));
             return;
         }
         let mut all_in = true;
@@ -810,6 +839,7 @@ fn watch_games(primary: PathBuf, settings: TestSettings, mut watched: Vec<Watche
         let mut gone: Option<String> = None;
         for w in watched.iter_mut() {
             if !super::server_pid_alive(w.pid) {
+                forget_login(&w.dir);
                 if read_game_state(&w.dir).as_deref() != Some("in_game") || closed_by_error(&w.dir) {
                     let why = if read_text(&w.dir.join("console.txt")).contains("OutOfMemoryError") { "out_of_memory" } else { "closed" };
                     gone.get_or_insert(format!("player_{}_{}", w.slot, why));
@@ -820,6 +850,9 @@ fn watch_games(primary: PathBuf, settings: TestSettings, mut watched: Vec<Watche
             // Past the connect window the account exists on the server: an admin, when asked
             // (player 1 is the admin account already). Tried until the server says yes.
             let signed_in = matches!(state.as_deref(), Some("spawn_select" | "character_profession" | "character_look" | "in_game"));
+            if signed_in {
+                forget_login(&w.dir);
+            }
             if auto.admin_all && w.slot > 1 && signed_in && !w.made_admin {
                 if let Some(user) = &w.user {
                     w.made_admin = super::rcon_command(&primary, &settings.server, &format!("setaccesslevel \"{}\" admin", user)).is_ok();
@@ -839,10 +872,12 @@ fn watch_games(primary: PathBuf, settings: TestSettings, mut watched: Vec<Watche
             }
         }
         if all_in {
+            watched.iter().for_each(|w| forget_login(&w.dir));
             set_phase(&primary, gone.as_deref().unwrap_or("all_in_game"));
             return;
         }
     }
+    watched.iter().for_each(|w| forget_login(&w.dir));
     set_phase(&primary, "watch_ended");
 }
 
@@ -974,6 +1009,8 @@ pub fn stop(primary: &Path) -> Result<Vec<u32>, String> {
     // The Link's choices go with the test: player 1 plays in the player's own folder.
     crate::sandbox::forget_mp_test_automation(&primary.to_string_lossy());
     crate::sandbox::forget_mp_test_automation(&second_dir(primary).to_string_lossy());
+    forget_login(primary);
+    forget_login(&second_dir(primary));
     set_phase(primary, "stopped");
     Ok(closed)
 }
@@ -983,15 +1020,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_test_password_comes_from_the_system_and_differs_each_time() {
+        let (a, b) = (random_password(12).unwrap(), random_password(12).unwrap());
+        assert_eq!(a.len(), 12);
+        assert_ne!(a, b);
+        assert!(a.bytes().all(|c| b"abcdefghjkmnpqrstuvwxyz23456789".contains(&c)), "{}", a);
+    }
+
+    #[test]
     fn a_java_running_the_game_server_is_a_server_and_other_java_is_not() {
         let row = |id: u32, name: &str, cmd: &str| ProcRow { id, name: name.into(), cmd: Some(cmd.into()), ..Default::default() };
         let rows = vec![
-            row(1, "java.exe", r#""C:\PZ\jre64in\java.exe" -Xmx4g -cp ./;projectzomboid.jar zombie.network.GameServer -servername knoxtest -nosteam"#),
+            row(1, "java.exe", r#""C:\PZ\jre64in\java.exe" -Xmx4g -cp ./;projectzomboid.jar zombie.network.GameServer -servername myserver -nosteam"#),
             row(2, "java.exe", r#"java -jar gradle-wrapper.jar build"#),
             row(3, "javaw.exe", r#"javaw.exe -cp x zombie.network.GameServer"#),
             row(4, "ProjectZomboid64.exe", r#"ProjectZomboid64.exe -servername x"#),
         ];
-        assert_eq!(servers_in(&rows), vec![(1, "knoxtest".to_string()), (3, String::new())]);
+        assert_eq!(servers_in(&rows), vec![(1, "myserver".to_string()), (3, String::new())]);
     }
 
     #[test]
@@ -1001,6 +1046,8 @@ mod tests {
         write_login(&dir, "127.0.0.1", 16261, "jugador2", "pw").unwrap();
         let text = std::fs::read_to_string(dir.join("Lua").join("PZModStudio_MpLogin.txt")).unwrap();
         assert_eq!(text, "ip=127.0.0.1\nport=16261\nuser=jugador2\npassword=pw\nconnect=1\n");
+        forget_login(&dir);
+        assert!(!dir.join("Lua").join("PZModStudio_MpLogin.txt").exists(), "the password does not stay in the folder");
         let _ = std::fs::remove_dir_all(&dir);
         // Player 1 is the admin when the admin password is known.
         assert_eq!(test_account("x", 1, Some("adm")), Some(("admin".to_string(), "adm".to_string())));
@@ -1018,6 +1065,10 @@ mod tests {
         let text = std::fs::read_to_string(&ini).unwrap();
         assert!(text.contains("Mods=\\A;\\B;\\Z_StudioLink\r\n") && text.contains("PVP=true\r\n"), "{}", text);
         assert!(dir.join("t.ini.bak-before-studio-link").is_file());
+        // The Link taken out by hand and added again: the first backup (the server's own list) stays.
+        std::fs::write(&ini, "PVP=true\r\nMods=\\C\r\n").unwrap();
+        assert!(ensure_link_on_server(&ini).unwrap());
+        assert!(std::fs::read_to_string(dir.join("t.ini.bak-before-studio-link")).unwrap().contains("Mods=\\A;\\B\r\n"));
 
         let auto = MpAutomation { login: true, start_click: true, character: "first".into(), spawn: true, admin_all: true };
         write_automation(&dir, &auto, "jugador2").unwrap();
@@ -1038,8 +1089,8 @@ mod tests {
         let cmd = r#""D:\PZ\ProjectZomboid64.exe" -nosteam "-cachedir=C:/Users/x/Zomboid2" +connect 127.0.0.1:16261 -modfolders mods,workshop,steam"#;
         assert_eq!(arg_value(cmd, "-cachedir").as_deref(), Some("C:/Users/x/Zomboid2"));
         assert_eq!(split_args(cmd).windows(2).find(|w| w[0] == "+connect").map(|w| w[1].as_str()), Some("127.0.0.1:16261"));
-        let server = r#"java.exe -Xmx4g -cp ./;projectzomboid.jar zombie.network.GameServer -servername knoxtest -cachedir=C:\Users\x\Zomboid -nosteam"#;
-        assert_eq!(arg_value(server, "-servername").as_deref(), Some("knoxtest"));
+        let server = r#"java.exe -Xmx4g -cp ./;projectzomboid.jar zombie.network.GameServer -servername myserver -cachedir=C:\Users\x\Zomboid -nosteam"#;
+        assert_eq!(arg_value(server, "-servername").as_deref(), Some("myserver"));
         assert_eq!(xmx_mb(server), Some(4096));
         assert_eq!(xmx_mb(r#""-Xmx6144m","#), Some(6144));
         assert_eq!(read_log_state("LOG x\nConnectToServerState: Start\nERROR: General\n", false), ("connecting".to_string(), 1));

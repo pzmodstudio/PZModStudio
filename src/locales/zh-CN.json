@@ -92,7 +92,21 @@
     "missing": "# 帮助\n\n这个界面还没有帮助页面。",
     "allScreens": "所有界面",
     "thisScreen": "本界面",
-    "close": "关闭帮助"
+    "close": "关闭帮助",
+    "minimise": "将帮助最小化为标签",
+    "restore": "再次显示帮助",
+    "detach": "将帮助分离为窗口",
+    "dock": "将帮助停靠在右侧",
+    "move": "移动帮助窗口（方向键）",
+    "resize": "调整帮助窗口大小（方向键）",
+    "spot": {
+      "onScreen": "在“{{place}}”界面。",
+      "inTab": "在“{{place}}”标签页。",
+      "clickToOpen": "点击打开。",
+      "complete": "仅在“完整”视图中。",
+      "gameRunning": "仅在游戏运行时显示。",
+      "notNow": "当前不在屏幕上。"
+    }
   },
   "nav": {
     "modules": "Studio 模块",
@@ -104,11 +118,139 @@
     "health": "诊断",
     "maps": "地图",
     "browse": "浏览模组",
+    "downloads": "下载",
     "merger": "模组合并器",
     "developer": "开发者",
     "servers": "服务器",
     "settings": "应用设置",
-    "locked": "你需要先启用或创建一个配置方案"
+    "locked": "你需要先启用或创建一个配置方案",
+    "collapse": "将模块栏收起为图标",
+    "expand": "展开模块栏",
+    "resizeTitle": "拖动可加宽或收窄模块栏；拖到左边缘则只留图标。也可用方向键。双击恢复默认宽度。",
+    "resizeLabel": "调整模块栏宽度",
+    "viewSwitch": "{{label}}：{{current}}。点击切换为{{other}}。",
+    "custom": {
+      "customize": "自定义此栏",
+      "rowHint": "拖动可移动。右键：移动、外观、隐藏。",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "look": "外观…",
+      "hide": "隐藏（移到“更多”）",
+      "show": "在栏中显示",
+      "more": "更多（{{count}}）",
+      "iconsOnly": "只显示图标",
+      "showNames": "显示图标和名称",
+      "reset": "恢复默认（所有模块：顺序、外观、图片、视图）",
+      "pickerTitle": "{{module}}：外观",
+      "icon": "图标",
+      "colour": "颜色",
+      "iconN": "图标 {{n}}",
+      "lookReset": "恢复默认（此模块）",
+      "close": "关闭",
+      "colors": {
+        "none": "无颜色",
+        "red": "红色",
+        "amber": "琥珀色",
+        "lime": "青柠色",
+        "teal": "蓝绿色",
+        "sky": "天蓝色",
+        "violet": "紫色",
+        "pink": "粉色"
+      },
+      "moveLeft": "左移",
+      "moveRight": "右移",
+      "picture": "图片",
+      "picturePick": "选择图片…",
+      "pictureChange": "更换图片…",
+      "pictureRemove": "移除",
+      "pictureWhere": "会复制一份到 {{path}}（你选的文件留在原处）。",
+      "pictureKept": "保存在 {{path}}",
+      "size": "磁贴大小",
+      "sizeNames": {
+        "s": "小",
+        "m": "中",
+        "l": "大"
+      },
+      "sizes": {
+        "grid": {
+          "s": "一个方格",
+          "m": "两个方格宽",
+          "l": "二乘二"
+        },
+        "banner": {
+          "s": "矮横幅",
+          "m": "普通横幅",
+          "l": "高横幅"
+        }
+      },
+      "sizeOnlyTiles": "仅在侧栏的“网格”和“横幅”视图中可见（右键点击侧栏 > 侧栏视图）。这里每个模块占用的空间相同。",
+      "showCount": "显示计数（关闭后保留一个圆点）",
+      "toBar": "移到任务栏",
+      "toColumn": "移回侧栏",
+      "showBar": "在任务栏中显示",
+      "dropToBar": "放到这里：移到任务栏",
+      "lookScreen": "此界面的背景和面板，以及它的图标和颜色"
+    },
+    "pins": {
+      "title": "已固定",
+      "hint": "你固定的快捷方式。右键点击模组、配置方案、存档、服务器或创意工坊页面，选择“固定到侧栏”。",
+      "empty": "右键点击模组、配置方案、存档或服务器，选择“固定到侧栏”。",
+      "pin": "固定到侧栏",
+      "unpin": "从侧栏移除",
+      "open": "打开",
+      "gone": "已不存在",
+      "goneHint": "已不存在（被移除、改名或卸载）。右键或按 Delete 将其从侧栏移除。",
+      "rowHint": "点击：打开。拖动或 Alt+上/下 移动。右键：移动、移除。",
+      "favorites": "收藏",
+      "showFavorites": "显示此配置方案的收藏",
+      "hideFavorites": "隐藏此配置方案的收藏",
+      "kind": {
+        "mod": "模组",
+        "profile": "配置方案",
+        "save": "存档",
+        "server": "你的服务器",
+        "join": "要加入的服务器",
+        "collection": "创意工坊合集",
+        "workshop": "创意工坊页面",
+        "module": "界面"
+      },
+      "pinBar": "固定到任务栏",
+      "unpinBar": "从任务栏移除",
+      "emptyBar": "右键点击模组、配置方案、存档或服务器，选择“固定到任务栏”。侧栏中的界面：选择“移到任务栏”。",
+      "goneHintBar": "已不存在（已删除、改名或卸载）。右键或按 Delete 从任务栏移除。",
+      "rowHintBar": "点击：打开。拖动或 Alt+左/右 移动。右键：移动、移除。",
+      "moveLeft": "左移",
+      "moveRight": "右移"
+    },
+    "views": {
+      "title": "侧栏视图",
+      "list": "列表（图标和名称）",
+      "icons": "仅图标",
+      "grid2": "网格，每行 2 个",
+      "grid3": "网格，每行 3 个",
+      "banner": "横幅",
+      "hint": "右键点模块可设置图标、颜色、图片、大小和计数。",
+      "notHere": "这个布局没有带名称的侧栏：选“侧栏”或你自己的布局才能更改视图。"
+    },
+    "screen": {
+      "title": "它的界面",
+      "background": "界面背景",
+      "bg": {
+        "app": "跟随应用",
+        "color": "颜色",
+        "image": "图片"
+      },
+      "colorN": "颜色 {{n}}",
+      "colorOwn": "自定义",
+      "blur": "模糊（{{px}} px）",
+      "dim": "暗度（{{pct}}%）",
+      "panelsOwn": "面板使用自己的透明度",
+      "panels": "面板 {{pct}}% 不透明",
+      "colorDarkened": "此颜色已调暗，让文字保持可读。",
+      "dimRaised": "暗度已提高到 {{pct}}%，让文字保持可读。",
+      "panelsRaised": "面板已提高到 {{pct}}% 不透明，让文字保持可读。",
+      "reset": "界面跟随应用"
+    }
   },
   "header": {
     "tagline": "Project Zomboid • Build 42+ 工具套件",
@@ -173,7 +315,14 @@
       "saveFailed": "无法请求存档 {{name}}",
       "serverFailed": "无法加入 {{name}}"
     },
-    "play": "开始游戏"
+    "play": "开始游戏",
+    "measure": {
+      "section": "📊 测量",
+      "title": "测量哪些模组最耗时",
+      "on": "已打开：进入存档后开始测量。点击关闭。",
+      "off": "已关闭。点击在游戏前打开。",
+      "running": "游戏运行时无法更改：请先关闭游戏。"
+    }
   },
   "settings": {
     "tabAlerts": "提醒",
@@ -211,7 +360,7 @@
     "userDir": "用户 Zomboid 目录（数据和本地模组文件夹）",
     "universal": "通用",
     "required": "必填",
-    "userDirBlurb": "用户个人文件夹（<span class=\"font-mono text-slate-300\">C:\\Users\\&lt;User&gt;\\Zomboid</span>）。包含日志（<span class=\"font-mono text-slate-300\">console.txt</span>）、存档、配置和本地模组文件夹（<span class=\"font-mono text-slate-300\">Zomboid/mods</span>）。",
+    "userDirBlurb": "用户个人文件夹（<span class=\"font-mono text-slate-300\">C:\\Users\\&lt;User&gt;\\Zomboid</span>）。包含日志（<span class=\"font-mono text-slate-300\">console.txt</span>）、存档、配置方案和本地模组文件夹（<span class=\"font-mono text-slate-300\">Zomboid/mods</span>）。",
     "modListFile": "模组列表文件（Zomboid/mods/default.txt）",
     "modListBlurb": "游戏读取这个文件来确定启用哪些模组以及加载顺序。自动在 <span class=\"font-mono text-slate-300\">Zomboid/mods/default.txt</span> 找到。",
     "modListFilter": "模组列表（default.txt）",
@@ -229,14 +378,7 @@
     "restoreNotification": "恢复通知",
     "silenceNotification": "关闭通知",
     "startup": "记住 PZ Mod Studio 的启动方式",
-    "profilesScreen": "配置方案界面",
-    "lastProfile": "上次使用的配置方案",
     "startupQuestion": "Studio 启动时打开什么？",
-    "profilesStart": "配置方案界面（开始）",
-    "recommended": "推荐",
-    "profilesStartBlurb": "显示配置方案管理器，让你选择或启用要使用的组合。",
-    "openLast": "直接打开上次的配置方案",
-    "openLastBlurb": "载入上次启用的配置方案，并直接进入模组列表。",
     "rememberMode": "记住游戏的启动方式",
     "rememberModeBlurb": "启动按钮使用你上次的模式（调试、窗口、正常...）。关闭时：总是使用推荐的调试模式（全屏）。",
     "updateCheck": "检查 PZ Mod Studio 新版本",
@@ -263,7 +405,7 @@
       "clearConfirm": "删除保存的 {{count}} 条翻译？下次翻译时会重新发送文本。"
     },
     "developer": "开发者功能",
-    "developerBlurb": "显示“开发者”界面、“服务器”中的多人测试、可让 AI 助手操控 Studio 的 MCP 代理服务器，以及在游戏内执行命令的配套模组。玩家用不到这些；除非你要用它开发，否则保持关闭。",
+    "developerBlurb": "显示“开发者”界面、“服务器”中的双人多人测试、可让 AI 助手操控 Studio 的 MCP 代理服务器，以及在游戏内执行命令的配套模组。玩家用不到这些；除非你要用它开发，否则保持关闭。",
     "shimTitle": "Build 42 兼容补丁",
     "shimBlurb": "很多 Build 41 模组调用了 Build 42 已改名或删除的东西，然后崩溃。Studio 自带一个兼容层，在运行时修补这些调用，并写入你创建的每个补丁包。第 1 到 6 部分要么全开要么全关：它们保护游戏自身的代码，你只需启用一个补丁包即可。第 7 部分修补特定模组，每个都有下面的开关。",
     "whatItCovers": "涵盖内容",
@@ -381,6 +523,40 @@
       "limited": "受 {{disk}} 可用空间限制：目前最多 {{cap}}（可用 {{free}}；Studio 总会留出 {{reserve}}，即磁盘的 15%）。请释放一些空间，或选择其他磁盘上的文件夹。",
       "limitedRound": "上一轮受到了 {{disk}} 可用空间的限制。",
       "notDecided": "在你回答窗口顶部的问题之前保持关闭：目前还没有保存任何内容。"
+    },
+    "tabLook": "外观",
+    "startAt": {
+      "hub": "回到 Hub（默认）",
+      "hubBlurb": "每次都打开 Hub：你的配置方案、模组、文件夹、磁盘空间和医生都在一块面板上，有没有配置方案都可以。",
+      "hubChip": "Hub",
+      "module": "某个配置方案的模块",
+      "moduleBlurb": "直接打开一个界面。界面都基于配置方案工作，所以这个选项总是带着一个配置方案。",
+      "profile": "配置方案",
+      "moduleLabel": "模块",
+      "activeOne": "当前启用的",
+      "gone": "{{name}}（已不存在）",
+      "hiddenNote": "{{module}}（此视图中不显示）",
+      "hiddenWarn": "这个模块在你现在使用的视图中不显示（简洁视图，或未开启开发者选项的开发者模块）：在它显示之前，Studio 会打开 Hub。",
+      "switchWarn": "选择 {{name}} 后，Studio 打开时会把游戏的模组列表切换到这个配置方案，就像在配置方案界面点“启用”一样。游戏运行时不会切换；如果切换会改动游戏的启动文件也不会（那需要你在配置方案界面确认）。",
+      "switching": "正在启用 {{name}}...",
+      "close": "关闭",
+      "why": {
+        "noActive": "打开了 Hub 而不是 {{module}}：没有启用的配置方案。请在配置方案界面启用一个。",
+        "hidden": "打开了 Hub 而不是 {{module}}：这个模块在此视图中不显示。",
+        "profileGone": "打开了 Hub 而不是 {{module}}：在 设置 > 应用 中选择的配置方案 {{name}} 已不存在。",
+        "gameRunning": "打开了 Hub 而不是 {{module}}：游戏正在运行，所以没有启用 {{name}}。",
+        "launchFile": "打开了 Hub 而不是 {{module}}：启用 {{name}} 会改动游戏的启动文件（Java 模组），这需要你确认。请在配置方案界面启用它。",
+        "failed": "打开了 Hub 而不是 {{module}}：无法启用 {{name}}（{{error}}）。"
+      }
+    },
+    "menuStyle": {
+      "title": "右键菜单",
+      "blurb": "右键点击模组、配置方案、存档或服务器时菜单的样子。两种提供的操作完全相同。",
+      "list": "列表",
+      "listBlurb": "常见的菜单：操作一个接一个排列。默认。",
+      "radial": "环形",
+      "radialBlurb": "指针周围的一圈：按住右键，移向某个操作后松开，或单击一次再选择。每个方向在各处含义相同：上为打开，下为开启或关闭，右为前往文件夹或页面，左为整理，右下为移除。其余在“更多…”里。",
+      "keyboard": "用键盘（Shift+F10 或菜单键）打开时总是显示列表。"
     }
   },
   "profiles": {
@@ -467,11 +643,12 @@
     "nothingToShare": "这个配置方案没有启用任何模组，没有东西可分享。",
     "pzpackFilter": "PZ Mod Studio 配置方案（.pzpack）",
     "savedTo": "配置方案“{{name}}”已保存到 {{path}}。可以把这个文件发给任何人。",
+    "savedWithFixes": " 其中以配方形式带有本机的 {{count}} 项修复（兼容副本、已修补的 jar）：对方的 Studio 会在自己的副本上重做。",
     "saveError": "无法保存配置方案：{{error}}",
     "confirmDelete": "删除配置方案“{{name}}”？",
-    "confirmDeletePackages": "同时删除这个配置方案使用的 {{count}} 个补丁包？\n\n{{list}}\n\n它们包含为这个配置方案的模组所做的合并。如果以后再选同样的模组，Studio 会根据当时安装的内容重新处理兼容。\n\n点“取消”则保留它们。",
+    "confirmDeletePackages": "同时删除这个配置方案使用的 {{count}} 个补丁包？\n\n{{list}}\n\n它们包含为这个配置方案的模组所做的合并，以及你手动放进补丁包的文件和在合并器中保存的决定。它们会移到 Studio 的回收站（诊断 > 磁盘 > Studio 的副本），可以从那里放回。\n\n点“取消”则保留它们。",
     "packageDeleteError": "无法删除 {{folder}}：{{error}}",
-    "deletedWithPackages": "配置方案“{{name}}”及其 {{count}} 个补丁包已删除。",
+    "deletedWithPackages": "配置方案“{{name}}”已删除；它的 {{count}} 个补丁包在 Studio 的回收站中（诊断 > 磁盘 > Studio 的副本）。",
     "deleted": "配置方案“{{name}}”已删除。",
     "deleteError": "删除配置方案出错：{{error}}",
     "launchFile": {
@@ -524,7 +701,13 @@
       "leftSharedTitle": "隔离配置方案时，应用会复制游戏选项和模组设置，但超过 20 MB 的文件或超过 50 MB 且不是游戏设置的文件夹除外：这些由所有配置方案共用。"
     },
     "loading": "正在读取你的配置方案…",
-    "createdNotActive": "配置方案“{{name}}”已创建。尚未启用：需要时在它的卡片上启用。"
+    "createdNotActive": "配置方案“{{name}}”已创建。尚未启用：需要时在它的卡片上启用。",
+    "disk": {
+      "size": "占用磁盘 {{size}}",
+      "title": "它启用的模组所在的 {{folders}} 个文件夹的占用（在 Hub 或“诊断 > 磁盘”中测量）",
+      "notMeasured": "大小未测量",
+      "notMeasuredTitle": "在 Hub（收藏）或“诊断 > 磁盘”中测量磁盘，即可看到它的模组占用多少。"
+    }
   },
   "modList": {
     "empty": {
@@ -546,7 +729,7 @@
     "incompatibility": "不兼容",
     "cycleOrder": "点击依次查看加载顺序不对的模组",
     "listOrder": "列表顺序",
-    "refreshTitle": "重新扫描创意工坊目录，找出新订阅或已取消订阅的模组",
+    "refreshTitle": "重新读取全部：新订阅或已移除的模组，以及在应用外更改的配置方案、备注和分组",
     "refresh": "刷新",
     "searchPlaceholder": "搜索模组名称、ID、创意工坊...",
     "onlyProfileTitle": "只显示配置方案 {{name}} 用到的模组",
@@ -663,7 +846,9 @@
       "switchOff": "禁用",
       "addNote": "添加备注…",
       "editNote": "编辑备注…",
-      "groups": "分组…"
+      "groups": "分组…",
+      "order": "排序…",
+      "listsProfiles": "列表与配置方案…"
     },
     "row": {
       "noteHead": "你的备注",
@@ -747,6 +932,7 @@
         "security_executable": "带有程序文件",
         "security_script": "带有脚本",
         "security_java": "会对外连接的 Java",
+        "security_java_unreadable": "Java 未检查",
         "java_patch_overlap": "Java 与其他模组修改同一个类",
         "security_lua": "不寻常的 Lua 调用",
         "compatible_copy": "兼容副本",
@@ -779,6 +965,8 @@
         "java_link_broken": "Java 比此版本旧",
         "game_folder_changed": "游戏文件夹被改动",
         "file_conflict": "与另一个模组文件相同",
+        "file_conflict_on_purpose": "替换其基础模组的文件",
+        "file_conflict_on_purpose_stale": "不再需要的合并",
         "file_conflict_stale": "文件合并已过时",
         "kept_version_in_use": "正在使用保留的版本",
         "require_spaced": "前置列表中有空格"
@@ -929,7 +1117,7 @@
       "unsubscribeNeederOn": " [已启用]",
       "unsubscribeNeededByOn_one": "\n\n其中 {{count}} 个已启用：所需模组没了之后，游戏就不再加载它们。",
       "unsubscribeNeededByOn_other": "\n\n其中 {{count}} 个已启用：所需模组没了之后，游戏就不再加载它们。",
-      "unsubscribed": "已取消订阅 {{count}} 个项目。它们已立即从所有配置中移除；Steam 会自行删除文件。",
+      "unsubscribed": "已取消订阅 {{count}} 个项目。它们已立即从所有配置方案中移除；Steam 会自行删除文件。",
       "unsubscribedPartly": "已取消订阅 {{done}} / {{count}} 个项目。第一个失败的原因：{{reason}}",
       "unsubscribeFailed": "无法取消订阅：{{reason}}",
       "groups": "把 {{count}} 个模组加入分组…"
@@ -944,6 +1132,33 @@
       "rule": "{{mod}} 排在 {{other}} 之后：你自己的规则。",
       "index": "{{mod}} 排在 {{other}} 之后：Studio 的模组索引这样规定。",
       "package": "{{mod}} 排在最后：它是 Studio 补丁包，必须在它修复的模组之后加载。"
+    },
+    "fold": {
+      "title": "较少用的控件：会记住展开还是收起",
+      "more": "更多筛选",
+      "choose": "选择显示哪些控件",
+      "chooseHint": "勾选：在工具栏中。不勾选：在“更多筛选”里。不会删除任何东西。",
+      "reset": "恢复默认",
+      "chipsLabel": "“更多筛选”中已设置的筛选：",
+      "clearChip": "清除 {{name}}",
+      "controls": {
+        "search": "搜索",
+        "stateTabs": "全部 / 已启用 / 已禁用",
+        "sort": "排序",
+        "autoSort": "自动排序",
+        "undo": "撤销 / 重做",
+        "enableAll": "全部启用 / 禁用",
+        "moreTabs": "更多标签（收藏、已更新、有问题、地图…）",
+        "groupBy": "分组方式",
+        "groupFilter": "分组筛选",
+        "source": "来源",
+        "tags": "标签",
+        "profileOnly": "配置方案的模组 / 全部",
+        "presets": "已保存的列表",
+        "history": "以前的列表",
+        "refresh": "刷新"
+      },
+      "tab": "标签页"
     }
   },
   "health": {
@@ -1023,6 +1238,10 @@
       "seen": {
         "word": "日志可见",
         "title": "游戏在本次会话的日志中写了它（或 Studio 在游戏中验证过）：确实会发生。"
+      },
+      "verified": {
+        "word": "经 Studio 验证",
+        "title": "Studio 在自己的测试电脑上、用这些版本在游戏中见过它发生。你的日志里尚未出现。"
       },
       "rule": {
         "word": "游戏规则",
@@ -1552,7 +1771,12 @@
       "showCollection": "显示合集",
       "tryAgain": "重试",
       "viaSteam": "通过 Steam 搜索",
-      "viaSteamTitle": "通过 Steam 而不是创意工坊网页搜索：数字准确（订阅者、收藏、大小），每页 50 个。搜索期间，Steam 会短暂显示你正在玩 Project Zomboid。游戏开着时或搜索合集时，使用网页。"
+      "viaSteamTitle": "通过 Steam 而不是创意工坊网页搜索：数字准确（订阅者、收藏、大小），每页 50 个。搜索期间，Steam 会短暂显示你正在玩 Project Zomboid。游戏开着时或搜索合集时，使用网页。",
+      "perPage": "每页模组数",
+      "perPageOption": "每页 {{count}} 个",
+      "perPageTitle": "每页显示多少个模组。Steam 创意工坊每页提供 9、18 或 30 个；60 和 90 是它的两页或三页，依次读取。",
+      "perPageSteam": "每页 50 个（Steam）",
+      "perPageSteamTitle": "正在通过 Steam 客户端搜索：Steam 每页固定 50 个，不提供其他数量。取消勾选“通过 Steam 搜索”即可选择。"
     },
     "nexus": {
       "searchPlaceholder": "搜索 Nexus Mods（模组名称中的词）",
@@ -1677,7 +1901,7 @@
       "subscribeTitle": "用你的 Steam 账号订阅；Steam 会下载文件",
       "unsubscribeTitle": "取消订阅；Steam 会删除文件",
       "subscribed": "Steam 正在下载；完成后会出现在你的模组列表中。",
-      "unsubscribed": "已取消订阅。它已立即从你的配置和模组列表中移除；Steam 会自行删除文件。",
+      "unsubscribed": "已取消订阅。它已立即从你的配置方案和模组列表中移除；Steam 会自行删除文件。",
       "downloadNexus": "在 Nexus 下载",
       "downloadNexusTitle": "打开 Nexus 的 Files 选项卡：在那里下载，然后在“浏览模组”中使用“安装 .zip / .7z”",
       "openNexus": "打开 Nexus 页面",
@@ -1773,6 +1997,7 @@
     }
   },
   "merger": {
+    "publishedInstead": "{{other}} 是为另一个配置文件构建的，因此保持不变：已改为发布此配置文件自己的包 {{folder}}。",
     "title": "模组合并器",
     "outOfDate_one": "你的补丁已过时：发布后有 1 处变化（模组更新或列表改变）。更新会按你当前的列表重新生成；你已做的决定会保留。",
     "outOfDate_other": "你的补丁已过时：发布后有 {{count}} 处变化（模组更新或列表改变）。更新会按你当前的列表重新生成；你已做的决定会保留。",
@@ -1812,6 +2037,7 @@
     },
     "editor": {
       "askFirst": "{{mods}} 对这个文件的同样几行改得不同，所以不能简单叠加。请选择保留哪一个（“只用 …”）；合并是最后的选项。在你选择之前，这个文件不会放进补丁包，游戏使用最后加载的模组的版本。",
+      "onPurpose": "有意替换：无需任何操作。{{winner}} 依赖 {{others}}，并有意替换了它们的这个文件，因此游戏使用 {{winner}} 的副本，这正是作者的本意。该文件不放入补丁包：合并会把补丁删掉的内容带回来。",
       "whatToRead": "游戏应该读取哪个？",
       "yourOwnEdit": "你自己的修改",
       "result": "合并结果（主补丁）",
@@ -1935,7 +2161,7 @@
       "bridgeRename": "实时桥接模组是官方系统模块，不能重命名。",
       "updated": "补丁包已更新为“{{name}}”。",
       "bridgeDelete": "实时桥接模组是受保护的官方系统模块，不能删除。",
-      "deleteConfirm": "确定要从磁盘删除补丁包“{{name}}”吗？",
+      "deleteConfirm": "删除补丁包“{{name}}”？\n\n它会从模组列表中移除，并连同里面的全部内容移到 Studio 的回收站（诊断 > 磁盘 > Studio 的副本）：合并结果、你手动放入的文件以及在合并器中保存的决定。可以从那里放回。",
       "deleted": "补丁包“{{name}}”已删除。",
       "pzmergeFilter": "PZ Mod Studio 合并包（.pzmerge）",
       "exported": "✨ 补丁包已保存到：{{path}}",
@@ -1962,7 +2188,9 @@
       "unsaved": "这里有未保存的修改。要放弃吗？",
       "noLongerConflict": "{{path}} 已不再冲突。",
       "notReadFile": "{{file}} 不是此版本会从模组中读取的文件；请另选一个。",
-      "jsonUnreadable": "编辑器或模组中的文本不是有效的 JSON，无法合并它们的键。请选择上面的一个版本，或在编辑器中修正。"
+      "jsonUnreadable": "编辑器或模组中的文本不是有效的 JSON，无法合并它们的键。请选择上面的一个版本，或在编辑器中修正。",
+      "deletedToBin": "补丁包“{{name}}”在 Studio 的回收站中：可在 诊断 > 磁盘 > Studio 的副本 中放回。",
+      "deletedToRecycle": "补丁包“{{name}}”在 Windows 回收站中：可以从那里还原。"
     },
     "choices": {
       "mergeAnyway": "仍然合并（高级）",
@@ -2033,6 +2261,8 @@
       "resolved": "已解决",
       "autoMerged": "已自动合并",
       "needsReview": "需要审查",
+      "onPurpose": "有意替换",
+      "onPurposeTitle": "游戏使用其副本的模组依赖于其他提供此文件的模组：它有意替换了它们的副本。无需合并，也无需任何操作。",
       "notPatched": "未修补",
       "notPatchedTitle": "只属于一个模组的文件：不与任何东西冲突。修改后“保存”会把它放进补丁包；未改动的副本不会保存。",
       "collidingFile": "冲突文件：",
@@ -2121,6 +2351,9 @@
       "bisectNothingToHalve": "没有可以对半分的：{{total}} 个已启用模组中有 {{on}} 个被其他模组需要，所以每轮测试都保持启用。启用更多模组，或手动测试剩下的那个。",
       "bisectNoHuntAnswer": "没有正在进行的排查可以回答。",
       "bisectNoHuntStop": "没有正在进行的排查可以停止。",
+      "bisectSwitchHeld": "正在排查是哪个模组出问题：请先停止排查，再切换配置方案。",
+      "bisectListHeld": "正在排查是哪个模组出问题：在你停止排查之前，模组列表保持排查设置的样子。",
+      "bisectOtherProfile": "这次排查是在配置方案“{{name}}”上开始的：请切换回该方案来回答或停止排查。",
       "bisectPair": "单独的 {{mod}} 不会导致这个问题。是两个模组一起造成的，而对半分列表无法把一对分开。把你的列表重新启用，然后试着把 {{mod}} 和修改同样内容的那个模组一起禁用。",
       "bisectNoSuspect": "被怀疑的模组都不是原因。可能是因为被其他模组需要而必须保持启用的某个模组、模组列表之外的东西（游戏本身、存档、你的设置），或者问题不是每次都发生。",
       "cannotWrite": "无法写入 {{what}}：{{why}}",
@@ -2250,6 +2483,19 @@
     "ready": "支持 B41 和 B42"
   },
   "presets": {
+    "fixesTitle": "分享者电脑上的修复（{{count}}）",
+    "fixesBlurb": "对方电脑为让这些模组正常运行所做的改动，会在这里对你自己的副本重做：兼容副本由你的副本生成；打过补丁的 jar 只应用改动的字节，而且仅当你的 jar 与被修补的完全相同时才应用。不会改动创意工坊文件夹；模组本身从不传输。",
+    "fixJar": "已修补的 jar",
+    "fixCopy": "兼容副本",
+    "fixesApply": "应用这些修复",
+    "fixesApplying": "正在应用…",
+    "fixesError": "无法应用修复：{{error}}",
+    "fixStatus": {
+      "applied": "完成。",
+      "already": "已存在。",
+      "skipped": "未执行：",
+      "failed": "失败："
+    },
     "needName": "请为预设输入名称。",
     "saved": "✨ 预设“{{name}}”已保存。",
     "applied": "✨ 预设“{{name}}”已应用到游戏。",
@@ -2828,7 +3074,50 @@
       "secondOutdated_one": "更新玩家 2（{{count}} 处过时）",
       "secondOutdated_other": "更新玩家 2（{{count}} 处过时）",
       "restart": "重启",
-      "restartTitle": "关闭这个游戏，并用同样的账号和自动化重新打开；服务器和另一个游戏继续运行。"
+      "restartTitle": "关闭这个游戏，并用同样的账号和自动化重新打开；服务器和另一个游戏继续运行。",
+      "whatOne": "启动此服务器并打开一个连接到它的游戏，无需另一台电脑即可在多人模式下测试模组。它使用 Steam 运行，和真正的服务器一样（会下载创意工坊模组）。游戏会显示服务器的连接窗口：输入账号名和密码（新名字会创建账号）。双人测试是开发者选项（设置 > 开发者功能）。",
+      "onePlayer": "1（使用 Steam）",
+      "twoPlayers": "2（不用 Steam，开发者）",
+      "p2": {
+        "title": "玩家 2 自己的文件夹",
+        "devOnly": "开发者选项，可选",
+        "why": "一台电脑上运行两个游戏需要两个 Zomboid 文件夹。在你按下下面的按钮之前不会创建任何东西；按下后 Studio 会创建这个文件夹：",
+        "whyExists": "玩家 2 从这个文件夹运行游戏，所以它的选项、存档和日志不会和你的混在一起。",
+        "where": "位置",
+        "inside": "里面放什么",
+        "insideText": "options.ini（第一次时复制你的）、Studio Link，以及服务器的 {{n}} 个模组的副本。",
+        "insideLinks": "其中 {{links}} 个改为链接（开发中的模组：几乎 0 B）。",
+        "now": "目前占用",
+        "update": "更新所需",
+        "takes": "占用空间",
+        "takesText": "{{size}}，按要复制的模组实测（{{n}} 个）",
+        "free": "可用空间",
+        "freeText": "{{disk}} 上可用 {{free}}",
+        "notMeasured": "未测量",
+        "noRoom": "该磁盘没有足够的可用空间来放这些副本。",
+        "removeLater": "你可以随时在这里移除它：它会进入回收站（会先移除指向你开发中模组的链接），下一次双人测试会重新创建它。",
+        "create": "创建玩家 2 的文件夹（{{size}}）",
+        "updateButton": "更新玩家 2（{{size}}）",
+        "remove": "移除玩家 2 的文件夹（{{size}}）",
+        "removeRunning": "请先停止测试。"
+      },
+      "admin": {
+        "title": "谁是管理员，密码在哪里",
+        "p1": "玩家 1 以“admin”（服务器的管理员账号）登录，使用 Studio 为此服务器保存的管理员密码。",
+        "p1None": "只有当 Studio 保存了此服务器的管理员密码时，玩家 1 才会以“admin”登录：先在“托管与启动”中用管理员密码启动一次服务器。在那之前，玩家 1 使用测试账号（jugador1）。",
+        "password": "这个密码是上次带密码启动此服务器时在“托管与启动”中输入的（通过 MCP 的助手也可以用文件提供）。Studio 把它保存在 Windows 凭据管理器中，从不显示。",
+        "p2": "玩家 2 以“jugador2”登录，密码由 Studio 生成一次并保存在 Windows 凭据管理器中。勾选“玩家 2 也设为管理员”即可通过 RCON 授予管理员权限。它的登录文件在 Zomboid2/Lua 中。",
+        "loginFile": "为了登录，每个游戏会在自己的文件夹中获得一个登录文件（Zomboid/Lua/PZModStudio_MpLogin.txt）。Studio Link 连接后立即删除它，游戏关闭或测试结束时 Studio 也会删除它。"
+      },
+      "places": {
+        "title": "此测试的各项文件位置",
+        "server_ini": "服务器设置（Zomboid/Server，.ini）",
+        "server_log": "服务器日志（server-console.txt）",
+        "second": "玩家 2 的文件夹（Zomboid2）",
+        "second_mods": "玩家 2 的模组（副本和链接）",
+        "notYet": "尚不存在",
+        "modsLine": "{{size}} · {{copies}} 个副本，{{links}} 个链接"
+      }
     },
     "options": {
       "loading": "正在读取选项...",
@@ -2971,7 +3260,10 @@
         "signature": "没有运行 SteamCMD：{{detail}}",
         "bad_steamcmd": "这不是 steamcmd.exe。",
         "steamcmd_missing_linux": "这台电脑上没有 SteamCMD。请从你的发行版安装（steamcmd 软件包）或使用 Valve 的 steamcmd_linux.tar.gz，然后让 Studio 指向它的 steamcmd.sh。"
-      }
+      },
+      "branchGone": "Steam 已不再列出",
+      "branchGoneHelp": "Steam 已没有名为“{{branch}}”的分支：请从列表中选择。",
+      "branchesUnknown": "在这台电脑上找不到 Steam 的分支列表；仅提供稳定版。"
     }
   },
   "developer": {
@@ -3177,7 +3469,7 @@
       "problems": "{{files}} 个文件中有 {{problems}} 个问题",
       "counts": "已检查 {{lua}} 个 Lua、{{scripts}} 个脚本文件",
       "clean": "Lua 中没有语法错误，脚本中没有不平衡的块。游戏怎么处理它们，要看监控中心。",
-      "openTitle": "装有 VS Code 时在其中打开文件并跳到这一行，否则用文件关联的程序打开"
+      "openTitle": "装有 VS Code 时在其中打开文件并跳到这一行，否则用记事本打开；程序文件只在其文件夹中显示"
     },
     "note": {
       "opened": "已在 {{where}} 中打开。"
@@ -3256,7 +3548,9 @@
       "fromFile": "[PZ 监控中心] 这个游戏不是由应用启动的：显示的是它的 console.txt（每 2 秒刷新）。",
       "nothingRunning": "没有打开的游戏或服务器。有一个启动时，实时控制台会自动出现。要阅读上次会话，请用“打开上次会话”，或用 + 按钮选择其他日志。",
       "openLastSession": "打开上次会话",
-      "openLastSessionTitle": "在单独的选项卡中打开 console.txt，即上次游戏运行时的日志"
+      "openLastSessionTitle": "在单独的选项卡中打开 console.txt，即上次游戏运行时的日志",
+      "prereleaseTab": "🟠 预发布版（Zomboid_prerelease）",
+      "prereleaseEmpty": "预发布版还没有写入控制台（Zomboid_prerelease/console.txt）。"
     },
     "launch": {
       "setupTitle": "需要设置：游戏目录",
@@ -3282,6 +3576,9 @@
     },
     "cards": {
       "mdFilter": "Markdown（.md）",
+      "noticeFound": "这就是游戏向你显示的错误，已在下方高亮。卡片会说明该怎么做，或说明无需处理。",
+      "noticeFoundMany": "这就是游戏向你显示的错误，已在下方高亮。游戏共记录了 {{count}} 个错误：其余的也在这些卡片中。每张卡片都会说明该怎么做，或说明无需处理。",
+      "noticeMissing": "游戏显示了一个监控中心没有对应卡片的错误：“{{message}}”。相关行在左侧的日志中。",
       "savedTo": "已保存到 {{path}}",
       "reportCopied": "报告已复制到剪贴板",
       "heading": "错误和警告",
@@ -3375,7 +3672,7 @@
       "start": "开始对半分列表",
       "confirming": "只剩一个模组：<b class=\"text-cyan-300\">{{mod}}</b>，它是唯一启用的嫌疑模组。去玩一下，然后说问题是否仍然发生。",
       "trial": "<b class=\"text-slate-200\">{{candidates}}</b> 个嫌疑模组中启用了 <b class=\"text-cyan-300\">{{trial}}</b> 个，另加 {{alwaysOn}} 个被其他模组需要的模组。按出问题时的方式去玩，然后回答。",
-      "owns": "排查结束前，模组列表由排查控制：排查期间在模组列表中启用或禁用模组，会让下一个回答失去意义。",
+      "owns": "排查结束前，模组列表由排查控制：排查期间不能修改模组列表，也不能启用其他配置方案，“开始游戏”会启动当前试验。停止排查后才能修改。",
       "saveOwnList": "存档会以它自己的模组列表加载，而不是本轮测试的：每轮测试请开新游戏。如果你载入旧存档，Studio Link 会告诉你它带回了哪些本轮已禁用的模组；把它们移除会修改那个存档（会保留备份）。",
       "showTrial": "显示本轮测试的 {{count}} 个模组",
       "hideTrial": "隐藏本轮测试的 {{count}} 个模组",
@@ -3421,9 +3718,18 @@
       "nowhereOff": "游戏和你启用的模组中都没有名为 {{wanted}} 的模块。你安装了但已禁用的 {{owner}} 在那个路径上有它。",
       "movedUnrelated": "{{owner}} 中有同名模块，位于 {{path}}（在 {{phase}}/ 中），而不是 {{wanted}}。两个模组互不依赖，所以可能只是同名的另一个模块：这里无法修复。"
     },
+    "resize": {
+      "splitTitle": "拖动以给日志或卡片更多空间。也可用方向键。双击恢复默认大小。",
+      "splitLabel": "调整日志和卡片的宽度",
+      "liveTitle": "拖动以调高或调低实时面板。也可用方向键。双击恢复默认大小。",
+      "liveLabel": "调整实时面板的高度"
+    },
     "live": {
       "title": "实时",
       "badge": "游戏运行中",
+      "details": "详情",
+      "detailsShow": "显示最近几分钟的 FPS 和内存、模组的 Lua 耗时和本次会话的错误（会记住）",
+      "detailsHide": "隐藏详情（会记住）",
       "chartWaiting": "游戏运行几秒后开始绘制曲线。",
       "minutesAgo_one": "{{count}} 分钟前",
       "minutesAgo_other": "{{count}} 分钟前",
@@ -3454,9 +3760,16 @@
       "msPerS": "{{ms}} ms/s",
       "luaHow": "来自 Studio 性能分析器：每个模组的事件处理函数都会计时。它自身的采样开销：{{handlers}} 个处理函数 {{cost}} ms/s。",
       "luaNone": "最近 10 秒没有模组的 Lua 运行。",
-      "profilerOff": "没有测量模组的 Lua 耗时：Studio 性能分析器已关闭，没有它就不计时。打开后会从游戏下次启动时开始运行（它排在模组列表的第一位，也会加入你上次玩的存档）。",
-      "profilerNext": "性能分析器将在下次启动时开启：关闭游戏再重新启动，即可看到哪些模组最耗时间。",
-      "profilerTurnOn": "下次启动时开启",
+      "profilerOff": "没有测量模组的 Lua 耗时：测量已关闭。打开后会从下次打开游戏开始测量。",
+      "profilerTurnOn": "打开测量",
+      "profilerWaiting": "性能分析器已随本次游戏加载：进入存档后开始测量，最耗时的模组会显示在这里。",
+      "profilerRuns": "性能分析器正在本次游戏中运行：几秒内最耗时的模组会显示在这里。",
+      "profilerNotInGame": "本次游戏没有测量：分析器没有在其中运行，尽管模组列表里测量已打开。要么游戏在打开测量之前就已启动，要么这个存档加载了它自己的模组列表，其中没有分析器。",
+      "profilerNotSeen": "模组列表里测量已打开，但目前没有任何迹象表明分析器在本次游戏中（日志里没有它的任何一行）。如果游戏是在打开测量之前启动的，下次打开游戏时开始测量。",
+      "profilerPending": "待处理：你关闭游戏后（应用保持打开）会自动打开。",
+      "badgeClosed": "游戏已关闭",
+      "closedProfilerOff": "测量哪些模组最耗时：打开测量，打开游戏时开始。开始游戏按钮的菜单里也有此选项。",
+      "closedProfilerOn": "测量已打开：打开游戏并进入存档后，最耗时的模组会显示在这里。",
       "errorsTitle": "本次会话的 Lua 错误",
       "errorsCount_one": "{{count}} 个 Lua 错误，按模组：",
       "errorsCount_other": "{{count}} 个 Lua 错误，按模组：",
@@ -3473,9 +3786,12 @@
       "duplicate_entry": "{{mod}} 在启用列表中出现了不止一次",
       "missing_mod_similar": "{{mod}} 未安装。模组 ID 区分大小写：你是不是想用 {{similar}}？",
       "missing_mod_gone": "{{mod}} 已启用但未安装（已取消订阅或已删除）",
+      "missing_mod_gone_near": "{{mod}} 已启用但未安装（已取消订阅或已删除）。已安装一个 id 相近的模组 {{name}}（{{near}}）；它不一定是同一个模组。",
       "not_for_build_some": "{{mod}} 没有适用于游戏版本 {{build}} 的文件（它有：{{folders}}）。游戏不会加载它。",
       "not_for_build_none": "{{mod}} 没有适用于游戏版本 {{build}} 的文件（它有：没有可用的{{folders}}）。游戏不会加载它。",
       "outside_version_range": "{{mod}} 支持游戏版本 {{min}} 到 {{max}}；你的是 {{build}}。游戏不会加载它。",
+      "outside_version_range_newer": "{{mod}} 需要游戏版本 {{min}} 或更新；你的是 {{build}}。游戏更新前不会载入它：更新游戏，或等待那个版本。",
+      "tiledef_clash": "{{mods}} 把图块放在同一个编号 {{number}} 下。游戏载入 {{winner}} 的图集（{{winnerFile}}）并跳过另一个：{{losers}} 的图块在游戏中缺失（墙、地板或家具）。只保留其中一个启用，或请作者更改编号。",
       "invalid_mod_info": "{{mod}}：{{reason}}",
       "missing_dependency_similar": "{{mod}} 需要 {{dep}}，但它未安装（已安装的某个模组叫 {{similar}}：ID 区分大小写）",
       "missing_dependency_plain": "{{mod}} 需要 {{dep}}，但它未安装",
@@ -3493,6 +3809,7 @@
       "security_executable": "{{mod}} 带有 {{count}} 个程序文件：{{files}}{{more}}。模组中的程序以你的权限运行，在游戏的 Lua 之外；只有在你信任作者时才保留这个模组。这里并不是说文件有害。",
       "security_script": "{{mod}} 带有 {{count}} 个脚本：{{files}}{{more}}。模组文件夹中的脚本只有你自己运行时才会执行（通常是作者的构建辅助脚本）；除非你打开它们，否则无需处理。",
       "security_java": "{{mod}} 带有能够{{rules}}的 Java 代码（{{where}}{{more}}）。Build 42 通过 ZombieBuddy 以你的权限运行模组的 Java，载入新 jar 前它会询问。很多模组这样做都有正当理由；只有在你信任作者时才保留这个模组。",
+      "security_java_unreadable": "无法读取 {{mod}} 的 Java（{{files}}），因此未进行检查：未检查不等于安全。无需任何操作。",
       "java_patch_overlap_method": "{{mods}} 各自带有修改 {{class}} 的方法 {{methods}} 的 Java。是否冲突取决于每个补丁做了什么，Studio 无法从 jar 判断：往方法里添加代码的补丁会依次叠加。{{replace}}{{byCode}} 除非游戏的这部分表现异常，否则无需处理；出问题时去掉其中一个试试。",
       "java_patch_overlap_methods": "{{mods}} 各自带有修改 {{class}} 的方法 {{methods}} 的 Java。是否冲突取决于每个补丁做了什么，Studio 无法从 jar 判断：往方法里添加代码的补丁会依次叠加。{{replace}}{{byCode}} 除非游戏的这部分表现异常，否则无需处理；出问题时去掉其中一个试试。",
       "java_patch_overlap_class": "{{mods}} 各自带有修改 {{class}} 的 Java，但方法不同（{{detail}}）。没有谁改了对方改的方法；能否和平共处仍取决于各自做了什么。{{byCode}} 无需处理。",
@@ -3512,6 +3829,8 @@
       "script_definition_conflict_more": "在另外 {{pairs}} 对模组中，还有 {{left}} 处属性被两个模组设置得不同。每一处都由最后加载的模组决定。",
       "translation": "{{losers}} 和 {{winner}} 在{{lang}}中对 {{what}} 的叫法不同（{{category}}）。{{example}} 游戏会读取每个模组的翻译并保留最后加载的，所以目前显示的是 {{winner}} 的文字。{{settled}}",
       "file_conflict": "{{others}} 和 {{winner}} 都提供了 {{path}}。不合并的话，游戏只使用 {{winner}} 的副本，所以 {{others}} 的版本被忽略。{{how}}{{checked}}",
+      "file_conflict_on_purpose": "{{winner}} 有意替换了 {{others}} 的 {{path}}（它依赖该模组）：游戏使用它的副本，这正是作者的本意。无需任何操作。",
+      "file_conflict_on_purpose_stale": "{{package}} 仍包含 {{path}} 的合并副本，但 {{winner}} 有意替换了 {{others}} 的副本（它依赖该模组），因此不再需要这个合并，而且 {{mods}} 之后已有更改。请把该文件移出补丁包：之后游戏会使用 {{winner}} 自己的副本。",
       "community_unneeded": "按 Studio 自带的说明，从版本 {{since}} 起不再需要 {{mod}}：{{who}}{{note}}。{{safe}}",
       "function_overridden": "{{winner}} 在 {{cut}} 修改游戏的 {{function}}（{{place}}）之后又替换了它，所以那个修改永远不会运行。{{how}}{{checked}}",
       "file_conflict_stale": "{{path}} 已合并，但之后 {{mods}} 有改动。请重新合并，让补丁包与当前版本一致。",
@@ -3578,10 +3897,15 @@
       "api_missing": "按名称看，{{mod}} 调用了 {{count}} 个此游戏版本没有的东西：{{names}}{{moreNames}}（{{file}}:{{line}}{{more}}）。如果那段代码运行，就会在那里失败；每帧都失败的模组会刷满日志。检查只看名称：游戏运行时拼出的名称看不到。{{tail}}",
       "api_missing_one": "按名称看，{{mod}} 调用了一个此游戏版本没有的东西：{{names}}{{moreNames}}（{{file}}:{{line}}{{more}}）。如果那段代码运行，就会在那里失败；每帧都失败的模组会刷满日志。检查只看名称：游戏运行时拼出的名称看不到。{{tail}}",
       "function_overridden_mod": "{{winner}} 在 {{cut}} 修改 {{owner}} 的 {{function}}（{{place}}）之后又替换了它，所以那个修改永远不会运行。{{how}}{{checked}}",
+      "function_overridden_own": "{{winner}} 在 {{cut}} 修改了它自己的 {{function}}（{{place}}）之后又重新定义了它，所以那个修改永远不会运行。{{how}}{{checked}}",
       "function_overridden_reset": "{{winner}} 在 {{cut}} 修改了其中的 {{function}} 之后，把 {{table}} 重新创建了（{{place}}），抹掉了那个修改。{{how}}{{checked}}",
       "function_seen_other": "在运行中的游戏里，实际运行的 {{function}} 是 {{actual}} 的版本（{{place}}），而不是按文件推断的 {{expected}} 的：某个模组设置它的时机比文件显示的更晚（在它自己的函数或事件中）。除非 {{expected}} 的某些功能在游戏中似乎缺失，否则无需处理。",
       "function_overridden_mod_many": "{{winner}} 在 {{cut}} 修改 {{owner}} 的 {{count}} 个函数（{{examples}}...）之后又替换了它们，所以那些修改永远不会运行。{{how}}",
-      "java_link_broken": "{{mod}} 的 Java 用到了 {{count}} 个此游戏版本已没有的东西：{{examples}}{{more}}。那段代码运行时会失败，通常在游戏启动或存档载入时。{{patch}} 如果监控中心显示它失败，去找 {{mod}} 的更新或禁用它。如果游戏用着它一切正常，说明这部分没有被用到（或模组用之前会先检查），无需处理。",
+      "function_overridden_own_many": "{{winner}} 在 {{cut}} 修改了它自己的 {{count}} 个函数（{{examples}}...）之后又重新定义了它们，所以那些修改永远不会运行。{{how}}",
+      "java_link_broken": "{{mod}} 的 Java 用到了 {{count}} 个此游戏版本已没有的东西：{{examples}}{{more}}。那段代码运行时会失败，通常在游戏启动或存档载入时。{{patch}} 如果监控中心显示它失败，去找 {{mod}} 的更新或禁用它。如果游戏用着它一切正常，说明这部分没有被用到（或模组用之前会先检查），无需处理。{{clean}}",
+      "java_link_broken_failed": "{{mod}} 的 Java 用到了 {{count}} 个此游戏版本已没有的东西：{{examples}}{{more}}，并且在你使用此版本的 {{on}} 次会话中有 {{failed}} 次失败，最近一次在 {{when}}：{{error}}。去找 {{mod}} 的更新或禁用它。",
+      "java_link_broken_fixed": "{{mod}} 的 Java 用到了 {{count}} 个此游戏版本已没有的东西（{{examples}}{{more}}），但 {{fixers}} 会在游戏载入时修补使用它们的类：你最近一次使用它的会话（{{when}}）记录了这个修复，且没有失败。只要 {{fixers}} 保持启用，就无需处理。",
+      "java_link_broken_failed_before": "{{mod}} 的 Java 用到了 {{count}} 个此游戏版本已没有的东西：{{examples}}{{more}}。它在你使用此版本的 {{failed}} 次会话中失败过，最近一次在 {{when}}（{{error}}），此后进入存档的 {{quiet}} 次会话中没有再失败。无需处理，除非监控中心再次显示它失败。",
       "game_folder_changed": "游戏运行期间（会话结束于 {{when}}），游戏自身文件夹中有 {{count}} 个文件发生了变化：{{files}}。游戏自己从不在那里写入：是某个 Java 模组、模组的辅助程序或其他工具做的。如果不是你自己在那里安装或更新了什么，看看是哪个模组可能做的。",
       "kept_version_in_use": "{{mod}} 从你放回 Zomboid/mods 的、{{kept}} 保留的版本运行；在此期间创意工坊版本被忽略。从 Studio 启动游戏时生效（从 Steam 启动需要启动选项 -modfolders mods,workshop,steam）。新版本有问题期间无需处理；作者修复后，“改回创意工坊版本”会移除副本。",
       "kept_version_in_use_newer": "{{mod}} 从你放回 Zomboid/mods 的、{{kept}} 保留的版本运行；在此期间创意工坊版本（modversion {{workshop}}）被忽略。从 Studio 启动游戏时生效（从 Steam 启动需要启动选项 -modfolders mods,workshop,steam）。新版本有问题期间无需处理；作者修复后，“改回创意工坊版本”会移除副本。",
@@ -3594,8 +3918,15 @@
       "lua_concat_long": "试图把文本和一个不存在的值（nil）拼接",
       "lua_index": "访问了一个不存在的东西的 {{name}}",
       "lua_index_long": "访问了一个不存在（nil）的东西的 {{name}}",
-      "lua_call": "调用了不存在的 {{name}}",
-      "lua_call_long": "调用了 {{name}}，一个不存在的函数：被游戏更新改名或删除，或属于一个没有加载的模组",
+      "lua_call": "在 {{name}} 里调用了不存在的东西",
+      "lua_call_long": "在 {{name}} 里调用了一个不存在（nil）的函数或方法：是哪一个调用，看那一行",
+      "lua_call_in": "在 {{name}} 里调用了不存在的东西",
+      "lua_call_in_long": "在 {{name}}{{at}} 里调用了一个不存在（nil）的函数或方法：是哪一个调用，看那一行；常见原因是函数被更新改名或删除，或属于一个没有加载的模组",
+      "lua_at": "（{{at}}）",
+      "lua_once": "1 次",
+      "lua_times": "{{times}} 次",
+      "lua_vanilla_map": "：游戏把它标为 Vanilla，但 {{file}} 是游戏从某个地图文件夹运行的文件，所以它很可能属于某个模组，也就是地图里带有 {{file}} 的那个",
+      "lua_vanilla_chunk": "：游戏把它标为 Vanilla，但它是某个模组在运行时拼出的代码（显示为 {{file}} 这个名字），所以它很可能属于某个模组；先看调用它的那些模组",
       "lua_arith": "用一个不存在的值做了计算",
       "lua_arith_long": "用一个不存在的值（nil）做了计算",
       "lua_compare": "比较了一个不存在的值",
@@ -3675,12 +4006,14 @@
       "un_required": "但 {{requiredBy}} 需要它：它们启用期间请保留。",
       "fo_move": "让 {{winner}} 在 {{before}} 之前加载即可修复：它们会在它的版本基础上继续修改，而不是被丢掉。",
       "fo_choose": "只有 {{winner}} 的版本会保留。如果游戏中 {{cut}} 的功能看起来没缺什么，就无需处理；如果缺了，两者只启用一个。",
+      "fo_on_purpose": "{{winner}} 依赖 {{cut}}，有意替换了它的版本：无需任何操作。",
       "fc_manual": "它们把同样的行改得不同：在模组合并器中选择。",
       "a_file": "一个文件",
       "api_more_names": " 以及另外 {{moreNames}} 个",
       "api_tail_java": " 这个模组带有 Java，它可能给 Lua 提供这项检查读不到的名称：可能没问题。除非你看到这个模组在游戏中出错，否则无需处理。",
       "api_tail_none": " 现在无需处理：日志中没有这个模组的错误。如果这个模组的某些功能失效，禁用它或告诉作者；修复要在模组自己的文件中进行，Studio 做不到。",
       "api_tail_errors": " 上次会话的日志中有这个模组的 {{exceptions}} 个错误：监控中心会显示它们。怎么办：禁用这个模组，或保留它并等作者更新；Studio 无法修复它。",
+      "api_tail_other": " 上次会话的日志中有这个模组的 {{exceptions}} 个错误，但都不在这些名称或位置：那是别的问题（监控中心会显示它们）。除非这个模组的某些功能失效，这一行无需处理。",
       "text_whose_mod_one": "它在 {{mod}} 的翻译文件中。",
       "text_whose_mod_many": "它们在 {{mod}} 的翻译文件中。",
       "text_whose_none_one": "Studio 在你启用的模组文本中没有找到它；可能是游戏自己的。",
@@ -3690,6 +4023,8 @@
       "fo_the_game": "游戏本身",
       "jl_more": " 以及另外 {{more}} 个",
       "jl_patch": " 其中一些是它的补丁修改的目标：目标不存在时 ZombieBuddy 会跳过补丁，所以那个修改不会发生。",
+      "jl_clean": " 到目前为止，在你使用此版本的 {{clean}} 次会话中它没有失败过（这不是证明：那段代码可能还没运行过）。",
+      "jl_clean_many": " 它的 Java 在你使用此版本、进入存档的 {{clean}} 次会话中都载入了，游戏没有记录到它的任何失败：这部分很可能从未被用到，所以无需处理，除非监控中心显示它失败。",
       "fc_seen": " 游戏上次会话的日志证实了这一点。",
       "fc_seen_other": " 但游戏上次会话的日志显示它用的是 {{seenWinner}} 的副本。"
     },
@@ -3698,6 +4033,11 @@
         "title": "{{mod}}：{{lua}}",
         "explanation": "{{mod}} {{luaLong}}{{place}}。它当时在做的事停止了；游戏继续运行。游戏原文：{{words}}",
         "action": "如果 {{mod}} 的某些功能在游戏中不起作用，这很可能就是原因。这是模组自身代码的错误：告诉作者（“保存报告”会写好说明，包括文件和行号）。禁用 {{mod}} 就能知道是不是它造成的。"
+      },
+      "lua_failure": {
+        "title": "某个脚本{{lua}}",
+        "explanation": "某个脚本{{luaLong}}{{place}}，本次会话中出现 {{times}}。它所在的行和出错的帧都没有提到任何模组{{vanilla}}。它当时在做的事每次都停止了；游戏继续运行。游戏原文：{{words}}",
+        "action": "除非游戏里有东西表现异常，否则无需处理。这张卡片上的文件和行号说明该看哪里；“保存报告”会显示前后的日志行。"
       },
       "mod_named_warning_recursive_require": {
         "title": "{{mod}} 的文件互相循环请求",
@@ -3833,6 +4173,26 @@
         "title": "{{count}} 段文本有占位符却没有提供值",
         "explanation": "{{count}} 段翻译文本有占位符（%1、%s），而请求它们的代码没有传入值。游戏会显示仍带着占位符的文本并继续运行。文本：{{keys}}{{more}}。{{whose}}",
         "action": "不影响游玩。“保存报告”会写明第一个键名，如果来自某个模组，还会写明模组和文件。"
+      },
+      "option_text_one": {
+        "title": "{{mod}}：选项标签含有游戏无法格式化的 %",
+        "explanation": "游戏的“选项 > 模组”页面会用 Java 的文本格式化写出每个模组选项的标签，其中 % 表示一个占位符。{{mod}} 以纯文本给出了 {{labelCount}} 个带单独 % 的标签（{{labels}}{{more}}）。每一个都让游戏在 {{where}}（它自己的代码）出错，所以日志在那里没有写出模组：{{count}} 个错误（{{seen}}），与这些标签产生的完全一致。游戏记录了每一个并继续运行。",
+        "action": "不影响游玩。修复要由作者来做：在这些标签里把每个百分号写成 %%（如果标签改成翻译键，翻译文本里也要这样写）。“保存报告”包含日志行，以及每个标签所在的文件和行号。"
+      },
+      "option_text_many": {
+        "title": "{{count}} 个错误来自含有游戏无法格式化的 % 的模组选项标签",
+        "explanation": "游戏的“选项 > 模组”页面会用 Java 的文本格式化写出每个模组选项的标签，其中 % 表示一个占位符。这些模组以纯文本给出了带单独 % 的标签：{{mod}}。它们的 {{labelCount}} 个标签（{{labels}}{{more}}）让游戏在 {{where}}（它自己的代码）出错，所以日志在那里没有写出模组：{{count}} 个错误（{{seen}}），与这些标签产生的完全一致。游戏记录了每一个并继续运行。",
+        "action": "不影响游玩。修复要由它们的作者来做：在这些标签里把每个百分号写成 %%（如果标签改成翻译键，翻译文本里也要这样写）。“保存报告”包含日志行，以及每个标签所在的文件和行号。"
+      },
+      "option_text_unnamed": {
+        "title": "{{count}} 个错误来自含有 % 的模组选项标签（未指明模组）",
+        "explanation": "游戏在 {{where}} 用 Java 的文本格式化写模组选项标签时出错了 {{count}} 次（{{seen}}）：某个标签以纯文本给出，其中的 % 没有写成 %%。日志没有写出模组。{{mod}} 里有这样的标签（{{labels}}{{more}}），但它们与这些错误并不一一对应，所以 Studio 不指明模组。游戏记录了每一个并继续运行。",
+        "action": "不影响游玩。“保存报告”包含日志行，可交给背后那个模组的作者。"
+      },
+      "option_text_none": {
+        "title": "{{count}} 个错误来自含有 % 的模组选项标签（未指明模组）",
+        "explanation": "游戏在 {{where}} 用 Java 的文本格式化写模组选项标签时出错了 {{count}} 次（{{seen}}）：某个标签以纯文本给出，其中的 % 没有写成 %%。日志没有写出模组，Studio 也没有在你已启用模组的 Lua 中找到这样的标签（在代码中拼出的标签不运行就读不到）。游戏记录了每一个并继续运行。",
+        "action": "不影响游玩。“保存报告”包含日志行，可交给背后那个模组的作者。"
       },
       "java_patch_failed": {
         "title": "对 {{short}} 的 Java 补丁无法应用",
@@ -4109,8 +4469,8 @@
   "notices": {
     "javaAgentsLater": "切换配置方案时 Project Zomboid 开着，所以它的启动文件（ZombieBuddy 等 Java 代理）的修改延后了。现在游戏已关闭，已经完成。启用：{{on}}。禁用：{{off}}。",
     "zbListHidden": "Studio 隐藏了 ZombieBuddy 写在游戏菜单上的 Java 模组列表。要重新显示：在设置中开启开发者功能。",
-    "modsUnsubscribed": "你已取消订阅这些模组，因此已将它们从所有配置中移除：{{mods}}",
-    "modsGone": "这些模组已不在磁盘上，因此已将它们从所有配置中移除：{{mods}}"
+    "modsUnsubscribed": "你已取消订阅这些模组，因此已将它们从所有配置方案中移除：{{mods}}",
+    "modsGone": "这些模组已不在磁盘上，因此已将它们从所有配置方案中移除：{{mods}}"
   },
   "preview": {
     "cancel": "取消",
@@ -4179,6 +4539,228 @@
     "period": {
       "week": "最近 7 天",
       "month": "最近 30 天"
+    },
+    "cycle": {
+      "reading": "正在读取…",
+      "stamp": {
+        "done": "完成",
+        "now": "当前",
+        "waiting": "等待中",
+        "todo": "待办",
+        "blocked": "无法进行",
+        "unknown": "未知",
+        "skipped": "已跳过"
+      },
+      "kind": {
+        "pre_release": "{{version}} 预发布版已推出",
+        "stable": "{{version}} 现已成为稳定版",
+        "game_update": "你的游戏已更新到 {{version}}"
+      },
+      "phase": {
+        "prepare": "先保护能用的",
+        "during": "试玩预发布版中",
+        "after": "更新之后",
+        "protected": "已为它转为稳定版做好准备"
+      },
+      "progress": "已完成 {{done}}/{{total}} 步",
+      "step": {
+        "freeze": "冻结稳定版",
+        "ready": "哪些模组已就绪？",
+        "keep": "保留今天的模组版本",
+        "switch": "在 Steam 中切换分支",
+        "play": "玩预发布版",
+        "update": "Steam 更新游戏",
+        "doctor": "更新医生",
+        "summary": "更新之后",
+        "clean": "清理",
+        "data": "它自己的数据文件夹"
+      },
+      "why": {
+        "freeze": "在 Steam 的版本旁边保留一份稳定版副本，无论 Steam 安装什么，你都能继续在上面玩存档。建议先做这一步。",
+        "ready": "按新版本自己的规则读取每个已启用的模组：哪些能加载，哪些带有它的文件夹，哪些会被排除。",
+        "keep": "把每个已启用的创意工坊模组的今天版本存进版本库，这样新版本的更新永远不会让你失去现在能用的那个版本。",
+        "switch": "切换到预发布版由 Steam 自己完成：步骤在这里，Steam 的下载也在这里跟进。",
+        "play": "用它自己的数据文件夹启动预发布版：它的存档永远不会和稳定版的混在一起。",
+        "update": "预发布版已成为稳定版，现在该做什么。",
+        "doctor": "将游戏代码与之前的版本比较，按新版本检查你的模组调用，并停止为旧版本制定的索引规则。新版本上的学习从零开始。",
+        "summary": "你自己更新前后的会话：哪些模组坏了，哪些自己好了，哪些没变。",
+        "clean": "更新留下的、现在可以删除的东西，以及各自释放的空间。不会未经询问就删除。",
+        "data": "只给预发布版用的数据文件夹，它的存档永远不会和稳定版的混在一起。现在就能准备，不用切换分支。"
+      },
+      "reason": {
+        "steam_moved": "Steam 已切换到预发布版：无法再从中复制稳定版。",
+        "downloading": "Steam 正在下载。",
+        "steam_will_update": "Steam 将把游戏更新到此版本。",
+        "on_pre_release": "你的游戏在预发布版上：在 Steam 中重新选择稳定版（属性，测试版：无）以跟随它。",
+        "after_update": "等游戏到了这个版本之后。",
+        "play_once": "在此版本上玩一次：总结来自你自己的会话。",
+        "no_steam": "未找到 Steam 对该游戏的记录：无法跟进切换。",
+        "data_ready": "它的数据文件夹已就绪。",
+        "needs_switch": "Steam 需要先切换到预发布版分支。"
+      },
+      "action": {
+        "freeze": "冻结我的稳定版",
+        "ready": "检查我的模组",
+        "readyAgain": "再检查一次",
+        "readyDetails": "查看每个模组",
+        "switch": "告诉我在 Steam 里怎么做",
+        "data": "准备它的数据文件夹",
+        "play": "玩预发布版",
+        "openSteam": "打开 Steam",
+        "doctor": "更新医生",
+        "clean": "看看哪些可以删除",
+        "close": "这件事完成了",
+        "tryIt": "试玩",
+        "notNow": "暂不",
+        "showAgain": "重新显示"
+      },
+      "ready": {
+        "first": "{{total}} 个模组中有 {{now}} 个已为 {{target}} 就绪。",
+        "delta": "自 {{when}} 起，为 {{target}} 就绪的模组：{{before}} → {{now}}（共 {{total}} 个）。",
+        "newly": "现已就绪：{{list}}",
+        "lost": "不再就绪：{{list}}",
+        "checked": "检查于 {{when}}"
+      },
+      "keep": {
+        "none": "每个已启用的创意工坊模组都已保留今天的版本。",
+        "plan": "要保留的创意工坊项目：{{count}} 个，约 {{size}}，存放在 {{folder}}（那里剩余 {{free}}）。已保留的文件不会再次复制。",
+        "go": "保留 {{count}} 个（{{size}}）",
+        "progress": "正在保留 {{done}}/{{total}}：{{name}}",
+        "failed": "无法保留 {{name}}：{{error}}"
+      },
+      "advice": {
+        "keep_frozen": "未为 {{version}} 就绪的模组：{{count}} 个。在它们就绪之前继续玩你冻结的稳定版；“开始游戏”菜单可以选择它。",
+        "freeze_now": "未为 {{version}} 就绪的模组：{{count}} 个，而 Steam 还没有更新你的游戏。现在冻结你的稳定版，以便继续游玩。",
+        "move_on": "你的模组已为 {{version}} 就绪：让 Steam 更新，继续前进。",
+        "move_on_careful": "未为 {{version}} 就绪的模组：{{count}} 个，而游戏已经更新。诊断和已保留的模组版本是你的退路。",
+        "unknown": "不知道你的模组为 {{version}} 准备得如何：尚未为它检查过。"
+      },
+      "doctor": {
+        "running": "正在比较游戏代码并检查你的模组…",
+        "code": "游戏代码 {{from}} → {{to}}：{{changed}} 个文件改动，{{added}} 个新增，{{removed}} 个删除；删除的函数：{{fRemoved}}，改动的函数：{{fChanged}}。",
+        "noFrom": "此电脑上没有保留更早版本的游戏代码：无从比较。",
+        "removedFns": "删除的函数：",
+        "copies": "自带一份被此次更新改动的游戏文件副本的模组：{{count}} 个",
+        "copy": "{{mod}}：{{file}}（{{change}}）",
+        "change": {
+          "removed": "被游戏删除",
+          "changed": "被游戏改动"
+        },
+        "api": "调用了此版本没有的内容的模组（{{count}} 个）：",
+        "apiNone": "没有已启用的模组调用此版本缺少的内容。",
+        "apiError": "无法检查模组的调用：{{error}}",
+        "rules": "Studio 索引中为之前版本制定、现已不再适用的已知问题：{{count}} 个。",
+        "learned": "在 {{to}} 上的学习从零开始：目前已读取的会话：{{count}}。"
+      },
+      "after": {
+        "sessions": "比较的会话：{{to}} 上 {{after}} 次，{{from}} 上 {{before}} 次。",
+        "broke": "随更新坏掉的：{{list}}",
+        "fixed": "自己好了的：{{list}}",
+        "still": "仍然出错的：{{list}}",
+        "quiet": "两个版本上都没有错误的：{{count}} 个。",
+        "notPlayed": "尚未在 {{to}} 上玩过的：{{count}} 个。"
+      },
+      "clean": {
+        "reading": "正在测量…",
+        "none": "没有可清理的了。",
+        "frozen": "冻结的稳定版 {{label}}",
+        "data": "预发布版的数据文件夹（存档：{{saves}}）",
+        "kept": "保留的版本：{{label}}",
+        "upTo": "最多 {{size}}",
+        "remove": "删除",
+        "frozenConfirm": "将冻结的版本 {{label}}（{{size}}）移到回收站（回收站放不下时移到 Studio 的回收站）？不会永久删除任何东西。",
+        "dataConfirm": "将预发布版的数据文件夹（{{size}}，存档：{{saves}}）移到回收站？",
+        "keptConfirm": "永久删除保留的版本 {{label}}？此操作无法撤销。",
+        "done": "没有更多要清理的了",
+        "gone": "已删除。"
+      },
+      "play": {
+        "started": "正在用预发布版自己的数据文件夹启动它。",
+        "none": "预发布版还不在“开始游戏”可启动的版本中。"
+      },
+      "notice": {
+        "pre_release": "{{version}} 预发布版已推出：在“最近更新”中有保护能用内容的步骤，无论是否试玩。",
+        "stable": "{{version}} 现已成为稳定版：“最近更新”里写了该做什么。",
+        "game_update": "你的游戏已更新到 {{version}}：“最近更新”里写了该做什么。"
+      },
+      "ships": "已支持 {{target}}",
+      "shipsTitle": "此更新带来了你正在准备的版本的文件夹。",
+      "hub": {
+        "open": "在“最近更新”中打开",
+        "line": "{{title}} · 第 {{done}}/{{total}} 步",
+        "ready": "{{title}} · 已为转为稳定版做好准备"
+      },
+      "mod": {
+        "step": {
+          "new": "新内容",
+          "protect": "保护",
+          "review": "查看",
+          "decide": "决定",
+          "learn": "了解",
+          "clean": "清理"
+        },
+        "reason": {
+          "too_late": "在保留版本之前就已更新",
+          "went_back": "正在使用保留的版本",
+          "new_one": "正在使用新版本",
+          "error_began": "医生发现有个错误是随这次更新开始的",
+          "play_once": "用它玩一次"
+        },
+        "action": {
+          "back": "回到 {{when}} 保留的版本",
+          "toNew": "使用新版本",
+          "clean": "删除较旧的保留版本（{{count}}）",
+          "cleanConfirm": "永久删除 {{name}} 较旧的保留版本（{{count}} 个）？最新的会保留。"
+        },
+        "skipped": {
+          "protect": "没有这次更新之前版本的副本可以回去。",
+          "review": "这次更新的说明保持未读。",
+          "decide": "已安装的版本保持不变。",
+          "learn": "这次更新不显示医生在一次游戏后的结论。",
+          "clean": "较旧的保留的版本留在磁盘上。"
+        }
+      },
+      "group": {
+        "protect": "保护能用的（推荐）",
+        "protectWhy": "适合所有人，无论是否试玩预发布版：更新弄坏游戏时有退路，转为稳定版时也有东西可以对比。",
+        "protectDone": "已为它转为稳定版做好准备：现在没有别的要做。",
+        "try": "试玩预发布版（可选）",
+        "tryWhy": "在 Steam 中切换分支，给它自己的数据文件夹，然后开玩。只在你想试的时候。",
+        "hidden": "这次预发布版已隐藏。"
+      },
+      "skip": {
+        "action": "跳过这一步",
+        "undo": "撤销"
+      },
+      "skipped": {
+        "freeze": "更新弄坏游戏时，没有冻结的稳定版可以回去。",
+        "ready": "不读取哪些模组已就绪：转为稳定版时的建议不会知道。",
+        "keep": "更新弄坏某个模组时，这里没有之前的版本可以回去。",
+        "switch": "Steam 留在你的版本上：不安装预发布版。",
+        "data": "预发布版没有自己的数据文件夹。",
+        "play": "不从这里玩预发布版。",
+        "update": "Studio 不再跟踪 Steam 更新到这个版本。",
+        "doctor": "医生仍按旧版本判断：游戏代码的变化和缺少的调用都不会提示。",
+        "summary": "没有你的模组在这个版本上的前后对比。",
+        "clean": "更新留下的东西留在磁盘上。"
+      },
+      "protected": {
+        "title": "来自预发布版",
+        "skippedTag": "（你跳过了）",
+        "freeze": {
+          "used": "你冻结的稳定版 {{detail}} 还在：在模组跟上之前，可以从“开始游戏”菜单继续玩它。",
+          "none": "没有这个版本之前冻结的稳定版：没有旧版本可以回去。次好的办法：如果 Steam 还没更新，现在就冻结你的稳定版；否则保留的模组版本就是你的退路。"
+        },
+        "ready": {
+          "used": "下面的建议使用预发布版期间读取的结果（已就绪 {{detail}}）。",
+          "usedPlain": "下面的建议使用预发布版期间读取的结果。",
+          "none": "预发布版期间没有读取哪些模组已就绪：这一点无法得知。次好的办法：游戏到了这个版本后更新医生；它会检查每个启用的模组。"
+        },
+        "keep": {
+          "used": "预发布版期间保留了今天的模组版本：被更新弄坏的模组可以回到它们。",
+          "none": "预发布版期间没有保留模组版本：被更新弄坏的模组在这里没有之前的版本。次好的办法：在模组更新之前，现在就保留已安装的版本。"
+        }
+      }
     }
   },
   "maps": {
@@ -4513,7 +5095,8 @@
       "game": "游戏",
       "workshop": "创意工坊模组",
       "zomboid": "Zomboid 文件夹（本地模组、存档、备份）",
-      "versions": "保留的模组版本"
+      "versions": "保留的模组版本",
+      "second": "玩家 2 的文件夹"
     },
     "folder": {
       "game": "游戏（安装文件夹）",
@@ -4529,7 +5112,9 @@
       "gameArchive": "每个版本的游戏代码（用于更新后对比）",
       "profilePhotos": "配置方案照片（诊断；在设置中删除）",
       "gameLogs": "游戏日志（Zomboid/Logs）",
-      "versions": "模组的旧版本"
+      "versions": "模组的旧版本",
+      "second": "玩家 2 的文件夹（多人测试）",
+      "studioBin": "Studio 的回收站"
     },
     "how": "以下情况算作使用中：某个配置方案包含它（启用，或作为配置方案的一部分）、游戏当前列表包含它、某个存档的模组列表（mods.txt）提到它，或某个保存的服务器在你上次加入时加载了它。游戏开着时不会把任何东西移到回收站。",
     "idleSum_one": "{{count}} 个处处禁用，共 {{size}}",
@@ -4538,182 +5123,64 @@
     "keptOffBy": "在 {{names}} 中禁用"
   },
   "welcome": {
-    "title": "欢迎",
-    "progress": "{{n}} / {{total}}",
-    "skip": "关闭导览",
-    "back": "返回",
-    "next": "下一步",
-    "done": "开始使用",
     "again": "重新显示欢迎导览",
-    "language": "语言：",
-    "notFound": "未找到：在设置中用“浏览...”选择",
-    "lockedHere": "有了当前配置方案后才能打开这个界面（配置方案那一步）。",
-    "paths": {
-      "game": "游戏文件夹",
-      "workshop": "Steam 创意工坊模组",
-      "zomboid": "你的 Zomboid 文件夹（存档、本地模组、日志）",
-      "mods_one": "找到 {{count}} 个已安装的模组。",
-      "mods_other": "找到 {{count}} 个已安装的模组。"
-    },
-    "profileActive_one": "当前配置方案：{{name}}（已保存 {{count}} 个配置方案）。",
-    "profileActive_other": "当前配置方案：{{name}}（已保存 {{count}} 个配置方案）。",
-    "profileNone": "还没有启用任何配置方案。在左侧创建一个：“当前已启用的”会用你正在用的模组来创建。在此之前其他界面保持锁定。",
-    "healthClean_one": "我检查了你的启用列表（{{count}} 个模组）：没有问题。",
-    "healthClean_other": "我检查了你的启用列表（{{count}} 个模组）：没有问题。",
-    "healthFound": "我检查了你的启用列表（{{count}} 个模组）：{{errors}} 个严重问题和 {{warnings}} 个警告。它们在“问题”选项卡中，附带修复方法。",
-    "steps": {
+    "tour": {
+      "eyebrow": "欢迎 · 第 {{n}} / {{total}} 步",
+      "skip": "跳过",
+      "back": "上一步",
+      "next": "下一步",
+      "done": "开始使用",
+      "letsGo": "出发",
+      "goTo": "第 {{n}} 步：{{title}}",
+      "language": "语言",
       "welcome": {
-        "title": "欢迎使用 PZ Mod Studio",
-        "body": "一个 Project Zomboid 模组管理器，还能修复出问题的地方。这个导览会带你看每个界面，背后就是真实的界面；用“下一步”或方向键继续，随时可以关闭。",
-        "points": [
-          "Studio 修改任何东西（游戏的模组列表、你的存档、启动文件）之前都会先备份。",
-          "它从不未经询问就删除任何东西，移除的东西会进回收站或可以撤销。",
-          "它不会修改你模组的文件：修复会放进它自己的、最后加载的补丁包。"
-        ]
+        "title": "你的模组，井井有条，尽在掌控",
+        "body": "欢迎使用 PZ Mod Studio。这里是 Hub，一切从这里开始。一分钟就能熟悉。"
       },
-      "folders": {
-        "title": "你的文件夹",
-        "body": "首先：游戏在哪，模组在哪。Studio 会自己找到它们。如果某项显示“未找到”，用这张卡片后面设置界面上的“浏览...”按钮选择。",
-        "points": [
-          "游戏文件夹是 ProjectZomboid64.exe 所在的位置。",
-          "创意工坊文件夹是 Steam 下载你订阅的模组的位置。",
-          "Zomboid 文件夹（在你的用户文件夹中）存放存档、本地模组和游戏日志。"
-        ]
-      },
-      "profiles": {
-        "title": "配置方案",
-        "body": "配置方案是一个有名字的模组列表：包含哪些模组、哪些已启用，以及加载顺序。一键切换，游戏就会以那些模组启动。",
-        "points": [
-          "每种玩法或每个服务器一个配置方案：各有自己的模组和存档。",
-          "启用配置方案会把它的模组写入游戏读取的列表（default.txt）。",
-          "可以把配置方案分享为 .pzpack 文件；打开它的人会订阅自己缺少的模组。"
-        ]
-      },
-      "modList": {
-        "title": "模组列表",
-        "body": "你已安装的模组：启用、禁用并排序。每次修改都会立即保存到当前配置方案和游戏的列表。",
-        "points": [
-          "诊断发现的每个问题都会在该行显示为一个标签，旁边就是修复方法。",
-          "“按依赖自动排序”会像游戏一样，把每个模组排在它需要的模组之后。",
-          "筛选、分组、备注、右键菜单和撤销，方便管理大列表。"
-        ]
-      },
-      "health": {
-        "title": "诊断",
-        "body": "应用对你的模组、游戏和服务器的了解，分三部分，首页还有一个分步指南，供你不知从何下手时使用。",
-        "points": [
-          "模组：按游戏自己的规则检查你的列表。问题：缺少或禁用的前置、顺序错误、你的版本无法加载的模组、不兼容的组合。很多一键就能修复。",
-          "冲突：两个模组提供同样的文件或物品；合并它们或选一个。",
-          "游戏：当前的占用（内存、CPU、所在界面）、内存上限、启动耗时、帧和磁盘。服务器：这台电脑上运行的服务器，以及多人测试时的玩家。"
-        ]
-      },
-      "monitor": {
-        "title": "监控中心",
-        "body": "从这里启动游戏，实时阅读它的日志。每个错误都会变成一张卡片，点名背后的模组以及你能做什么。",
-        "points": [
-          "红色卡片是异常，琥珀色是游戏继续运行的警告。",
-          "很多卡片附带修复方法（旧的 require 路径、修补文件），或可以交给作者的报告。",
-          "“找出是哪个模组”会对半分列表、测试并重复，直到找到罪魁祸首。"
-        ]
-      },
-      "saves": {
-        "title": "存档",
-        "body": "你的存档（按配置方案）及其备份。Studio 会在你离开存档时、存档以有变化的模组载入之前、以及恢复另一个备份之前备份它。",
-        "points": [
-          "恢复会把存档还原到某个备份，并先保留当前状态，以便撤销。",
-          "会有一行提示存档的模组自上次会话后有变化，或有模组未安装。",
-          "服务器的存档会显示它的地址以及你加入时用的配置方案。"
-        ]
-      },
-      "whatsNew": {
-        "title": "最近更新",
-        "body": "自你上次游玩后更新的创意工坊模组，附带更新说明。载入进行中的存档前先读一读。",
-        "points": [
-          "显示每次更新的更新说明，供你在载入存档前阅读。",
-          "你可以在模组更新前保留它的版本，之后改回去。"
-        ]
-      },
-      "browse": {
-        "title": "浏览模组",
-        "body": "不离开 Studio 就能搜索 Steam 创意工坊和 Nexus Mods、订阅，并建立你自己的列表。",
-        "points": [
-          "订阅时还会提供模组所需的前置。",
-          "创意工坊合集：看看你缺哪些，并据此创建配置方案。",
-          "安装你从别处下载的 .zip 或文件夹（Nexus、GitHub、Discord）。"
-        ]
-      },
-      "maps": {
-        "title": "地图",
-        "body": "游戏世界叠上你所有的地图模组：每个改动了诺克斯郡的哪一部分，以及哪里有两个模组争抢同一块地。",
-        "points": []
-      },
-      "merger": {
-        "title": "模组合并器",
-        "body": "两个模组修改同一个文件时，游戏只会用其中一个。在这里合并它们，或修补模组文件中的 bug，而不动模组本身。",
-        "points": [
-          "你的选择会放进你自己的补丁包，最后加载，所以游戏读取的是你的版本。",
-          "安全的情况会从诊断中自动合并；其余的到这里处理。"
-        ]
-      },
-      "servers": {
-        "title": "服务器",
-        "body": "三个选项卡：公开服务器、我的服务器，以及建立你自己的服务器。",
-        "points": [
-          "加入：查找服务器，看它加载哪些模组并加入；用服务器的模组创建配置方案。",
-          "建立服务器：在这台电脑上运行专用服务器，模组保持同步，还有玩家管理、快速设置和 Discord。"
-        ]
-      },
-      "link": {
-        "title": "游戏中的 Studio Link 模组",
-        "body": "Studio 安装并在每个配置方案中保持启用的小模组。它是应用在游戏内的部分。",
-        "points": [
-          "游戏的“模组”按钮会打开它自己的模组界面，有当前配置方案、搜索和筛选。",
-          "载入模组有变化的存档前它会提醒，并询问是否备份。",
-          "在服务器上游戏只加载服务器的模组，所以 Link 不会在那里运行。"
-        ]
-      },
-      "settings": {
-        "title": "设置",
-        "body": "文件夹、语言、通知、Studio 的启动方式、应用更新，以及 Build 42 修复。",
-        "points": [
-          "选项一改就会保存。",
-          "开发者功能在这里开启。"
-        ]
-      },
-      "developer": {
-        "title": "给模组作者",
-        "body": "在设置中开启“开发者功能”后，会显示“开发者”界面，以及用于连接 AI 代理的 MCP 选项卡。",
-        "points": [
-          "新建模组，在游戏之前检查它的每个 Lua 和脚本文件。",
-          "只启用这个模组启动游戏，并在游戏运行时重新加载它的 Lua。",
-          "多人游戏检查：在服务器上必须经过服务器的调用。"
-        ]
-      },
-      "help": {
-        "title": "遇到困难时",
-        "body": "在任何界面点击右下角的“?”（或按 F1）即可打开它的帮助页面。这个导览也能从那里打开。",
-        "points": [
-          "监控中心的卡片和诊断的每一行都有“复制给 AI 助手”：粘贴到任何 AI 聊天中，它就有所需的全部信息。",
-          "从诊断开始：如果没有问题，你的列表就能加载。"
-        ]
-      },
-      "simpleProfiles": {
-        "title": "创建或选择配置方案",
-        "body": "配置方案就是你的模组列表：哪些已启用、按什么顺序。创建一个（可以从你当前启用的模组开始），或启用一个已有的。游戏会以它的模组启动。",
-        "points": [
-          "你可以有好几个：每种玩法或每个服务器一个。",
-          "你的存档会保留：切换配置方案不会删除任何东西。"
-        ]
+      "profile": {
+        "title": "每种玩法一个配置方案",
+        "body": "配置方案就是你的模组列表及其顺序。它的名字在顶部：随时切换，什么都不会丢。"
       },
       "play": {
-        "title": "开始游戏",
-        "body": "主页有“开始游戏”按钮，玩过之后还有“继续游戏”回到上一局。检查结果会用一行字告诉你是否需要先修复什么。",
-        "points": [
-          "绿色：无需处理，直接玩。",
-          "红色：点击“查看要做什么”；每个问题都有一个按钮来修复。",
-          "你现在处于简洁模式。要使用所有工具，在左侧栏底部或设置中切换到完整模式。"
-        ]
+        "title": "点开始，其余交给 Studio",
+        "body": "这个按钮会用当前配置方案、正确的顺序和所有修复启动 Project Zomboid。"
+      },
+      "health": {
+        "title": "每局之前做个体检",
+        "body": "诊断会按游戏自身的规则检查你的模组，有需要处理的就告诉你。大多数时候：什么都不用做。"
+      },
+      "modules": {
+        "title": "其余一切，一键即达",
+        "body": "模组、存档、创意工坊、服务器：都在这一栏。迷路了？按 ? 或 F1，帮助会带你看看。"
+      },
+      "look": {
+        "title": "你的 Studio，随你所好",
+        "body": "两种主题、你自己的背景，以及最适合你阅读的文字：大小、粗体、对比度和颜色，适合阅读吃力或喜欢更深色的你。就在这里试试：",
+        "theme": "主题",
+        "size": "文字大小",
+        "keep": "就用这个",
+        "backTo": "恢复为 {{name}}",
+        "more": "{{where}} 里还有更多组合：背景、玻璃、粗体、对比度、文字颜色。放心尝试：一切都能恢复。"
+      },
+      "firstSteps": {
+        "title": "最后一站：新手第一步",
+        "body": "这张卡片列出还差什么才能充分发挥 Studio。每一项旁边都有对应按钮。开始吧？"
+      },
+      "ready": {
+        "title": "一切就绪",
+        "body": "需要时按 ? 或 F1 打开帮助，这个导览也在那里。"
       }
+    },
+    "changed": {
+      "title": "欢迎使用 PZ Mod Studio 2.0",
+      "hub": "应用现在从 **Hub** 打开：你的模组、配置方案、文件夹和空间一目了然。",
+      "look": "按你的喜好来：主题、更大或更粗的文字以及工作布局，都在**应用设置 > 外观**。",
+      "search": "**Ctrl+F** 什么都能找到：模组、存档、设置项、帮助页面。",
+      "builds": "**稳定版和预发布版**并排游玩；**最近更新**会一步步带你完成每次更新。",
+      "kept": "你的模组、配置方案和存档都和你离开时一模一样。",
+      "see": "看看",
+      "later": "以后再说",
+      "more": "2.0 的新内容"
     }
   },
   "launch": {
@@ -4752,6 +5219,68 @@
     "done": "Steam 已下载完 {{name}}。模组列表中已有它。",
     "failed": "Steam 无法下载 {{name}}：{{result}}"
   },
+  "downloads": {
+    "title": "下载",
+    "blurb": "Steam 正在为 Project Zomboid 下载的内容，每个模组一行：来自哪里、进度如何、哪里出了错。顺序由 Steam 决定。",
+    "counts": "下载中 {{active}} · 等待中 {{waiting}} · 失败 {{failed}} · 已完成 {{installed}}",
+    "removeAll": "全部移除（{{count}}）",
+    "removeAllTitle": "取消订阅这里所有仍在等待或下载中的模组：Steam 会停止并删除已下载的部分。你已有模组的更新不受影响。",
+    "removeAllConfirm": "移除仍在等待或下载中的 {{count}} 个模组？Steam 会取消订阅并删除已下载的部分。之后可以在“浏览模组”中重新订阅。",
+    "clear": "清除已完成",
+    "clearTitle": "从本页移除已完成和失败的行。Steam 中不会有任何变化。",
+    "steamClosed": "Steam 没有运行：在你启动它之前不会下载任何内容。",
+    "howPause": "暂停与继续：Steam 不允许其他程序暂停下载，无论是一个还是全部。要暂停全部，请在 Steam 本身操作（Steam > 下载）。",
+    "howOrder": "“下一个下载”会请 Steam 先下载这个模组；实际顺序仍由 Steam 决定。“移除”会取消订阅该模组：Steam 会停止并删除已下载的部分。",
+    "reading": "正在读取 Steam 的下载内容...",
+    "empty": "没有正在下载的内容。你在“浏览模组”、合集或配置方案中订阅的模组，会在 Steam 下载时显示在这里。",
+    "update": "更新",
+    "from": "来自：{{origin}}",
+    "jobShared": "· Steam 将其与另外 {{count}} 个一起计算",
+    "askedNext": "已请求下一个下载。何时开始由 Steam 决定。",
+    "next": "下一个下载",
+    "nextTitle": "请 Steam 先下载这个（实际顺序由 Steam 决定）",
+    "remove": "移除",
+    "removeTitle": "取消订阅此模组：Steam 会停止下载并删除已下载的部分",
+    "removeConfirm": "移除 {{name}}？Steam 会取消订阅并删除已下载的部分。之后可以在“浏览模组”中重新订阅。",
+    "removeFailed": "Steam 未能移除 {{count}} 个：{{reason}}",
+    "removed": "已移除：{{count}}。Steam 会停止下载它们。",
+    "hide": "隐藏",
+    "hideTitle": "从页面移除这一行。Steam 中不会有任何变化。",
+    "nextDone": "已请 Steam 接下来下载 {{name}}。",
+    "nextNotTaken": "Steam 没有接受 {{name}}：它可能已在下载中，或已不再订阅。",
+    "goTo": "前往下载",
+    "state": {
+      "waiting": "等待中",
+      "downloading": "下载中",
+      "installing": "安装中",
+      "installed": "已安装",
+      "failed": "失败"
+    },
+    "origin": {
+      "collectionProfile": "合集 {{collection}}，新配置方案 {{profile}}",
+      "collectionProfileSame": "合集 {{collection}}，同名的新配置方案",
+      "profile": "配置方案 {{profile}}",
+      "collection": "合集 {{collection}}",
+      "list": "共享列表 {{list}}",
+      "explore": "浏览模组",
+      "steam": "Steam（应用之外）",
+      "andOthers": "{{origin}}（另 {{count}} 处）"
+    },
+    "why": {
+      "unknown": "Steam 没有说明原因。",
+      "denied": "Steam 拒绝了：该模组为私有、已隐藏或已被作者移除。",
+      "gone": "Steam 表示此模组已不存在（已移除或私有）。",
+      "disk": "Steam 无法将其写入磁盘（{{why}}）。请检查 Steam 所用磁盘的剩余空间。",
+      "steam": "Steam 返回：{{why}}"
+    },
+    "badge": {
+      "open": "点击在“下载”中查看"
+    },
+    "group": {
+      "downloading": "下载中：{{count}}",
+      "waiting": "等待下载：{{count}}"
+    }
+  },
   "guide": {
     "title": "这个界面是什么",
     "whatIsThis": "这个界面是做什么的？",
@@ -4776,6 +5305,69 @@
       "what": "给模组作者的工具：检查模组文件、看它是否用到你的游戏版本没有的东西、单独测试它、翻译并上传到创意工坊。",
       "who": "如果你只是玩，不需要。它是用来制作或修复模组的。",
       "touches": "检查文件、版本检查和多人游戏只读取。“只启用这个模组启动游戏”会在游戏开着时修改你的列表，关闭后恢复。“新建模组”会在 Zomboid/mods 中创建一个文件夹。"
+    },
+    "home": {
+      "what": "简洁视图的首页：当前使用的配置方案、“开始游戏”、“继续游戏”（这个配置方案的上一局）以及一行列表检查：没事可做时是绿色，有东西需要先修复时是红色。",
+      "who": "需要，如果你用简洁视图：大多数玩家在这里点“开始游戏”就够了。",
+      "touches": "查看不会改变任何东西。“开始游戏”用当前配置方案的模组启动游戏，“继续游戏”还会在游戏到达主菜单后载入那个存档。",
+      "flow": "Studio 以简洁视图启动时会打开这里。想看到所有页面，在左侧栏底部的“视图”里切换到“完整”。"
+    },
+    "profiles": {
+      "what": "配置方案就是一份有名字的模组列表：包含哪些模组、哪些启用、以什么顺序。在这里你可以新建配置方案、一键切换、分享和删除。",
+      "who": "需要：没有启用的配置方案时，大多数页面都是锁定的。一个就够；如果你玩不同的模组组合，可以多建几个。",
+      "touches": "“激活（一键）”会把配置方案的列表写入 Zomboid/mods/default.txt，也就是游戏读取的文件。配置方案保存在 Zomboid/PZModStudio_Profiles；删除的会移到 PZModStudio_Backups/profiles。“隔离此配置方案”通过移动文件夹让它拥有自己的存档和选项，不会删除任何东西。"
+    },
+    "saves": {
+      "what": "你的存档及其备份。存档最危险的时候（离开存档时、用变动过的模组载入前）Studio 会自动备份；在这里你可以手动备份、永久保留某个备份，或恢复到以前的备份。",
+      "who": "需要，只要你有在乎的存档。存档坏了，或大幅更换模组之前，来这里看看。",
+      "touches": "备份是 Zomboid/PZModStudio_SaveBackups 里的 zip 文件。“恢复”会先把存档当前的样子备份一份，所以可以撤销；删除备份则无法撤销。恢复存档、给存档添加模组或地图都需要先关闭游戏。"
+    },
+    "monitor": {
+      "what": "实时显示游戏日志，并把每个错误变成一张卡片：游戏认定是哪个模组造成的，以及你能做什么。还有“找出导致问题的模组”，用于日志里没有点名的问题。",
+      "who": "出问题时才需要：报错、崩溃、卡死。游戏运行正常就不需要。",
+      "touches": "查看不会改变任何东西。卡片上的修复会放进你的 Studio 包（Z_PZModStudio_…），而不是改动模组本身；“禁用它”会改变你的列表。“找出导致问题的模组”会自动启用和禁用模组，结束时还原你的列表。"
+    },
+    "modList": {
+      "what": "你已安装的模组：哪些启用，以及游戏载入它们的顺序，带搜索、筛选、分组、备注和撤销。",
+      "who": "需要：在这里启用和禁用模组。“自动排序依赖”会帮你排出一个能用的顺序。",
+      "touches": "每次更改都会立即保存到当前配置方案和 Zomboid/mods/default.txt。“撤销”和“以前的列表”可以回到之前的状态。取消订阅（右键）会让 Steam 删除该模组的文件。"
+    },
+    "whatsNew": {
+      "what": "自你上次游玩以来更新过的创意工坊模组，以及还在 Steam 里等待的更新，每个都附带更新说明。",
+      "who": "可选，但在载入进行中的存档前值得看一眼，免得会破坏存档的更新让你措手不及。",
+      "touches": "查看不会改变任何东西。“保留我现有的版本”会在 Steam 替换之前复制模组当前的样子，如果更新弄坏了存档，可以退回去。"
+    },
+    "browse": {
+      "what": "寻找新模组的地方：搜索 Steam 创意工坊和 Nexus Mods，浏览你已有的模组，维护自己的列表，以及安装你自己下载的模组。",
+      "who": "想要新模组时。订阅需要 Steam 客户端在运行。",
+      "touches": "“订阅”和“取消订阅”通过 Steam 进行，由 Steam 下载或删除文件。安装下载的模组（“安装 .zip / .7z”）会把它放进 Zomboid/mods；旧的副本会移到 PZModStudio_Backups/mods。搜索和你的列表不会改变游戏里的任何东西。",
+      "flow": "新模组不会自己启用：到模组列表里启用它。"
+    },
+    "downloads": {
+      "what": "Steam 正在为 Project Zomboid 下载的每个创意工坊模组，每个一行：来源、进度，以及失败时的原因。",
+      "who": "只在你一次订阅很多模组（一个合集、一份分享的列表）并想跟进时才需要。其他时候可以不管。",
+      "touches": "查看不会改变任何东西。“移除”会取消订阅该模组，Steam 会删除已下载的部分；“隐藏”和“清除已完成”只是整理页面。暂停只能在 Steam 里操作。"
+    },
+    "maps": {
+      "what": "游戏世界地图，上面画出每个已安装地图模组的单元格，让你看到每张地图替换了哪一块，以及哪两个地图模组在争同一块地。",
+      "who": "只在你用地图模组时才需要。出现红色警告（两个已启用的地图共用单元格）时值得看看。",
+      "touches": "什么都不改，除了“禁用”：询问后会禁用一个模组。地图图片保存在 Zomboid/PZModStudio_Cache/maps，下次打开更快。"
+    },
+    "servers": {
+      "what": "多人游戏：找到服务器并加入（“公共服务器”、“我的服务器”），或在这台电脑上运行你自己的专用服务器（“建立服务器”），包括设置、模组、玩家和重启。",
+      "who": "只用于多人游戏。如果你一个人玩，就不需要。",
+      "touches": "“加入”会启动游戏，服务器的模组会加入你加入时使用的配置方案。建立服务器会在 Zomboid/Server 创建和修改服务器文件（修改前先备份到 PZModStudio_Backups）并启动它。密码保存在 Windows 凭据管理器中，绝不写进文件。 双人多人测试（开发者选项）只有在你按下它的按钮时，才会在你的文件夹旁边创建第二个 Zomboid 文件夹 Zomboid2，并事先告诉你它会占用多少空间。"
+    },
+    "settings": {
+      "what": "你的游戏和模组在哪里，以及 Studio 如何运作：简洁或完整视图、语言、窗口、警告、更新和一些额外功能。",
+      "who": "只在 Studio 没找到你的游戏或 Zomboid 文件夹（“自动检测路径”会自己找），或你想改变它的外观和行为时才需要。",
+      "touches": "大部分设置只保存在 Studio 内部。少数会写入磁盘：“Build 42 修复”的开关会写进你的 Studio 包，“保留模组的旧版本”会存放副本（在 Zomboid/PZModStudio_Versions 或你选的文件夹），更新会在你要求时替换 Studio 本身。"
+    },
+    "hub": {
+      "what": "Studio 打开的地方：你电脑上的内容（模组、文件夹、磁盘空间、Steam），有配置方案时还有你的一周、医生和收藏，都以你自己摆放的卡片呈现。",
+      "who": "需要。打开 Studio 时看一眼；每个数字都会打开它来自的界面。",
+      "touches": "查看不会改变任何东西。测量会读取你的文件夹。卡片的布局、外观、笔记和日历只保存在这台电脑上。",
+      "flow": "Studio 启动时打开（“设置”的“应用”中可改为打开其他界面）。拖动标题移动卡片；⋯ 可更改边框、透明度和大小。"
     }
   },
   "fixReach": {
@@ -4953,7 +5545,10 @@
       "update_package": "重新生成补丁包",
       "recopy_workshop": "重新复制",
       "remove_from_package": "把文件移出补丁包",
-      "adopt_workshop_copy": "使用创意工坊副本"
+      "adopt_workshop_copy": "使用创意工坊副本",
+      "fix_require_path": "修正它请求的路径",
+      "merge_files": "合并它的文件",
+      "remove_compatible_copy": "移除兼容副本"
     },
     "prelaunch": {
       "head": "注意：用这个模组列表的最近 {{of}} 次会话中有 {{bad}} 次出了问题（最近一次在 {{last}}）。",
@@ -5171,7 +5766,8 @@
       "fixNot": "一次修复还不够：下一步是禁用那个模组，直到作者更新。",
       "switchedOff": "{{mod}} 会自己关闭，所以在这个版本上什么也不做：禁用它能缩短列表，而且不会损失什么。",
       "culpritStrong": "证据很强：禁用 {{mod}} 玩一次会话试试；如果正常了，就是它。",
-      "culpritCheck": "这是线索，不是证据：禁用 {{mod}} 玩一次会话试试，或用对半分排查来确认。"
+      "culpritCheck": "这是线索，不是证据：禁用 {{mod}} 玩一次会话试试，或用对半分排查来确认。",
+      "culpritTied": "关掉其中一个也说明不了是哪个：对半查找会把它们分开测试。"
     },
     "hello2": "你好。我在这台电脑上读取了 {{build}} 的 {{sessions}} 次会话。{{status}} 有什么可以帮你？",
     "hello3": "我在这儿：已读取 {{build}} 的 {{sessions}} 次会话。{{status}} 尽管问。",
@@ -5188,6 +5784,7 @@
     "weekChanges": "与之前相比的变化：{{changes}}。",
     "culpritNone": "我找不到在出问题的会话中比其他会话出现得更多的模组：要么出问题的次数很少，要么每次的列表几乎一样。如果出了问题而日志没点名任何模组，我们可以对半分排查。",
     "culpritLine": "{{mod}}：启用它时 {{with}} 次会话中有 {{withBad}} 次出问题；不启用时，{{without}} 次中有 {{withoutBad}} 次（{{sure}}）。",
+    "culpritLineTied": "{{mods}}（总是一起开启，所以日志无法区分它们）：有它们时 {{with}} 次会话中有 {{withBad}} 次出问题；没有它们时 {{without}} 次中有 {{withoutBad}} 次（{{sure}}）。",
     "culprit": "出问题时出现最多的：{{line}}",
     "huntNone": "没有正在进行的排查。",
     "huntDone": "排查结束：是 {{mod}}。",
@@ -5360,6 +5957,7 @@
     },
     "issueText": {
       "outside_version_range": "{{mod}} 不是为你的游戏版本（{{build}}）制作的：按原样游戏不会加载它。",
+      "outside_version_range_newer": "{{mod}} 是为比你的（{{build}}）更新的游戏版本制作的：游戏更新后就会载入。",
       "not_for_build": "{{mod}} 不是为你的游戏版本（{{build}}）制作的：按原样游戏不会加载它。",
       "dependency_not_enabled": "{{mod}} 需要 {{dep}}，你已安装但禁用了它。",
       "missing_dependency_plain": "{{mod}} 需要 {{dep}}，但你没有安装。",
@@ -5378,5 +5976,1169 @@
     "elsewhere": "是，存到其他文件夹…",
     "no": "不用了",
     "noTitle": "之后可以在“设置”的“应用”中开启。"
+  },
+  "starred": {
+    "title": "收藏",
+    "hint": "此配置方案中有的星标模组。星标在每个配置方案和游戏中都相同。点击一个即可在模组列表中打开。",
+    "starOff": "加星标：放在手边，模组列表顶部和侧边栏都能看到",
+    "openInList": "点击：在模组列表中打开",
+    "openAll": "在 浏览模组 > 我的列表 中打开全部收藏",
+    "elsewhere_other": "另有 {{count}} 个在其他配置方案中或未安装",
+    "state": {
+      "on": "在此配置方案中已启用",
+      "off": "在此配置方案中已停用"
+    }
+  },
+  "liveStrip": {
+    "title": "游戏正在运行。点击可在监控中心的“实时”面板中查看全部。",
+    "playing": "游戏中",
+    "open": "游戏已打开",
+    "playingTip": "游戏正在运行，已载入存档。这些数字每 2 秒更新一次。",
+    "openTip": "游戏已打开，处于菜单或载入中。进入存档后会显示 FPS 和错误（需 Studio Link 1.20 或更新版本）。",
+    "fps": "{{fps}} FPS",
+    "fpsTip": "每秒帧数：游戏运行有多流畅。30 及以上感觉流畅；低于 20 会卡顿。小折线是最近几分钟。",
+    "worst": "最长帧 {{ms}} 毫秒",
+    "worstTip": "最近 10 秒内最长的一帧。超过 100 毫秒可能察觉到短暂停顿；超过 250 毫秒会明显卡住。",
+    "heap": "Java {{used}} / {{max}} GB",
+    "heapTip": "游戏的 Java 使用的内存，与给它的上限对比。接近上限时游戏会停下来清理，并可能耗尽内存；可在 诊断 > 游戏 > 内存 中提高上限。",
+    "ram": "内存 {{gb}} GB",
+    "ramTip": "整个游戏进程使用的内存。电脑还有 {{free}} / {{total}} GB 空闲。",
+    "cpu": "CPU {{pct}}%",
+    "cpuTip": "游戏当前占用的处理器份额。",
+    "errors_other": "{{count}} 个 Lua 错误",
+    "errorsNone": "没有 Lua 错误",
+    "errorsTip": "本次会话中游戏记录的 Lua 错误。通常来自某个模组：监控中心会显示是哪个以及该怎么做。",
+    "top": "最慢的模组：{{name}} {{ms}} 毫秒/秒",
+    "topTip": "来自 Studio 性能分析器：最近 10 秒内代码耗时最多的模组，单位为每秒游戏的毫秒数。低于 2 毫秒/秒无需担心。",
+    "more": "监控中心"
+  },
+  "appearance": {
+    "title": "Studio 的外观",
+    "blurb": "仅在这台电脑上生效。改动立即显示。",
+    "theme": "主题",
+    "theme_survival": "生存玻璃",
+    "theme_survival_blurb": "暖色玻璃面板，背景可更换，金色按钮，纸张便签。",
+    "theme_classic": "经典",
+    "theme_classic_blurb": "Studio 一直以来的深蓝外观。",
+    "onlySurvival": "下面的背景和面板设置属于“生存玻璃”主题。",
+    "background": "背景",
+    "backgroundDefault": "黄昏渐变（默认）",
+    "backgroundOwn": "你的图片",
+    "backgroundBlurb": "图片的副本保存在应用的文件夹中；你选的文件不会被改动。",
+    "pick": "选择图片…",
+    "pickFilter": "图片",
+    "pickError": "无法使用这张图片：{{error}}",
+    "resetBackground": "恢复渐变",
+    "blur": "模糊",
+    "dim": "暗度",
+    "dimFloor": "在当前面板下不低于 {{pct}}%，以保证文字清晰可读。",
+    "panels": "面板",
+    "paperAs": "纸张便签",
+    "paperAs_paper": "纸张",
+    "paperAs_glass": "玻璃",
+    "glassClear": "玻璃：更透明",
+    "paperClear": "纸张：更透明",
+    "effects": "减少特效",
+    "effectsBlurb": "不模糊、不闪烁：旧电脑更流畅。Windows 要求降低透明度时也会自动开启。",
+    "resetAll": "重置外观",
+    "text": "文字",
+    "textBlurb": "让文字更大、更粗、更亮或更柔和。无论怎么选，正文与面板的对比度都不低于 4.5:1。",
+    "textPreview": "你的模组、存档、服务器：文字现在是这样。",
+    "textPreviewSmall": "小字说明和提示是这样。",
+    "textRatio": "对比度 {{ratio}}:1（至少 {{min}}:1）",
+    "textGroup_size": "大小与间距",
+    "textGroup_weight": "粗细与对比度",
+    "textGroup_color": "颜色",
+    "textDefault": "默认",
+    "textReset": "文字恢复默认",
+    "textSize": "文字大小",
+    "textSizeFit": "此窗口最多支持 {{pct}}%：再大界面会小于应用允许的最小窗口（{{size}}）。放大窗口可以更大。",
+    "textLine": "行距",
+    "textWeight": "粗细",
+    "textWeight_normal": "常规",
+    "textWeight_bold": "粗体",
+    "textContrast": "对比度",
+    "textContrast_normal": "常规",
+    "textContrast_high": "高：文字更亮，面板更暗",
+    "textColor": "文字颜色",
+    "textColor_default": "主题自带",
+    "textColor_white": "白色",
+    "textColor_warm": "暖色",
+    "textColor_cool": "冷色",
+    "textColor_soft": "柔和（更暗）",
+    "textOpacity": "文字不透明度",
+    "textClamped": "保持在 {{pct}}%，以保证文字可读（至少 {{min}}:1）。"
+  },
+  "hub": {
+    "card": {
+      "collection": "你的收藏",
+      "accounts": "账户",
+      "week": "你与 Studio 的一周",
+      "profiles": "配置方案",
+      "favorites": "收藏",
+      "folders": "你的文件夹",
+      "servers": "服务器",
+      "doctor": "医生",
+      "live": "实时",
+      "notes": "笔记",
+      "calendar": "日历",
+      "calculator": "计算器",
+      "mcp": "MCP 服务器",
+      "console": "控制台最新几行",
+      "news": "游戏新闻",
+      "builds": "稳定版与预发布版"
+    },
+    "tab": {
+      "collection": "库存",
+      "accounts": "账户",
+      "week": "日志簿",
+      "profiles": "档案",
+      "favorites": "收藏",
+      "folders": "位置",
+      "servers": "电台",
+      "doctor": "诊断",
+      "live": "实时",
+      "notes": "笔记",
+      "calendar": "日子",
+      "calculator": "数字",
+      "mcp": "代理",
+      "console": "记录"
+    },
+    "locked": {
+      "secret": "机密",
+      "hint": "创建或选择一个配置方案后可见"
+    },
+    "menu": {
+      "title": "卡片“{{card}}”的外观",
+      "look": "这张卡片",
+      "frame": "边框",
+      "alpha": "透明度（{{pct}}% 不透明）",
+      "size": "大小",
+      "earlier": "← 往前",
+      "later": "往后 →",
+      "asTheme": "跟随主题",
+      "remove": "移除这张卡片",
+      "dragHint": "拖动卡片标题来移动它"
+    },
+    "frame": {
+      "glass": "玻璃",
+      "plain": "普通面板",
+      "paper": "纸张",
+      "folder": "文件夹",
+      "clip": "写字板",
+      "crt": "米色老式显示器",
+      "radio": "收音机",
+      "tv": "胡桃木电视",
+      "crate": "木箱里的电台",
+      "metal": "钢制显示器",
+      "tableradio": "台式收音机",
+      "terminal": "野战终端",
+      "mirror": "水晶镜",
+      "parchment": "羊皮纸",
+      "device": "主题自带的设备"
+    },
+    "size": {
+      "s": "小",
+      "m": "中",
+      "l": "宽",
+      "xl": "整行"
+    },
+    "add": {
+      "button": "添加卡片",
+      "hint": "拖动标题即可移动卡片；每张卡片上的 ⋯ 可更改外观和大小。在背景上右键可添加卡片。",
+      "allOn": "所有卡片都已在面板上"
+    },
+    "hello": {
+      "title": "你今天的 Zomboid",
+      "welcome": "欢迎使用 PZ Mod Studio",
+      "profile": "当前配置方案“{{name}}” · 已启用 {{count}} 个模组",
+      "act_one": "{{count}} 项发现需要你处理",
+      "act_other": "{{count}} 项发现需要你处理",
+      "noAct": "没有需要你处理的事",
+      "found": "这是我们在你的电脑上找到的内容。创建或选择一个配置方案即可开始。"
+    },
+    "gate": {
+      "title": "还缺一个配置方案",
+      "text": "配置方案就是一份有名字的模组列表。可以用游戏当前启用的模组、创意工坊合集或从零开始创建。在此之前，其他界面保持锁定。",
+      "fromGame": "使用游戏的列表（已启用 {{count}} 个）",
+      "fromCollection": "从创意工坊合集",
+      "fromScratch": "从零开始",
+      "choose": "选择配置方案（{{count}}）",
+      "linkLabel": "合集的创意工坊链接",
+      "makeFromLink": "创建配置方案",
+      "linkHint": "粘贴合集链接。配置方案会包含其中你已有的模组；其余的可在“浏览模组”中订阅。",
+      "notCollection": "这个链接不是创意工坊合集。"
+    },
+    "collection": {
+      "onDisk": "电脑上的模组",
+      "active": "此配置方案已启用",
+      "bytes": "占用磁盘空间",
+      "measuring": "正在测量你的模组文件夹…",
+      "failed": "无法测量这些文件夹。",
+      "notMeasured": "尚未测量",
+      "free": "可释放 {{size}}",
+      "freeTip_one": "{{count}} 个文件夹没有任何东西在用：在“诊断”的“磁盘”中查看",
+      "freeTip_other": "{{count}} 个文件夹没有任何东西在用：在“诊断”的“磁盘”中查看",
+      "seg": {
+        "inUse": "使用中",
+        "idle": "仅以关闭状态保留",
+        "unused": "无人使用",
+        "versions": "保留的旧版本",
+        "inUseTip": "在某个配置方案、存档、服务器或游戏列表中启用",
+        "idleTip": "某个配置方案将其保留为关闭；没有任何东西在用",
+        "unusedTip": "不在任何配置方案、存档、服务器或游戏列表中",
+        "versionsTip": "Studio 在更新前保留的模组版本"
+      },
+      "measuredAt": "测量于 {{time}}",
+      "again": "重新测量",
+      "measure": "测量",
+      "where": {
+        "mods": "创意工坊 {{workshop}} · Zomboid/mods {{local}}",
+        "uploads": "你的上传 {{size}}",
+        "free": "{{disk}} 上可用 {{free}}",
+        "freeUnknown": "{{disk}} 的可用空间未测量"
+      },
+      "copies": "Studio 的副本：{{size}}",
+      "copiesLink": "Studio 的副本",
+      "copiesTip": "冻结的版本、保留的版本、备份：各自占用多少以及如何删除"
+    },
+    "folders": {
+      "waiting": "与收藏一起测量…",
+      "studio": "Studio 自己的文件夹（备份、缓存、日志）",
+      "disk": "磁盘 {{disk}}：可用 {{free}}，共 {{total}}"
+    },
+    "accounts": {
+      "steamOn": "运行中",
+      "steamOff": "未运行",
+      "steamHow": "启动 Steam 并登录，才能下载和更新模组。",
+      "checking": "检查中…",
+      "ai": "AI 助手",
+      "aiShort": "AI",
+      "aiComing": "将在 Studio 的后续版本中推出。"
+    },
+    "week": {
+      "reading": "正在读取这台电脑的会话…",
+      "none": "最近 7 天没有游戏。",
+      "tape": "最近 7 天 · {{count}} 局 · 游玩 {{hours}}",
+      "sentence_one": "最近 7 天你玩了 {{count}} 局（{{hours}}）。",
+      "sentence_other": "最近 7 天你玩了 {{count}} 局（{{hours}}）。",
+      "sentenceErrors_one": "Studio 发现了 {{count}} 个新错误。",
+      "sentenceErrors_other": "Studio 发现了 {{count}} 个新错误。",
+      "sentenceFixes_one": "在应用的 {{count}} 个修复中，{{worked}} 个有效。",
+      "sentenceFixes_other": "在应用的 {{count}} 个修复中，{{worked}} 个有效。",
+      "played": "已玩局数",
+      "playedSub_one": "{{count}} 局出了问题",
+      "playedSub_other": "{{count}} 局出了问题",
+      "seen": "新发现的错误",
+      "seenSub": "日志中归于某个模组",
+      "learned": "医生学到的",
+      "learnedSub": "它现在认识的错误",
+      "fixes": "已应用的修复",
+      "fixesSub": "来自诊断",
+      "ofN": "{{of}} 个中 {{n}} 个",
+      "worked": "有效",
+      "workedSub": "{{no}} 个无效 · {{wait}} 个待定",
+      "crashes": "Java 崩溃",
+      "crashesSub": "Java 自身的崩溃报告"
+    },
+    "profiles": {
+      "none": "还没有配置方案。",
+      "active": "当前",
+      "never": "未从 Studio 启动过",
+      "lastGame": "这台电脑上的上一局：",
+      "ended": {
+        "ok": "正常结束",
+        "bad": "出了问题",
+        "cut": "中断"
+      },
+      "disk": "已启用 {{n}} 个模组 · {{size}}"
+    },
+    "favorites": {
+      "none": "此配置方案中没有收藏：在模组列表中给模组加星标。",
+      "count_one": "此配置方案中 {{count}} 个",
+      "count_other": "此配置方案中 {{count}} 个",
+      "on": "已启用",
+      "off": "已关闭",
+      "kind": {
+        "map": "地图",
+        "library": "库",
+        "vehicle": "载具",
+        "mod": "模组"
+      }
+    },
+    "servers": {
+      "reading": "正在读取你的服务器…",
+      "none": "这台电脑上还没有服务器。",
+      "running": "运行中",
+      "off": "已关闭",
+      "mods_one": "{{count}} 个模组",
+      "mods_other": "{{count}} 个模组"
+    },
+    "doctor": {
+      "reading": "正在读取医生学到的内容…",
+      "ask": "问问医生"
+    },
+    "live": {
+      "state": "游戏",
+      "worst": "最慢一帧",
+      "errors": "本次会话错误"
+    },
+    "notes": {
+      "title": "笔记",
+      "placeholder": "想记住的任何事：要试的模组、种子、服务器地址…"
+    },
+    "calendar": {
+      "prev": "上个月",
+      "next": "下个月"
+    },
+    "calculator": {
+      "title": "计算器",
+      "invalid": "只能输入数字和 + − × ÷ % ( )"
+    },
+    "mcp": {
+      "how": "你的 AI 应用会在需要时启动这个程序（通过 stdio），因此 Studio 无法看到当前是否有应用连接。",
+      "settings": "在“设置”的 MCP 中配置 →"
+    },
+    "console": {
+      "none": "还没有 console.txt：游戏运行过一次后才会出现。"
+    },
+    "firstSteps": {
+      "title": "新手第一步",
+      "progress": "{{done}} / {{total}}",
+      "hide": "隐藏",
+      "hideTitle": "永久隐藏这张卡片。",
+      "stamp": "完成",
+      "optional": "可选",
+      "choose": "选择",
+      "checkAgain": "再检查一次",
+      "makeProfile": "新建一个",
+      "pickProfile": "选择一个",
+      "chooseLook": "选择",
+      "game": {
+        "done": "已找到游戏文件夹",
+        "todo": "找到游戏文件夹",
+        "hint": "Project Zomboid 的安装位置。"
+      },
+      "zomboid": {
+        "done": "已找到 Zomboid 文件夹",
+        "todo": "找到你的 Zomboid 文件夹",
+        "hint": "你的存档、本地模组和日志。"
+      },
+      "steam": {
+        "done": "Steam 已打开",
+        "todo": "打开 Steam 并登录",
+        "hint": "用于从创意工坊下载和更新模组。",
+        "checking": "正在检查 Steam…"
+      },
+      "profile": {
+        "done": "当前配置方案：{{name}}",
+        "todo": "创建你的第一个配置方案",
+        "pick": "启用一个配置方案",
+        "hint": "你的模组列表及其顺序。"
+      },
+      "look": {
+        "done": "已选择外观",
+        "todo": "选择你的外观",
+        "hint": "一个主题，以及（如果你喜欢）自己的背景。"
+      }
+    },
+    "news": {
+      "reading": "正在读取游戏新闻…",
+      "failed": "无法读取新闻。",
+      "stable": "稳定版",
+      "preRelease": "预发布版",
+      "unknown": "未知",
+      "build": "构建 {{id}}",
+      "noPre": "目前没有（与稳定版构建相同）",
+      "upToDate": "已是最新",
+      "behind": "Steam 上有更新的构建",
+      "stableLabel": "稳定版",
+      "preLabel": "预发布版",
+      "yourGame": "你的游戏",
+      "fromNewsOnly": "版本仅来自新闻：此电脑上没有 SteamCMD，因此构建号未知。",
+      "readMore": "在浏览器中阅读全文",
+      "none": "暂无新闻。",
+      "refresh": "刷新",
+      "checking": "检查中…",
+      "offline": "离线：尚未保存新闻。",
+      "offlineSince": "离线：显示 {{date}} 的新闻",
+      "checked": "{{when}}检查过",
+      "event": {
+        "pre": "新的预发布版 {{version}}（{{branch}}）：你的游戏是 {{installed}} {{installedBranch}}",
+        "stableUpdate": "{{version}} 已成为稳定版：Steam 将更新你的游戏",
+        "stable": "{{version}} 已成为稳定版",
+        "updated": "你的游戏已更新到 {{version}}"
+      }
+    }
+  },
+  "contextMenu": {
+    "label": "操作",
+    "more": "更多…",
+    "back": "返回",
+    "all": "其余（{{count}}）",
+    "unavailable": "当前不可用"
+  },
+  "taskbar": {
+    "title": "任务栏",
+    "tray": "正在进行",
+    "more": "更多固定项（{{count}}）",
+    "cancel": "取消",
+    "notices": "本次会话的通知",
+    "noticesUnread_other": "{{count}} 条新通知",
+    "noticesTitle": "本次会话的通知",
+    "noticesNone": "暂无。",
+    "clear": "清空",
+    "downloadClick": "点击：下载。右键：更多。",
+    "stopWaiting": "不再等待",
+    "uses": "占用 {{gb}} GB 内存 · {{cpu}}% CPU",
+    "game": "Project Zomboid 正在运行",
+    "gameBuild": "Project Zomboid {{build}} 正在运行",
+    "gameClick": "点击：监控中心 > 实时",
+    "server": "你的服务器正在运行",
+    "serverNamed": "你的服务器“{{name}}”正在运行",
+    "serverClick": "点击：服务器",
+    "settings": {
+      "title": "任务栏",
+      "blurb": "窗口边缘的一条栏：左边是你的固定项和当前配置方案的收藏，右边是正在进行的事（下载、游戏、你的服务器、通知）。模块栏只保留模块。",
+      "on": "开启任务栏",
+      "onBlurb": "固定项和收藏排成一行，状态在右侧。默认。",
+      "off": "关闭任务栏",
+      "offBlurb": "固定项回到模块下方；下载像以前一样显示在底部的框中。",
+      "position": "位置",
+      "bottom": "底部",
+      "bottomBlurb": "沿窗口底边，像 Windows 一样。默认。",
+      "top": "顶部",
+      "topBlurb": "在顶栏下方。",
+      "autoHide": "指针到达边缘前隐藏",
+      "autoHideBlurb": "各界面使用它的空间。下载或复制进行时，边缘的一条细线显示进度；指针碰到边缘或键盘移到它时，任务栏会出现。"
+    }
+  },
+  "quickSearch": {
+    "title": "快速搜索",
+    "placeholder": "搜索模组、存档、设置、界面、帮助…",
+    "button": "搜索",
+    "buttonTitle": "快速搜索：模组、配置方案、存档、服务器、设置、界面和帮助 (Ctrl+F)",
+    "typeToSearch": "输入以搜索",
+    "nothing": "没有找到“{{q}}”",
+    "on": "已启用",
+    "off": "未启用",
+    "active": "当前配置方案",
+    "items": "条目：{{count}}",
+    "doctor": "询问医生",
+    "kind": {
+      "recent": "最近",
+      "suggested": "建议",
+      "action": "操作",
+      "module": "界面",
+      "setting": "设置",
+      "mod": "模组",
+      "profile": "配置方案",
+      "save": "存档",
+      "server": "你的服务器",
+      "join": "加入的服务器",
+      "list": "你的列表",
+      "collection": "创意工坊合集",
+      "help": "帮助"
+    },
+    "hint": {
+      "play": "启动游戏，和“开始游戏”按钮一样",
+      "recheck": "重新检查你的列表；不会改动任何东西",
+      "opensScreen": "打开{{place}}：在那里点击之前不会有任何改动"
+    },
+    "keys": {
+      "move": "移动",
+      "open": "打开",
+      "group": "下一组",
+      "close": "关闭"
+    },
+    "kw": {
+      "mode": "视图, 简单, 完整, 模式",
+      "paths": "文件夹, 路径, 目录",
+      "look": "外观, 样式",
+      "alerts": "警告, 通知",
+      "start": "启动, 启动界面",
+      "menu": "右键, 右键菜单, 环形菜单",
+      "language": "语言, 翻译",
+      "updates": "更新, 新版本",
+      "kept": "版本, 回退, 备份",
+      "theme": "主题, 颜色, 深色, 生存, 经典",
+      "text": "大字, 字体大小, 字体, 文字, 对比度",
+      "effects": "动画, 动效, 模糊",
+      "developer": "开发者, 模组作者",
+      "play": "开始游戏, 启动, 运行",
+      "recheck": "检查, 诊断, 刷新, 扫描",
+      "autosort": "排序, 加载顺序",
+      "doctor": "医生, 帮助, 问题",
+      "tour": "欢迎, 教程, 导览"
+    }
+  },
+  "builds": {
+    "title": "稳定版与预发布版",
+    "blurb": "让稳定版和预发布版并存游玩。Studio 保留一份你想保住的版本的冻结副本，Steam 的安装用来放另一个版本，每个版本都有自己的数据文件夹，存档永远不会混在一起。",
+    "close": "关闭",
+    "reading": "正在读取版本…",
+    "stable": "稳定版",
+    "buildId": "构建 {{id}}",
+    "now": {
+      "steamStable": "Steam 安装：{{version}}，稳定版。",
+      "steamPre": "Steam 安装：{{version}}，分支 {{branch}}。",
+      "noSteam": "找不到 Steam 对该游戏的记录：游戏文件夹可能不是 Steam 安装。"
+    },
+    "choice": {
+      "steam": {
+        "stable": "稳定版（Steam）",
+        "pre": "预发布版 {{version}}（Steam）",
+        "other": "{{branch}} {{version}}（Steam）"
+      },
+      "frozen": {
+        "stable": "稳定版（冻结的 {{version}}）",
+        "pre": "预发布版（冻结的 {{version}}）",
+        "other": "{{branch}}（冻结的 {{version}}）"
+      },
+      "steamcmd": {
+        "stable": "稳定版 {{version}}（SteamCMD 副本）",
+        "pre": "预发布版 {{version}}（SteamCMD 副本）",
+        "other": "{{branch}} {{version}}（SteamCMD 副本）"
+      }
+    },
+    "data": {
+      "normal": "使用你的 Zomboid 文件夹",
+      "own": "独立的数据文件夹：{{dir}}",
+      "ownShort": "独立的数据文件夹（你的存档分开存放）",
+      "title": "预发布版自己的数据文件夹",
+      "blurb": "预发布版使用单独的文件夹保存存档、选项、日志和它自己的模组列表。42.23 的存档无法在 42.22 中打开，而在 42.23 中打开过的 42.22 存档会被永久转换，所以两者绝不共用文件夹。",
+      "where": "位置：",
+      "sizeNow": "当前占用 {{size}}。",
+      "new": "尚不存在。",
+      "empty": "它已存在且为空。",
+      "willTake": "创建它需要 {{size}}（复制进去的模组；存档在之后游戏时产生）。",
+      "free": "该磁盘可用：{{free}}。",
+      "list": "它的模组列表：你当前配置方案中的 {{count}} 个模组。",
+      "leftOut": "排除（{{count}} 个），预发布版不会加载它们：{{names}}",
+      "link": "链接（你正在开发的模组，不复制任何文件）：{{names}}",
+      "copy": "从你的 Zomboid/mods 复制（{{count}} 个，{{size}}）：{{names}}",
+      "skipCompat": "不带过去：为稳定版制作的兼容副本（{{names}}）。预发布版读取它们在创意工坊的原版。",
+      "kept": "{{count}} 个已经存在，保持不变。",
+      "saves": "创意工坊模组照常从 Steam 的文件夹读取。你的 Zomboid 文件夹不会有任何改动。",
+      "update": "更新它",
+      "make": "创建文件夹",
+      "done": "完成。现在“开始游戏”可以启动预发布版了。",
+      "useInstead": "在其中使用一个新文件夹：{{dir}}",
+      "leftOutHead": "排除（{{count}} 个），预发布版不会加载它们：",
+      "linkHead": "链接（{{count}} 个），你正在开发的模组，不复制任何文件：",
+      "copyHead": "从你的 Zomboid/mods 复制（{{count}} 个，{{size}}）：",
+      "skipCompatHead": "不带过去（{{count}} 个）：为稳定版制作的兼容副本。预发布版读取它们在创意工坊的原版。"
+    },
+    "freeze": {
+      "title": "冻结我的稳定版",
+      "blurb": "由 Studio 保存一份 Steam 当前版本的副本。Steam 的安装只读取，绝不修改。",
+      "copying": "正在复制 {{version}}：{{done}} / {{total}} 个文件（逐个校验）。",
+      "cancel": "取消",
+      "failed": "复制失败，副本已删除：{{error}}",
+      "cancelled": "已取消：未完成的副本已删除。",
+      "fallbacks": "有 {{count}} 个文件无法与 Steam 安装共享，已改为复制。",
+      "start": "冻结我的稳定版（{{version}}）…",
+      "startOther": "冻结此版本（{{version}}）…",
+      "where": "位置：",
+      "pick": "选择其他位置",
+      "default": "恢复建议的位置",
+      "measured": "刚刚测得：{{files}} 个文件，{{size}}（不含 Steam 自己的 steamapps 文件夹）。该磁盘可用：{{free}}。",
+      "full": "全部复制：{{size}}。副本完全独立。",
+      "best": "（最佳）",
+      "noRoom": "可用空间不足",
+      "linked": "与 Steam 安装共享未改动的文件（NTFS 硬链接）：副本本身占用 {{size}}。游戏或模组会修改的文件始终是真实副本。如果 Steam 原地改写了共享文件，Studio 会在启动前发现。",
+      "linkedOtherDrive": "只有与游戏在同一磁盘上才能与 Steam 安装共享文件。要使用此方式，请在该磁盘上选择位置。",
+      "appidAdded": "游戏文件夹中缺少 steam_appid.txt：副本会补上一个，这样游戏从副本启动，而不是从 Steam 安装启动。",
+      "noRoomAny": "那里的空间两种方式都不够。请选择空间更大的磁盘，或腾出一些空间。",
+      "go": "制作副本",
+      "notNow": "暂不"
+    },
+    "frozen": {
+      "name": "冻结的{{which}} {{version}}",
+      "size": "{{size}}",
+      "sizeLinked": "自身 {{size}}，与 Steam 安装共享 {{shared}}",
+      "behind": "冻结的 {{version}}：Steam 的{{which}}现在是 {{now}}。",
+      "behindShort": "Steam 现在是 {{now}}",
+      "refreshHow": "“刷新”会为 Steam 的版本制作新副本；之后可以删除这一份。",
+      "refreshLater": "要刷新，请先把 Steam 切回{{which}}；然后这里会出现“刷新”。",
+      "refresh": "刷新（冻结较新的版本）",
+      "check": "检查副本",
+      "checking": "正在检查…",
+      "checkOk": "副本与冻结时一致。",
+      "checkChanged": "自冻结以来有 {{count}} 个文件发生变化（第一个：{{first}}）。等 Steam 有这个版本时重新冻结，或删除此副本。",
+      "remove": "删除",
+      "removeConfirm": "移除冻结的 {{version}}（{{dir}}）？它会进入回收站；回收站放不下时，进入同一磁盘上的 Studio 回收站：不会永久删除任何东西，从那里删除后才释放它的 {{size}}。Steam 的安装和你的存档不受影响。"
+    },
+    "switch": {
+      "title": "把 Steam 切换到 {{branch}}",
+      "backTitle": "在 Steam 中切回稳定版",
+      "namesUnknown": "在这台电脑上找不到 Steam 的分支列表：请使用 Steam 列表中显示的名称。",
+      "frozenOk": "你的稳定版已冻结。",
+      "freezeFirst": "请先冻结你的稳定版（见上方）：切换后 Steam 会用另一个版本覆盖它。",
+      "openSteam": "打开 Steam。",
+      "openSteamButton": "打开 Steam",
+      "properties": "在库中右键点击 Project Zomboid > 属性 > 测试版（“游戏版本和测试版”）。",
+      "pick": "在列表中选择“{{branch}}”。",
+      "none": "无",
+      "waiting": "Studio 正在关注 Steam 的记录：Steam 一开始，变化就会显示在这里。",
+      "downloading": "Steam 正在下载：{{size}} 中的 {{percent}}%。",
+      "downloadingNoSize": "Steam 正在下载该版本。",
+      "doneStable": "完成：Steam 又是稳定版了。",
+      "donePre": "完成：Steam 已是预发布版（{{version}}）。“开始游戏”现在会显示它。",
+      "record": "Steam 记录：已选择 {{chosen}}，磁盘上为 {{mounted}}，构建 {{build}}"
+    },
+    "ready": {
+      "title": "准备好迎接 {{to}} 了吗？",
+      "titleAny": "准备好迎接预发布版了吗？",
+      "blurb": "按游戏自身针对预发布版的规则（版本文件夹和 versionMin/versionMax）读取你当前配置方案中的每个模组。",
+      "check": "检查",
+      "summary": "从 {{from}} 到 {{to}}：{{ships}} 个带有对应文件夹，{{blocked}} 个被阻止，{{down}} 个随之失效，{{same}} 个照常加载，{{unknown}} 个未知。",
+      "group": {
+        "blocked": "被阻止（{{count}}）",
+        "taken_down": "因被阻止的模组而失效（{{count}}）",
+        "ships_folder": "带有对应文件夹（{{count}}）",
+        "unknown": "未知（{{count}}）",
+        "same": "没有专门的文件夹：照常加载（{{count}}）"
+      },
+      "why": {
+        "ships": "作者制作了 {{folder}} 文件夹。",
+        "max": "versionMax {{max}}：预发布版不会加载它。",
+        "takes": "连带失效：{{names}}。",
+        "noFolder": "没有此版本会读取的文件夹。",
+        "by": "需要 {{name}}，而它被阻止了。",
+        "not_installed": "未安装。",
+        "invalid_mod_info": "它的 mod.info 无效。",
+        "off_now": "在稳定版中也不加载。",
+        "same": "文件与现在相同；但它的代码仍可能调用新版本改动过的内容。",
+        "takesHead": "连带失效："
+      }
+    },
+    "steamcmd": {
+      "title": "高级：用 SteamCMD 获取预发布版，不动 Steam 的安装",
+      "what": "SteamCMD 是 Valve 的命令行版 Steam，它把预发布版下载到单独的文件夹。Steam 的安装保持在稳定版，所以无需切换分支，也无需冻结任何东西。这份副本需要你用同样的方式自行更新。",
+      "account": "需要你自己的 Steam 账户：SteamCMD 会在自己的窗口中打开，你在那里输入账户名、密码和 Steam 令牌验证码。Studio 永远看不到它们。游戏前请关闭 SteamCMD。",
+      "ready": "就绪（{{version}}）",
+      "notReady": "尚未完成",
+      "empty": "尚未下载任何内容",
+      "missing": "这台电脑上没有 SteamCMD。",
+      "getIt": "获取 SteamCMD…",
+      "downloadAsk": "从 Valve 下载 SteamCMD（约 3 MB，来自 steamcdn-a.akamaihd.net 的 steamcmd.zip；会校验 Valve 签名）到 Studio 自己的文件夹？",
+      "downloading": "正在下载…",
+      "downloadYes": "是，下载",
+      "folder": "文件夹：",
+      "size": "Steam 会下载完整版本（数 GB；SteamCMD 启动时会显示大小）。",
+      "open": "打开 SteamCMD",
+      "type": "在 SteamCMD 窗口中逐行输入：",
+      "after": "当它提示应用已完全安装后，会显示在这里和“开始游戏”中。"
+    },
+    "picker": {
+      "section": "游戏版本",
+      "ready": "准备好迎接 {{to}} 了吗？",
+      "manage": "稳定版与预发布版…"
+    },
+    "launch": {
+      "wrong": "运行的不是所选版本：它的 Java 是 {{seen}}，不在 {{expected}} 中。很可能是 Steam 启动了自己的安装。请关闭游戏，并确认副本中有 steam_appid.txt。",
+      "wrongShort": "运行了另一个版本"
+    },
+    "play": {
+      "failed": "正在启动 {{name}}",
+      "menuOnly": "此版本只能从主菜单启动：你的存档和服务器属于稳定版。"
+    },
+    "hub": {
+      "pre": "预发布版 {{version}} 已发布。",
+      "open": "稳定版与预发布版…"
+    },
+    "problem": {
+      "data_missing": "预发布版需要先有自己的数据文件夹。",
+      "steam_updating": "Steam 仍在下载此版本：请等待完成。",
+      "missing": "副本的文件夹已不存在。",
+      "steamcmd_not_ready": "SteamCMD 尚未完成此版本。",
+      "game_running": "请先关闭游戏。",
+      "frozen_changed": "冻结副本中的文件自冻结后已改变。请在“稳定版与预发布版”中使用“检查副本”。",
+      "not_empty": "该文件夹已有文件：请选择新的或空的文件夹。",
+      "bad_folder": "该位置不可用：不能在游戏文件夹、Zomboid 文件夹或 Steam 的 steamapps 中，也不能是磁盘根目录。",
+      "no_space": "那里的可用空间不足（另需 1 GB 余量）。",
+      "freeze_running": "已有副本正在制作。",
+      "no_steam": "找不到 Steam 程序：请自行打开 Steam。",
+      "steamcmd_missing": "这台电脑上没有 SteamCMD。",
+      "not_frozen": "该文件夹不是 Studio 的冻结版本。",
+      "unknown_build": "该版本已不在列表中。",
+      "no_target": "预发布版的版本号尚未知：请输入（例如 42.23）。",
+      "no_build": "不知道已安装的版本。",
+      "check_failed": "复制后有文件与原文件不同：副本已删除。",
+      "data_not_empty": "该文件夹已有其他文件，而预发布版的文件夹只能存放它自己的文件。请选择新的或空的文件夹，或在其中使用一个新文件夹。"
+    }
+  },
+  "shortcuts": {
+    "title": "键盘快捷键",
+    "intro": "应用响应的每个按键，按生效的位置分组。在文本框或代码编辑器中输入时，它们都不会生效，除非另有说明。",
+    "settingsBlurb": "只读：与帮助中的列表相同（F1、所有界面、键盘快捷键）。",
+    "group": {
+      "everywhere": "所有地方",
+      "modList": "模组列表",
+      "columns": "模块栏、固定项和分隔条",
+      "search": "快速搜索框",
+      "menus": "右键菜单",
+      "help": "帮助窗口",
+      "start": "启动画面和导览",
+      "windows": "窗口"
+    },
+    "key": {
+      "Ctrl": "Ctrl",
+      "Shift": "Shift",
+      "Alt": "Alt",
+      "Esc": "Esc",
+      "Enter": "Enter",
+      "Space": "空格",
+      "Del": "Del",
+      "Backspace": "Backspace",
+      "Tab": "Tab",
+      "Menu": "菜单键",
+      "Click": "单击",
+      "Home": "Home",
+      "PgUp": "PgUp",
+      "PgDn": "PgDn",
+      "Any": "任意键"
+    },
+    "item": {
+      "quickSearch": "快速搜索：在一个框里查找模组、配置方案、存档、服务器、界面、设置和帮助。在代码编辑器中是编辑器自己的查找；在监控中心的日志中是日志的搜索框。",
+      "screenSearch": "跳到当前界面的搜索框（模组列表、浏览、监控中心日志、服务器）；没有搜索框时打开快速搜索。",
+      "goModule": "打开第 1 到第 9 个界面：先按你排列的顺序数模块栏，再数你移到任务栏的模块。每个界面的提示会显示它的编号。",
+      "goHub": "打开主页。",
+      "play": "开始游戏：与顶部的绿色按钮相同，使用其模式和目标。",
+      "help": "打开或关闭当前界面的帮助。",
+      "close": "关闭最前面的内容：菜单、对话框、帮助、高亮位置。",
+      "toggleMod": "启用或停用选中的模组（先单击它所在的行）。",
+      "undo": "撤销列表的上一次更改。",
+      "redo": "重做。",
+      "pickMany": "选择多个模组：Ctrl 添加或移除一个，Shift 选中从上次单击起的所有行；右键作用于全部。",
+      "dropPicked": "取消选择的模组。",
+      "moveModule": "模块栏中的界面获得焦点时：上移或下移。",
+      "movePin": "模块下方的固定项获得焦点时：上移或下移。",
+      "stepTaskbarPin": "在任务栏上：转到上一个或下一个固定项。",
+      "moveTaskbarPin": "在任务栏上：把获得焦点的固定项左移或右移。",
+      "removeGonePin": "在任务栏上：移除目标已不存在的固定项。",
+      "resizeColumn": "分隔条获得焦点时：让栏变窄或变宽。",
+      "resetColumn": "分隔条获得焦点时：恢复初始大小。",
+      "searchMove": "在结果中移动。",
+      "searchGroup": "跳到下一组（按住 Shift 则跳到上一组）。",
+      "searchOpen": "打开选中的结果。",
+      "searchClose": "关闭搜索框。",
+      "contextMenu": "以列表形式打开获得焦点项的右键菜单。",
+      "radialAim": "环形菜单：指向一个方向（同时按两个方向键为对角线）。",
+      "radialSlot": "环形菜单：按编号选方向，从顶部顺时针。",
+      "radialPick": "环形菜单：选择所指的方向。",
+      "radialClose": "环形菜单：关闭。",
+      "helpClose": "关闭帮助。",
+      "helpMove": "浮动帮助，移动按钮获得焦点时：移动窗口。",
+      "helpResize": "浮动帮助，角落获得焦点时：调整窗口大小。",
+      "tourStep": "导览：下一步或上一步。",
+      "tourClose": "导览：关闭。",
+      "splashSkip": "启动画面：跳过。",
+      "windowSwitch": "依次切换打开的窗口，最近的在前（按住 Shift 反向）；松开 Ctrl 即选中。在文本框中也有效。",
+      "windowClose": "关闭最前面的窗口（在其中的文本框里也可以）。",
+      "windowEsc": "焦点在窗口上（不在其文本框中）时：关闭它。",
+      "windowMaximise": "最大化最前面的窗口；Ctrl+↓ 先还原，再把它收到任务栏。",
+      "windowSnap": "把最前面的窗口放到左半边或右半边（随后 Snap Assist 会提供其他窗口填满另一半）。",
+      "nextLayout": "切换到下一个工作布局（侧栏、仅任务栏、紧凑、你自己的）。",
+      "stepModuleTile": "网格或横幅视图：转到旁边的模块。",
+      "moveModuleTile": "网格或横幅视图：把模块前移或后移一位。",
+      "stepBarModule": "仅任务栏：转到任务栏上旁边的模块。",
+      "moveBarModule": "仅任务栏：把模块左移或右移一位。"
+    }
+  },
+  "judge": {
+    "checking": "按 {{build}} 检查",
+    "checkingFor": "按此版本检查",
+    "switch": "诊断按哪个版本检查此 Zomboid 文件夹",
+    "previewShort": "预览，不复制任何内容",
+    "preview": "{{version}} 的预览：你的 Zomboid 文件夹不运行这个版本，所以不会为它制作或移除兼容副本。看完后请切换回你玩的版本。",
+    "noStable": "Steam 上是预发布版（{{version}}），这台电脑上没有稳定版副本：这只是预览，不会为它向 Zomboid/mods 复制任何内容。要继续玩稳定版，请把 Steam 切回稳定版，或下次切换前先冻结它。",
+    "foreign": "Steam 安装处于预发布版，但仍有不是 Steam 放入的文件（{{files}}）：它们是为稳定版制作的，在预发布版上可能无法使用。如果预发布版无法启动，请从这些模组的页面获取适配它的版本，或把它们移出游戏文件夹；冻结的稳定版有自己的副本。",
+    "option": {
+      "steam": {
+        "stable": "{{version}}（Steam）",
+        "pre": "{{version}}（Steam 预发布版）",
+        "other": "{{version}}（Steam，{{branch}}）"
+      },
+      "frozen": {
+        "stable": "{{version}}（冻结）",
+        "pre": "{{version}}（冻结的预发布版）",
+        "other": "{{version}}（冻结，{{branch}}）"
+      },
+      "steamcmd": {
+        "stable": "{{version}}（SteamCMD 副本）",
+        "pre": "{{version}}（SteamCMD 预发布版）",
+        "other": "{{version}}（SteamCMD 副本，{{branch}}）"
+      }
+    }
+  },
+  "windows": {
+    "title": "打开的窗口",
+    "back": "返回",
+    "minimise": "最小化（Ctrl+↓）",
+    "maximise": "最大化（Ctrl+↑，或双击标题）",
+    "restore": "还原（双击标题）",
+    "close": "关闭（Ctrl+W）",
+    "closeKind": "关闭全部 {{count}} 个（{{kind}}）",
+    "openInWindow": "在窗口中打开",
+    "minimised": "已最小化",
+    "modGone": "模组 {{id}} 已不再安装。",
+    "profileGone": "配置方案“{{name}}”已不存在。",
+    "showInProfiles": "在配置方案中显示",
+    "profileMods": "它的模组，按加载顺序（{{count}}）",
+    "modOff": "在此配置方案中关闭",
+    "modMissing": "不在磁盘上",
+    "assistTitle": "用以下窗口填满另一半：",
+    "assistSkip": "留空",
+    "switcher": "打开的窗口",
+    "failed": "无法显示此窗口。请关闭后重新打开。",
+    "look": {
+      "button": "此窗口的外观（边框、透明度、图片）",
+      "title": "{{title}} 的外观",
+      "heading": "外观",
+      "scope": "哪些窗口",
+      "scopeKind": "所有{{kind}}窗口",
+      "scopeOwn": "仅此窗口",
+      "raised": "已提高到 {{pct}}% 不透明，让文字保持可读（对比度 {{ratio}}:1）。",
+      "picture": "背景图片",
+      "dim": "图片上的暗度（{{pct}}%）",
+      "sameAsKind": "与其他窗口相同（{{kind}}）",
+      "scopeKindHint": "这里的更改会用于所有{{kind}}窗口，包括现在打开的和以后打开的。",
+      "scopeOwnHint": "这里的更改只用于此窗口；其他窗口保持原样。",
+      "scopeBackHint": "此窗口放弃自己的外观，恢复与其他窗口相同。",
+      "asThemeIs": "跟随主题（{{frame}}）",
+      "frameHint": "窗口的表面：玻璃、纸张、文件夹、旧显示器……",
+      "alphaHint": "调低可看到窗口后面的内容。到文字难以阅读时会停住。",
+      "pictureHint": "显示在窗口内容后面，并会调暗，让文字保持可读。",
+      "reset": "重置",
+      "resetKind": "让所有{{kind}}窗口恢复主题外观"
+    },
+    "peekMore": "按 Ctrl+Tab 可逐个切换全部窗口"
+  },
+  "modDiagnosis": {
+    "kind": "模组诊断",
+    "button": {
+      "mod": "模组诊断",
+      "modTitle": "Studio 对 {{name}} 所知和所学：状态、发现、本机会话、索引、多人游戏、API 检查、预发布版和保留的版本。",
+      "allTitle": "打开诊断：Studio 在你的模组中发现的一切。选中一个模组（在模组列表中，或打开它的窗口或创意工坊页面），此按钮就会显示该模组的诊断。"
+    },
+    "menu": "诊断",
+    "menuTitle": "Studio 对这个模组所知的一切，在窗口中显示；对未安装的模组，说明它能否在你的配置方案中运行",
+    "gone": "{{id}} 已不在你的模组中。",
+    "reading": "正在读取…",
+    "itemMods": "这个创意工坊项目包含 {{count}} 个模组：",
+    "go": {
+      "modList": "模组列表",
+      "diagnostics": "诊断",
+      "page": "创意工坊页面",
+      "builds": "预发布版检查"
+    },
+    "sec": {
+      "state": "在你的配置方案中",
+      "findings": "诊断发现（{{count}}）",
+      "learned": "本机学到的",
+      "index": "Studio 的索引",
+      "mp": "多人游戏",
+      "api": "Lua API 检查",
+      "ready": "预发布版",
+      "kept": "保留的版本"
+    },
+    "state": {
+      "noProfile": "没有启用的配置方案。",
+      "on": "已在 {{profile}} 中启用，加载顺序 {{count}} 个中的第 {{place}} 个。",
+      "off": "在 {{profile}} 中，但已关闭。",
+      "notIn": "不在 {{profile}} 中。",
+      "notInstalled": "它的文件不在本机：列表中有它，游戏却找不到它。",
+      "load": {
+        "no_folder_for_build": "已安装的版本不会加载它：它没有适用于此版本的文件夹。",
+        "outside_version_range": "已安装的版本不会加载它：超出了模组自身的版本限制。",
+        "invalid_mod_info": "游戏无法读取它的 mod.info。"
+      }
+    },
+    "findings": {
+      "notYet": "诊断尚未检查。",
+      "none": "诊断没有发现关于它的问题。",
+      "more": "…诊断中还有 {{count}} 项。"
+    },
+    "index": {
+      "none": "Studio 的索引中没有它的条目：没有已知问题，但也没有经过检查。"
+    },
+    "mp": {
+      "none": "无法检查：找不到它的文件。",
+      "quote": "它的描述写着：“{{quote}}”。"
+    },
+    "api": {
+      "none": "没有可检查的文件夹。",
+      "clean": "它调用的每个 Lua 名称（{{files}} 个文件中的 {{calls}} 次调用）都存在于已安装的版本中。",
+      "missing": "它调用的 {{count}} 个 Lua 名称在已安装的版本中不存在（仅按名称判断：这些代码可能永远不会运行）：",
+      "java": "它带有 Java：此检查看不到它的 Java 提供给 Lua 的名称。"
+    },
+    "ready": {
+      "none": "Studio 目前不知道任何预发布版：没有可比较的内容。",
+      "notInList": "不在当前列表中：{{to}} 的检查只涵盖当前配置方案的模组。",
+      "line": "在 {{to}} 上：{{why}}"
+    },
+    "kept": {
+      "none": "本机没有保留更早的版本。",
+      "some": "保留了 {{count}} 个版本，最新的是 {{when}}。",
+      "inUse": "现在使用的是保留的版本，而不是创意工坊的版本。"
+    },
+    "certainty": {
+      "known": "确知",
+      "likely": "可能",
+      "unknown": "未知"
+    },
+    "certaintyTitle": {
+      "known": "直接从数据读取：创意工坊页面、你的配置方案或在游戏中验证过的条目。",
+      "likely": "数据所指向的结论，而非测试：作者的标签、日期、被报告的问题。",
+      "unknown": "没有数据可以下结论。"
+    },
+    "before": {
+      "title": "安装之前",
+      "question": "它能在 {{profile}} 中运行吗？",
+      "questionNoProfile": "它能在这里运行吗？",
+      "overall": {
+        "no": "按目前情况，可能不行：请看红色的要点。",
+        "maybe": "也许可以，请留意下面的要点。",
+        "nothing_against": "在安装前能知道的信息里，没有反对的理由。这不等于“可以”：请看只有安装后才能知道的部分。"
+      },
+      "points": "现在能说的",
+      "seenOn": "见于 {{build}}",
+      "afterTitle": "只有安装后才能知道",
+      "after": "它的文件：Lua API 检查、对其代码的多人游戏检查、它的文件与你其他模组文件的冲突、预发布版是否加载它，以及你的会话会显示什么。",
+      "reading": "正在读取它的创意工坊页面…",
+      "failed": "无法读取它的创意工坊页面：{{error}}",
+      "p": {
+        "buildNoGame": "无法读取游戏版本，因此无法比较它的版本标签。",
+        "buildUntagged": "作者没有标注版本：没有说明是否适用于 Build {{build}}。",
+        "buildTagged": "作者将它标注为 Build {{build}}，即你所玩的版本。",
+        "buildOther": "作者只标注了 {{builds}}，而不是你所玩的 Build {{build}}。",
+        "updatedAfter": "更新于 {{date}}，晚于游戏的最近一次更新（{{game}}）。",
+        "updatedBefore": "最近更新于 {{date}}，早于游戏的最近一次更新（{{game}}）：它可能不了解那次的变化。",
+        "updatedUnknown": "这里不知道游戏最近一次更新的时间，因此无法比较它的更新日期。",
+        "reqNone": "它没有列出必需的项目。",
+        "reqMissing": "需要 {{title}}，但它未安装（订阅时也会提示它）。",
+        "reqNotInProfile": "需要 {{title}}：已安装，但不在 {{profile}} 中。",
+        "reqHave": "需要 {{title}}：你的配置方案中已有。",
+        "indexNone": "Studio 的索引中没有它的条目。",
+        "indexBuilds": "索引中它适用于 Build {{builds}}，而不是 {{build}}。",
+        "indexConflict": "索引说它与 {{name}} 不兼容，而后者在 {{profile}} 中。",
+        "indexIssue": "已知问题：{{title}}",
+        "indexIssueFixed": "Studio 会自行修复的已知问题：{{title}}",
+        "indexSuccessor": "索引列出了一个后继模组：{{name}}。",
+        "indexClean": "索引认识它，且没有列出它的问题。",
+        "mpSilent": "它的描述没有提到多人游戏。",
+        "mpSpOnly": "它的描述写着“{{quote}}”：不适用于服务器或合作模式。",
+        "mpOk": "它的描述写着“{{quote}}”。"
+      }
+    },
+    "head": {
+      "index": "索引中的已知问题：{{count}}",
+      "apiMissing": "已安装的版本中不存在：{{count}} 个 Lua 名称",
+      "apiNote": "仅按名称判断：这些代码可能永远不会运行。",
+      "ready": "在 {{to}} 上：{{state}}",
+      "readyState": {
+        "blocked": "被阻止",
+        "taken_down": "因被阻止的模组而失效",
+        "ships_folder": "带有对应文件夹",
+        "unknown": "未知",
+        "same": "照常加载"
+      },
+      "tone": {
+        "bad": "不利",
+        "warn": "需查看",
+        "good": "有利",
+        "info": "备注"
+      }
+    }
+  },
+  "layouts": {
+    "title": "工作布局",
+    "column": "侧栏",
+    "bar": "仅任务栏",
+    "compact": "紧凑",
+    "blurb": {
+      "column": "模块在左侧栏，固定项和窗口在任务栏。和以前一样。",
+      "bar": "没有侧栏：模块放在任务栏开头，整个屏幕留给内容。",
+      "compact": "一条细的图标栏，任务栏会隐藏，直到指针碰到边缘。",
+      "own": "你自己的：按你保存时的侧栏、任务栏和视图。"
+    },
+    "manage": "工作布局…",
+    "rename": "重命名",
+    "remove": "删除",
+    "ok": "确定",
+    "settingsBlurb": "模块放在哪里、任务栏怎么表现；一键切换。{{keys}} 切到下一个，任务栏开头的按钮列出全部。",
+    "saveAs": "把当前屏幕保存为",
+    "namePlaceholder": "名称，例如：做模组",
+    "save": "保存",
+    "saveHint": "同名会替换。",
+    "perProfile": {
+      "title": "配置方案",
+      "same": "所有地方用同一个布局",
+      "each": "每个配置方案用自己的",
+      "sameHint": "无论启用哪个配置方案，都用一个布局。",
+      "eachHint": "现在选的布局归当前配置方案；没有布局的配置方案用最后选的那个。",
+      "noProfile": "没有启用的配置方案：现在选的布局用于其他所有情况。"
+    },
+    "barOwn": "正在使用布局“{{name}}”：这里改的是它的任务栏。",
+    "barFixed": "布局“{{name}}”让任务栏保持开启并自行决定是否隐藏；下面的位置仍然有效。"
+  },
+  "jobs": {
+    "title": "Studio 正在进行的复制",
+    "blurb": "Studio 在这台电脑上进行的复制，与 Steam 的下载并列。已结束的会保留一天。",
+    "kindLabel": "复制",
+    "kind": {
+      "freeze": "正在冻结版本 {{title}}",
+      "compat_copy": "{{title}} 的兼容副本",
+      "keep_version": "正在保留 {{title}} 今天的版本",
+      "keep_versions": "正在保留今天的版本（{{title}} 个模组）",
+      "player2": "服务器 {{title}} 的玩家 2 文件夹",
+      "prerelease_data": "预发布版的数据文件夹（配置方案 {{title}}）",
+      "game_archive": "正在保留 {{title}} 的游戏代码",
+      "save_backup": "正在备份存档 {{title}}"
+    },
+    "fromTo": "从 {{from}} 到 {{to}}",
+    "steps": "第 {{done}} / {{total}} 个模组",
+    "files": "{{done}} / {{total}} 个文件",
+    "noCancel": "无法中途停止",
+    "noCancelWhy": {
+      "half_copy": "没有“取消”：中途停止会留下半个副本。"
+    },
+    "cancelNote": {
+      "nothing": "取消会移除已复制的部分：不会留下半成品。",
+      "keeps_done": "取消会在当前模组复制完后停止：已完成的保留，其余下次再复制。",
+      "no_backup": "取消不会留下备份；存档保持原样。",
+      "again_next_start": "取消不会留下归档；Studio 会在下次启动时重新制作。"
+    },
+    "state": {
+      "running": "复制中",
+      "done": "完成",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "interrupted": "已中断"
+    },
+    "interrupted": "复制时应用被关闭了：请从开始的地方重新进行。",
+    "stopping": "正在停止…"
+  },
+  "copies": {
+    "title": "Studio 的副本",
+    "intro": "Studio 在这台电脑上保存副本的每个位置：占用多少、在哪个磁盘、现在是否有东西在使用。“删除”会把它送到回收站（回收站放不下时送到 Studio 的回收站）：不会永久删除任何东西。",
+    "total": "合计：自身占用 {{size}}（不计与 Steam 安装共享的文件）。",
+    "empty": "Studio 还没有在这台电脑上保存副本。",
+    "measure": "重新测量",
+    "open": "打开文件夹",
+    "delete": "删除",
+    "toStudioBin": "移到 Studio 的回收站",
+    "putBack": "放回",
+    "putBackDone": "{{name}} 已放回原处。",
+    "removed": "{{name}} 已在回收站：可以从那里还原。",
+    "movedToBin": "{{name}} 已在 Studio 的回收站。在那里删除之前，它仍占用空间。",
+    "confirmRecycle": "它将进入回收站（可从那里还原）。继续？",
+    "confirmStudioBin": "它将移到同一磁盘上的 Studio 回收站：不会删除任何东西，在你亲自删除之前仍占用空间。继续？",
+    "inUseStamp": "使用中",
+    "drive": "磁盘 {{disk}}：剩余 {{free}}",
+    "binFrom": "在 Studio 的回收站，来自 {{path}}",
+    "binNote": "Studio 从不永久删除：确定后请打开文件夹自行删除，或将其放回。",
+    "kind": {
+      "frozen": "冻结的版本",
+      "versions": "模组的保留的版本",
+      "compat": "兼容副本",
+      "prerelease": "预发布版的数据文件夹",
+      "second": "玩家 2 的文件夹",
+      "save_backups": "存档备份",
+      "list_backups": "列表和设置的备份",
+      "game_archive": "游戏代码归档",
+      "appearance": "外观图片",
+      "studio_bin": "在 Studio 的回收站",
+      "package": "补丁包"
+    },
+    "what": {
+      "frozen": "游戏在 Steam 中原样的副本，Steam 更新后仍可继续玩这个版本。",
+      "versions": "模组安装时的文件，每个文件只存一次，可以撤销创意工坊的更新。",
+      "compat": "已安装版本无法加载的模组，复制到 Zomboid/mods 并做了调整；创意工坊原件不受影响。",
+      "prerelease": "预发布版自己的 Zomboid 文件夹：它的存档、设置和带去的模组。",
+      "second": "这台电脑上双人测试用的第二位玩家的 Zomboid 文件夹，包含服务器的模组。",
+      "save_backups": "你的存档的 zip 备份，在游玩前以及你要求时制作。",
+      "list_backups": "Studio 在修改文件前保留的内容：模组列表、配置方案、设置、移到一旁的模组。",
+      "game_archive": "Studio 见过的每个版本的游戏自带 Lua 和脚本。",
+      "appearance": "你的背景图片和模块图片，已复制到应用的文件夹。"
+    },
+    "for": {
+      "frozen": "更新弄坏游戏时可以回到这个版本。",
+      "versions": "更新弄坏存档时可以回到模组的旧版本。",
+      "compat": "让模组能在你的版本上加载。",
+      "prerelease": "让预发布版永远不碰你稳定版的存档。",
+      "second": "让玩家 2 在测试中有自己的设置、存档和模组。",
+      "save_backups": "在崩溃、坏模组或失误后找回存档。",
+      "list_backups": "撤销 Studio 对列表或设置所做的更改。",
+      "game_archive": "游戏更新后，判断模组里的游戏代码副本现在重复了什么。",
+      "appearance": "即使原文件被移动，图片也会保留。"
+    },
+    "block": {
+      "measuring": "测量中…",
+      "none": "这台电脑上目前没有。",
+      "many": "副本：{{count}}",
+      "size": "在 {{disk}} 上占用 {{size}}",
+      "shared": "其中 {{size}} 与 Steam 安装共享（不额外占用空间）",
+      "free": "剩余 {{free}}",
+      "howDelete": "如何删除"
+    },
+    "lose": {
+      "frozen": "如果更新弄坏了游戏，你将无法回到 {{version}}。",
+      "versions": "更新后你将无法回到模组的旧版本。",
+      "keepsAgain": "版本保留已开启：Studio 会在下一轮再次保留今天的版本（设置 > 应用 可关闭）。",
+      "compat": "游戏会回到 {{name}} 的创意工坊版本，而你的版本无法加载它。",
+      "prerelease": "预发布版自己的存档和设置会一起删除（存档：{{count}}）。",
+      "second": "玩家 2 的存档和设置会一起删除（存档：{{count}}）；下次双人测试会重新创建。",
+      "save_backups": "你将无法从这些备份中找回存档。",
+      "list_backups": "你将无法撤销 Studio 之前对列表和设置的更改。已移除存档的回收站会保留。",
+      "game_archive": "Studio 将无法把游戏代码与旧版本比较；下次启动时会重新保留已安装的版本。",
+      "appearance": "你的背景和模块图片会恢复为无。"
+    },
+    "inUse": {
+      "game_running": "游戏运行期间保留：请先关闭游戏。",
+      "runs_from_it": "保留：现在有游戏或服务器从这里运行。请先关闭它。",
+      "copy_running": "保留：Studio 正在向这里复制。",
+      "version_in_use": "保留：你的游戏正在使用保留的版本而非创意工坊的版本（{{who}}）。请先回到创意工坊版本（模组列表，版本）。",
+      "server_lists_it": "保留：服务器 {{who}} 列出了它，而没有 Steam 的服务器只读取 Zomboid/mods。"
+    },
+    "binRefused": {
+      "too_big": "对这个磁盘的回收站来说太大：Windows 会永久删除它。次优选择：同一磁盘上的 Studio 回收站。",
+      "bin_off": "这个磁盘的回收站已关闭：Windows 会永久删除它。次优选择：同一磁盘上的 Studio 回收站。"
+    }
+  },
+  "condense": {
+    "more": "还有 {{count}} 个",
+    "less": "收起",
+    "details": "详情",
+    "hideDetails": "隐藏详情",
+    "readMore": "展开",
+    "readLess": "收起"
+  },
+  "modItem": {
+    "showInModList": "在模组列表中显示",
+    "toggleOnlyActive": "只有当前配置方案可以在这里开关模组",
+    "hint": "双击：在窗口中打开 · 右键：更多",
+    "mods": "模组（{{count}}）",
+    "saveMods": "它的模组（{{count}}）",
+    "serverMods": "此服务器的 Mods=（{{count}}）",
+    "state": {
+      "on": "已启用",
+      "off": "已停用",
+      "warning": "需要查看",
+      "missing": "不在这台电脑上"
+    },
+    "badge": {
+      "favorite": "收藏",
+      "java": "Java 模组",
+      "map": "地图",
+      "library": "库"
+    },
+    "density": {
+      "title": "行大小",
+      "compact": "紧凑行",
+      "big": "带大图的行"
+    }
   }
 }

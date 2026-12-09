@@ -24,6 +24,18 @@
       "status": "verified",
       "mod_versions": [
         "1.1.7"
+      ],
+      "with": [
+        {
+          "id": "Viewpoint",
+          "versions": [
+            "0.1.7"
+          ],
+          "order": "after"
+        }
+      ],
+      "builds": [
+        "42.22"
       ]
     }
   ]

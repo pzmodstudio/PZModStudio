@@ -273,14 +273,121 @@ pub fn set_subscriptions(pz_install_dir: &str, ids: &[String], subscribe: bool) 
         ("SteamAPI_ISteamUGC_UnsubscribeItem", 1315)
     };
     let mut outcome = SubscribeOutcome::default();
+    let mut accepted: Vec<(String, u64)> = Vec::new();
     for (text, id) in numbers {
         match session.call_per_item(name, id, callback_id) {
-            Ok(()) => outcome.done.push(text),
+            Ok(()) => accepted.push((text, id)),
             Err(e) => outcome.failed.push((text, e)),
         }
     }
+    if subscribe {
+        // Starting Steam's API as the game makes Steam ask its server for the subscription list.
+        // When that answer comes back after a subscription (made in the same second), it does not
+        // have the new item, and Steam drops it again ("removing unsubscribed item" in
+        // logs/workshop_log.txt): it happened to the first item of a batch. So the items are
+        // checked once Steam has settled, and the dropped ones subscribed again.
+        for _ in 0..SUBSCRIBE_CHECKS {
+            session.settle(SUBSCRIBE_SETTLE);
+            let dropped: Vec<u64> = accepted.iter().map(|(_, id)| *id).filter(|id| !session.is_subscribed(*id)).collect();
+            if dropped.is_empty() {
+                break;
+            }
+            for id in dropped {
+                let _ = session.call_per_item(name, id, callback_id);
+            }
+        }
+        session.settle(SUBSCRIBE_SETTLE);
+        for (text, id) in accepted {
+            if session.is_subscribed(id) {
+                // A subscription made again while Steam's download job was running is not in
+                // that job, and the next one can be five minutes away: ask for it now.
+                session.download_now(id);
+                outcome.done.push(text);
+            } else {
+                outcome.failed.push((text, "Steam took the subscription and dropped it again; try once more.".to_string()));
+            }
+        }
+    } else {
+        outcome.done.extend(accepted.into_iter().map(|(text, _)| text));
+    }
     Ok(outcome)
 }
+
+/// How long Steam gets to answer its own subscription list before the items are checked.
+const SUBSCRIBE_SETTLE: Duration = Duration::from_secs(3);
+/// Rounds of check-and-subscribe-again for items Steam dropped.
+const SUBSCRIBE_CHECKS: usize = 3;
+/// `k_EItemStateSubscribed` in `EItemState`.
+const ITEM_STATE_SUBSCRIBED: u32 = 1;
+type ItemState = unsafe extern "C" fn(*mut c_void, u64) -> u32;
+
+impl SteamSession {
+    /// Pumps Steam's callbacks for a while, so what Steam is doing for the game gets done.
+    fn settle(&self, how_long: Duration) {
+        let deadline = Instant::now() + how_long;
+        while Instant::now() < deadline {
+            unsafe { (self.run_callbacks)() };
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Whether Steam holds this item as subscribed now. Unknown (no such function) counts as yes:
+    /// as before this check existed.
+    fn is_subscribed(&self, id: u64) -> bool {
+        let Ok(f) = ffi::symbol(self.module, "SteamAPI_ISteamUGC_GetItemState") else {
+            return true;
+        };
+        let f: ItemState = unsafe { std::mem::transmute(f) };
+        let state = unsafe { f(self.ugc, id) };
+        state & ITEM_STATE_SUBSCRIBED != 0
+    }
+
+    /// Asks Steam to download a subscribed item now, unless it is installed or on its way.
+    fn download_now(&self, id: u64) {
+        let (Ok(state), Ok(download)) = (ffi::symbol(self.module, "SteamAPI_ISteamUGC_GetItemState"), ffi::symbol(self.module, "SteamAPI_ISteamUGC_DownloadItem")) else {
+            return;
+        };
+        let state: ItemState = unsafe { std::mem::transmute(state) };
+        let download: DownloadItem = unsafe { std::mem::transmute(download) };
+        if unsafe { state(self.ugc, id) } & (ITEM_STATE_INSTALLED | ITEM_STATE_DOWNLOADING | ITEM_STATE_DOWNLOAD_PENDING) != 0 {
+            return;
+        }
+        unsafe { download(self.ugc, id, true) };
+        unsafe { (self.run_callbacks)() };
+    }
+}
+
+/// Asks Steam to download these subscribed items before the rest (`DownloadItem` with high
+/// priority): the Downloads page's "Download next". Steam may suspend the job it is running to do
+/// so, and it still decides the real order. Returns the ids Steam took; an item that is not
+/// subscribed, or that Steam already has, is left out.
+pub fn download_next(pz_install_dir: &str, ids: &[String]) -> Result<Vec<String>, String> {
+    let _only_one = STEAM_LOCK.lock().map_err(|_| "Another subscription is still running.".to_string())?;
+    let numbers: Vec<(String, u64)> = ids.iter().filter_map(|id| id.trim().parse::<u64>().ok().map(|n| (id.clone(), n))).collect();
+    if numbers.is_empty() {
+        return Err("No Workshop item to download.".to_string());
+    }
+    let session = SteamSession::open(pz_install_dir)?;
+    let download: DownloadItem = unsafe { std::mem::transmute(ffi::symbol(session.module, "SteamAPI_ISteamUGC_DownloadItem")?) };
+    let mut taken = Vec::new();
+    for (text, id) in numbers {
+        if !session.is_subscribed(id) {
+            continue;
+        }
+        if unsafe { download(session.ugc, id, true) } {
+            taken.push(text);
+        }
+    }
+    // Steam acts on the request while callbacks are pumped; letting go at once can lose it.
+    session.settle(Duration::from_secs(2));
+    Ok(taken)
+}
+
+/// `k_EItemStateInstalled`, `k_EItemStateDownloading`, `k_EItemStateDownloadPending`.
+const ITEM_STATE_INSTALLED: u32 = 4;
+const ITEM_STATE_DOWNLOADING: u32 = 16;
+const ITEM_STATE_DOWNLOAD_PENDING: u32 = 32;
+type DownloadItem = unsafe extern "C" fn(*mut c_void, u64, bool) -> bool;
 
 /// What an upload to the Workshop carries.
 pub struct PublishRequest {

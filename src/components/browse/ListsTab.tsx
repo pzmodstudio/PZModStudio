@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, FolderPlus, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
-import { CatalogModSummary, ModList, WorkshopInstallState, WorkshopItem } from '../../types';
+import { CatalogModSummary, DownloadOrigin, ModList, WorkshopInstallState, WorkshopItem } from '../../types';
 import { TauriService, reportBackendError } from '../../services/tauri';
 import { FAVORITES, itemKey, useModLists } from '../../services/modLists';
 import { MenuItem, useContextMenu } from '../common/ContextMenu';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { CardGrid, Chip, InstalledChip, ModCard, UpdateChips, formatUnixDate } from './common';
 import { DetailTarget } from './ModDetail';
+import { KeepActions, StarButton } from '../common/keep';
 import i18next from 'i18next';
 
 interface ListsTabProps {
@@ -16,9 +17,15 @@ interface ListsTabProps {
   stateByItem: Map<string, WorkshopInstallState>;
   onOpen: (t: DetailTarget) => void;
   steamReady: boolean;
-  onSubscribe: (ids: string[], subscribe: boolean) => Promise<void>;
+  onSubscribe: (ids: string[], subscribe: boolean, origin?: DownloadOrigin) => Promise<void>;
   /** Makes a profile holding the installed mods of the list's Workshop items. */
   onMakeProfile?: (name: string, workshopIds: string[]) => void;
+  /** Stars on the cards: a list's mod can be starred or unstarred where it shows. */
+  keep?: KeepActions;
+  /** Bumped to show Favorites. */
+  showFavorites?: number;
+  /** One list shown (the quick search). */
+  showList?: { id: string; at: number } | null;
 }
 
 /**
@@ -26,10 +33,16 @@ interface ListsTabProps {
  * theirs, offline, and able to hold a mod from anywhere. A list can be subscribed to at once
  * and made into a profile.
  */
-export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByItem, stateByItem, onOpen, steamReady, onSubscribe, onMakeProfile }) => {
+export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByItem, stateByItem, onOpen, steamReady, onSubscribe, onMakeProfile, keep, showFavorites = 0, showList }) => {
   const lists = useModLists(paths.user_zomboid_dir);
   const showContextMenu = useContextMenu();
   const [selectedId, setSelectedId] = useState(FAVORITES);
+  useEffect(() => {
+    if (showFavorites) setSelectedId(FAVORITES);
+  }, [showFavorites]);
+  useEffect(() => {
+    if (showList) setSelectedId(showList.id);
+  }, [showList]);
   const [newName, setNewName] = useState('');
   const [subscribing, setSubscribing] = useState(false);
   const [details, setDetails] = useState<Map<string, WorkshopItem>>(new Map());
@@ -63,6 +76,7 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
         label: i18next.t('browse.lists.takeOut', { list: list.name }),
         icon: X,
         danger: true,
+        slot: 'SE',
         separatorBefore: extra.length > 0,
         onSelect: () => void lists.removeFrom(list.id, key).catch(() => undefined),
         title: i18next.t('browse.lists.takeOutTitle', { name }),
@@ -87,7 +101,8 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
             key={l.id}
             type="button"
             onClick={() => setSelectedId(l.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition ${
+            aria-pressed={l.id === list.id}
+            className={`pz-seg flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition ${
               l.id === list.id ? 'bg-amber-950/60 text-amber-200 border-amber-700' : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
             }`}
           >
@@ -113,9 +128,9 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
             onChange={(e) => setNewName(e.target.value)}
             placeholder={i18next.t('browse.lists.newPlaceholder')}
             aria-label={i18next.t('browse.lists.newLabel')}
-            className="w-36 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+            className="pz-input-s w-36 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
           />
-          <button type="submit" disabled={!newName.trim()} className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50" title={i18next.t('browse.lists.newTitle')}>
+          <button type="submit" disabled={!newName.trim()} className="pz-pill-s px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50" title={i18next.t('browse.lists.newTitle')}>
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </form>
@@ -133,10 +148,10 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
             disabled={!steamReady || subscribing}
             onClick={() => {
               setSubscribing(true);
-              onSubscribe(missing, true).catch(() => {}).finally(() => setSubscribing(false));
+              onSubscribe(missing, true, { kind: 'list', list: list.name }).catch(() => {}).finally(() => setSubscribing(false));
             }}
             title={steamReady ? i18next.t('browse.lists.subscribeMissingTitle', { count: missing.length }) : i18next.t('browse.lists.steamNotRunning')}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-50"
+            className="pz-go-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-50"
           >
             <Plus className="w-3 h-3" aria-hidden="true" /> {i18next.t('browse.lists.subscribeMissing')}
           </button>
@@ -146,16 +161,16 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
             type="button"
             onClick={() => onMakeProfile(list.name, workshopIds)}
             title={i18next.t('browse.lists.makeProfileTitle')}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white cursor-pointer"
+            className="pz-go-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white cursor-pointer"
           >
             <FolderPlus className="w-3 h-3" aria-hidden="true" /> {i18next.t('browse.lists.makeProfile')}
           </button>
         )}
-        <button type="button" onClick={() => void rename()} className="p-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-slate-200 cursor-pointer" title={i18next.t('browse.lists.rename')}>
+        <button type="button" onClick={() => void rename()} className="pz-pill-s p-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-slate-200 cursor-pointer" title={i18next.t('browse.lists.rename')}>
           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
         {list.id !== FAVORITES && (
-          <button type="button" onClick={() => void remove()} className="p-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-red-300 hover:border-red-900 cursor-pointer" title={i18next.t('browse.lists.delete')}>
+          <button type="button" onClick={() => void remove()} className="pz-pill-s p-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-red-300 hover:border-red-900 cursor-pointer" title={i18next.t('browse.lists.delete')}>
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}
@@ -177,6 +192,8 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
             return (
               <ModCard
                 key={key}
+                workshopId={entry.workshop_id}
+                star={keep ? <StarButton keep={keep} target={{ workshop_id: entry.workshop_id, name: entry.name, installedModIds: installedIds }} /> : null}
                 image={item?.preview_url ?? null}
                 title={item?.title ?? entry.name}
                 subtitle={item ? i18next.t('browse.lists.updated', { date: formatUnixDate(item.time_updated) }) : loading ? i18next.t('browse.lists.loading') : i18next.t('browse.lists.workshopItem', { id: entry.workshop_id })}
@@ -185,8 +202,8 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
                 onOpen={() => onOpen({ kind: 'workshop', id: entry.workshop_id!, preview: item })}
                 onContextMenu={(e) =>
                   itemMenu(e, key, entry.name, [
-                    { label: installedIds.length > 0 ? i18next.t('browse.lists.unsubscribe') : i18next.t('browse.lists.subscribe'), icon: installedIds.length > 0 ? Trash2 : Plus, onSelect: () => void onSubscribe([entry.workshop_id!], installedIds.length === 0), disabled: !steamReady, disabledReason: i18next.t('browse.lists.steamNotRunning') },
-                    { label: i18next.t('browse.lists.openPage'), icon: ExternalLink, onSelect: () => TauriService.openExternalUrl(item?.page_url ?? `https://steamcommunity.com/sharedfiles/filedetails/?id=${entry.workshop_id}`) },
+                    { label: installedIds.length > 0 ? i18next.t('browse.lists.unsubscribe') : i18next.t('browse.lists.subscribe'), icon: installedIds.length > 0 ? Trash2 : Plus, slot: 'S', onSelect: () => void onSubscribe([entry.workshop_id!], installedIds.length === 0), disabled: !steamReady, disabledReason: i18next.t('browse.lists.steamNotRunning') },
+                    { label: i18next.t('browse.lists.openPage'), icon: ExternalLink, slot: 'E', onSelect: () => TauriService.openExternalUrl(item?.page_url ?? `https://steamcommunity.com/sharedfiles/filedetails/?id=${entry.workshop_id}`) },
                   ])
                 }
               />
@@ -199,6 +216,7 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
                 image={null}
                 title={entry.name}
                 subtitle={<span className="font-mono">{i18next.t('browse.lists.nexusMod', { id: entry.nexus_id })}</span>}
+                star={keep ? <StarButton keep={keep} target={{ nexus_id: entry.nexus_id, mod_id: entry.mod_id ?? null, name: entry.name, installedModIds: [] }} /> : null}
                 chips={<Chip className="border-orange-700/60 text-orange-300">{i18next.t('browse.lists.nexus')}</Chip>}
                 onOpen={() => onOpen({ kind: 'nexus', modId: entry.nexus_id! })}
                 onContextMenu={(e) => itemMenu(e, key, entry.name)}
@@ -212,6 +230,7 @@ export const ListsTab: React.FC<ListsTabProps> = ({ paths, catalog, installedByI
               image={null}
               title={mod?.name ?? entry.name}
               subtitle={<span className="font-mono">{entry.mod_id}</span>}
+              star={keep ? <StarButton keep={keep} target={{ mod_id: entry.mod_id ?? null, name: entry.name, installedModIds: mod ? [mod.id] : [] }} /> : null}
               chips={mod ? <InstalledChip /> : <Chip className="border-amber-500/60 text-amber-300">{i18next.t('browse.lists.notInstalledChip')}</Chip>}
               onContextMenu={(e) => itemMenu(e, key, entry.name)}
             />

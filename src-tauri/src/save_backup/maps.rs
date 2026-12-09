@@ -87,7 +87,7 @@ pub fn write_map_ver(save: &Path, version: i32, maps: &[String]) -> Result<(), S
     for u in units {
         b.extend_from_slice(&u.to_be_bytes());
     }
-    fs::write(save.join("map_ver.bin"), b).map_err(|e| format!("Cannot write map_ver.bin: {}", e))
+    crate::load_order::ini_parser::atomic_write(save.join("map_ver.bin"), b).map_err(|e| format!("Cannot write map_ver.bin: {}", e))
 }
 
 /// The chunk files (`map/<x>/<y>.bin`) the save has inside these cells.

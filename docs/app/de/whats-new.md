@@ -2,6 +2,34 @@
 
 Deine Workshop-Mods, die seit deinem letzten Spiel aktualisiert wurden, und die, deren Update noch in Steam wartet, jede mit ihren Änderungshinweisen. Lies das, bevor du einen laufenden Spielstand lädst, damit dich ein Update, das Spielstände kaputt macht, nicht überrascht.
 
+Außerdem führt es dich Schritt für Schritt durch jedes Update: eine neue Pre-Release des Spiels, einen Build, der stabil wird, ein Update deines Spiels und jedes Mod-Update.
+
+## Spiel-Updates, Schritt für Schritt
+
+Wenn mit dem Spiel etwas passiert, beginnt Neuigkeiten damit, über den Mods:
+
+- **Pre-Release (Version) ist erschienen**: bereite dich vor, sie auszuprobieren, und probier sie dann aus.
+- **(Version) ist jetzt stabil** oder **Dein Spiel wurde auf (Version) aktualisiert**: was nach dem Update zu tun ist.
+
+Jedes davon ist eine Liste von Schritten, von deinem PC gelesen, mit einem Stempel pro Schritt (**Erledigt**, **Jetzt**, **Wartet**, **Offen**, **Geht nicht**, **Unbekannt**), „N von M Schritten erledigt“ und einem Hauptknopf pro Schritt. Wenn ein Schritt nicht geht, sagt er, warum, und was das Nächstbeste ist.
+
+Bei einer neuen Pre-Release:
+
+1. **Stabile einfrieren**: eine Kopie des stabilen Builds neben der von Steam, damit du deine Spielstände darauf weiterspielen kannst, egal was Steam installiert. Empfohlen als Erstes. Siehe [Stabil und Pre-Release](help:builds).
+2. **Welche Mods sind bereit?**: jede aktive Mod, mit den eigenen Regeln des neuen Builds gelesen. **Meine Mods prüfen**; später noch einmal gelesen, sagt es, was sich geändert hat („3 → 7 von 40 Mods bereit“) und welche Mods bereit wurden oder es nicht mehr sind.
+3. **Heutige Mod-Versionen behalten**: Die heutige Version jeder aktiven Workshop-Mod kommt in den Versionsspeicher. Vorher sagt es, wie viele, wie viel Platz ungefähr und in welchem Ordner; schon aufbewahrte Dateien werden nicht noch einmal kopiert.
+4. **Branch in Steam wechseln**: **Zeig mir, wie es in Steam geht**, und Steams Download wird hier verfolgt.
+5. **Datenordner und spielen**: **Datenordner vorbereiten**, dann **Pre-Release spielen**.
+
+Nachdem ein Build stabil geworden ist oder sich das Spiel aktualisiert hat:
+
+- Eine Empfehlung für deine Mods: deine eingefrorene Stabile weiterspielen, bis sie bereit sind, jetzt einfrieren, solange Steam noch nicht aktualisiert hat, oder weitermachen.
+- **Doktor aktualisieren**: vergleicht den Code des Spiels mit dem Build davor, prüft die Aufrufe deiner Mods gegen den neuen Build und beendet die bekannten Probleme des Index, die für den alten Build galten. Das Lernen beginnt auf dem neuen Build von vorn.
+- **Nach dem Update**: aus deinen eigenen Sitzungen davor und danach, welche Mods kaputtgingen, welche sich von selbst behoben haben, welche noch scheitern. Spiel dafür zuerst einmal auf dem neuen Build.
+- **Aufräumen**: was das Update zurückgelassen hat (alte eingefrorene Builds, der Datenordner der Pre-Release, gespeicherte Versionen, die niemand nutzt), mit dem Platz, den jedes freigibt. Jedes fragt vorher; der Datenordner und alte eingefrorene Builds kommen in den Papierkorb (oder in den Papierkorb des Studios, wenn er sie nicht nimmt), gespeicherte Versionen werden endgültig gelöscht.
+
+**Damit bin ich fertig** schließt ein abgeschlossenes Update. Jedes neue wird einmal gemeldet: ein Hinweis, der rechte Teil der Taskleiste und die Zahl an Neuigkeiten. Die Karte **Spiel-News** im Hub zeigt es auch, mit **In Neuigkeiten öffnen**.
+
 ## Was du siehst
 
 - Oben wählen drei Reiter den Zeitraum:
@@ -19,6 +47,15 @@ Deine Workshop-Mods, die seit deinem letzten Spiel aktualisiert wurden, und die,
 - Ein Etikett pro Profil, das eine ihrer Mods an hat, das des aktiven Profils in Grün (die Liste, die das Spiel liest). **In keinem Profil an**, wenn keins sie an hat.
 - Unter den Tags die Änderungshinweise jedes Updates, die neuesten zuerst, mit ihrem Datum.
 - **Alle Hinweise im Workshop** öffnet die vollständige Seite mit den Änderungshinweisen des Artikels in deinem Browser.
+
+## Das Update einer Mod, in Etappen
+
+Jede Karte zeigt, wo ihr Update steht: **Neu**, **Schützen**, **Lesen**, **Entscheiden**, **Lernen**, **Aufräumen**. Darunter, was gerade passt:
+
+- **Zur am (Datum) gespeicherten Version zurück** und, wenn du zurückgegangen bist, **Neue Version benutzen**. Nicht, während das Spiel läuft.
+- **Ältere gespeicherte Versionen entfernen (N)**: Die neueste behaltene bleibt.
+- **Bringt 42.xx mit**: Dieses Update bringt einen Ordner für den Build mit, den du vorbereitest.
+- Eine Zeile sagt, wenn der Doktor mit diesem Update einen Fehler beginnen sah, oder dass sie aktualisiert wurde, bevor eine Version behalten wurde.
 
 ## Einem Update zuvorkommen
 
@@ -51,5 +88,5 @@ Viele Mods bringen ein Changelog in ihrem eigenen Ordner mit (`ChangeLog.txt`, `
 ## Gut zu wissen
 
 - Mods, die du von Hand installiert hast, haben keine Workshop-Geschichte: Sie erscheinen hier nur über ihr eigenes Changelog.
-- Das Abzeichen in der Seitenleiste zählt die Mods deiner aktiven Liste, die seit deiner letzten Sitzung aktualisiert wurden oder in Steam warten.
+- Das Abzeichen an Neuigkeiten zählt die Mods deiner aktiven Liste, die seit deiner letzten Sitzung aktualisiert wurden oder in Steam warten, und ein neues Spiel-Update.
 - "Seit deinem letzten Spiel" ist nur so gut wie die Sitzungen, die das Studio kennt: Spiele mit eingeschalteter Mod Studio Link, damit sie sie aufzeichnet.

@@ -51,6 +51,11 @@ pub struct VfsConflictRaw {
     /// The automatic merge needs no decision (see `can_auto_merge`).
     #[serde(default)]
     pub auto_mergeable: bool,
+    /// The mod whose copy the game uses requires every other mod that ships the file (a patch of
+    /// its base mod): it replaces their copy on purpose, so there is nothing to merge. Merging
+    /// would bring back what the patch took out (a Lua file run twice, a script defined twice).
+    #[serde(default)]
+    pub on_purpose: bool,
 }
 
 /// Where a shared file stands for the active list.
@@ -66,6 +71,12 @@ pub struct FileConflictState {
     pub auto_mergeable: bool,
     pub strategy: String,
     pub collisions: usize,
+    /// See `VfsConflictRaw::on_purpose`: said as something to know, with nothing to do.
+    #[serde(default)]
+    pub on_purpose: bool,
+    /// The folder of the active package holding a merged copy of the file ("stale"/"merged").
+    #[serde(default)]
+    pub package_folder: Option<String>,
 }
 
 /// The active, packaged PZ Mod Studio merge package (it loads last, so its files win).
@@ -100,6 +111,10 @@ pub fn file_conflict_states(paths: &StudioPaths, catalog: &crate::catalog::ModCa
             let in_package = package.as_ref().and_then(|(_, root)| {
                 [root.join("42").join(&c.relative_path), root.join(&c.relative_path)].into_iter().find(|p| p.is_file())
             });
+            let package_folder = in_package
+                .as_ref()
+                .and(package.as_ref())
+                .map(|(id, root)| root.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| id.clone()));
             let state = match in_package {
                 None => "pending",
                 Some(merged) => {
@@ -115,6 +130,8 @@ pub fn file_conflict_states(paths: &StudioPaths, catalog: &crate::catalog::ModCa
                 auto_mergeable: c.auto_mergeable,
                 strategy: c.strategy.clone(),
                 collisions: c.collisions.len(),
+                on_purpose: c.on_purpose,
+                package_folder,
                 relative_path: c.relative_path,
             }
         })
@@ -160,25 +177,24 @@ pub struct AutoMergeResult {
 }
 
 /// Merges the requested files automatically (only those that need no decision) into the active
-/// PZ Mod Studio package (or Z_PZModStudio_MergedPatch), keeping its other resolved files, and
-/// publishes it (active, loading last).
-/// `package_folder` is the package the user is working in; without one the active package is
-/// used, and only if there is none is a new `Z_PZModStudio_MergedPatch` made.
+/// profile's PZ Mod Studio package (`patch_generator::package_for_publish`: the active package
+/// when it was built for this profile, else the profile's own, new when it has none), keeping its
+/// other resolved files, and publishes it (active, loading last).
 pub fn auto_merge_conflicts(paths: &StudioPaths, rel_paths: &[String]) -> Result<AutoMergeResult, String> {
     let active: Vec<String> = crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path)
         .map(|d| d.active_mods)
         .unwrap_or_default();
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    let package = active_package_dir(&catalog, &active)
-        .map(|(id, _)| id)
-        .unwrap_or_else(|| "Z_PZModStudio_MergedPatch".to_string());
+    // The package the list loads last when it is this profile's, else the profile's own (made
+    // when it has none): never one built for another profile.
+    let package = crate::patch_generator::package_for_publish(&paths.user_zomboid_dir, &paths.mod_list_ini_path, None).folder;
     let drafts = crate::patch_generator::get_draft_resolutions(&paths.user_zomboid_dir, &package);
 
     let mut merged_files = Vec::new();
     let (mut merged, mut skipped) = (Vec::new(), Vec::new());
     for c in scan_conflicts_with(paths, &catalog, &active) {
         let requested = rel_paths.contains(&c.relative_path);
-        if requested && c.auto_mergeable {
+        if requested && c.auto_mergeable && !c.on_purpose {
             merged_files.push(crate::patch_generator::MergedFilePayload { relative_path: c.relative_path.clone(), content: c.auto_ast_output.clone() });
             merged.push(c.relative_path);
         } else {
@@ -247,7 +263,7 @@ fn steam_libraries(steam_root: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// Steam writes its path in whatever shape it likes ("d:/apps/steam"): make it "D:\\Apps\\Steam"
+/// Steam writes its path in whatever shape it likes ("d:/games/steam"): make it "D:\\Games\\Steam"
 /// so the paths the Studio stores and compares all look the same.
 fn windows_style(p: PathBuf) -> PathBuf {
     if !cfg!(windows) {
@@ -634,6 +650,14 @@ impl Lap {
     }
 }
 
+/// Whether the mod whose copy the game uses (the last of `files`, in load order) requires every
+/// other mod that ships it, directly or through a library in between: a patch replacing its base
+/// mod's file on purpose.
+pub fn replaced_on_purpose(catalog: &crate::catalog::ModCatalog, files: &[CompetingModFileRaw]) -> bool {
+    let Some((winner, others)) = files.split_last() else { return false };
+    !others.is_empty() && others.iter().all(|f| f.mod_id != winner.mod_id && crate::catalog::requires_reach(catalog, &winner.mod_id, &f.mod_id))
+}
+
 /// `scan_conflicts` for a given catalog and active list (mod ids in load order).
 pub fn scan_conflicts_with(paths: &StudioPaths, catalog: &crate::catalog::ModCatalog, active: &[String]) -> Vec<VfsConflictRaw> {
     scan_conflicts_for_package(paths, catalog, active, None)
@@ -761,15 +785,28 @@ pub fn scan_conflicts_for_package(
                     true
                 };
 
-                let auto_ast_output = crate::diff_engine::lua::combine_n_way_lua_or_script(&rel_path, &base_content, &unique_mods);
+                // A patch replacing its base mod's file: the game's choice (the patch's copy) is
+                // the one its author meant. Kept as it is, never merged.
+                let on_purpose = replaced_on_purpose(catalog, &unique_mods);
+                let auto_ast_output = if on_purpose {
+                    unique_mods.last().map(|f| f.content.clone()).unwrap_or_default()
+                } else {
+                    crate::diff_engine::lua::combine_n_way_lua_or_script(&rel_path, &base_content, &unique_mods)
+                };
                 let has_base = !base_content.starts_with("-- vanilla file not present") && !base_content.starts_with("-- vanilla file unreadable");
                 let (mod_changes, collisions) = if has_base {
                     crate::diff_engine::lua::summarize_changes(&base_content, &unique_mods)
                 } else {
                     (Vec::new(), Vec::new())
                 };
-                let strategy = crate::diff_engine::lua::describe_merge_strategy(&rel_path, &base_content, &unique_mods, collisions.len());
-                let auto_mergeable = crate::diff_engine::lua::can_auto_merge(&rel_path, &base_content, &unique_mods, collisions.len());
+                let strategy = if on_purpose {
+                    let winner = unique_mods.last().map(|f| f.mod_name.as_str()).unwrap_or_default();
+                    let others: Vec<&str> = unique_mods[..unique_mods.len() - 1].iter().map(|f| f.mod_name.as_str()).collect();
+                    format!("{} requires {} and replaces this file on purpose: the game uses {}'s copy, as its author meant. Nothing to merge.", winner, others.join(", "), winner)
+                } else {
+                    crate::diff_engine::lua::describe_merge_strategy(&rel_path, &base_content, &unique_mods, collisions.len())
+                };
+                let auto_mergeable = !on_purpose && crate::diff_engine::lua::can_auto_merge(&rel_path, &base_content, &unique_mods, collisions.len());
                 let (merged_output, status) = if let Some((saved_content, saved_status)) = draft_map.get(&rel_path) {
                     (saved_content.clone(), Some(saved_status.clone()))
                 } else {
@@ -794,6 +831,7 @@ pub fn scan_conflicts_for_package(
                     collisions,
                     strategy,
                     auto_mergeable,
+                    on_purpose,
                 });
 
                 id_counter += 1;
@@ -942,14 +980,62 @@ mod tests {
         assert_eq!(states.len(), 1, "{:?}", states);
         assert_eq!(states[0].relative_path, "media/lua/client/Same.lua");
         assert_eq!(states[0].mod_ids, ["Lib", "Addon"], "the game loads Lib first: Addon's copy is the one it uses");
+        assert!(states[0].on_purpose, "Addon requires Lib: it replaces Lib's file on purpose");
+    }
+
+    /// Audit 2.0 (H1): a patch that requires its base mod and ships the same file replaces it on
+    /// purpose. The merge used to bring the base's copy back (SVU3Core over tsarslib: a vehicle
+    /// template defined twice). Two mods with no requirement between them are a conflict as before.
+    #[test]
+    fn a_patch_replacing_its_base_file_is_not_merged() {
+        let root = std::env::temp_dir().join(format!("pzms-vfs-on-purpose-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let write = |rel: &str, text: &str| {
+            let p = root.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, text).unwrap();
+        };
+        // Patch reaches Base through Mid (a library in between); A and B know nothing of each other.
+        for (id, info) in [("Base", ""), ("Mid", "require=\\Base\n"), ("Patch", "require=\\Mid\n"), ("A", ""), ("B", "")] {
+            write(&format!("zomboid/mods/{}/mod.info", id), &format!("name={}\nid={}\n{}", id, id, info));
+        }
+        for id in ["Base", "Patch"] {
+            write(&format!("zomboid/mods/{}/media/scripts/x.txt", id), &format!("module Base {{ template vehicle T {{ /* {} */ }} }}\n", id));
+        }
+        for id in ["A", "B"] {
+            write(&format!("zomboid/mods/{}/media/scripts/y.txt", id), &format!("module Base {{ item Y{} {{ }} }}\n", id));
+        }
+        fs::create_dir_all(root.join("workshop")).unwrap();
+        fs::create_dir_all(root.join("game/media")).unwrap();
+        let paths = StudioPaths {
+            pz_install_dir: root.join("game").to_string_lossy().to_string(),
+            workshop_dir: root.join("workshop").to_string_lossy().to_string(),
+            user_zomboid_dir: root.join("zomboid").to_string_lossy().to_string(),
+            mod_list_ini_path: String::new(),
+            carrier_workshop_id: None,
+            is_valid: true,
+        };
+        let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, Some(41_078));
+        let active: Vec<String> = ["Base", "Mid", "Patch", "A", "B"].iter().map(|s| s.to_string()).collect();
+        let raw = scan_conflicts_with(&paths, &catalog, &active);
+        let states = file_conflict_states(&paths, &catalog, &active);
+        let _ = fs::remove_dir_all(&root);
+        let x = raw.iter().find(|c| c.relative_path.ends_with("scripts/x.txt")).expect("x.txt is shared");
+        assert!(x.on_purpose && !x.auto_mergeable, "{:?}", (x.on_purpose, x.auto_mergeable));
+        assert!(x.auto_ast_output.contains("Patch") && !x.auto_ast_output.contains("/* Base */"), "never both copies: {}", x.auto_ast_output);
+        let y = raw.iter().find(|c| c.relative_path.ends_with("scripts/y.txt")).expect("y.txt is shared");
+        assert!(!y.on_purpose && y.auto_mergeable, "two unrelated mods: a conflict that merges as before");
+        let xs = states.iter().find(|s| s.relative_path.ends_with("scripts/x.txt")).unwrap();
+        assert!(xs.on_purpose && !xs.auto_mergeable);
+        assert!(!states.iter().find(|s| s.relative_path.ends_with("scripts/y.txt")).unwrap().on_purpose);
     }
 
     #[cfg(windows)]
     #[test]
     fn steam_paths_are_normalised() {
         let norm = |s: &str| windows_style(PathBuf::from(s)).to_string_lossy().to_string();
-        assert_eq!(norm("d:/apps/steam"), "D:\\apps\\steam");
-        assert_eq!(norm("D:\\Apps\\Steam\\"), "D:\\Apps\\Steam");
+        assert_eq!(norm("d:/games/steam"), "D:\\games\\steam");
+        assert_eq!(norm("D:\\Games\\Steam\\"), "D:\\Games\\Steam");
         assert_eq!(norm("C:\\"), "C:\\", "a drive root keeps its slash");
     }
 

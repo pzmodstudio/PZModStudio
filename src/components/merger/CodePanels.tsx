@@ -45,7 +45,7 @@ export const CodePanels: React.FC<CodePanelsProps> = ({
   {/* Horizontal Code Panels Carousel */}
   <div className="flex-1 flex gap-3 overflow-x-auto min-h-0">
     {/* Panel A: Vanilla Base */}
-    <div className="w-96 min-w-96 bg-slate-950 border border-slate-800 rounded-lg flex flex-col shadow">
+    <div className="pz-code w-96 min-w-96 bg-slate-950 border border-slate-800 rounded-lg flex flex-col shadow">
     <div className="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
       <span className="text-xs font-bold text-slate-300">{i18next.t('merger.panels.vanilla')}</span>
       <div className="flex items-center gap-2">
@@ -104,7 +104,7 @@ export const CodePanels: React.FC<CodePanelsProps> = ({
     return (
     <div
       key={idx}
-      className={`w-[450px] min-w-[450px] bg-slate-950 border rounded-lg flex flex-col shadow group transition ${
+      className={`pz-code w-[450px] min-w-[450px] bg-slate-950 border rounded-lg flex flex-col shadow group transition ${
         isModExclusive
           ? 'border-emerald-500 ring-1 ring-emerald-500/40'
           : isModAdded

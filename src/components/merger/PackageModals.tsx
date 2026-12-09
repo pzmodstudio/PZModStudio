@@ -24,7 +24,7 @@ export const CreatePackageModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <form onSubmit={submit} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl animate-fade-in">
+      <form onSubmit={submit} className="pz-dialog bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl animate-fade-in">
         <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
           <Package className="w-5 h-5 text-emerald-400" />
           <span>{i18next.t('merger.modals.createTitle')}</span>
@@ -39,7 +39,7 @@ export const CreatePackageModal: React.FC<{
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={i18next.t('merger.modals.namePlaceholder')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none font-mono"
+            className="pz-input w-full px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none font-mono"
             autoFocus
           />
         </div>
@@ -49,20 +49,20 @@ export const CreatePackageModal: React.FC<{
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={i18next.t('merger.modals.descriptionPlaceholder')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none h-20"
+            className="pz-input w-full px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none h-20"
           />
         </div>
         <div className="flex items-center justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-lg cursor-pointer"
+            className="pz-pill-s px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-lg cursor-pointer"
           >
             {i18next.t('merger.modals.cancel')}
           </button>
           <button
             type="submit"
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg cursor-pointer"
+            className="pz-go-s px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg cursor-pointer"
           >
             {i18next.t('merger.modals.create')}
           </button>
@@ -99,7 +99,7 @@ const RenamePackageForm: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <form onSubmit={submit} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl animate-fade-in">
+      <form onSubmit={submit} className="pz-dialog bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl animate-fade-in">
         <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
           <Edit2 className="w-5 h-5 text-cyan-400" />
           <span>{i18next.t('merger.modals.editTitle')}</span>
@@ -110,7 +110,7 @@ const RenamePackageForm: React.FC<{
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none font-mono"
+            className="pz-input w-full px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none font-mono"
             autoFocus
           />
         </div>
@@ -120,20 +120,20 @@ const RenamePackageForm: React.FC<{
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={i18next.t('merger.modals.modDescription')}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none resize-none h-20"
+            className="pz-input w-full px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none resize-none h-20"
           />
         </div>
         <div className="flex items-center justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-lg cursor-pointer"
+            className="pz-pill-s px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-lg cursor-pointer"
           >
             {i18next.t('merger.modals.cancel')}
           </button>
           <button
             type="submit"
-            className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg cursor-pointer"
+            className="pz-go-s px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg cursor-pointer"
           >
             {i18next.t('merger.modals.saveChanges')}
           </button>
@@ -153,7 +153,7 @@ export const UnpackageModal: React.FC<{
   if (!open) return null;
   return (
     <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-amber-500/40 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl animate-fade-in text-slate-200">
+      <div className="pz-dialog bg-slate-900 border border-amber-500/40 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl animate-fade-in text-slate-200">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
             <Unlock className="w-5 h-5 text-amber-400" />
@@ -173,7 +173,7 @@ export const UnpackageModal: React.FC<{
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg cursor-pointer transition"
+            className="pz-pill-s px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg cursor-pointer transition"
           >
             {i18next.t('merger.modals.cancel')}
           </button>

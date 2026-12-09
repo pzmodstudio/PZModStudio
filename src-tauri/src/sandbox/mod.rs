@@ -4,6 +4,7 @@ pub mod profiler;
 pub mod smooth_frames;
 pub mod windows_memory;
 pub mod requires;
+pub mod option_text;
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -424,7 +425,7 @@ static OTHER_LOGS_WATCHER_STARTED: AtomicBool = AtomicBool::new(false);
 
 /// One log besides the game's that cards are made from, as it is followed.
 struct OtherLog {
-    /// "server" or "player2": what `TranslatedErrorPayload::log` says.
+    /// "server", "player2" or "prerelease": what `TranslatedErrorPayload::log` says.
     kind: &'static str,
     offset: Option<u64>,
     cards: CardMaker,
@@ -444,6 +445,7 @@ pub fn watch_other_logs<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
         let mut logs = [
             OtherLog { kind: "server", offset: None, cards: CardMaker::new() },
             OtherLog { kind: "player2", offset: None, cards: CardMaker::new() },
+            OtherLog { kind: "prerelease", offset: None, cards: CardMaker::new() },
         ];
         loop {
             // The Zomboid folder the Studio is set to (Settings), else the one it finds.
@@ -455,6 +457,7 @@ pub fn watch_other_logs<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
             for log in logs.iter_mut() {
                 let path = match log.kind {
                     "server" => primary.join("server-console.txt"),
+                    "prerelease" => crate::game_builds::prerelease_dir(&crate::game_builds::load_config(), &primary).join("console.txt"),
                     _ => crate::server_manager::mp_test::second_dir(&primary).join("console.txt"),
                 };
                 let kind = log.kind;
@@ -524,7 +527,28 @@ fn follow_other_log(log: &mut OtherLog, path: &std::path::Path) -> (Vec<Translat
 /// (a Java exception, a stack) belong to the level line above them.
 fn is_level_line(line: &str) -> bool {
     let t = line.trim_start();
-    ["LOG", "ERROR", "WARN", "DEBUG", "TRACE"].iter().any(|l| t.starts_with(l)) && !line.starts_with(char::is_whitespace)
+    ["LOG", "ERROR", "WARN", "DEBUG", "TRACE"].iter().any(|l| t.starts_with(l)) && !line.starts_with(char::is_whitespace) && frame_on_level_line(line).is_none()
+}
+
+/// A stack frame the game wrote on a level line of its own, which belongs to the error above it.
+/// Under `-debug` the game repeats each Lua error's stack after `DEBUG-MODE STACK TRACE:.`, its
+/// first frame as an ERROR line (`ERROR: Lua f:2 st:0> \tLua((MOD:Some Mod)).tick(SM_CarVolume.lua:54)`),
+/// and a `Lua fail. Message:` error the same way (`ERROR: Lua f:17> \tse.krka.kahlua.vm.KahluaUtil.fail(KahluaUtil.java:96)`):
+/// read as lines of their own, the first made a second card at the caller's line and counted the
+/// error twice. The frame, when it is one.
+fn frame_on_level_line(line: &str) -> Option<&str> {
+    let line = without_log_time(line);
+    let t = line.trim_start();
+    if !["LOG", "ERROR", "WARN", "DEBUG", "TRACE"].iter().any(|l| t.starts_with(l)) {
+        return None;
+    }
+    let (_, message) = line.split_once("> ")?;
+    if !message.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let frame = message.trim();
+    let java_frame = frame.contains('(') && (frame.contains(".java:") || frame.contains("(Unknown Source)") || frame.contains("(Native Method)"));
+    (frame.starts_with("Lua(") || java_frame).then_some(frame)
 }
 
 /// Turns console lines into Monitor cards, one per error.
@@ -556,6 +580,156 @@ pub struct CardMaker {
     block_mods: Vec<String>,
     /// The texts the game could not format, one group per mod (or none) and kind.
     texts: Vec<TextGroup>,
+    /// The ERROR of the game's Options > Mods page being read (a mod option label with a %).
+    option_block: Option<OptionBlock>,
+    /// Those errors of the session: one card.
+    options: Option<OptionGroup>,
+    /// The mods' labels, given by a test; else read from the mods on (option_text::active_index).
+    pub option_index: Option<std::sync::Arc<option_text::OptionIndex>>,
+    /// Lua failures no mod is named for, one card per wording with how many times it came.
+    unnamed: Vec<UnnamedGroup>,
+    /// The first Lua frame under the held card, as the game wrote it.
+    pending_frame: Option<String>,
+}
+
+/// A Lua failure that names no mod (`Object tried to call nil in pcall` from a map folder's
+/// roomtones.lua, 1290 times in one session): one card, sent again with the count as it grows.
+struct UnnamedGroup {
+    key: String,
+    id: String,
+    count: usize,
+    /// The count the card was last sent with.
+    sent: usize,
+    /// The card once its block ended (its place known).
+    card: Option<TranslatedErrorPayload>,
+}
+
+/// The counts at which a growing card is sent again while the log is read (1, 2, 5, 10, 20, 50,
+/// ...): a failure on every frame does not send a card every frame. The end of the reading sends
+/// the last count (`CardMaker::flush`).
+fn count_step(n: usize) -> bool {
+    let mut step = 1;
+    while step <= n {
+        if [step, step * 2, step * 5].contains(&n) {
+            return true;
+        }
+        step *= 10;
+    }
+    false
+}
+
+/// One ERROR of `Lua(Vanilla).addModOptionsPanel` as the game wrote it: its lines, the exception
+/// under it and the line of MainOptions.lua its first Lua frame names.
+struct OptionBlock {
+    lines: Vec<String>,
+    exception: Option<option_text::FormatFail>,
+    main_line: Option<usize>,
+    frames: usize,
+}
+
+/// The errors the game had writing mod option labels: what each was, and the lines of the first
+/// of each failure with how many times it came.
+struct OptionGroup {
+    id: String,
+    seen: Vec<option_text::Seen>,
+    samples: Vec<(option_text::FormatFail, usize, Vec<String>)>,
+}
+
+/// How many labels a card spells out; the rest are counted.
+const OPTION_LABELS_SHOWN: usize = 6;
+
+/// The card for the errors of the game's Options > Mods page: the mods whose labels they are when
+/// the labels match the errors one for one, else a card that says it names none. A warning: the
+/// game logs each and goes on; nothing to do to play.
+fn option_text_card(group: &OptionGroup, index: Option<&option_text::OptionIndex>) -> TranslatedErrorPayload {
+    use option_text::Verdict;
+    let count = group.seen.len();
+    let seen = group.samples.iter().map(|(fail, n, _)| format!("{} x {}", n, fail.said())).collect::<Vec<_>>().join(", ");
+    let main_line = group.seen.iter().find_map(|s| s.main_line);
+    let at = main_line.map(|n| format!("MainOptions.lua:{}", n)).unwrap_or_else(|| "MainOptions.lua".to_string());
+    let verdict = index.map(|i| option_text::verdict(&group.seen, i)).unwrap_or(Verdict::Unnamed { candidates: Vec::new() });
+    let (named, labels) = match &verdict {
+        Verdict::Named { labels, .. } => (true, labels.clone()),
+        Verdict::Unnamed { candidates } => (false, candidates.clone()),
+    };
+    let mut mods: Vec<String> = Vec::new();
+    for l in &labels {
+        if !mods.contains(&l.mod_name) {
+            mods.push(l.mod_name.clone());
+        }
+    }
+    let file_name = |f: &str| f.rsplit('/').next().unwrap_or(f).to_string();
+    let shown = labels.iter().take(OPTION_LABELS_SHOWN).map(|l| format!("\"{}\" ({}:{})", l.text, file_name(&l.file), l.line)).collect::<Vec<_>>().join(", ");
+    let more = labels.len().saturating_sub(OPTION_LABELS_SHOWN);
+    let more_text = if more > 0 { format!(" and {} more", more) } else { String::new() };
+    let mods_said = mods.join(", ");
+    let variant = match (named, mods.len()) {
+        (true, 1) => "one",
+        (true, _) => "many",
+        (false, 0) => "none",
+        (false, _) => "unnamed",
+    };
+    let (title, explanation, action) = match variant {
+        "one" => (
+            format!("{}: option labels with a % the game cannot format", mods_said),
+            format!("The game's Options > Mods page writes every mod option label through Java's text formatting, where % starts a placeholder. {} gives {} labels as plain text with a bare % ({}{}). Each one made the game fail at {}, in its own code, so the log names no mod there: {} errors ({}), the same as these labels give. The game logged each one and went on.", mods_said, labels.len(), shown, more_text, at, count, seen),
+            "Nothing to do to play. The fix is for its author: write %% for each percent sign in those labels (in the translation text too, if a label becomes a translation key). Save report has the log lines and each label with its file and line.".to_string(),
+        ),
+        "many" => (
+            format!("{} errors from mod option labels with a % the game cannot format", count),
+            format!("The game's Options > Mods page writes every mod option label through Java's text formatting, where % starts a placeholder. These mods give labels as plain text with a bare %: {}. Their {} labels ({}{}) made the game fail at {}, in its own code, so the log names no mod there: {} errors ({}), the same as these labels give. The game logged each one and went on.", mods_said, labels.len(), shown, more_text, at, count, seen),
+            "Nothing to do to play. The fix is for their authors: write %% for each percent sign in those labels (in the translation text too, if a label becomes a translation key). Save report has the log lines and each label with its file and line.".to_string(),
+        ),
+        "unnamed" => (
+            format!("{} errors from a mod option label with a % (no mod named)", count),
+            format!("The game failed {} times at {} writing a mod option label through Java's text formatting ({}): a label given as plain text with a % that is not written %%. The log names no mod. Labels like that are in {} ({}{}), but they do not give these errors one for one, so the Studio names no mod. The game logged each one and went on.", count, at, seen, mods_said, shown, more_text),
+            "Nothing to do to play. Save report has the log lines, for the author of the mod behind them.".to_string(),
+        ),
+        _ => (
+            format!("{} errors from a mod option label with a % (no mod named)", count),
+            format!("The game failed {} times at {} writing a mod option label through Java's text formatting ({}): a label given as plain text with a % that is not written %%. The log names no mod, and the Studio did not find such a label in the Lua of the mods you have on (a label made in code cannot be read without running it). The game logged each one and went on.", count, at, seen),
+            "Nothing to do to play. Save report has the log lines, for the author of the mod behind them.".to_string(),
+        ),
+    };
+    let samples = group.samples.iter().map(|(fail, n, lines)| serde_json::json!({ "said": fail.said(), "count": n, "lines": lines })).collect::<Vec<_>>();
+    let slot = index.and_then(|i| i.main_options.as_deref()).zip(main_line).and_then(|(m, n)| option_text::slot_at(m, n)).map(|s| s.said()).unwrap_or_default();
+    let mut card = rule_card(
+        0,
+        group.samples.first().and_then(|(_, _, lines)| lines.get(1)).map(|l| l.trim()).unwrap_or(""),
+        "option_text",
+        crate::catalog::issue_params(&[
+            ("variant", variant),
+            ("count", &count.to_string()),
+            ("seen", &seen),
+            ("where", &at),
+            ("mod", &mods_said),
+            ("labelCount", &labels.len().to_string()),
+            ("labels", &shown),
+            ("more", &if more > 0 { more.to_string() } else { String::new() }),
+            ("moreKey", if more > 0 { "and_more" } else { "" }),
+        ]),
+        &title,
+        &explanation,
+        &action,
+        Severity::Warning,
+    );
+    // What the report quotes: every label with its file and line, the blocks of the log, the slot.
+    card.params.insert("labelsJson".to_string(), serde_json::to_string(&labels).unwrap_or_default());
+    card.params.insert("logJson".to_string(), serde_json::Value::Array(samples).to_string());
+    card.params.insert("slot".to_string(), slot);
+    card.params.insert("named".to_string(), if named { "1" } else { "" }.to_string());
+    card.id = group.id.clone();
+    card.source_file = Some("MainOptions.lua".to_string());
+    card.line_number = main_line;
+    card.mod_name = (named && mods.len() == 1).then(|| mods_said.clone());
+    card
+}
+
+/// `Format specifier '% A'`: a % followed by a space or another flag rather than a placeholder
+/// (`'%1$s'`, `'%s'`, `'%d'`): the text has a bare % ("+40% Autopsy"), not a placeholder.
+fn bare_percent_specifier(line: &str) -> bool {
+    let Some(spec) = line.split("Format specifier '").nth(1).and_then(|r| r.split('\'').next()) else { return false };
+    spec.strip_prefix('%').and_then(|r| r.chars().next()).is_some_and(|c| !c.is_ascii_alphanumeric() && c != '%')
 }
 
 /// How many keys a card of texts spells out; the rest are counted.
@@ -637,7 +811,7 @@ impl TextGroup {
 
 impl CardMaker {
     pub fn new() -> Self {
-        CardMaker { blame: ModBlame::default(), already_reported: Default::default(), counter: 1, pending: None, pending_has_detail: false, in_error: false, block_mods: Vec::new(), texts: Vec::new() }
+        CardMaker { blame: ModBlame::default(), already_reported: Default::default(), counter: 1, pending: None, pending_has_detail: false, in_error: false, block_mods: Vec::new(), texts: Vec::new(), option_block: None, options: None, option_index: None, unnamed: Vec::new(), pending_frame: None }
     }
 
     /// A new game session (console.txt started over): what it blamed and reported is forgotten.
@@ -647,6 +821,10 @@ impl CardMaker {
         self.pending = None;
         self.in_error = false;
         self.texts.clear();
+        self.option_block = None;
+        self.options = None;
+        self.unnamed.clear();
+        self.pending_frame = None;
     }
 
     /// A text the game could not format joins the card of its mod and kind; the card comes back
@@ -672,9 +850,50 @@ impl CardMaker {
         Some(group.card.clone())
     }
 
-    /// The card that was waiting for the rest of its block.
+    /// The card that was waiting for the rest of its block; with none, a card of a Lua failure no
+    /// mod is named for whose count grew since it was last sent (one per call: call it until None
+    /// at the end of a log).
     pub fn flush(&mut self) -> Option<TranslatedErrorPayload> {
+        self.flush_block().or_else(|| self.unnamed_count_now())
+    }
+
+    /// The card of an unnamed Lua failure with the count it has now, when that is more than the
+    /// count it was last sent with.
+    fn unnamed_count_now(&mut self) -> Option<TranslatedErrorPayload> {
+        let group = self.unnamed.iter_mut().find(|g| g.card.is_some() && g.sent < g.count)?;
+        group.sent = group.count;
+        let mut card = group.card.clone()?;
+        unnamed_lua_in_words(&mut card, group.count);
+        group.card = Some(card.clone());
+        Some(card)
+    }
+
+    /// A Lua failure no mod is named for: the first of its wording is held for its stack (where
+    /// it failed); the next ones only count, the card sent again at 2, 5, 10, 20, 50... of them.
+    fn unnamed_lua_failure(&mut self, card: TranslatedErrorPayload, key: String) -> Option<TranslatedErrorPayload> {
+        if let Some(group) = self.unnamed.iter_mut().find(|g| g.key == key) {
+            group.count += 1;
+            if group.card.is_none() || !count_step(group.count) {
+                return None;
+            }
+            group.sent = group.count;
+            let mut card = group.card.clone()?;
+            unnamed_lua_in_words(&mut card, group.count);
+            group.card = Some(card.clone());
+            return Some(card);
+        }
+        self.unnamed.push(UnnamedGroup { key, id: card.id.clone(), count: 1, sent: 0, card: None });
+        self.hold(card);
+        None
+    }
+
+    /// The held card, once its block ended.
+    fn flush_block(&mut self) -> Option<TranslatedErrorPayload> {
+        if let Some(card) = self.finish_option_block() {
+            return Some(card);
+        }
         let mut card = self.pending.take()?;
+        let first_frame = self.pending_frame.take();
         // The mods below the one that failed, each once, nearest first (at most three).
         let culprit = card.mod_name.clone().unwrap_or_default();
         let mut callers: Vec<String> = Vec::new();
@@ -686,13 +905,48 @@ impl CardMaker {
         callers.truncate(3);
         card.called_from = callers;
         lua_failure_in_words(&mut card);
+        if card.code == "lua_failure" {
+            // The game labels a map folder's Lua (and code a mod built while running) Vanilla.
+            let mislabelled = match first_frame.as_deref().filter(|f| mislabelled_vanilla_frame(f)) {
+                Some(f) if f.contains("Lua(Vanilla).stdin(") => "chunk",
+                Some(_) => "map",
+                None => "",
+            };
+            card.params.insert("mislabelled".to_string(), mislabelled.to_string());
+            if let Some(group) = self.unnamed.iter_mut().find(|g| g.id == card.id) {
+                unnamed_lua_in_words(&mut card, group.count);
+                group.sent = group.count;
+                group.card = Some(card.clone());
+            }
+        }
         Some(card)
+    }
+
+    /// The ERROR of the Options > Mods page just read: its card (sent again, the same id, with the
+    /// count and the verdict of all of them so far), or None when it was no format error.
+    fn finish_option_block(&mut self) -> Option<TranslatedErrorPayload> {
+        let block = self.option_block.take()?;
+        let fail = block.exception?;
+        let main_line = Some(block.main_line?);
+        if self.options.is_none() {
+            self.options = Some(OptionGroup { id: format!("err_{}", self.counter), seen: Vec::new(), samples: Vec::new() });
+            self.counter += 1;
+        }
+        let group = self.options.as_mut()?;
+        group.seen.push(option_text::Seen { main_line, fail: fail.clone() });
+        match group.samples.iter_mut().find(|(f, _, _)| *f == fail) {
+            Some(sample) => sample.1 += 1,
+            None => group.samples.push((fail, 1, block.lines)),
+        }
+        let index = self.option_index.clone().or_else(option_text::active_index);
+        Some(option_text_card(self.options.as_ref()?, index.as_deref()))
     }
 
     fn hold(&mut self, card: TranslatedErrorPayload) {
         self.pending = Some(card);
         self.pending_has_detail = false;
         self.block_mods.clear();
+        self.pending_frame = None;
     }
 
     /// The cards this line completes (usually none, at most two).
@@ -702,10 +956,42 @@ impl CardMaker {
         self.blame.observe(line);
         let level = is_level_line(line);
         if level {
-            out.extend(self.flush());
+            out.extend(self.flush_block());
             self.in_error = false;
         }
         let trimmed = line.trim();
+        // The game's Options > Mods page failing on a mod option label: the block is read whole
+        // (its exception, its first Lua frame) and makes the one card of them all.
+        if level && trimmed.starts_with("ERROR") && trimmed.contains("Lua(Vanilla).addModOptionsPanel> Exception thrown") {
+            self.option_block = Some(OptionBlock { lines: vec![line.to_string()], exception: None, main_line: None, frames: 0 });
+            self.in_error = true;
+            return out;
+        }
+        if !level {
+            if let Some(block) = self.option_block.as_mut() {
+                if block.exception.is_none() && block.lines.len() == 1 {
+                    match option_text::FormatFail::from_exception_line(trimmed) {
+                        Some(fail) => {
+                            block.exception = Some(fail);
+                            block.lines.push(line.to_string());
+                            return out;
+                        }
+                        // Another error of that page: read as any other.
+                        None => self.option_block = None,
+                    }
+                } else if trimmed.starts_with("Lua(") {
+                    if block.frames == 0 {
+                        block.main_line = lua_frame_place(trimmed).filter(|(file, _)| file == "MainOptions.lua").map(|(_, n)| n);
+                    }
+                    block.frames += 1;
+                    block.lines.push(line.to_string());
+                    return out;
+                } else {
+                    block.lines.push(line.to_string());
+                    return out;
+                }
+            }
+        }
         if !level && self.pending.is_some() {
             if let Some(name) = ModBlame::named_in(trimmed) {
                 self.block_mods.push(name);
@@ -716,6 +1002,7 @@ impl CardMaker {
                     held.source_file = Some(file);
                     held.line_number = Some(number);
                     held.frame_mod = ModBlame::named_in(trimmed);
+                    self.pending_frame = Some(trimmed.to_string());
                 }
             }
         }
@@ -801,16 +1088,30 @@ impl CardMaker {
                     return out;
                 }
             }
-            let generic = matches!(card.code.as_str(), "nil_table" | "java_npe" | "kahlua");
+            let generic = matches!(card.code.as_str(), "nil_table" | "java_npe" | "kahlua" | "lua_failure");
             let held_names_mod = self.pending.as_ref().is_some_and(|h| h.code.starts_with("mod_named") || h.code == "package_copy");
+            let key = format!("unnamed|{}", without_frame_stamp(trimmed).chars().take(80).collect::<String>());
             if !level && generic && self.in_error && self.pending.is_none() {
                 // Under an ERROR whose card was already shown (the same failure again, every tick):
                 // its exception is that same error, not a new one. An ERROR in the game's own file
                 // (`Lua(Vanilla).getMissingMods> Exception thrown`) names no mod and makes no card:
-                // its exception is the only card it gets, once per wording.
-                let key = format!("unnamed|{}", without_frame_stamp(trimmed).chars().take(80).collect::<String>());
-                if culprit.is_none() && self.already_reported.insert(key) {
+                // its exception is the only card it gets, once per wording. A Lua failure is
+                // counted on its card.
+                if culprit.is_none() && card.code == "lua_failure" {
+                    out.extend(self.unnamed_lua_failure(card, key));
+                } else if culprit.is_none() && self.already_reported.insert(key) {
                     out.push(card);
+                }
+            } else if !level && card.code == "lua_failure" && !self.in_error && self.pending.is_none() {
+                // Not under an ERROR (a WARN's or LOG's exception): once per mod and wording too.
+                match culprit {
+                    None => out.extend(self.unnamed_lua_failure(card, key)),
+                    Some(name) => {
+                        if self.already_reported.insert(format!("{}|{}", name, key)) {
+                            card.mod_name = Some(name);
+                            out.push(card);
+                        }
+                    }
                 }
             } else if !level && generic && held_names_mod {
                 // The exception under an ERROR that already named its mod: the card keeps the mod
@@ -824,6 +1125,10 @@ impl CardMaker {
             } else if !level && self.pending.is_some() {
                 // A pattern the Studio knows, in the exception under an ERROR: that card for it.
                 let held = self.pending.take().unwrap();
+                // The ERROR named its mod on the line: that is the failing frame, for this card too.
+                if card.frame_mod.is_none() && held.mod_name.is_some() && ModBlame::named_in(&held.raw_error) == held.mod_name {
+                    card.frame_mod = held.mod_name.clone();
+                }
                 card.mod_name = held.mod_name.or(card.mod_name);
                 self.pending = Some(card);
                 self.pending_has_detail = true;
@@ -847,7 +1152,10 @@ impl CardMaker {
                 // question a player actually has: which one of my mods did this?
                 // `ERROR ... at KahluaThread.flushErrorMessage > ----` introduces the game's dump
                 // of the stack of an error already reported: not an error of its own.
-                let complaining = (line.contains("ERROR") || line.contains("Exception") || line.contains("KahluaThreadException") || trimmed.starts_with("WARN")) && !trimmed.contains("flushErrorMessage");
+                // A frame the game wrote on an ERROR line (the `-debug` stack) is the error above's.
+                let complaining = (line.contains("ERROR") || line.contains("Exception") || line.contains("KahluaThreadException") || trimmed.starts_with("WARN"))
+                    && !trimmed.contains("flushErrorMessage")
+                    && frame_on_level_line(line).is_none();
                 // The same complaint whatever frame it came on: in play the game stamps every line
                 // with its frame ("f:156", "st:910,647,017"), and a mod failing on every frame
                 // made a card per frame.
@@ -945,7 +1253,7 @@ const MAP_FOLDER_LUA: &[&str] = &["spawnpoints.lua", "objects.lua", "worldmap-an
 /// A `Lua(Vanilla).f(file:line)` frame the game labels wrongly: the function is a mod's (or code a
 /// mod ran with `loadstring`), shown under the name of a map's file or as `stdin`. In the logs of
 /// this PC every error whose top frame read `Lua(Vanilla).seatKey(spawnpoints.lua:101)` was a
-/// mod's function (My NPC Mod' `D.seatKey`) or a chunk the Claude Agent mod ran.
+/// mod's function (Some Mod' `D.seatKey`) or a chunk the Claude Agent mod ran.
 fn mislabelled_vanilla_frame(line: &str) -> bool {
     let Some(rest) = line.split("Lua(Vanilla).").nth(1) else { return false };
     let (function, place) = rest.split_once('(').unwrap_or((rest, ""));
@@ -1082,9 +1390,10 @@ impl ModBlame {
             // The game's own file is the nearer frame: what follows is not the mod's.
             self.recent = None;
         }
-        // The dumped stack: its first frame, and the first mod in it.
-        let trimmed = line.trim();
-        if trimmed == "STACK TRACE" {
+        // The dumped stack: its first frame, and the first mod in it. Under `-debug` the game dumps
+        // it again after `DEBUG-MODE STACK TRACE:.`, its first frame on that ERROR's next line.
+        let trimmed = frame_on_level_line(line).unwrap_or(line.trim());
+        if trimmed == "STACK TRACE" || trimmed.ends_with("> DEBUG-MODE STACK TRACE:.") {
             self.dump = Some(StackDump::default());
         } else if let Some(dump) = self.dump.as_mut() {
             if trimmed.starts_with("Lua(") {
@@ -1296,6 +1605,10 @@ impl ModBlame {
         if after_item {
             return line.contains("InventoryItem.loadItem") || line.contains("InventoryItem.load(");
         }
+        // A frame of the stack the game wrote on a level line of its own (`-debug`).
+        if frame_on_level_line(line).is_some() {
+            return true;
+        }
         let indented = line.starts_with(' ') || line.starts_with('\t');
         let text = line.trim_start();
         let level = ["ERROR", "WARN", "LOG", "DEBUG"].iter().any(|l| text.starts_with(l));
@@ -1310,6 +1623,32 @@ impl ModBlame {
     pub fn names_on_line(line: &str) -> bool {
         line.contains("(MOD:")
     }
+}
+
+/// Whether a card's mod is the game's own word: named on the line, in the failing frame of its
+/// stack, in the truncated echo of the frame just above (`f:240> 20)).FHhandleKeybinds> Exception
+/// thrown`), or by a Java mod's own tag. A mod only found near the line (a frame a few lines up,
+/// the owner of a replaced file or of a text key) is not.
+pub fn blame_is_solid(card: &TranslatedErrorPayload) -> bool {
+    let Some(name) = card.mod_name.as_deref() else { return false };
+    if names_java_mod_by_tag(&card.code) || matches!(card.code.as_str(), "java_patch_failed" | "package_copy") {
+        return true;
+    }
+    if card.code == "translator_text" {
+        return false;
+    }
+    ModBlame::named_in(&card.raw_error).as_deref() == Some(name) || card.frame_mod.as_deref() == Some(name) || frame_echo_of(&card.raw_error, name)
+}
+
+/// `ERROR: General f:240> 20)).FHhandleKeybinds> Exception thrown`: the game's echo of the frame
+/// it printed just above, the mod's name cut to its last characters.
+pub fn frame_echo_of(line: &str, name: &str) -> bool {
+    if !line.contains("Exception thrown") || line.contains("(MOD:") {
+        return false;
+    }
+    let Some((head, _)) = line.split_once(")).") else { return false };
+    let cut = head.rsplit("> ").next().unwrap_or(head).trim();
+    !cut.is_empty() && name.ends_with(cut)
 }
 
 /// A mod the Studio installs (its packages, the bridge, the profiler): their names all start so.
@@ -1333,6 +1672,19 @@ pub struct ModErrorStat {
     /// Every console line its trouble took: the ERROR / WARN line and the stack lines under it.
     #[serde(default)]
     pub lines: usize,
+    /// Its distinct trouble lines and the stack lines under them (a few dozen), to tell what failed.
+    #[serde(default, skip_serializing)]
+    pub samples: Vec<String>,
+}
+
+/// Distinct lines kept per mod in `ModErrorStat::samples`.
+const STAT_SAMPLES: usize = 60;
+
+fn keep_sample(entry: &mut ModErrorStat, line: &str) {
+    let line: String = without_frame_stamp(line.trim()).chars().take(300).collect();
+    if entry.samples.len() < STAT_SAMPLES && !entry.samples.contains(&line) {
+        entry.samples.push(line);
+    }
 }
 
 /// Every mod the last session's log named on a line of trouble, with its counts.
@@ -1347,9 +1699,12 @@ pub fn error_stats_per_mod(lines: impl Iterator<Item = String>) -> Vec<ModErrorS
     // The mod whose ERROR / WARN the lines below belong to (its stack), until the next level line.
     let mut block: Option<String> = None;
     for line in lines {
-        blame.observe(&line);
+        // A saved session log stamps each line with its time; console.txt does not.
+        let line = without_log_time(&line);
+        blame.observe(line);
         let trimmed = line.trim();
-        let level_line = ["LOG", "ERROR", "WARN", "DEBUG", "TRACE"].iter().any(|l| trimmed.starts_with(l));
+        // A frame on a level line of its own (the `-debug` stack) is a line of the error above.
+        let level_line = ["LOG", "ERROR", "WARN", "DEBUG", "TRACE"].iter().any(|l| trimmed.starts_with(l)) && frame_on_level_line(line).is_none();
         if !level_line {
             // A frame of another mod is the start of its own error (the game prints the frame
             // first), not more of this one.
@@ -1358,6 +1713,7 @@ pub fn error_stats_per_mod(lines: impl Iterator<Item = String>) -> Vec<ModErrorS
             }
             if let Some(entry) = block.as_ref().and_then(|name| stats.get_mut(name)) {
                 entry.lines += 1;
+                keep_sample(entry, trimmed);
             }
             continue;
         }
@@ -1372,6 +1728,7 @@ pub fn error_stats_per_mod(lines: impl Iterator<Item = String>) -> Vec<ModErrorS
         block = Some(name.clone());
         let entry = stats.entry(name.clone()).or_insert_with(|| ModErrorStat { mod_name: name, ..Default::default() });
         entry.lines += 1;
+        keep_sample(entry, trimmed);
         match Severity::of_line(trimmed) {
             Severity::Exception => {
                 entry.exceptions += 1;
@@ -1405,6 +1762,16 @@ pub fn lossy_lines<R: BufRead>(mut reader: R) -> impl Iterator<Item = String> {
                 Some(String::from_utf8_lossy(&buf).into_owned())
             }
         }
+    })
+}
+
+/// A whole log as text. The game and its server write in the system's code page: a name with an
+/// accent is not UTF-8, and `read_to_string` would refuse the whole file for it.
+pub fn read_log_text(path: &Path) -> std::io::Result<String> {
+    let bytes = std::fs::read(path)?;
+    Ok(match String::from_utf8(bytes) {
+        Ok(s) => s,
+        Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
     })
 }
 
@@ -1787,8 +2154,10 @@ fn lua_failure_kind(message: &str) -> Option<(&'static str, String)> {
         return tail.starts_with("of non-table").then(|| ("index", name.to_string()));
     }
     if let Some(rest) = m.strip_prefix("Object tried to call nil in ") {
+        // Kahlua names the function that was running when it called a nil value
+        // (`callFrame.getClosure().debugName`, KahluaThread op CALL), not the value it called.
         let name = rest.split(" at ").next().unwrap_or(rest).trim().trim_end_matches('.').to_string();
-        return Some(("call", name));
+        return Some(("call_in", name));
     }
     if ["__add", "__sub", "__mul", "__div", "__mod", "__pow", "__unm"].iter().any(|op| m.starts_with(&format!("{} not defined for operands", op))) {
         return Some(("arith", String::new()));
@@ -1813,21 +2182,17 @@ fn lua_failure_kind(message: &str) -> Option<(&'static str, String)> {
     None
 }
 
-/// A mod-named error whose exception is a Lua failure the Studio knows (text joined with nil, a
-/// field of nil, a function that does not exist, math or a comparison with nil): its card says
-/// what happened in plain words, where (file and line when the stack gave them), that what the
-/// mod was doing stopped while the game went on, and keeps the game's own words at the end.
-fn lua_failure_in_words(card: &mut TranslatedErrorPayload) {
-    if card.code != "mod_named_exception" || card.params.get("variant").is_some_and(|v| !v.is_empty()) {
-        return;
-    }
-    let Some((kind, name)) = lua_failure_kind(&card.explanation) else { return };
+/// A Lua failure in words: `(short, long, place said after the long words)`, from the game's
+/// message and the card's place (file and line when its stack gave them). Sets the values the app
+/// says it with (`luaKey`, `luaLongKey`, `name`, `given`, `place` or `at`, `words`). None for a
+/// message the Studio does not know.
+fn lua_failure_said(card: &mut TranslatedErrorPayload, message: &str) -> Option<(String, String, String)> {
+    let (kind, name) = lua_failure_kind(message)?;
     // `no_impl` carries the function and what it was given: `getWeaponType|ComboItem`.
     let (name, given) = match name.split_once('|') {
         Some((n, g)) => (n.to_string(), g.to_string()),
         None => (name, String::new()),
     };
-    let Some(mod_name) = card.mod_name.clone() else { return };
     let place = match (&card.source_file, card.line_number) {
         (Some(f), Some(n)) => format!("{}:{}", f, n),
         (Some(f), None) => f.clone(),
@@ -1836,7 +2201,16 @@ fn lua_failure_in_words(card: &mut TranslatedErrorPayload) {
     let (short, long) = match kind {
         "concat" => ("joined text with a value that is not there".to_string(), "tried to join text with a value that does not exist (nil)".to_string()),
         "index" => (format!("used {} of something that is not there", name), format!("asked for {} of something that does not exist (nil)", name)),
-        "call" => (format!("called {}, which does not exist", name), format!("called {}, a function that does not exist: renamed or removed by a game update, or part of a mod that is not loaded", name)),
+        // The name is the function that was running, not the one called: which call was nil, the
+        // line says.
+        "call_in" => (
+            format!("called something that does not exist, inside {}", name),
+            format!(
+                "called a function or method that does not exist (nil) inside {}{}: the line says which call; a function renamed or removed by an update, or part of a mod that is not loaded, are the usual reasons",
+                name,
+                if place.is_empty() { String::new() } else { format!(" ({})", place) }
+            ),
+        ),
         "arith" => ("did math with a value that is not there".to_string(), "did math with a value that does not exist (nil)".to_string()),
         "no_impl" => (
             format!("called the game's {} with something it does not take", name),
@@ -1848,28 +2222,82 @@ fn lua_failure_in_words(card: &mut TranslatedErrorPayload) {
         ),
         _ => ("compared a value that is not there".to_string(), "compared a value that does not exist (nil)".to_string()),
     };
-    let game_words = card.explanation.trim().to_string();
-    card.title = format!("{}: {}", mod_name, short);
-    card.explanation = format!(
-        "{} {}{}. What it was doing at that moment stopped; the game carried on. The game's words: {}",
-        mod_name,
-        long,
-        if place.is_empty() { String::new() } else { format!(", in {}", place) },
-        game_words
-    );
-    card.recommended_action = format!(
-        "If something of {} does not work in game, this is the likely reason. It is a mistake in the mod's own code: tell its author (Save report writes the note, with the file and the line). Switching {} off tells whether it is the cause.",
-        mod_name, mod_name
-    );
-    card.params.insert("variant".to_string(), "lua".to_string());
+    // `call_in` says the place inside its own words, beside the function it names.
+    let tail_place = if kind == "call_in" || place.is_empty() { String::new() } else { format!(", in {}", place) };
     card.params.insert("luaKey".to_string(), format!("lua_{}", kind));
     card.params.insert("luaLongKey".to_string(), format!("lua_{}_long", kind));
     card.params.insert("name".to_string(), name);
     card.params.insert("given".to_string(), given.clone());
     card.params.insert("givenKey".to_string(), if given.is_empty() { "lua_given_value".to_string() } else { "lua_given".to_string() });
-    card.params.insert("place".to_string(), place.clone());
-    card.params.insert("placeKey".to_string(), if place.is_empty() { String::new() } else { "lua_place".to_string() });
-    card.params.insert("words".to_string(), game_words);
+    if kind == "call_in" {
+        // Said as "inside tick (File.lua:54)": `at`, and no ", in <place>" after it.
+        card.params.insert("place".to_string(), String::new());
+        card.params.insert("placeKey".to_string(), String::new());
+        card.params.insert("at".to_string(), place.clone());
+        card.params.insert("atKey".to_string(), if place.is_empty() { String::new() } else { "lua_at".to_string() });
+    } else {
+        card.params.insert("place".to_string(), place.clone());
+        card.params.insert("placeKey".to_string(), if place.is_empty() { String::new() } else { "lua_place".to_string() });
+    }
+    card.params.insert("words".to_string(), message.trim().to_string());
+    Some((short, long, tail_place))
+}
+
+/// A mod-named error whose exception is a Lua failure the Studio knows (text joined with nil, a
+/// field of nil, a nil call inside a function, math or a comparison with nil): its card says
+/// what happened in plain words, where (file and line when the stack gave them), that what the
+/// mod was doing stopped while the game went on, and keeps the game's own words at the end.
+fn lua_failure_in_words(card: &mut TranslatedErrorPayload) {
+    if card.code != "mod_named_exception" || card.params.get("variant").is_some_and(|v| !v.is_empty()) {
+        return;
+    }
+    let Some(mod_name) = card.mod_name.clone() else { return };
+    if lua_failure_kind(&card.explanation).is_none() {
+        return;
+    }
+    let game_words = card.explanation.trim().to_string();
+    let Some((short, long, tail_place)) = lua_failure_said(card, &game_words) else { return };
+    card.title = format!("{}: {}", mod_name, short);
+    card.explanation = format!("{} {}{}. What it was doing at that moment stopped; the game carried on. The game's words: {}", mod_name, long, tail_place, game_words);
+    card.recommended_action = format!(
+        "If something of {} does not work in game, this is the likely reason. It is a mistake in the mod's own code: tell its author (Save report writes the note, with the file and the line). Switching {} off tells whether it is the cause.",
+        mod_name, mod_name
+    );
+    card.params.insert("variant".to_string(), "lua".to_string());
+}
+
+/// The card of a Lua failure no mod is named for (`lua_failure`), with how many times it came this
+/// session. When the frame it failed in is one the game labels `Vanilla` wrongly (a map folder's
+/// Lua, code a mod built while running), it says so: that code is most likely a mod's.
+fn unnamed_lua_in_words(card: &mut TranslatedErrorPayload, count: usize) {
+    let words = card.params.get("words").cloned().unwrap_or_default();
+    let Some((short, long, tail_place)) = lua_failure_said(card, &words) else { return };
+    let file = card.source_file.clone().unwrap_or_default();
+    let mislabelled = if file.is_empty() { String::new() } else { card.params.get("mislabelled").cloned().unwrap_or_default() };
+    let times = if count == 1 { "once".to_string() } else { format!("{} times", count) };
+    let vanilla = match mislabelled.as_str() {
+        "map" => format!(": the game labels it Vanilla, but {} is a file the game runs from a map's folder, so it is most likely a mod's, the one whose map has {}", file, file),
+        "chunk" => format!(": the game labels it Vanilla, but it is code a mod built while running (shown under the name {}), so it is most likely a mod's; the mods it was called from are the first to look at", file),
+        _ => String::new(),
+    };
+    card.title = format!("A script {}", short);
+    card.explanation = format!(
+        "A script {}{}, {} this session. No mod is named on its line or on the frame it failed in{}. What it was doing stopped each time; the game carried on. The game's words: {}",
+        long, tail_place, times, vanilla, words
+    );
+    card.recommended_action = "Nothing to do unless something misbehaves in game. The file and the line on this card say where to look; Save report shows the lines around it.".to_string();
+    card.params.insert("times".to_string(), count.to_string());
+    card.params.insert("timesKey".to_string(), if count == 1 { "lua_once".to_string() } else { "lua_times".to_string() });
+    card.params.insert("file".to_string(), file);
+    card.params.insert(
+        "vanillaKey".to_string(),
+        match mislabelled.as_str() {
+            "map" => "lua_vanilla_map".to_string(),
+            "chunk" => "lua_vanilla_chunk".to_string(),
+            _ => String::new(),
+        },
+    );
+    card.params.insert("vanilla".to_string(), String::new());
 }
 
 /// A line of a session log the game kept in `Logs/` (`[16-11-26 16:47:46.533] LOG  : ...`) as it
@@ -2049,6 +2477,17 @@ fn is_game_noise(line: &str) -> bool {
         || (line.contains("BufferOverflowException") && line.contains("PathfindNative"))
 }
 
+/// The exception line under an ERROR that is a Lua failure `lua_failure_kind` knows, other than a
+/// field of nil (`nil_table` has that): its message, from `java.lang.RuntimeException:` on.
+fn lua_failure_line(line: &str) -> Option<&str> {
+    let message = line.trim_start();
+    if !message.starts_with("java.lang.RuntimeException: ") {
+        return None;
+    }
+    let message = message.trim_end();
+    lua_failure_kind(message).filter(|(kind, _)| *kind != "index").map(|_| message)
+}
+
 /// `attempted index: getName of non-table: null` -> `getName`.
 fn nil_index_key(line: &str) -> Option<String> {
     let rest = line.split("attempted index: ").nth(1)?;
@@ -2213,7 +2652,7 @@ fn translate_log_error_rule(line: &str, counter: usize) -> Option<TranslatedErro
     } else if line.contains("Translator.reportMissingArgumentsFromPastAbuse") {
         // 42.22 Translator.reportMissingArgumentsFromPastAbuse catches the format exception, logs
         // it as a warning and returns the text unformatted.
-        let missing = line.contains("Missing arguments");
+        let missing = line.contains("Missing arguments") && !bare_percent_specifier(line);
         let mut card = if missing {
             rule_card(
                 counter,
@@ -2264,6 +2703,22 @@ fn translate_log_error_rule(line: &str, counter: usize) -> Option<TranslatedErro
             "If a mod is named next to this line, that mod's file is where to look. The line alone does not say what stopped working.",
             Severity::Exception,
         ))
+    } else if let Some(message) = lua_failure_line(line) {
+        // `java.lang.RuntimeException: Object tried to call nil in pcall`, `__concat not defined
+        // ...`, `No implementation found ...` under an ERROR: a Lua failure the Studio knows. The
+        // card's words come once its stack gave the place (`CardMaker`).
+        let mut card = rule_card(
+            counter,
+            line,
+            "lua_failure",
+            BTreeMap::new(),
+            "A script failed",
+            &format!("A script failed: {}", message),
+            "Nothing to do unless something misbehaves in game. The file and the line on this card say where to look; Save report shows the lines around it.",
+            Severity::Exception,
+        );
+        card.params.insert("words".to_string(), message.to_string());
+        Some(card)
     } else if line.contains("NullPointerException") && line.contains("InventoryItem.load(") && line.contains("is null") {
         // 42.22 HandWeapon.load calls item.load on a part with no null check; InventoryItem.loadItem
         // catches the NPE and drops the item being loaded: the weapon that carried the part.
@@ -2386,6 +2841,52 @@ pub fn kill_pz_game(pid: Option<u32>, force: bool) -> Result<String, String> {
     }
 }
 
+/// The games to close: `pid` when it is one of them; without it, the one running. Refused for two
+/// or more (a multiplayer test's players), where a guess could close the wrong one.
+pub fn close_targets(pid: Option<u32>, running: &[u32]) -> Result<Vec<u32>, String> {
+    match pid {
+        Some(p) if running.contains(&p) => Ok(vec![p]),
+        Some(_) if running.is_empty() => Ok(Vec::new()),
+        Some(p) => Err(format!("Process {} is not Project Zomboid; the game runs as {:?}.", p, running)),
+        None if running.len() > 1 => Err(format!(
+            "{} games are running ({:?}): give the pid of the one to close, or end a multiplayer test with mp_test_stop.",
+            running.len(),
+            running
+        )),
+        None => Ok(running.to_vec()),
+    }
+}
+
+/// Closes the game the way its window's X does (it saves on the way out), waiting up to
+/// `wait_secs`; only then, or with `force`, it is ended at once. Says which happened.
+pub fn close_pz_game(pid: Option<u32>, force: bool, wait_secs: u64) -> Result<String, String> {
+    let targets = close_targets(pid, &crate::platform::game_pids())?;
+    if targets.is_empty() {
+        return Ok("Project Zomboid is not running.".to_string());
+    }
+    let gone = || !crate::platform::game_pids().iter().any(|p| targets.contains(p));
+    if !force {
+        for p in &targets {
+            let _ = kill_pz_game(Some(*p), false);
+        }
+        let until = std::time::Instant::now() + Duration::from_secs(wait_secs);
+        while std::time::Instant::now() < until {
+            if gone() {
+                return Ok("Project Zomboid closed normally (it saves on the way out).".to_string());
+            }
+            thread::sleep(Duration::from_millis(500));
+        }
+    }
+    for p in &targets {
+        kill_pz_game(Some(*p), true)?;
+    }
+    Ok(if force {
+        "Project Zomboid was ended at once (force): what it had not saved yet is lost.".to_string()
+    } else {
+        format!("Project Zomboid did not close within {} s, so it was ended at once: what it had not saved yet is lost.", wait_secs)
+    })
+}
+
 /// Launches ProjectZomboid64.exe directly with custom CLI flags.
 pub fn launch_pz_direct(
     pz_install_dir: &str,
@@ -2444,12 +2945,13 @@ pub fn write_game_ipc_command(user_zomboid_dir: &str, command: serde_json::Value
 
     // Primary target: Zomboid/Lua/pz_ipc_queue.json (read by PZ getFileReader)
     let ipc_path_lua = lua_dir.join("pz_ipc_queue.json");
-    std::fs::write(&ipc_path_lua, &json_text)
+    // Whole or not at all: the bridge never reads half a command.
+    crate::load_order::ini_parser::atomic_write(&ipc_path_lua, &json_text)
         .map_err(|e| format!("Failed to write IPC command queue at {}: {}", ipc_path_lua.display(), e))?;
 
     // Secondary fallback: Zomboid/pz_ipc_queue.json
     let ipc_path_root = Path::new(user_zomboid_dir).join("pz_ipc_queue.json");
-    let _ = std::fs::write(&ipc_path_root, &json_text);
+    let _ = crate::load_order::ini_parser::atomic_write(&ipc_path_root, &json_text);
 
     Ok(format!("IPC command successfully enqueued at {}", ipc_path_lua.display()))
 }
@@ -2650,6 +3152,24 @@ pub fn list_available_log_files(user_zomboid_dir: &str) -> Vec<LogFileInfo> {
         }
     }
 
+    // The pre-release's own data folder writes its console there.
+    if let Some(primary) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() {
+        let pre = crate::game_builds::prerelease_dir(&crate::game_builds::load_config(), &primary);
+        let log = pre.join("console.txt");
+        if crate::game_builds::data_dir::is_prepared(&pre) && seen.insert(log.clone()) {
+            if let Ok(meta) = std::fs::metadata(&log) {
+                let name = pre.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                files.push(LogFileInfo {
+                    file_name: format!("{}/console.txt", name),
+                    absolute_path: log.to_string_lossy().to_string(),
+                    size_bytes: meta.len(),
+                    modified_timestamp: meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
+                    is_active_console: false,
+                });
+            }
+        }
+    }
+
     files.sort_by(|a, b| b.modified_timestamp.cmp(&a.modified_timestamp));
     files
 }
@@ -2671,6 +3191,27 @@ pub fn read_log_file(file_path: &str, max_lines: Option<usize>) -> Result<Vec<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_log_with_a_code_page_accent_still_reads() {
+        let p = std::env::temp_dir().join(format!("pzms-cp-log-{}.txt", std::process::id()));
+        std::fs::write(&p, b"LOG : player Jos\xe9 joined\nonItemNotDownloaded itemID=123 result=15\n").unwrap();
+        let t = read_log_text(&p).unwrap();
+        assert!(t.contains("onItemNotDownloaded itemID=123") && t.contains("Jos"), "{}", t);
+        assert_eq!(crate::server_manager::unreachable::refused_in_log(&t), vec![("123".to_string(), "15".to_string())]);
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn closing_never_guesses_between_two_games() {
+        assert_eq!(close_targets(None, &[]).unwrap(), Vec::<u32>::new());
+        assert_eq!(close_targets(None, &[7]).unwrap(), vec![7]);
+        assert_eq!(close_targets(Some(8), &[7, 8]).unwrap(), vec![8]);
+        let two = close_targets(None, &[7, 8]).unwrap_err();
+        assert!(two.contains("pid") && two.contains("mp_test_stop"), "{}", two);
+        assert!(close_targets(Some(9), &[7]).unwrap_err().contains("not Project Zomboid"));
+        assert!(close_targets(Some(9), &[]).unwrap().is_empty(), "nothing to close");
+    }
 
     #[test]
     fn a_line_that_is_not_utf8_does_not_end_the_log() {
@@ -3020,6 +3561,53 @@ mod live_card_tests {
         }
     }
 
+    /// The cards and the per-mod error counts of real session logs (`Logs/...DebugLog.txt`), each
+    /// card once with how many times it was sent again: a -debug log, a log of unnamed failures.
+    /// PZMS_LOGS="a.txt;b.txt" cargo test --lib cards_and_counts_of_real_logs -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn cards_and_counts_of_real_logs() {
+        let Ok(list) = std::env::var("PZMS_LOGS") else { return };
+        for path in list.split(';').filter(|p| !p.trim().is_empty()) {
+            let bytes = std::fs::read(path.trim()).expect("log");
+            let text = String::from_utf8_lossy(&bytes);
+            let mut maker = super::CardMaker::new();
+            let mut cards: Vec<(super::TranslatedErrorPayload, usize)> = Vec::new();
+            let mut show = |card: super::TranslatedErrorPayload| match cards.iter().position(|(c, _)| c.id == card.id) {
+                Some(at) => {
+                    cards[at].0 = card;
+                    cards[at].1 += 1;
+                }
+                None => cards.push((card, 1)),
+            };
+            for line in text.lines() {
+                for card in maker.line(line) {
+                    show(card);
+                }
+            }
+            while let Some(card) = maker.flush() {
+                show(card);
+            }
+            println!("== {}: {} cards", path.trim(), cards.len());
+            for (c, sent) in &cards {
+                println!(
+                    "  [{:?}] {} | mod: {} | {} | at {}:{} | sent {} | times {}",
+                    c.severity,
+                    c.code,
+                    c.mod_name.as_deref().unwrap_or("-"),
+                    c.title,
+                    c.source_file.as_deref().unwrap_or("-"),
+                    c.line_number.unwrap_or(0),
+                    sent,
+                    c.params.get("times").map(String::as_str).unwrap_or("-")
+                );
+            }
+            for s in super::error_stats_per_mod(text.lines().map(|l| super::without_log_time(l).to_string())).iter().take(5) {
+                println!("  stats {}: {} exceptions, {} warnings, {} lines", s.mod_name, s.exceptions, s.warnings, s.lines);
+            }
+        }
+    }
+
     /// How many cards the real log makes, and which lines they come from.
     /// PZMS_CONSOLE=... cargo test --release the_real_cards -- --ignored --nocapture
     #[test]
@@ -3246,6 +3834,176 @@ mod one_card_tests {
         assert!(again.is_empty() && again_end.is_empty());
     }
 
+    /// A mod's 2026-11-26_13-51_DebugLog.txt: `Object tried to call nil in tick` is a nil call
+    /// made inside `tick` (SM_CarVolume.lua:54), not a missing `tick`.
+    #[test]
+    fn a_call_of_nil_names_the_function_it_was_made_in() {
+        let mut maker = CardMaker::new();
+        let cards = run(
+            &mut maker,
+            &[
+                "ERROR: General      f:2 st:0> Lua((MOD:Some Mod)).tick> Exception thrown",
+                "\tjava.lang.RuntimeException: Object tried to call nil in tick at KahluaUtil.fail(KahluaUtil.java:100).",
+                "\tStack trace:",
+                "\t\tse.krka.kahlua.vm.KahluaUtil.fail(KahluaUtil.java:100)",
+                "\t\tLua((MOD:Some Mod)).tick(SM_CarVolume.lua:54)",
+                "\t\tLua((MOD:Some Mod)).Add(SM_CarVolume.lua:77)",
+                "LOG  : Lua          f:2 st:0> next",
+            ],
+        );
+        assert_eq!(cards.len(), 1, "{:#?}", cards);
+        let card = &cards[0];
+        assert_eq!(card.title, "Some Mod: called something that does not exist, inside tick");
+        assert!(
+            card.explanation.starts_with("Some Mod called a function or method that does not exist (nil) inside tick (SM_CarVolume.lua:54): the line says which call;"),
+            "{}",
+            card.explanation
+        );
+        assert!(!card.explanation.contains("which does not exist"), "{}", card.explanation);
+        let p = |k: &str| card.params.get(k).cloned().unwrap_or_default();
+        assert_eq!((p("luaKey"), p("luaLongKey"), p("name")), ("lua_call_in".to_string(), "lua_call_in_long".to_string(), "tick".to_string()));
+        assert_eq!((p("at"), p("atKey"), p("place"), p("placeKey")), ("SM_CarVolume.lua:54".to_string(), "lua_at".to_string(), String::new(), String::new()));
+    }
+
+    /// Under `-debug` the game repeats a Lua error's stack after `DEBUG-MODE STACK TRACE:.`, its first
+    /// frame on an ERROR line of its own (2026-11-17_04-27_DebugLog.txt, Realistic Temperature).
+    const DEBUG_MODE_ERROR: &str = "[17-11-26 04:38:56.023] ERROR: General      f:3> Lua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare> Exception thrown
+\tjava.lang.RuntimeException: No implementation found for function: get(class zombie.core.properties.PropertyContainer {159=0}, class zombie.iso.SpriteDetails.IsoFlagType WallN) at MultiLuaJavaInvoker.call(MultiLuaJavaInvoker.java:113).
+\tStack trace:
+\t\tse.krka.kahlua.integration.expose.MultiLuaJavaInvoker.call(MultiLuaJavaInvoker.java:113)
+\t\tse.krka.kahlua.vm.KahluaThread.callJava(KahluaThread.java:178)
+\t\tLua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare(RC_RoomLogic.lua:439)
+\t\tLua((MOD:Realistic Temperature)).edgeIsPassable(RC_RoomLogic.lua:521)
+[17-11-26 04:38:56.024] ERROR: General      f:3 at KahluaThread.flushErrorMessage      > dumping Lua stack trace
+-----------------------------------------
+STACK TRACE
+-----------------------------------------
+\tLua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare(RC_RoomLogic.lua:439)
+\tLua((MOD:Realistic Temperature)).edgeIsPassable(RC_RoomLogic.lua:521).
+[17-11-26 04:38:56.025] ERROR: Lua          f:3> DEBUG-MODE STACK TRACE:.
+[17-11-26 04:38:56.026] ERROR: Lua          f:3> \tLua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare(RC_RoomLogic.lua:439)
+\tLua((MOD:Realistic Temperature)).edgeIsPassable(RC_RoomLogic.lua:521)
+\tse.krka.kahlua.vm.KahluaThread.luaMainloop(KahluaThread.java:1108)
+[17-11-26 04:38:56.030] ERROR: Lua          f:4 st:701,685,291> Lua fail. Message: something else.
+[17-11-26 04:38:56.030] ERROR: Lua          f:4 st:701,685,291> \tse.krka.kahlua.vm.KahluaUtil.fail(KahluaUtil.java:96)
+\tLua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare(RC_RoomLogic.lua:439)
+[17-11-26 04:38:56.031] LOG  : General      f:5> after";
+
+    #[test]
+    fn a_debug_mode_stack_is_the_error_above_it_once_card_once_counted() {
+        let mut maker = CardMaker::new();
+        let mut cards = run(&mut maker, &DEBUG_MODE_ERROR.lines().collect::<Vec<_>>());
+        cards.extend(maker.flush());
+        assert_eq!(cards.len(), 1, "{:#?}", cards.iter().map(|c| (&c.title, &c.raw_error)).collect::<Vec<_>>());
+        assert_eq!((cards[0].source_file.as_deref(), cards[0].line_number), (Some("RC_RoomLogic.lua"), Some(439)), "the failing frame, not the caller's line 521");
+        assert!(cards[0].title.starts_with("Realistic Temperature: called the game's get"), "{}", cards[0].title);
+        let stats = super::error_stats_per_mod(DEBUG_MODE_ERROR.lines().map(str::to_string));
+        assert_eq!(stats.len(), 1, "{:?}", stats);
+        assert_eq!((stats[0].mod_name.as_str(), stats[0].exceptions), ("Realistic Temperature", 1));
+        // The frame lines on a level line, and nothing else.
+        assert_eq!(super::frame_on_level_line("ERROR: Lua          f:3> \tLua((MOD:X)).f(F.lua:4)"), Some("Lua((MOD:X)).f(F.lua:4)"));
+        assert_eq!(super::frame_on_level_line("[17-11-26 04:38:56.030] ERROR: Lua f:4> \tse.krka.kahlua.vm.KahluaUtil.fail(KahluaUtil.java:96)"), Some("se.krka.kahlua.vm.KahluaUtil.fail(KahluaUtil.java:96)"));
+        assert_eq!(super::frame_on_level_line("ERROR: General      f:3> Lua((MOD:X)).f> Exception thrown"), None);
+        assert_eq!(super::frame_on_level_line("ERROR: Lua          f:3> DEBUG-MODE STACK TRACE:."), None);
+        assert_eq!(super::frame_on_level_line("\tLua((MOD:X)).f(F.lua:4)"), None);
+    }
+
+    /// 2026-11-26_21-59_DebugLog.txt: 1290 times `Object tried to call nil in pcall` from a map
+    /// folder's roomtones.lua (labelled Vanilla), no mod named: it made no card at all.
+    fn unnamed_call_of_nil(frame: usize) -> Vec<String> {
+        vec![
+            format!("[26-11-26 22:35:57.064] ERROR: General      f:{} st:733,019,622 at KahluaThread.flushErrorMessage      > dumping Lua stack trace", frame),
+            "STACK TRACE".to_string(),
+            "\tLua(Vanilla).pcall(roomtones.lua:51)".to_string(),
+            "\tLua(Vanilla).tick(roomtones.lua:34).".to_string(),
+            format!("[26-11-26 22:35:57.064] ERROR: Lua          f:{} st:733,019,622> Lua fail. Message: Object tried to call nil in pcall.", frame),
+            format!("[26-11-26 22:35:57.064] ERROR: Lua          f:{} st:733,019,622> \tse.krka.kahlua.vm.KahluaUtil.fail(KahluaUtil.java:96)", frame),
+            "\tLua(Vanilla).pcall(roomtones.lua:51)".to_string(),
+            "\tse.krka.kahlua.vm.KahluaThread.luaMainloop(KahluaThread.java:763)".to_string(),
+            format!("[26-11-26 22:35:57.064] ERROR: General      f:{} st:733,019,622> Lua(Vanilla).pcall> Exception thrown", frame),
+            "\tjava.lang.RuntimeException: Object tried to call nil in pcall at KahluaUtil.fail(KahluaUtil.java:100).".to_string(),
+            "\tStack trace:".to_string(),
+            "\t\tse.krka.kahlua.vm.KahluaUtil.fail(KahluaUtil.java:100)".to_string(),
+            "\t\tLua(Vanilla).pcall(roomtones.lua:51)".to_string(),
+            "\t\tLua(Vanilla).tick(roomtones.lua:34)".to_string(),
+            format!("[26-11-26 22:35:57.065] LOG  : General      f:{}> next", frame),
+        ]
+    }
+
+    #[test]
+    fn a_lua_failure_no_mod_is_named_for_is_one_card_with_its_count() {
+        let mut maker = CardMaker::new();
+        let mut sent = Vec::new();
+        for frame in 0..7 {
+            for line in unnamed_call_of_nil(1000 + frame) {
+                sent.extend(maker.line(&line));
+            }
+        }
+        // Sent at 1, 2 and 5 while reading; the end of the reading sends the last count, once.
+        assert_eq!(sent.iter().map(|c| c.params["times"].as_str()).collect::<Vec<_>>(), vec!["1", "2", "5"]);
+        while let Some(card) = maker.flush() {
+            sent.push(card);
+        }
+        assert_eq!(sent.len(), 4);
+        assert!(sent.iter().all(|c| c.id == sent[0].id), "one card, sent again with its id");
+        let card = sent.last().unwrap();
+        assert_eq!((card.code.as_str(), card.mod_name.as_deref(), card.severity), ("lua_failure", None, super::Severity::Exception));
+        assert_eq!(card.params["times"], "7");
+        assert_eq!((card.source_file.as_deref(), card.line_number), (Some("roomtones.lua"), Some(51)));
+        assert_eq!(card.title, "A script called something that does not exist, inside pcall");
+        assert!(card.explanation.contains("inside pcall (roomtones.lua:51): the line says which call;"), "{}", card.explanation);
+        assert!(card.explanation.contains(", 7 times this session."), "{}", card.explanation);
+        assert!(card.explanation.contains("the game labels it Vanilla, but roomtones.lua is a file the game runs from a map's folder"), "{}", card.explanation);
+        assert_eq!((card.params["timesKey"].as_str(), card.params["vanillaKey"].as_str(), card.params["luaKey"].as_str()), ("lua_times", "lua_vanilla_map", "lua_call_in"));
+        assert!(maker.flush().is_none());
+
+        // Once: no count to grow, nothing more at the end.
+        let mut maker = CardMaker::new();
+        let mut one = Vec::new();
+        for line in unnamed_call_of_nil(5) {
+            one.extend(maker.line(&line));
+        }
+        one.extend(maker.flush());
+        assert_eq!(one.len(), 1);
+        assert_eq!((one[0].params["times"].as_str(), one[0].params["timesKey"].as_str()), ("1", "lua_once"));
+        assert!(one[0].explanation.contains(", once this session."), "{}", one[0].explanation);
+
+        // The other failures it knows, named by nobody; a field of nil keeps its own card.
+        for (message, kind) in [
+            ("__concat not defined for operands: , and null", "lua_concat"),
+            ("__add not defined for operands", "lua_arith"),
+            ("__lt not defined for operands", "lua_compare"),
+            ("No implementation found for function: get(class zombie.core.properties.PropertyContainer {1=0}, class x)", "lua_no_impl"),
+        ] {
+            let line = format!("\tjava.lang.RuntimeException: {} at KahluaUtil.fail(KahluaUtil.java:100).", message);
+            let card = super::translate_log_error(&line, 1).unwrap();
+            assert_eq!(card.code, "lua_failure", "{}", message);
+            let mut card = card;
+            super::unnamed_lua_in_words(&mut card, 3);
+            assert_eq!(card.params["luaKey"], kind);
+        }
+        assert_eq!(super::translate_log_error("\tjava.lang.RuntimeException: attempted index: x of non-table: null", 1).unwrap().code, "nil_table");
+        // `Lua fail. Message:` on an ERROR line is not the exception line: no card of its own.
+        assert!(super::lua_failure_line("ERROR: Lua f:1> Lua fail. Message: Object tried to call nil in pcall.").is_none());
+    }
+
+    /// A mod's error with that exception is still the mod's card, in words.
+    #[test]
+    fn a_mod_named_lua_failure_stays_the_mod_s_card() {
+        let mut maker = CardMaker::new();
+        let mut cards = run(
+            &mut maker,
+            &[
+                "ERROR: General      f:3> Lua((MOD:X)).f> Exception thrown",
+                "\tjava.lang.RuntimeException: __concat not defined for operands: , and null at KahluaUtil.fail(KahluaUtil.java:100).",
+                "\t\tLua((MOD:X)).f(F.lua:9)",
+            ],
+        );
+        cards.extend(maker.flush());
+        assert_eq!(cards.len(), 1);
+        assert_eq!((cards[0].code.as_str(), cards[0].mod_name.as_deref(), cards[0].title.as_str()), ("mod_named_exception", Some("X"), "X: joined text with a value that is not there"));
+    }
+
     #[test]
     fn an_error_on_every_frame_is_one_card_with_its_file_and_line() {
         let mut maker = CardMaker::new();
@@ -3318,7 +4076,8 @@ mod one_card_tests {
         assert!(super::ui_method_of_nil("attempted index: getUnequippedWeight of non-table: null").is_none());
         assert_eq!(super::lua_failure_kind("java.lang.RuntimeException: __concat not defined for operands: , and null at KahluaUtil.fail(KahluaUtil.java:100)."), Some(("concat", String::new())));
         assert_eq!(super::lua_failure_kind("java.lang.RuntimeException: attempted index: getName of non-table: null at KahluaThread.tableget(KahluaThread.java:1430)."), Some(("index", "getName".to_string())));
-        assert_eq!(super::lua_failure_kind("java.lang.RuntimeException: Object tried to call nil in SpawnsValues at KahluaUtil.fail(KahluaUtil.java:100)."), Some(("call", "SpawnsValues".to_string())));
+        // The name is the function that was running when it called a nil value, not the callee.
+        assert_eq!(super::lua_failure_kind("java.lang.RuntimeException: Object tried to call nil in SpawnsValues at KahluaUtil.fail(KahluaUtil.java:100)."), Some(("call_in", "SpawnsValues".to_string())));
         assert_eq!(super::lua_failure_kind("java.lang.RuntimeException: __lt not defined for operands at KahluaUtil.fail"), Some(("compare", String::new())));
         assert_eq!(super::lua_failure_kind("java.lang.NullPointerException"), None);
         assert_eq!(super::lua_failure_kind("java.lang.RuntimeException: No implementation found for function: get(class zombie.core.properties.PropertyContainer {1=0}, class zombie.iso.SpriteDetails.IsoFlagType WallN)"), Some(("no_impl", "get|PropertyContainer".to_string())));
@@ -3327,7 +4086,7 @@ mod one_card_tests {
     #[test]
     fn a_recursive_require_says_the_files_ask_for_each_other() {
         let mut maker = super::CardMaker::new();
-        let mut cards = maker.line("WARN : Lua          f:0 at Lua((MOD:Loose Ends)).GameMaster.lua> recursive require(): D:/Apps/Steam/steamapps/workshop/content/108600/3824292323/mods/LooseEnds/42/media/lua/server/LooseEnds/Delivery.lua.");
+        let mut cards = maker.line("WARN : Lua          f:0 at Lua((MOD:Loose Ends)).GameMaster.lua> recursive require(): D:/Games/Steam/steamapps/workshop/content/108600/3824292323/mods/LooseEnds/42/media/lua/server/LooseEnds/Delivery.lua.");
         cards.extend(maker.line("LOG  : General      f:1> next"));
         cards.extend(maker.flush());
         let card = cards.iter().find(|c| c.mod_name.as_deref() == Some("Loose Ends")).expect("a card");
@@ -3495,8 +4254,8 @@ mod blame_window_tests {
                 "-----------------------------------------".to_string(),
                 format!("\t{}", top),
                 "\tLua(Vanilla).seatKey(worldmap-annotations.lua:107)".to_string(),
-                "\tLua((MOD:My NPC Mod)).finish(KL_Needs.lua:663)".to_string(),
-                "\tLua((MOD:My NPC Mod)).Add(KL_Director.lua:1131).".to_string(),
+                "\tLua((MOD:Some Mod)).finish(SM_Needs.lua:663)".to_string(),
+                "\tLua((MOD:Some Mod)).Add(SM_Director.lua:1131).".to_string(),
                 "ERROR: General      f:339311> Lua(Vanilla).pcall> Exception thrown".to_string(),
             ]
         };
@@ -3509,15 +4268,15 @@ mod blame_window_tests {
             }
             last
         };
-        assert_eq!(blamed(stack("Lua(Vanilla).pcall(worldmap-annotations.lua:109)")).as_deref(), Some("My NPC Mod"));
-        assert_eq!(blamed(stack("Lua(Vanilla).stdin(Apocalypse.lua:2)")).as_deref(), Some("My NPC Mod"), "code run with loadstring");
+        assert_eq!(blamed(stack("Lua(Vanilla).pcall(worldmap-annotations.lua:109)")).as_deref(), Some("Some Mod"));
+        assert_eq!(blamed(stack("Lua(Vanilla).stdin(Apocalypse.lua:2)")).as_deref(), Some("Some Mod"), "code run with loadstring");
         assert_eq!(blamed(stack("Lua(Vanilla).start(ISPathFindAction.lua:52)")), None, "a real game file is the game's");
         // A `pcall` wrapped around it is not where it failed, and the exception line under the
         // ERROR (the same error seen again later) takes the same mod.
         let mut again = stack("Lua(Vanilla).pcall(tsarzones.lua:2)");
         again.insert(5, "\tLua(Vanilla).stdin(tsarzones.lua:2)".to_string());
         again.push("\tjava.lang.RuntimeException: attempted index: x of non-table: null at KahluaThread.tableget(KahluaThread.java:1430).".to_string());
-        assert_eq!(blamed(again).as_deref(), Some("My NPC Mod"));
+        assert_eq!(blamed(again).as_deref(), Some("Some Mod"));
     }
 }
 
@@ -3530,7 +4289,22 @@ mod grouped_and_own_tests {
     }
 
     fn missing(key: &str) -> String {
-        format!("WARN : General      f:0> Translator.reportMissingArgumentsFromPastAbuse> Exception thrown java.util.MissingFormatArgumentException: Format specifier '% A' at Formatter.format(null:-1). Message: ERROR: Missing arguments for \"{}\"", key)
+        format!("WARN : General      f:0> Translator.reportMissingArgumentsFromPastAbuse> Exception thrown java.util.MissingFormatArgumentException: Format specifier '%1$s' at Formatter.format(null:-1). Message: ERROR: Missing arguments for \"{}\"", key)
+    }
+
+    /// console.txt 2026-12-08: "+40% Autopsy..." (Research Lab Intern Profession) gives
+    /// `Format specifier '% A'`: a bare %, the %-sign card with its %% fix, not a placeholder.
+    #[test]
+    fn a_bare_percent_before_a_word_is_not_a_placeholder() {
+        let line = "WARN : General      f:0> Translator.reportMissingArgumentsFromPastAbuse> Exception thrown java.util.MissingFormatArgumentException: Format specifier '% A' at Formatter.format(null:-1). Message: ERROR: Missing arguments for \"UI_trait_autopsyespecialistDesc\"";
+        let card = super::translate_log_error(line, 1).unwrap();
+        assert_eq!(card.params.get("variant").map(String::as_str), None, "the % sign card");
+        assert!(card.recommended_action.contains("%%"), "{}", card.recommended_action);
+        let mut maker = CardMaker::new();
+        let shown = maker.line(line);
+        assert_eq!(shown[0].title, "A text has a % sign the game cannot format");
+        assert!(super::bare_percent_specifier(line) && !super::bare_percent_specifier(&missing("UI_X")));
+        assert!(!super::bare_percent_specifier(&missing("UI_X").replace("%1$s", "%s")) && !super::bare_percent_specifier(&missing("UI_X").replace("%1$s", "%d")));
     }
 
     /// Shows a card the way the app does: one that comes again with the same id replaces it.
@@ -3731,5 +4505,91 @@ mod require_cards {
         assert_eq!(card.params.get("moved_to").map(String::as_str), Some("Hotbar/ISHotbar"));
         assert!(card.explanation.contains("Build 42 moved it") && !card.explanation.contains("another mod"));
         assert!(card.recommended_action.starts_with("Nothing to do"));
+    }
+}
+
+#[cfg(test)]
+mod option_card_tests {
+    use super::option_text::{tests as fx, OptionIndex};
+    use super::*;
+
+    /// console.txt of 2026-12-08, lines 10066-10637: the main menu's 11 errors at
+    /// MainOptions.lua:3020 (9 x Conversion = ')', 2 x o != zombie.debug.LogSeverity), each with
+    /// the stack dump the game prints before it, the Studio's profiler at the bottom of every stack.
+    const LOG: &str = include_str!("testdata/option_text_console_2026-12-08.txt");
+
+    fn cards_of(index: Option<OptionIndex>) -> Vec<TranslatedErrorPayload> {
+        let mut maker = CardMaker::new();
+        maker.option_index = index.map(std::sync::Arc::new);
+        let mut cards = Vec::new();
+        for line in LOG.lines() {
+            cards.extend(maker.line(line));
+        }
+        cards.extend(maker.flush());
+        cards
+    }
+
+    #[test]
+    fn the_option_label_errors_are_one_card_naming_viewpoint_interaction_overhaul() {
+        let cards = cards_of(Some(fx::vio_index()));
+        // One card, sent again (the same id) as each error joins it; nothing else from these lines.
+        assert!(cards.iter().all(|c| c.code == "option_text"), "{:?}", cards.iter().map(|c| &c.code).collect::<Vec<_>>());
+        assert!(cards.iter().all(|c| c.id == cards[0].id));
+        assert_eq!(cards.len(), 11);
+        let last = cards.last().unwrap();
+        assert_eq!(last.severity, Severity::Warning);
+        assert_eq!(last.mod_name.as_deref(), Some("Viewpoint Interaction Overhaul"));
+        assert_eq!((last.source_file.as_deref(), last.line_number), (Some("MainOptions.lua"), Some(3020)));
+        assert_eq!(last.params["variant"], "one");
+        assert_eq!(last.params["count"], "11");
+        assert_eq!(last.params["seen"], "9 x Conversion = ')', 2 x o != zombie.debug.LogSeverity");
+        assert_eq!(last.params["labelCount"], "11");
+        assert_eq!(last.params["slot"], "a slider's label");
+        assert!(last.params["labels"].starts_with("\"Look panel size (%)\" (VIO_Options.lua:194), \"Look panel widest (% of the screen)\" (VIO_Options.lua:198)"));
+        assert_eq!(last.params["more"], "5");
+        assert_eq!(last.title, "Viewpoint Interaction Overhaul: option labels with a % the game cannot format");
+        assert!(last.recommended_action.starts_with("Nothing to do to play."));
+        assert_eq!(last.raw_error, "java.util.UnknownFormatConversionException: Conversion = ')' at Formatter.parse(null:-1).");
+        // The report's material: each label with its file and line, the exact blocks of the log.
+        let labels: Vec<super::option_text::OptionLabel> = serde_json::from_str(&last.params["labelsJson"]).unwrap();
+        assert_eq!(labels.len(), 11);
+        assert_eq!((labels[0].file.as_str(), labels[0].line), ("42/media/lua/client/VIO_Options.lua", 194));
+        let log: serde_json::Value = serde_json::from_str(&last.params["logJson"]).unwrap();
+        assert_eq!(log[0]["count"], 9);
+        assert_eq!(log[1]["count"], 2);
+        let first: Vec<&str> = log[0]["lines"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        assert_eq!(first[0], "ERROR: General      f:0> Lua(Vanilla).addModOptionsPanel> Exception thrown");
+        assert!(first.contains(&"\t\tLua((MOD:PZ Mod Studio Profiler)).fn(PZModStudio_Profiler.lua:96)"));
+        // While the errors come in, the card does not name the mod before they all fit.
+        assert_eq!(cards[0].mod_name, None);
+        assert_eq!(cards[0].params["variant"], "unnamed");
+    }
+
+    #[test]
+    fn without_a_label_that_fits_the_card_names_no_mod() {
+        let cards = cards_of(Some(OptionIndex { labels: Vec::new(), main_options: Some(fx::main_options_fixture()) }));
+        let last = cards.last().unwrap();
+        assert_eq!(last.mod_name, None);
+        assert_eq!(last.params["variant"], "none");
+        assert_eq!(last.title, "11 errors from a mod option label with a % (no mod named)");
+        // Not the Studio's profiler at the bottom of the stack either.
+        assert!(cards.iter().all(|c| c.mod_name.as_deref() != Some("PZ Mod Studio Profiler")));
+    }
+
+    #[test]
+    fn another_error_of_that_page_is_read_as_before() {
+        let mut maker = CardMaker::new();
+        maker.option_index = Some(std::sync::Arc::new(fx::vio_index()));
+        let mut cards = Vec::new();
+        for line in [
+            "ERROR: General      f:0> Lua(Vanilla).addModOptionsPanel> Exception thrown",
+            "\tjava.lang.RuntimeException: attempted index: getMods of non-table: null at KahluaThread.tableget(KahluaThread.java:1430).",
+            "\t\tLua(Vanilla).addModOptionsPanel(MainOptions.lua:2801)",
+            "LOG  : General      f:0> next",
+        ] {
+            cards.extend(maker.line(line));
+        }
+        cards.extend(maker.flush());
+        assert_eq!(cards.iter().map(|c| c.code.as_str()).collect::<Vec<_>>(), vec!["nil_table"]);
     }
 }

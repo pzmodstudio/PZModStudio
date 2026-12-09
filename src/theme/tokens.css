@@ -1,0 +1,286 @@
+/* Design tokens. A theme is a set of these on <html data-theme>; components read only tokens.
+   Classic keeps the look the app always had. Survival ("survival glass") also remaps the Tailwind
+   palette, so screens not yet converted take the warm colours too. */
+
+@theme {
+  --font-display: Bahnschrift, "DIN Alternate", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --color-gold: #e2b93b;
+  --color-olive: #6f7a3a;
+  --color-khaki: #b5a983;
+  --color-paper: #efe6cc;
+  --color-crt: #c8f08a;
+  --color-rust: #c0472f;
+}
+
+:root,
+[data-theme="classic"] {
+  --pz-font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
+  --pz-font-display: var(--pz-font-ui);
+  --pz-font-mono: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --pz-app-bg: #020617;
+  --pz-text: #f3f4f6;
+
+  --pz-glass-bg: rgb(15 23 42 / 0.6);
+  --pz-glass-border: #1e293b;
+  --pz-glass-shadow: none;
+  --pz-solid-bg: #0f172a;
+  --pz-solid-border: #1e293b;
+  --pz-paper-bg: var(--pz-glass-bg);
+  --pz-paper-border: var(--pz-glass-border);
+  --pz-paper-shadow: none;
+  --pz-paper-tilt: 0deg;
+  --pz-radius-panel: 0.75rem;
+  --pz-radius-btn: 0.5rem;
+  --pz-radius-input: 0.5rem;
+
+  --pz-heading-font: var(--pz-font-ui);
+  --pz-heading-case: none;
+  --pz-heading-track: normal;
+  --pz-heading-mark: none;
+
+  --pz-btn-primary-bg: var(--color-emerald-600);
+  --pz-btn-primary-hover: var(--color-emerald-500);
+  --pz-btn-primary-text: #fff;
+  --pz-btn-primary-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --pz-btn-primary-pressed: none;
+  --pz-btn-primary-case: none;
+  --pz-btn-pill-bg: var(--color-slate-800);
+  --pz-btn-pill-hover: var(--color-slate-700);
+  --pz-btn-pill-border: var(--color-slate-700);
+  --pz-btn-pill-text: var(--color-slate-200);
+  --pz-btn-pill-shadow: none;
+
+  --pz-input-bg: var(--color-slate-950);
+  --pz-input-border: var(--color-slate-800);
+  --pz-input-shadow: none;
+
+  --pz-stamp-tilt: 0deg;
+  --pz-stamp-font: var(--pz-font-mono);
+  --pz-live-text: var(--color-slate-300);
+}
+
+[data-theme="survival"] {
+  --pz-amber: #e2b93b;
+  --pz-paper: #efe6cc;
+  --pz-ink: #2b2619;
+  --pz-crt: #c8f08a;
+  --pz-rust: #c0472f;
+  --pz-font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, Ubuntu, Cantarell, sans-serif;
+  --pz-font-display: Bahnschrift, "DIN Alternate", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --pz-font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+  --font-mono: var(--pz-font-mono);
+  --pz-app-bg: #141a10;
+  --pz-text: #f3ead2;
+  --pz-shell-blur: 18px;
+
+  --pz-glass-bg: rgb(44 38 22 / var(--pz-glass-a, 0.55));
+  --pz-glass-border: rgb(255 225 150 / 0.15);
+  --pz-glass-shadow: 0 12px 30px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 235 180 / 0.16);
+  --pz-solid-bg: rgb(28 24 15 / var(--pz-card-a, 0.9));
+  --pz-solid-border: rgb(255 225 150 / 0.12);
+  --pz-paper-bg: rgb(239 230 204 / var(--pz-paper-a, 0.9));
+  --pz-paper-border: transparent;
+  --pz-paper-shadow: 0 3px 0 rgb(120 110 80 / 0.8), 0 14px 26px rgb(0 0 0 / 0.35);
+  --pz-paper-tilt: -0.4deg;
+  --pz-radius-panel: 22px;
+  --pz-radius-btn: 999px;
+  --pz-radius-input: 12px;
+
+  --pz-heading-font: var(--pz-font-display);
+  --pz-heading-case: uppercase;
+  --pz-heading-track: 0.1em;
+  --pz-heading-mark: inline-block;
+
+  --pz-btn-primary-bg: radial-gradient(circle at 30% 20%, #fff1b8 0%, #f2c84b 35%, #b98a17 100%);
+  --pz-btn-primary-hover: radial-gradient(circle at 30% 20%, #fff6d0 0%, #f6d465 35%, #c49520 100%);
+  --pz-btn-primary-text: #2e2105;
+  --pz-btn-primary-shadow: 0 4px 0 #7a5a10, 0 10px 24px rgb(226 170 40 / 0.35), inset 0 2px 3px rgb(255 255 255 / 0.65), inset 0 -4px 8px rgb(110 70 0 / 0.35);
+  --pz-btn-primary-pressed: 0 1px 0 #7a5a10, inset 0 2px 3px rgb(255 255 255 / 0.5);
+  --pz-btn-primary-case: uppercase;
+  --pz-btn-pill-bg: rgb(255 230 160 / 0.12);
+  --pz-btn-pill-hover: rgb(255 230 160 / 0.2);
+  --pz-btn-pill-border: transparent;
+  --pz-btn-pill-text: #f3ead2;
+  --pz-btn-pill-shadow: inset 0 1px 0 rgb(255 240 200 / 0.25), 0 2px 0 rgb(0 0 0 / 0.35);
+
+  --pz-input-bg: rgb(10 10 5 / 0.4);
+  --pz-input-border: rgb(255 225 150 / 0.14);
+  --pz-input-shadow: inset 0 2px 6px rgb(0 0 0 / 0.35);
+
+  --pz-stamp-tilt: -6deg;
+  --pz-stamp-font: var(--pz-font-display);
+  --pz-live-text: var(--pz-crt);
+
+  /* The Tailwind palette, warm: khaki text, translucent warm cards, gold, olive, rust. */
+  --color-slate-50: #fbf7ea;
+  --color-slate-100: #f3ead2;
+  --color-slate-200: #e8dfc4;
+  --color-slate-300: #d6cba9;
+  --color-slate-400: #bcb08c;
+  --color-slate-500: #9d9271;
+  --color-slate-600: #766d52;
+  --color-slate-700: rgb(255 228 160 / 0.2);
+  --color-slate-800: rgb(255 228 160 / 0.12);
+  --color-slate-900: rgb(36 31 20 / var(--pz-card-a, 0.88));
+  --color-slate-950: rgb(22 19 12 / var(--pz-card-a, 0.88));
+
+  --color-emerald-50: #f4fbe6;
+  --color-emerald-100: #e6f5c8;
+  --color-emerald-200: #d6efa8;
+  --color-emerald-300: #c8f08a;
+  --color-emerald-400: #a9d468;
+  --color-emerald-500: #8ab34a;
+  --color-emerald-600: #6f9536;
+  --color-emerald-700: #56752a;
+  --color-emerald-800: #3e5420;
+  --color-emerald-900: #2c3b17;
+  --color-emerald-950: #1c260f;
+
+  --color-amber-50: #fdf8e6;
+  --color-amber-100: #faefc4;
+  --color-amber-200: #f5e19a;
+  --color-amber-300: #f0d273;
+  --color-amber-400: #e9c454;
+  --color-amber-500: #e2b93b;
+  --color-amber-600: #b98a17;
+  --color-amber-700: #8a6512;
+  --color-amber-800: #5e450e;
+  --color-amber-900: #3f2f0b;
+  --color-amber-950: #261c06;
+
+  --color-red-200: #f7c6b6;
+  --color-red-300: #f0a58f;
+  --color-red-400: #e77a5e;
+  --color-red-500: #c0472f;
+  --color-red-600: #a33a24;
+  --color-red-700: #7f2c1b;
+  --color-red-800: #5a2014;
+  --color-red-900: #3f170f;
+  --color-red-950: #2a0f09;
+}
+
+/* Ink: the palette turned dark, for what sits on paper. */
+[data-theme="survival"] .pz-ink,
+[data-theme="survival"][data-paper="paper"] .pz-surface-paper {
+  --pz-text: #2b2619;
+  --color-slate-50: #1d190f;
+  --color-slate-100: #2b2619;
+  --color-slate-200: #3a3322;
+  --color-slate-300: #4a412b;
+  --color-slate-400: #5f5538;
+  --color-slate-500: #776b49;
+  --color-slate-600: #8f8260;
+  --color-slate-700: rgb(80 60 20 / 0.28);
+  --color-slate-800: rgb(80 60 20 / 0.16);
+  --color-slate-900: rgb(80 60 20 / 0.08);
+  --color-slate-950: rgb(80 60 20 / 0.06);
+  --color-emerald-200: #3d5a17;
+  --color-emerald-300: #4d6b1f;
+  --color-emerald-400: #557a22;
+  --color-amber-200: #6b4e0c;
+  --color-amber-300: #7a5a10;
+  --color-amber-400: #8a6512;
+  --color-red-200: #8f3220;
+  --color-red-300: #a33a24;
+  --color-red-400: #a33a24;
+  --color-sky-200: #24506a;
+  --color-sky-300: #2f5f7a;
+  --color-sky-400: #2f5f7a;
+  --color-cyan-300: #2a6670;
+  --color-cyan-400: #2a6670;
+  --pz-heading-color: #6b5a2a;
+}
+
+[data-effects="reduced"] {
+  --pz-shell-blur: 0px;
+  --pz-paper-tilt: 0deg;
+  --pz-stamp-tilt: 0deg;
+}
+
+/* ---- Saves, Servers, Maps, Merger, Developer, Settings, dialogs ----
+   Survival: the blue accents (sky, indigo, cyan) turn sand and sage, so tabs and info lines stay warm. */
+[data-theme="survival"] {
+  --color-sky-50: #fbf6e8;
+  --color-sky-100: #f4e9cc;
+  --color-sky-200: #eadba9;
+  --color-sky-300: #dcc888;
+  --color-sky-400: #ccb26a;
+  --color-sky-500: #b39550;
+  --color-sky-600: #8f763d;
+  --color-sky-700: #6e5a2f;
+  --color-sky-800: #4f4123;
+  --color-sky-900: #382e19;
+  --color-sky-950: #251e10;
+  --color-cyan-50: #f5f6e6;
+  --color-cyan-100: #e9ecc9;
+  --color-cyan-200: #d8dca6;
+  --color-cyan-300: #c3c985;
+  --color-cyan-400: #abb266;
+  --color-cyan-500: #8f9650;
+  --color-cyan-600: #737a3f;
+  --color-cyan-700: #585e31;
+  --color-cyan-800: #404425;
+  --color-cyan-900: #2d301a;
+  --color-cyan-950: #1d1f10;
+  --color-indigo-50: var(--color-sky-50);
+  --color-indigo-100: var(--color-sky-100);
+  --color-indigo-200: var(--color-sky-200);
+  --color-indigo-300: var(--color-sky-300);
+  --color-indigo-400: var(--color-sky-400);
+  --color-indigo-500: var(--color-sky-500);
+  --color-indigo-600: var(--color-sky-600);
+  --color-indigo-700: var(--color-sky-700);
+  --color-indigo-800: var(--color-sky-800);
+  --color-indigo-900: var(--color-sky-900);
+  --color-indigo-950: var(--color-sky-950);
+}
+
+/* ---- Text your way (Settings > Appearance). Colours and opacity come as variables from
+   theme/text.ts; size is the window's zoom. ---- */
+:root {
+  font-weight: var(--pz-text-weight, 400);
+  line-height: calc(1.5 * var(--pz-line-f, 1));
+  --text-xs--line-height: calc(1 / 0.75 * var(--pz-line-f, 1));
+  --text-sm--line-height: calc(1.25 / 0.875 * var(--pz-line-f, 1));
+  --text-base--line-height: calc(1.5 * var(--pz-line-f, 1));
+  --text-lg--line-height: calc(1.75 / 1.125 * var(--pz-line-f, 1));
+  --text-xl--line-height: calc(1.75 / 1.25 * var(--pz-line-f, 1));
+  --leading-tight: calc(1.25 * var(--pz-line-f, 1));
+  --leading-snug: calc(1.375 * var(--pz-line-f, 1));
+  --leading-normal: calc(1.5 * var(--pz-line-f, 1));
+  --leading-relaxed: calc(1.625 * var(--pz-line-f, 1));
+  --leading-loose: calc(2 * var(--pz-line-f, 1));
+}
+
+[data-text-weight="bold"] {
+  --font-weight-light: 500;
+  --font-weight-normal: 600;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+}
+
+[data-contrast="high"][data-theme="classic"] {
+  --pz-glass-bg: rgb(8 13 26 / 0.92);
+  --pz-glass-border: #334155;
+  --pz-solid-bg: #080d1a;
+  --color-slate-900: #080d1a;
+  --color-slate-950: #02040b;
+}
+
+[data-contrast="high"][data-theme="survival"] {
+  --pz-glass-bg: rgb(30 26 15 / var(--pz-glass-a, 0.85));
+  --pz-solid-bg: rgb(20 17 10 / var(--pz-card-a, 0.92));
+  --color-slate-900: rgb(24 21 13 / var(--pz-card-a, 0.92));
+  --color-slate-950: rgb(14 12 7 / var(--pz-card-a, 0.92));
+}
+
+[data-contrast="high"][data-theme="survival"] .pz-ink,
+[data-contrast="high"][data-theme="survival"][data-paper="paper"] .pz-surface-paper {
+  --pz-text: #15120a;
+  --color-slate-100: #15120a;
+  --color-slate-200: #1d190f;
+  --color-slate-300: #262116;
+  --color-slate-400: #352e1e;
+  --color-slate-500: #4a412b;
+  --color-slate-600: #5f5538;
+}

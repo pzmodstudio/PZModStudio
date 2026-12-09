@@ -137,7 +137,7 @@ export function useKeepActions(paths: StudioPathsUI, profiles: AppInstance[], on
         />
       )}
       {note && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs text-slate-100 shadow-2xl">{note}</div>
+        <div style={{ bottom: 'calc(1.5rem + var(--pz-taskbar-bottom, 0px))' }} className="pz-float fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs text-slate-100 shadow-2xl">{note}</div>
       )}
     </>
   );

@@ -36,7 +36,7 @@ export const UpdateNowButton: React.FC<{ version: string; compact?: boolean }> =
         onClick={() => void run()}
         disabled={busy}
         title={t('update.nowTitle')}
-        className={`flex items-center gap-1 ${compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-0.5'} rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer disabled:opacity-60`}
+        className={`pz-go-s flex items-center gap-1 ${compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-0.5'} rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer disabled:opacity-60`}
       >
         {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
         {busy ? t('update.working') : t('update.now')}

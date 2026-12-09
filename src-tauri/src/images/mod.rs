@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 /// Biggest picture worth sending to the webview (mod posters are a few hundred KB).
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
 
-fn media_type(path: &Path) -> Option<&'static str> {
+pub(crate) fn media_type(path: &Path) -> Option<&'static str> {
     match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
         "png" => Some("image/png"),
         "jpg" | "jpeg" => Some("image/jpeg"),
@@ -21,7 +21,7 @@ fn media_type(path: &Path) -> Option<&'static str> {
 }
 
 /// Base64 (RFC 4648), the only encoding a `data:` URL takes for binary.
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {

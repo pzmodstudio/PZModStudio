@@ -204,6 +204,36 @@ pub fn process_image_name(pid: u32) -> Option<String> {
     }
 }
 
+/// When the process started, in Unix seconds; None when it does not run or cannot be asked.
+pub fn process_started_unix(pid: u32) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
+        use windows_sys::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        // SAFETY: the handle is checked and closed; the FILETIMEs are zeroed.
+        unsafe {
+            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if handle.is_null() {
+                return None;
+            }
+            let (mut created, mut exited, mut kernel, mut user): (FILETIME, FILETIME, FILETIME, FILETIME) = std::mem::zeroed();
+            let ok = GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user) != 0;
+            CloseHandle(handle);
+            if !ok {
+                return None;
+            }
+            // 100-ns units since 1601-01-01.
+            let ft = ((created.dwHighDateTime as u64) << 32) | created.dwLowDateTime as u64;
+            (ft / 10_000_000).checked_sub(11_644_473_600)
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+        process(pid).map(|p| now.saturating_sub(p.up_secs))
+    }
+}
+
 /// Ends a process; `tree` also ends the processes it started, `force` without asking it first
 /// (taskkill /F; SIGKILL instead of SIGTERM). Ok when it is gone or was not running.
 pub fn kill(pid: u32, tree: bool, force: bool) -> Result<(), String> {

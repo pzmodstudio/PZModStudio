@@ -1,0 +1,586 @@
+/* Shared building blocks. They read only tokens (tokens.css), so a theme changes them all. */
+
+@layer base {
+  [data-theme="survival"] h1,
+  [data-theme="survival"] h2 {
+    font-family: var(--pz-font-display);
+    letter-spacing: 0.02em;
+  }
+  [data-theme="survival"] ::selection {
+    background: rgb(226 185 59 / 0.35);
+  }
+}
+
+@layer components {
+  .pz-panel {
+    position: relative;
+    border: 1px solid var(--pz-glass-border);
+    border-radius: var(--pz-radius-panel);
+    background: var(--pz-glass-bg);
+    box-shadow: var(--pz-glass-shadow);
+  }
+  .pz-surface-solid {
+    background: var(--pz-solid-bg);
+    border-color: var(--pz-solid-border);
+  }
+  [data-paper="paper"] .pz-surface-paper {
+    background: var(--pz-paper-bg);
+    border-color: var(--pz-paper-border);
+    box-shadow: var(--pz-paper-shadow);
+  }
+  [data-theme="survival"][data-paper="paper"] .pz-surface-paper {
+    color: var(--pz-text);
+    border-radius: 6px;
+    rotate: var(--pz-paper-tilt);
+  }
+  /* A strip of tape on paper. */
+  [data-theme="survival"][data-paper="paper"] .pz-surface-paper.pz-tape::after {
+    content: "";
+    position: absolute;
+    top: -9px;
+    left: 42%;
+    width: 70px;
+    height: 20px;
+    background: rgb(235 220 160 / 0.7);
+    transform: rotate(-3deg);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+    pointer-events: none;
+  }
+
+  .pz-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--pz-heading-font);
+    font-weight: 700;
+    text-transform: var(--pz-heading-case);
+    letter-spacing: var(--pz-heading-track);
+    color: var(--pz-heading-color, var(--color-slate-100));
+  }
+  [data-theme="survival"] .pz-heading {
+    font-variation-settings: "wdth" 78;
+  }
+  [data-theme="survival"] .pz-panel .pz-heading {
+    --pz-heading-color: #e8cf8a;
+  }
+  [data-theme="survival"][data-paper="paper"] .pz-surface-paper .pz-heading {
+    --pz-heading-color: #6b5a2a;
+  }
+  .pz-heading-mark {
+    display: none;
+  }
+  [data-theme="survival"] .pz-heading-mark {
+    display: var(--pz-heading-mark);
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--pz-amber);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgb(226 185 59 / 0.6);
+  }
+  .pz-page-title {
+    font-family: var(--pz-heading-font);
+    text-transform: var(--pz-heading-case);
+    letter-spacing: calc(var(--pz-heading-track) / 2);
+  }
+  [data-theme="survival"] .pz-page-title {
+    font-variation-settings: "wdth" 80;
+    text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
+  }
+
+  .pz-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 120ms, box-shadow 120ms, transform 80ms;
+    border-radius: var(--pz-radius-btn);
+    white-space: nowrap;
+  }
+  .pz-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .pz-btn-primary {
+    background: var(--pz-btn-primary-bg);
+    color: var(--pz-btn-primary-text);
+    box-shadow: var(--pz-btn-primary-shadow);
+    text-transform: var(--pz-btn-primary-case);
+    letter-spacing: 0.04em;
+    font-family: var(--pz-heading-font);
+  }
+  .pz-btn-primary:hover:not(:disabled) {
+    background: var(--pz-btn-primary-hover);
+  }
+  [data-theme="survival"] .pz-btn-primary:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: var(--pz-btn-primary-pressed);
+  }
+  .pz-btn-pill {
+    background: var(--pz-btn-pill-bg);
+    color: var(--pz-btn-pill-text);
+    border: 1px solid var(--pz-btn-pill-border);
+    box-shadow: var(--pz-btn-pill-shadow);
+  }
+  .pz-btn-pill:hover:not(:disabled) {
+    background: var(--pz-btn-pill-hover);
+  }
+  [data-theme="survival"] .pz-btn-pill:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .pz-btn-quiet {
+    background: transparent;
+    color: var(--color-slate-400);
+  }
+  .pz-btn-quiet:hover:not(:disabled) {
+    color: var(--color-slate-100);
+    background: var(--color-slate-800);
+  }
+
+  .pz-input {
+    background: var(--pz-input-bg);
+    border: 1px solid var(--pz-input-border);
+    border-radius: var(--pz-radius-input);
+    box-shadow: var(--pz-input-shadow);
+    color: var(--color-slate-200);
+  }
+
+  .pz-stamp {
+    display: inline-block;
+    border: 2px solid currentColor;
+    border-radius: 3px;
+    padding: 1px 7px;
+    font-family: var(--pz-stamp-font);
+    font-weight: 800;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transform: rotate(var(--pz-stamp-tilt));
+    opacity: 0.92;
+    color: var(--color-red-400);
+  }
+  .pz-stamp-ok {
+    color: var(--color-emerald-400);
+  }
+  .pz-stamp-warn {
+    color: var(--color-amber-400);
+  }
+  .pz-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    background: var(--color-slate-800);
+    color: var(--color-slate-300);
+  }
+}
+
+/* The app shell. Classic keeps the Tailwind classes on these elements; Survival restyles them. */
+.pz-backdrop {
+  display: none;
+}
+[data-theme="survival"] .pz-app {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  color: var(--pz-text);
+  font-family: var(--pz-font-ui);
+}
+[data-theme="survival"] .pz-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 75% -5%, #f0a040 0%, transparent 42%), radial-gradient(ellipse at 15% 25%, #4a4a22 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 95%, #2b3a22 0%, transparent 55%), linear-gradient(180deg, #3a2a18, #141a10);
+}
+[data-theme="survival"] .pz-backdrop-img {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--pz-bg-blur, 18px)) saturate(1.1) sepia(0.25);
+  transform: scale(1.08);
+}
+[data-theme="survival"] .pz-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(20 16 8 / var(--pz-bg-dim, 0.35)), rgb(10 10 6 / calc(var(--pz-bg-dim, 0.35) + 0.15))),
+    repeating-linear-gradient(0deg, rgb(255 240 200 / 0.018) 0 2px, transparent 2px 4px);
+}
+
+[data-theme="survival"] .pz-top {
+  margin: 10px 12px 0;
+  border-radius: 18px;
+  background: rgb(40 34 20 / var(--pz-glass-a, 0.45));
+  backdrop-filter: blur(var(--pz-shell-blur));
+  border: 1px solid rgb(255 225 150 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 235 180 / 0.12);
+}
+[data-theme="survival"] .pz-top-logo {
+  border-radius: 50%;
+  border: 0;
+  color: #3a2a05;
+  background: radial-gradient(circle at 35% 30%, #fff6d6 0%, #f2c84b 30%, #b5861c 75%, #6d4f0c 100%);
+  box-shadow: 0 6px 16px rgb(226 185 59 / 0.45), inset 0 -4px 8px rgb(0 0 0 / 0.3);
+}
+[data-theme="survival"] .pz-top-title {
+  font-family: var(--pz-font-display);
+  font-variation-settings: "wdth" 75;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+[data-theme="survival"] .pz-prof {
+  background: var(--pz-paper);
+  border: 0;
+  border-radius: 3px;
+  transform: rotate(-1deg);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+  font-family: var(--pz-font-display);
+}
+[data-theme="survival"] .pz-chip {
+  background: rgb(255 230 160 / 0.1);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgb(255 240 200 / 0.18);
+}
+[data-theme="survival"] .pz-play-split {
+  border: 0;
+  border-radius: 999px;
+  overflow: visible;
+  box-shadow: none;
+}
+[data-theme="survival"] .pz-play,
+[data-theme="survival"] .pz-play-more {
+  background: var(--pz-btn-primary-bg);
+  color: var(--pz-btn-primary-text);
+  box-shadow: var(--pz-btn-primary-shadow);
+  font-family: var(--pz-font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border: 0;
+}
+[data-theme="survival"] .pz-play {
+  border-radius: 999px 0 0 999px;
+}
+[data-theme="survival"] .pz-play-more {
+  border-radius: 0 999px 999px 0;
+  border-left: 1px solid rgb(110 70 0 / 0.35);
+}
+[data-theme="survival"] .pz-play:hover,
+[data-theme="survival"] .pz-play-more:hover {
+  background: var(--pz-btn-primary-hover);
+}
+[data-theme="survival"] .pz-play:active,
+[data-theme="survival"] .pz-play-more:active {
+  transform: translateY(3px);
+  box-shadow: var(--pz-btn-primary-pressed);
+}
+[data-theme="survival"] .pz-play svg {
+  color: inherit;
+}
+
+[data-theme="survival"] .pz-live {
+  width: auto;
+  margin: 8px 12px 0;
+  border-radius: 999px;
+  background: rgb(12 12 6 / 0.6);
+  backdrop-filter: blur(var(--pz-shell-blur));
+  border: 1px solid rgb(200 240 140 / 0.14);
+  color: var(--pz-live-text);
+  text-shadow: 0 0 6px rgb(160 230 80 / 0.3);
+}
+[data-theme="survival"] .pz-live:hover {
+  background: rgb(18 18 8 / 0.7);
+}
+
+[data-theme="survival"] .pz-side {
+  margin: 12px 0 12px 12px;
+  border-radius: 20px;
+  background: rgb(40 34 20 / var(--pz-glass-a, 0.45));
+  backdrop-filter: blur(var(--pz-shell-blur)) saturate(1.2);
+  border: 1px solid rgb(255 225 150 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 235 180 / 0.12);
+  font-family: var(--pz-font-display);
+  letter-spacing: 0.02em;
+}
+[data-theme="survival"] .pz-nav {
+  border-radius: 12px;
+}
+[data-theme="survival"] .pz-nav-on {
+  background: rgb(226 185 59 / 0.18);
+  color: #fff3cf;
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgb(255 235 170 / 0.3), inset 3px 0 0 var(--pz-amber);
+}
+[data-theme="survival"] .pz-nav-on svg {
+  color: var(--pz-amber);
+}
+[data-theme="survival"] .pz-nav-on .pz-nav-bar {
+  display: none;
+}
+[data-theme="survival"] .pz-main,
+[data-theme="survival"] .pz-resize {
+  background: transparent;
+}
+
+[data-theme="survival"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+[data-theme="survival"] ::-webkit-scrollbar-thumb {
+  background: rgb(255 225 150 / 0.22);
+  border-color: transparent;
+  background-clip: padding-box;
+}
+
+/* Fewer effects: no blur layers, nothing moving that does not need to. */
+[data-effects="reduced"] .pz-top,
+[data-effects="reduced"] .pz-side,
+[data-effects="reduced"] .pz-live,
+[data-effects="reduced"] .backdrop-blur-sm,
+[data-effects="reduced"] .backdrop-blur-md,
+[data-effects="reduced"] .backdrop-blur {
+  backdrop-filter: none;
+}
+[data-effects="reduced"] .pz-backdrop-img {
+  filter: saturate(1.1) sepia(0.25);
+  transform: none;
+}
+[data-effects="reduced"] .animate-ping,
+[data-effects="reduced"] .animate-pulse {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-ping,
+  .animate-pulse,
+  .pz-btn {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* No blur inside a blurred bar: one layer is enough. */
+[data-theme="survival"] .pz-top .backdrop-blur-md,
+[data-theme="survival"] .pz-side .backdrop-blur-sm {
+  backdrop-filter: none;
+}
+
+/* A module's own page background gives way to the backdrop. */
+[data-theme="survival"] .pz-main > .bg-slate-950,
+[data-theme="survival"] .pz-main > div > .bg-slate-950:first-child {
+  background: transparent;
+}
+
+/* Live numbers: CRT green with a faint glow. */
+[data-theme="survival"] .pz-crt {
+  font-family: var(--pz-font-mono);
+  text-shadow: 0 0 6px rgb(160 230 80 / 0.3);
+}
+
+/* ---- Screens on the shared blocks: Diagnóstico, Explorar, Descargas, Novedades ----
+   Marker classes for elements that keep their own Classic look: only Survival restyles them. */
+[data-theme="survival"] .pz-card {
+  background: linear-gradient(var(--pz-card-tint, transparent), var(--pz-card-tint, transparent)), var(--pz-glass-bg);
+  border-color: var(--pz-card-edge, var(--pz-glass-border));
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.22), inset 0 1px 0 rgb(255 235 180 / 0.1);
+}
+[data-theme="survival"] .pz-card-flat {
+  background: linear-gradient(var(--pz-card-tint, transparent), var(--pz-card-tint, transparent)), var(--pz-solid-bg);
+  border-color: var(--pz-card-edge, var(--pz-solid-border));
+  border-radius: 12px;
+}
+[data-theme="survival"] .pz-tone-red { --pz-card-tint: rgb(192 71 47 / 0.16); --pz-card-edge: rgb(231 122 94 / 0.45); }
+[data-theme="survival"] .pz-tone-amber { --pz-card-tint: rgb(226 185 59 / 0.1); --pz-card-edge: rgb(233 196 84 / 0.4); }
+[data-theme="survival"] .pz-tone-green { --pz-card-tint: rgb(138 179 74 / 0.1); --pz-card-edge: rgb(169 212 104 / 0.35); }
+[data-theme="survival"] .pz-tone-sky { --pz-card-tint: rgb(70 130 170 / 0.14); --pz-card-edge: rgb(130 185 215 / 0.35); }
+[data-theme="survival"] .pz-tone-violet { --pz-card-tint: rgb(130 100 180 / 0.14); --pz-card-edge: rgb(180 160 220 / 0.35); }
+
+/* A note: paper in Survival (dark ink comes with .pz-surface-paper), glass when paper is off. */
+[data-theme="survival"] .pz-note {
+  background: var(--pz-glass-bg);
+  border-color: var(--pz-glass-border);
+  border-radius: 12px;
+}
+[data-theme="survival"][data-paper="paper"] .pz-note {
+  background: var(--pz-paper-bg);
+  border-color: transparent;
+  border-radius: 6px;
+  box-shadow: var(--pz-paper-shadow);
+}
+
+[data-theme="survival"] .pz-pill-s {
+  background: var(--pz-btn-pill-bg);
+  border-color: transparent;
+  border-radius: 999px;
+  box-shadow: var(--pz-btn-pill-shadow);
+}
+[data-theme="survival"] .pz-pill-s:hover:not(:disabled) {
+  background: var(--pz-btn-pill-hover);
+}
+[data-theme="survival"][data-paper="paper"] .pz-surface-paper .pz-pill-s {
+  background: rgb(80 60 20 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 1px 0 rgb(80 60 20 / 0.3);
+}
+[data-theme="survival"] .pz-go-s {
+  background: var(--pz-btn-primary-bg);
+  color: var(--pz-btn-primary-text);
+  border-color: transparent;
+  border-radius: 999px;
+  box-shadow: 0 2px 0 #7a5a10, inset 0 1px 2px rgb(255 255 255 / 0.55), inset 0 -3px 6px rgb(110 70 0 / 0.3);
+}
+[data-theme="survival"] .pz-go-s:hover:not(:disabled) {
+  background: var(--pz-btn-primary-hover);
+}
+[data-theme="survival"] .pz-go-s:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Tabs and filter chips: one segmented look, the one on in amber. */
+[data-theme="survival"] .pz-seg {
+  border-color: transparent;
+  border-radius: 999px;
+  background: rgb(255 230 160 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 240 200 / 0.12);
+}
+[data-theme="survival"] .pz-seg[aria-selected="true"],
+[data-theme="survival"] .pz-seg[aria-pressed="true"],
+[data-theme="survival"] .pz-seg[aria-current="page"] {
+  background: rgb(226 185 59 / 0.2);
+  color: #fff3cf;
+  box-shadow: inset 0 1px 0 rgb(255 235 170 / 0.3), inset 0 0 0 1px rgb(226 185 59 / 0.45);
+}
+
+/* A state said as a rubber stamp. */
+[data-theme="survival"] .pz-stamp-s {
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  background: transparent;
+  font-family: var(--pz-stamp-font);
+  padding: 0 5px;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transform: rotate(calc(var(--pz-stamp-tilt) / 3));
+}
+
+[data-theme="survival"] .pz-tab-s[aria-selected="true"] {
+  background: var(--pz-glass-bg);
+  border-color: var(--pz-glass-border);
+  border-radius: 12px 12px 0 0;
+}
+
+/* A sticky page bar over a scrolling page: one glass layer, no blur of its own. */
+[data-theme="survival"] .pz-bar {
+  background: rgb(34 29 18 / 0.86);
+  border-color: var(--pz-glass-border);
+  backdrop-filter: none;
+}
+
+/* ---- Saves, Servers, Maps, Merger, Developer, Settings, dialogs ----
+   Floating things keep their Classic classes; Survival gives them one readable glass, no blur of
+   their own (the dim layer behind a dialog already blurs). */
+[data-theme="survival"] .pz-dialog {
+  background: rgb(38 33 21 / 0.95);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 235 180 / 0.14);
+}
+[data-theme="survival"] .pz-float {
+  background: rgb(36 31 20 / 0.97);
+  border-color: rgb(255 225 150 / 0.2);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 235 180 / 0.12);
+  backdrop-filter: none;
+}
+[data-theme="survival"] .pz-dialog .pz-input,
+[data-theme="survival"] .pz-float .pz-input {
+  background: rgb(10 10 5 / 0.45);
+}
+
+/* Inputs that keep their Classic classes (Diagnóstico, Explorar). */
+[data-theme="survival"] .pz-input-s {
+  background: var(--pz-input-bg);
+  border-color: var(--pz-input-border);
+  border-radius: var(--pz-radius-input);
+  box-shadow: var(--pz-input-shadow);
+}
+[data-theme="survival"] .pz-stamp-pad {
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* Ink on paper for the colours the shared ink leaves light. */
+[data-theme="survival"][data-paper="paper"] .pz-surface-paper {
+  --color-violet-200: #4a3478;
+  --color-violet-300: #5b3f8f;
+  --color-orange-200: #7a3d12;
+  --color-orange-300: #8a4614;
+  --color-emerald-100: #2f4512;
+  --color-amber-100: #5e450e;
+  --color-sky-100: #1d4359;
+}
+/* A row that can be picked: the picked one in amber. */
+[data-theme="survival"] .pz-pick[data-on="true"] {
+  background: rgb(226 185 59 / 0.16);
+  border-color: rgb(226 185 59 / 0.55);
+  color: #fff3cf;
+}
+[data-theme="survival"] .pz-seg-group {
+  border-color: transparent;
+  overflow: visible;
+  gap: 4px;
+}
+/* Explorar: its sticky bar floats as one glass strip over the cards. */
+[data-theme="survival"] .pz-bar {
+  margin: 10px 24px 0;
+  padding-left: 16px;
+  padding-right: 16px;
+  border: 1px solid var(--pz-glass-border);
+  border-radius: 18px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 235 180 / 0.12);
+}
+/* Code reads on a solid page, whatever is behind. */
+[data-theme="survival"] .pz-code {
+  background-color: rgb(20 17 11);
+}
+[data-theme="survival"] .pz-go-s svg {
+  color: inherit;
+}
+[data-theme="survival"] .pz-toast {
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 235 180 / 0.1);
+}
+
+/* Narrow pages (small window or big text): the top bar drops its tagline and the chips' labels
+   (their tooltips stay), the chips may shrink, Play's label gets shorter; Play stays whole. */
+@media (max-width: 1120px) {
+  .pz-top .pz-top-title + p,
+  .pz-top > div:nth-child(2) span.text-slate-400 {
+    display: none;
+  }
+  .pz-top > div:nth-child(2) {
+    min-width: 0;
+    flex-shrink: 1;
+    gap: 0.5rem;
+    margin-inline: 0.5rem;
+  }
+  .pz-top > div:nth-child(2) > * {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .pz-top .pz-play > span.truncate {
+    max-width: 7rem;
+  }
+}

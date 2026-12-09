@@ -24,13 +24,18 @@ export function useCommunityIndex(paths: StudioPathsUI): CommunityIndex | null {
   return index;
 }
 
+/** Whether a registry is published under a Workshop item: its id, its other items, its ficha's (rules::index::Registry::has_workshop_id). */
+export function hasWorkshopId(r: CommunityRegistry, workshopId: string): boolean {
+  return r.workshop_id === workshopId || (r.workshop_ids ?? []).includes(workshopId) || (r.ficha?.workshop_ids?.value ?? []).includes(workshopId);
+}
+
 /** The registries that are about one Workshop item, by its id or by the mods installed from it. */
 export function registriesForItem(index: CommunityIndex | null, workshopId: string, installedModIds: string[]): CommunityRegistry[] {
   if (!index) return [];
   const seen = new Set<string>();
   const out: CommunityRegistry[] = [];
   for (const r of Object.values(index.mods)) {
-    if ((r.workshop_id === workshopId || installedModIds.includes(r.id)) && !seen.has(r.id)) {
+    if ((hasWorkshopId(r, workshopId) || installedModIds.includes(r.id)) && !seen.has(r.id)) {
       seen.add(r.id);
       out.push(r);
     }

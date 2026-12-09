@@ -47,7 +47,7 @@ export const SubscribeRequirements: React.FC<SubscribeRequirementsProps> = ({ ti
   return (
     // z-[60]: above the mod detail window (z-50), which stays open while this asks and otherwise paints over it.
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[60] flex items-center justify-center p-6" onClick={onCancel}>
-      <div role="dialog" aria-modal="true" aria-label={i18next.t('browse.requirements.title', { name })} className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={i18next.t('browse.requirements.title', { name })} className="pz-dialog bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2"><PackagePlus className="w-4 h-4 text-sky-400" />{i18next.t(missing.length > 0 ? 'browse.requirements.title' : 'browse.requirements.titleChecking', { name })}</h3>
@@ -103,11 +103,11 @@ export const SubscribeRequirements: React.FC<SubscribeRequirementsProps> = ({ ti
           <button type="button" onClick={onCancel} className="px-3 py-1.5 rounded-md text-xs text-slate-300 hover:bg-slate-800 cursor-pointer">{i18next.t('preview.cancel')}</button>
           {/* Without the requirements is a choice only when there are some to leave out. */}
           {picked.size > 0 && (
-            <button type="button" onClick={() => onSubscribe([])} className="px-3 py-1.5 rounded-md border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer">
+            <button type="button" onClick={() => onSubscribe([])} className="pz-pill-s px-3 py-1.5 rounded-md border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer">
               {i18next.t('browse.requirements.onlyThis', { name })}
             </button>
           )}
-          <button type="button" onClick={() => onSubscribe([...picked])} autoFocus className="px-3 py-1.5 rounded-md bg-emerald-700/80 hover:bg-emerald-600 text-xs font-semibold text-emerald-50 cursor-pointer">
+          <button type="button" onClick={() => onSubscribe([...picked])} autoFocus className="pz-go-s px-3 py-1.5 rounded-md bg-emerald-700/80 hover:bg-emerald-600 text-xs font-semibold text-emerald-50 cursor-pointer">
             {picked.size > 0
               ? i18next.t('browse.requirements.subscribeAll', { name, count: picked.size, size: size > 0 ? `(${formatBytes(size)})` : '' }).trim()
               : i18next.t('browse.requirements.subscribeAsked', { name })}

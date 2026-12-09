@@ -88,7 +88,7 @@ export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, a
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div role="dialog" aria-label={t('launch.title')} className="w-[560px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] flex flex-col rounded-xl border border-slate-700 bg-slate-950 shadow-2xl">
+      <div role="dialog" aria-label={t('launch.title')} className="pz-dialog w-[560px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] flex flex-col rounded-xl border border-slate-700 bg-slate-950 shadow-2xl">
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
           <div>
             <h2 className="text-sm font-bold text-slate-100">{t('launch.title')}</h2>
@@ -184,7 +184,7 @@ export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, a
             type="button"
             disabled={!canStart}
             onClick={() => onConfirm(picked, pickedMode, true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" /> {t('launch.start')}
           </button>

@@ -49,6 +49,8 @@ fn agent() -> ureq::Agent {
         .timeout_recv_body(Some(std::time::Duration::from_secs(30 * 60)))
         .timeout_global(Some(std::time::Duration::from_secs(30 * 60)))
         .user_agent(format!("PZModStudio/{}", env!("CARGO_PKG_VERSION")))
+        // A redirect to plain http is refused too.
+        .https_only(true)
         .build()
         .into()
 }
@@ -79,8 +81,11 @@ fn github_repo(url: &str) -> Option<(String, String)> {
 /// link points at is looked up so the user can see the tag and size before agreeing.
 pub fn resolve(url: &str) -> Result<UrlInstallPlan, String> {
     let url = url.trim();
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err("Only http and https links can be installed from.".to_string());
+    if url.starts_with("http://") {
+        return Err("Only https links can be installed from: a plain http download can be changed on its way here, and a mod is code. Use the https link if the site has one, or download the file yourself and install it as a .zip.".to_string());
+    }
+    if !url.starts_with("https://") {
+        return Err("Only https links can be installed from.".to_string());
     }
     let lower = url.to_lowercase();
 
@@ -294,6 +299,11 @@ pub fn install_from_url(
 ) -> Result<crate::mod_install::InstallResult, String> {
     let plan = resolve(url)?;
     let (dir, file) = download(&plan)?;
+    let programs = std::fs::File::open(&file)
+        .ok()
+        .and_then(|f| zip::ZipArchive::new(std::io::BufReader::new(f)).ok())
+        .map(|a| program_files(a.file_names()))
+        .unwrap_or_default();
     let origin = ModOrigin::Url {
         url: plan.download_url.clone(),
         page_url: plan.page_url.clone(),
@@ -307,7 +317,27 @@ pub fn install_from_url(
         Some(origin),
     );
     let _ = std::fs::remove_dir_all(&dir);
-    result
+    result.map(|mut r| {
+        if !programs.is_empty() {
+            r.warnings.push(format!(
+                "This download holds program files ({}). Unlike the game's Lua they run with your rights: keep them only if you trust where the link came from. Diagnostics > Security says what they can do.",
+                programs.join(", ")
+            ));
+        }
+        r
+    })
+}
+
+/// The files of an archive that run as programs (Java mods, Windows programs, scripts), by name.
+fn program_files<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
+    const RUNS: [&str; 8] = [".jar", ".dll", ".exe", ".bat", ".cmd", ".ps1", ".vbs", ".so"];
+    let mut out: Vec<String> = names
+        .filter(|n| RUNS.iter().any(|x| n.to_ascii_lowercase().ends_with(x)))
+        .map(|n| n.rsplit(['/', '\\']).next().unwrap_or(n).to_string())
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 #[cfg(test)]
@@ -335,7 +365,7 @@ mod tests {
     #[test]
     fn links_that_cannot_work_say_why_before_anything_is_downloaded() {
         let err = resolve("ftp://example.com/mod.zip").unwrap_err();
-        assert!(err.contains("http"), "{}", err);
+        assert!(err.contains("https"), "{}", err);
 
         let err = resolve("https://steamcommunity.com/sharedfiles/filedetails/?id=123").unwrap_err();
         assert!(err.contains("subscribe"), "{}", err);
@@ -348,6 +378,14 @@ mod tests {
 
         let err = resolve("https://example.com/mods/readme.pdf").unwrap_err();
         assert!(err.contains(".zip"), "{}", err);
+    }
+
+    #[test]
+    fn only_https_is_downloaded_and_program_files_are_named() {
+        let err = resolve("http://example.com/mods/MyMod.zip").unwrap_err();
+        assert!(err.contains("https") && err.contains(".zip"), "{}", err);
+        let names = ["MyMod/mod.info", "MyMod/42/media/java/MyMod.JAR", "MyMod/tools/run.bat", "MyMod/media/lua/client/a.lua"];
+        assert_eq!(program_files(names.into_iter()), vec!["MyMod.JAR".to_string(), "run.bat".to_string()]);
     }
 
     #[test]

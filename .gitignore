@@ -69,3 +69,5 @@ dist-local/
 # Private notes and the public repo's working copy
 private/
 publish-repo/
+
+token.txt

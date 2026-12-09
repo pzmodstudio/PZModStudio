@@ -64,6 +64,49 @@ describe('backendText', () => {
     expect(cardText(call, 'explanation')).toContain('Radio Voices llamó a getWeaponType del juego con un ComboItem, que esa función no acepta: o el mod le pasó algo equivocado, o la función cambió en una actualización del juego. Lo que');
   });
 
+  it('says a call of nil as made inside the function the game names, with where', () => {
+    const card = {
+      code: 'mod_named_exception',
+      params: { mod: 'Some Mod', variant: 'lua', luaKey: 'lua_call_in', luaLongKey: 'lua_call_in_long', name: 'tick', place: '', placeKey: '', at: 'SM_CarVolume.lua:54', atKey: 'lua_at', given: '', givenKey: 'lua_given_value', words: 'java.lang.RuntimeException: Object tried to call nil in tick' },
+      title: 'english', explanation: 'english', recommended_action: 'english',
+    };
+    expect(cardText(card, 'title')).toBe('Some Mod: llamó a algo que no existe, dentro de tick');
+    expect(cardText(card, 'explanation')).toBe(
+      'Some Mod llamó a una función o método que no existe (nil) dentro de tick (SM_CarVolume.lua:54): la línea dice cuál llamada; lo usual es una función que una actualización cambió de nombre o quitó, o una de un mod que no está cargado. Lo que estaba haciendo en ese momento se cortó; el juego siguió. Lo que dijo el juego: java.lang.RuntimeException: Object tried to call nil in tick',
+    );
+    // A failure no mod is named for: one card with the count, and what the Vanilla label hides.
+    const unnamed = {
+      code: 'lua_failure',
+      params: {
+        luaKey: 'lua_call_in', luaLongKey: 'lua_call_in_long', name: 'pcall', place: '', placeKey: '', at: 'roomtones.lua:51', atKey: 'lua_at', given: '', givenKey: 'lua_given_value',
+        words: 'java.lang.RuntimeException: Object tried to call nil in pcall', times: '1290', timesKey: 'lua_times', file: 'roomtones.lua', vanilla: '', vanillaKey: 'lua_vanilla_map', mislabelled: 'map',
+      },
+      title: 'english', explanation: 'english', recommended_action: 'english',
+    };
+    expect(cardText(unnamed, 'title')).toBe('Un script llamó a algo que no existe, dentro de pcall');
+    expect(cardText(unnamed, 'explanation')).toContain('dentro de pcall (roomtones.lua:51): la línea dice cuál llamada;');
+    expect(cardText(unnamed, 'explanation')).toContain(', 1290 veces en esta sesión. Ningún mod aparece nombrado en su línea ni en el marco donde falló: el juego lo marca como Vanilla, pero roomtones.lua es un archivo que el juego corre desde la carpeta de un mapa');
+    expect(cardText({ ...unnamed, params: { ...unnamed.params, times: '1', timesKey: 'lua_once', vanillaKey: '' } }, 'explanation')).toContain(', una vez en esta sesión. Ningún mod aparece nombrado en su línea ni en el marco donde falló. Lo que');
+    // A card learned before keeps its old key and reads right too.
+    expect(cardText({ ...card, params: { ...card.params, luaKey: 'lua_call' } }, 'title')).toBe('Some Mod: llamó a algo que no existe, dentro de tick');
+  });
+
+  it('says the mod option labels with a % as the card of the player of 2026-12-08', () => {
+    const card = {
+      code: 'option_text',
+      params: {
+        variant: 'one', count: '11', seen: "9 x Conversion = ')', 2 x o != zombie.debug.LogSeverity", where: 'MainOptions.lua:3020',
+        mod: 'Viewpoint Interaction Overhaul', labelCount: '11', labels: '"Look panel size (%)" (VIO_Options.lua:194)', more: '10', moreKey: 'and_more',
+      },
+      title: 'english', explanation: 'english', recommended_action: 'english',
+    };
+    expect(cardText(card, 'title')).toBe('Viewpoint Interaction Overhaul: etiquetas de opciones con un % que el juego no puede formatear');
+    expect(cardText(card, 'explanation')).toContain('Viewpoint Interaction Overhaul da 11 etiquetas como texto plano con un % suelto ("Look panel size (%)" (VIO_Options.lua:194) y 10 más). Cada una hizo fallar al juego en MainOptions.lua:3020');
+    expect(cardText(card, 'action')).toContain('escribir %% por cada signo de porcentaje');
+    const none = { ...card, params: { ...card.params, variant: 'none', mod: '', labels: '', more: '', moreKey: '' } };
+    expect(cardText(none, 'title')).toBe('11 errores de una etiqueta de opciones de un mod con un % (sin mod nombrado)');
+  });
+
   it('says ZombieBuddy could not start a Java mod, naming the mod', () => {
     const card = { code: 'java_mod_error', params: { mod: 'Viewpoint', variant: 'zb_main' }, title: 'english', explanation: 'english', recommended_action: 'english' };
     expect(cardText(card, 'title')).toBe('ZombieBuddy no pudo correr el código de arranque de Viewpoint');

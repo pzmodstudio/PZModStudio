@@ -32,6 +32,8 @@ Appuyez sur **Activer (1 clic)** sur une carte. Le Studio alors :
 
 Si un mod du profil a besoin d'un agent Java dans le fichier de lancement du jeu (Zombie Buddy, par exemple), une fenêtre montre d'abord ce qui sort de ce fichier ou y revient. Appuyez sur **Activer ...** pour continuer. Si le jeu tourne, cette partie attend que le jeu se ferme. Une copie du fichier de lancement est gardée avant.
 
+Pendant une recherche du mod responsable (Centre de surveillance, **Trouver le mod responsable**), aucun autre profil ne peut être activé : arrêtez d'abord la recherche. Un seul changement à la fois : pendant qu'il a lieu, les boutons **Activer (1 clic)** attendent avec un indicateur qui tourne.
+
 ## Isoler ce profil
 
 **Isoler ce profil** garde à part, pour ce profil :
@@ -56,7 +58,7 @@ Chaque sauvegarde et chaque réglage que l'app déplace, copie ou garde dans les
 
 - Le bouton crayon (**Renommer ce profil**) ouvre **Modifier le profil de mods** : changez le nom, la description et la **Build du jeu**. Laissez la build sur **Comme lors de la dernière partie** ou réglez **Build 41** / **Build 42**. Avec une build réglée, le Studio demande avant de lancer ce profil sur une autre build, même avant qu'il ait été joué. Appuyez sur **Enregistrer les modifications**.
 - Le bouton partager enregistre le profil dans un fichier `.pzpack` que vous pouvez envoyer à n'importe qui. Il ne contient que les mods activés, dans l'ordre, avec leurs id Workshop. Qui l'ouvre peut s'abonner à ce qui lui manque.
-- Le bouton corbeille supprime le profil après confirmation. Si certains de ses objets du Workshop ne sont utilisés par aucun autre profil, la confirmation est une fenêtre qui les liste (**Utilisés seulement par ce profil**), cochés, avec **Tout cocher** / **Tout décocher**. **Supprimer et se désabonner** supprime le profil et vous désabonne des objets cochés (Steam doit être lancé) ; **Supprimer seulement le profil** les garde. Les objets qu'un autre profil utilise, et les mods locaux, ne sont jamais touchés. Si le profil utilise des paquets de correctifs de la Fusion de mods (`Z_PZModStudio_...`), une seconde question demande s'il faut les supprimer aussi ; **Annuler** les garde.
+- Le bouton corbeille supprime le profil après confirmation. Si certains de ses objets du Workshop ne sont utilisés par aucun autre profil, la confirmation est une fenêtre qui les liste (**Utilisés seulement par ce profil**), cochés, avec **Tout cocher** / **Tout décocher**. **Supprimer et se désabonner** supprime le profil et vous désabonne des objets cochés (Steam doit être lancé) ; **Supprimer seulement le profil** les garde. Les objets qu'un autre profil utilise, et les mods locaux, ne sont jamais touchés. Si le profil utilise des paquets de correctifs de la Fusion de mods (`Z_PZModStudio_...`), une seconde question demande s'il faut les supprimer aussi ; **Annuler** les garde. Ceux supprimés vont dans la corbeille du Studio avec leurs fichiers faits à la main, et **Diagnostic > Disque > Les copies du Studio** les remet en place.
 
 ## Bon à savoir
 

@@ -5,8 +5,8 @@ Your installed mods: which ones are on and the order the game loads them in. Eve
 ## What you see
 
 - The header counts Workshop items, mods, mods **active**, and map, library and script mods. Red and amber counters (**Dependencies missing**, **Dependencies off**, **Incompatibility**, **List Order**) appear when there is a problem; click one to jump through those mods.
-- The toolbar: search, filters, groups, and the **Enable All** / **Disable All** buttons.
-- The list. The green bar on top (**LOADS FIRST**) is where libraries go; the amber bar at the bottom (**LOADS LAST**) is where a mod wins any file two mods share.
+- The toolbar keeps only what you always use: [search](ui:modlist.search), [All / On / Off](ui:modlist.filters), the sort, [Auto-Sort](ui:modlist.autosort), [undo](ui:modlist.undo) / [redo](ui:modlist.redo) and the [Enable All](ui:modlist.enableAll) / [Disable All](ui:modlist.disableAll) buttons. The rest is under [More filters](ui:modlist.more). Simple keeps its own short toolbar.
+- The list. The green bar on top ([LOADS FIRST](ui:modlist.loadsFirst)) is where libraries go; the amber bar at the bottom ([LOADS LAST](ui:modlist.loadsLast)) is where a mod wins any file two mods share.
 - On the right, the panel of the mod you picked (empty until you click one). More below, in **The panel on the right**.
 
 ## The panel on the right
@@ -22,7 +22,7 @@ Then three tabs (the one you pick stays when you switch mods):
   - **Dependencies**: what it needs and which mods need it; click one to go to its row.
   - **Mod Metadata Details** (what its `mod.info` says, with **Latest in its changelog**) and **Classes its Java changes**, folded at the end.
   - **What to do** and **Last session** fold with a click on their title, and stay as you left them.
-- **Workshop page**: the mod's page without leaving the app: pictures and videos, subscribers, favourites, size, dates, author, categories, the items it requires (green when you have it: click to go to its row; amber when not: it opens in Explore Mods) and the whole description with **Translate**. A mod that is not on the Workshop shows its own description here.
+- **Workshop page**: the mod's page without leaving the app: pictures and videos, subscribers, favorites, size, dates, author, categories, the items it requires (green when you have it: click to go to its row; amber when not: it opens in Explore Mods) and the whole description with **Translate**. A mod that is not on the Workshop shows its own description here.
 - **Comments**: the comments on its Workshop page, newest first, with **Load more**. When the author's profile is private, Steam does not show them and the panel says so.
 
 ## The # column
@@ -34,7 +34,7 @@ The number on each row is the mod's place among the mods that are **on**: the lo
 - Click the square on a row, or right-click and choose **Switch on** / **Switch off**.
 - When a mod needs other mods, a window lists what comes on with it (and what goes off with it). Choose **Switch on all N**, or **Only ...** for that one mod alone.
 - **Enable All** and **Disable All** act only on the rows shown now (after search and filters), and ask first.
-- **Undo** / **Redo** (the arrows next to them, or Ctrl+Z / Ctrl+Y) step back and forward through the changes made here: moves, drags, switches, sorting. Each profile keeps its own, also after closing the app.
+- [Undo](ui:modlist.undo) / [Redo](ui:modlist.redo) (the arrows next to them, or Ctrl+Z / Ctrl+Y) step back and forward through the changes made here: moves, drags, switches, sorting. Each profile keeps its own, also after closing the app.
 - Ctrl+click picks several mods, Shift+click picks a range, Esc lets them go. Right-click on the picked ones: switch them on or off, take them out of the profile, or unsubscribe from their Workshop items.
 - An open draft package from the Mod Merger cannot be switched on until it is packaged.
 
@@ -43,12 +43,14 @@ The number on each row is the mod's place among the mods that are **on**: the lo
 - Drag a row by its number and drop it above or below another row. Hidden rows in between are respected.
 - The arrow buttons on the right: move to top, up one, down one, move to bottom. Up and down swap with the next mod in the full list, which may be a mod that is off.
 - **Pos #**: type a number and press **Go** or Enter. The mod goes to that place among the mods that are on.
-- **Auto-Sort Dependencies**: puts each mod after what it requires and its `loadModAfter` mods, before its `loadModBefore` mods, and after the mods your own rules say. Everything else keeps your order; PZ Mod Studio packages go last. A window says how many mods moved, with **Undo**.
+- [Auto-Sort Dependencies](ui:modlist.autosort): puts each mod after what it requires and its `loadModAfter` mods, before its `loadModBefore` mods, and after the mods your own rules say. Everything else keeps your order; PZ Mod Studio packages go last. A window says how many mods moved, with **Undo**.
 
 ## Finding mods
 
 - The search box matches the name, the mod id, the Workshop id and your notes.
-- The filter buttons: **All**, **On**, **Off**, **Favourites**, **Updated**, **Problems**, **Maps**, **Libraries**, **Can't load**. Each shows its count.
+- [More filters](ui:modlist.more) opens a second row with the controls used less often: the other filter tabs, the groups, the source, the tag, **Profile's mods** / **All installed**, the list presets, the earlier lists and refresh. It remembers whether you left it open, and counts the filters set inside it. A filter set there also shows as a chip, with × to clear it, while the row is closed.
+- [Choose which controls to show](ui:modlist.controls) (the checklist button): ticked controls stay in the toolbar, the others go under **More filters**. Nothing is removed; **Back to default** puts them as they came.
+- The filter buttons: **All**, **On**, **Off**, **Favorites**, **Updated**, **Problems**, **Maps**, **Libraries**, **Can't load**. Each shows its count.
 - Below them: **Sort: load order**, **Sort: name**, **Sort: newest installs** or **Sort: oldest installs** (by when each mod was installed: when its folder was made; for a Workshop one, the first download, which updates do not change; each row shows the date and mods not installed go last), the **Groups** menu, one of your groups, the source (**Steam Workshop**, **Your Workshop uploads**, **Installed by hand**, **Compatible copies**...), a tag (errors or warnings last session, slow to load, heavy on the game, a Diagnostics problem) and **Profile's mods** / **All installed**.
 - The game's Mods screen (Studio Link mod) has the same filters in the same order. Updated, Libraries, the group, the source and the tag need PZ Mod Studio; without it the game says so where they would be.
 - Dragging works sorted by name too: the mod goes to the place of the one you drop it on.
@@ -69,7 +71,7 @@ With a profile active, the list shows that profile's mods. The **Profile's mods*
 
 ## The right-click menu
 
-**Switch on/off**, **Add to the profile** / **Take out of the profile** (taken out also switches it off), **Move to the top**, **Move to the bottom**, **Open in Mod Browser** (**Search for it in Mod Browser** for a mod that is not installed), **Open its folder**, **Add a note…** (**Edit the note…** once it has one), **Groups…**, **Load-order rules…**, **Keep this version**, **Versions…**, **Favorite**, **Add to a list…**, **Add to a profile…**, **Copy the mod id** and **Unsubscribe from its Workshop item** (Steam deletes its files; other mods in the same item go too).
+**Open in a window** (the mod's details as a window that stays open from screen to screen; double-clicking the row does the same), **Diagnosis** (see [Diagnostics](help:health)), **Pin to the bar**, **Switch on/off**, **Add to the profile** / **Take out of the profile** (taken out also switches it off), **Move to the top**, **Move to the bottom**, **Open in Mod Browser** (**Search for it in Mod Browser** for a mod that is not installed), **Open its folder**, **Add a note…** (**Edit the note…** once it has one), **Groups…**, **Load-order rules…**, **Keep this version**, **Versions…**, **Favorite**, **Add to a list…**, **Add to a profile…**, **Copy the mod id** and **Unsubscribe from its Workshop item** (Steam deletes its files; other mods in the same item go too).
 
 - **Load-order rules…**: say a mod must load after another (things you found by playing). Auto-Sort follows the rule and Diagnostics warns when the list breaks it. To pass your order on to someone else, export a preset: it carries the list in the order your rules gave it.
 ## Going back to an earlier version

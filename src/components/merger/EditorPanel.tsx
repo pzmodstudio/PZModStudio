@@ -1,9 +1,9 @@
 import React from 'react';
-import { needsChoice } from '../../utils/publishPlan';
+import { isOnPurpose, needsChoice } from '../../utils/publishPlan';
 import Editor from '@monaco-editor/react';
 import '../../monacoSetup';
 import { VfsConflict } from '../../types';
-import { Check, Code2, RotateCcw, Undo2, Unlock } from 'lucide-react';
+import { Check, Code2, Info, RotateCcw, Undo2, Unlock } from 'lucide-react';
 import i18next from 'i18next';
 
 /** One thing the game could read for this file: the merge, one mod's copy, vanilla. */
@@ -63,16 +63,29 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
   {/* Bottom Panel: Interactive Monaco Editor */}
   <div
     style={{ height: `${100 - topHeightPercent}%` }}
-    className="flex flex-col bg-slate-950 p-3 min-h-0 overflow-hidden"
+    className="pz-code flex flex-col bg-slate-950 p-3 min-h-0 overflow-hidden"
   >
+    {/* A patch replacing its base mod's file on purpose: the game uses its copy, as its author
+        meant. Something to know: no choices, no buttons, the copy shown read-only. */}
+    {isOnPurpose(currentConflict) && (
+      <div className="mb-2 shrink-0 flex items-start gap-2 rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-[11px] text-slate-200 leading-relaxed">
+        <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
+        <span>
+          {i18next.t('merger.editor.onPurpose', {
+            winner: currentConflict.competing_mods[currentConflict.competing_mods.length - 1]?.mod_name ?? '',
+            others: currentConflict.competing_mods.slice(0, -1).map((m) => m.mod_name).join(', '),
+          })}
+        </span>
+      </div>
+    )}
     {/* A file only one mod ships (opened to patch its own bug) has nothing to choose between:
         it is edited and saved, or left as it is. */}
-    {!isCurrentlyPackaged && fileChoices.length > 1 && currentConflict.competing_mods.length > 1 && needsChoice(currentConflict) && (
+    {!isCurrentlyPackaged && !isOnPurpose(currentConflict) && fileChoices.length > 1 && currentConflict.competing_mods.length > 1 && needsChoice(currentConflict) && (
       <div className="mb-2 shrink-0 rounded-lg border border-amber-700/60 bg-amber-950/30 px-3 py-2 text-[11px] text-amber-100 leading-relaxed">
         {i18next.t('merger.editor.askFirst', { mods: currentConflict.competing_mods.map((m) => m.mod_name).join(' / ') })}
       </div>
     )}
-    {!isCurrentlyPackaged && fileChoices.length > 1 && currentConflict.competing_mods.length > 1 && (
+    {!isCurrentlyPackaged && !isOnPurpose(currentConflict) && fileChoices.length > 1 && currentConflict.competing_mods.length > 1 && (
     <div className="flex flex-wrap items-center gap-2 mb-2 shrink-0">
       <span className="text-[11px] text-slate-400 mr-1">{i18next.t('merger.editor.whatToRead')}</span>
       {fileChoices.map((choice) => {
@@ -107,7 +120,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
         <Code2 className="w-4 h-4 text-emerald-400" />
         <span>{i18next.t('merger.editor.result')}</span>
       </span>
-      {editorLocked ? (
+      {isOnPurpose(currentConflict) ? null : editorLocked ? (
         <span className="px-2 py-0.5 text-[10px] rounded bg-emerald-950 text-emerald-300 border border-emerald-800/80 font-mono font-bold">
           {i18next.t('merger.editor.published')}
         </span>
@@ -126,7 +139,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
     </div>
 
     <div className="flex items-center gap-2">
-      {editorLocked ? (
+      {isOnPurpose(currentConflict) ? null : editorLocked ? (
         <button
           onClick={() => setIsUnpackageModalOpen(true)}
           disabled={isCleaning}
@@ -192,7 +205,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
       theme="vs-dark"
       value={editorContent}
       onChange={(val) => {
-        if (!editorLocked) {
+        if (!editorLocked && !isOnPurpose(currentConflict)) {
           setEditorContent(val || '');
           setIsManuallyEdited(true);
         }
@@ -205,7 +218,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
         smoothScrolling: true,
         tabSize: 4,
         wordWrap: 'on',
-        readOnly: editorLocked,
+        readOnly: editorLocked || isOnPurpose(currentConflict),
       }}
     />
     </div>

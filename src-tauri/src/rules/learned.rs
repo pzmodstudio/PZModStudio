@@ -19,8 +19,9 @@ use serde::{Deserialize, Serialize};
 use crate::sandbox::{CardMaker, Severity as CardSeverity, TranslatedErrorPayload};
 
 const FILE: &str = "PZModStudio_Learned.json";
-/// How errors are told apart; a file of an older one is read again from the logs.
-const VERSION: u32 = 6;
+/// How errors are told apart; a file of an older one is read again from the logs (7: a `-debug`
+/// session's repeated stack is no second error at the caller's line).
+const VERSION: u32 = 7;
 /// The version of a mod in a session read after the mod's files changed.
 pub const UNKNOWN: &str = "?";
 /// Sessions with the same error, the same mod version and the same build that make it a finding.
@@ -145,6 +146,47 @@ impl LearnedSession {
     pub fn is_live(&self, now: u64) -> bool {
         now.saturating_sub(self.last_line) < 180
     }
+
+    /// How far it got, as a step: 0 nowhere, 1 the menu (a server: started), 2 a save loaded.
+    fn reach_step(&self) -> u8 {
+        match self.reached.as_str() {
+            "game" => 2,
+            "menu" | "started" => 1,
+            _ => 0,
+        }
+    }
+}
+
+/// The sessions that could have shown an error, told from the ones that did: the same kind
+/// (a game's error is never in a server's log, nor the other way round) and as far as the
+/// session that got least far with it (one only ever seen with a save loaded needs a save loaded;
+/// a session that never got anywhere counts only for an error seen in one that did not either).
+/// A session that could not show it says nothing of whether it stopped or a fix worked.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ShowsIn {
+    /// Kind -> the least step a session of that kind with the error got to.
+    least: BTreeMap<String, u8>,
+}
+
+impl ShowsIn {
+    /// From the sessions that had the error; None when there are none.
+    pub fn of<'a>(bad: impl IntoIterator<Item = &'a LearnedSession>) -> Option<ShowsIn> {
+        let mut least: BTreeMap<String, u8> = BTreeMap::new();
+        for s in bad {
+            let step = s.reach_step();
+            least.entry(s.kind.clone()).and_modify(|x| *x = (*x).min(step)).or_insert(step);
+        }
+        (!least.is_empty()).then_some(ShowsIn { least })
+    }
+
+    pub fn could_show(&self, s: &LearnedSession) -> bool {
+        self.least.get(&s.kind).is_some_and(|step| s.reach_step() >= *step)
+    }
+}
+
+/// Whether `s` could have shown the error of `shows` (every session when nothing showed it).
+pub fn could_show(shows: Option<&ShowsIn>, s: &LearnedSession) -> bool {
+    shows.is_none_or(|w| w.could_show(s))
 }
 
 /// A real crash: Java's own report (`hs_err_pid<pid>.log`, in the game's folder), written only when
@@ -292,6 +334,17 @@ pub struct Learned {
     pub errors: Vec<LearnedError>,
     #[serde(default)]
     pub sessions: Vec<LearnedSession>,
+    /// What each session showed of the Java mods that loaded (see `java_seen`): only sessions with one.
+    #[serde(default)]
+    pub java_sessions: Vec<crate::java_seen::JavaSession>,
+    /// Log file -> the size it had when it was read for `java_sessions` (read apart from `files`, so
+    /// the logs read before it was kept are read for it once, without learning their errors again).
+    #[serde(default)]
+    pub java_files: BTreeMap<String, u64>,
+    /// Session id -> mod id -> the version it ran, kept from before a format change until the
+    /// session's log is read again (see [`carry_over`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub kept_versions: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 /// What one log says, before it is matched with the mods on disk.
@@ -356,9 +409,9 @@ pub fn load(zomboid: &Path) -> Learned {
 
 fn save(zomboid: &Path, learned: &Learned) -> Result<(), String> {
     let text = serde_json::to_string(learned).map_err(|e| e.to_string())?;
-    let tmp = zomboid.join(format!("{}.tmp", FILE));
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path_in(zomboid)).map_err(|e| e.to_string())
+    // A file held or broken when read was read as empty: never written over with that.
+    crate::load_order::ini_parser::guard_overwrite::<Learned>(&path_in(zomboid))?;
+    crate::load_order::ini_parser::atomic_write(path_in(zomboid), text).map_err(|e| e.to_string())
 }
 
 /// One build for what is counted: major and minor ("42.22.2" and "42.22" are the same).
@@ -368,7 +421,7 @@ pub fn same_build(a: &str, b: &str) -> bool {
 }
 
 /// The game build a log names (`version=42.22.2 ...`).
-fn build_of(line: &str) -> Option<String> {
+pub(crate) fn build_of(line: &str) -> Option<String> {
     // The game's own line (`...> version=42.22.2 3d39148846 ...`), not java.version= or a mod's.
     let at = line.find("> version=")?;
     let rest = &line[at + "> version=".len()..];
@@ -479,6 +532,36 @@ fn index_of<T: PartialEq>(list: &mut Vec<T>, item: T) -> u32 {
     }
 }
 
+/// The versions a session's mods were known to run, from an earlier read of it or from what was
+/// kept over a format change (mod id -> version; unknown ones left out).
+pub fn known_versions(learned: &Learned, session_id: &str) -> BTreeMap<String, String> {
+    let mut out: BTreeMap<String, String> = learned.kept_versions.get(session_id).cloned().unwrap_or_default();
+    if let Some(s) = learned.sessions.iter().find(|s| s.id == session_id) {
+        for (m, v) in s.mods.iter().filter_map(|i| learned.mods.get(*i as usize)) {
+            if v != UNKNOWN {
+                out.insert(m.clone(), v.clone());
+            }
+        }
+    }
+    out.retain(|_, v| v != UNKNOWN);
+    out
+}
+
+/// A file read with an older way of telling errors apart starts again from the logs, keeping what
+/// the logs cannot give back: the Link's diary (the file keeps only its last lines), Java's crash
+/// reports (their files may be gone) and the version each session's mods ran (a mod updated since
+/// reads as unknown).
+pub fn carry_over(old: Learned) -> Learned {
+    let mut kept_versions = old.kept_versions.clone();
+    for s in &old.sessions {
+        let v = known_versions(&old, &s.id);
+        if !v.is_empty() {
+            kept_versions.insert(s.id.clone(), v);
+        }
+    }
+    Learned { version: VERSION, diary: old.diary, crashes: old.crashes, kept_versions, ..Default::default() }
+}
+
 /// Puts one session in: the mods it had on (those still installed as they were then) and the
 /// errors it blamed on them. A session read before (the same id) is replaced.
 pub fn record(learned: &mut Learned, facts: &SessionFacts, installed: &dyn Fn(&str) -> Option<ModNow>) {
@@ -503,6 +586,9 @@ pub fn record(learned: &mut Learned, facts: &SessionFacts, installed: &dyn Fn(&s
         let at = index_of(&mut learned.ids, mod_id.clone());
         session.loaded.push(at);
     }
+    // What an earlier read of this session knew (before the game moved its log into logs_<date>
+    // and Steam updated a mod in between), or what was kept over a format change.
+    let known = known_versions(learned, &id);
     // name -> id, among this session's mods
     let mut by_name: BTreeMap<String, Vec<(String, ModNow)>> = BTreeMap::new();
     for mod_id in &facts.loaded {
@@ -510,9 +596,10 @@ pub fn record(learned: &mut Learned, facts: &SessionFacts, installed: &dyn Fn(&s
         if now.skip {
             continue;
         }
-        // Its files changed after the session: which version ran then is not known.
+        // Its files changed after the session: which version ran then is not known, unless an
+        // earlier read of it, before the change, said.
         if now.changed > facts.started {
-            now.version = UNKNOWN.to_string();
+            now.version = known.get(mod_id).cloned().unwrap_or_else(|| UNKNOWN.to_string());
         }
         let at = index_of(&mut learned.mods, (mod_id.clone(), now.version.clone()));
         if !session.mods.contains(&at) {
@@ -522,6 +609,10 @@ pub fn record(learned: &mut Learned, facts: &SessionFacts, installed: &dyn Fn(&s
     }
     for card in &facts.cards {
         let Some(name) = card.mod_name.as_deref() else { continue };
+        // Only a mod the game itself named: one found near the line is no evidence to learn.
+        if !crate::sandbox::blame_is_solid(card) {
+            continue;
+        }
         // A Java patch two or more mods make to the same method: the card names one of them, but
         // the log does not say whose failed.
         if card.params.get("suspects").is_some_and(|s| s.contains(',')) {
@@ -556,6 +647,7 @@ pub fn record(learned: &mut Learned, facts: &SessionFacts, installed: &dyn Fn(&s
         }
     }
     learned.sessions.retain(|s| s.id != id);
+    learned.kept_versions.remove(&id);
     learned.sessions.push(session);
     learned.sessions.sort_by_key(|s| s.started);
     if learned.sessions.len() > SESSIONS_KEPT {
@@ -573,6 +665,10 @@ pub fn issues(learned: &Learned, build: &str, installed_version: &dyn Fn(&str) -
         if installed_version(&error.mod_id).as_deref() != Some(error.version.as_str()) {
             continue;
         }
+        // Learned before only the game's own naming counted: a mod named a line above, not echoed.
+        if error.params.get("variant").is_some_and(|v| v == "above") && !crate::sandbox::frame_echo_of(&error.sample, error.params.get("mod").map(String::as_str).unwrap_or("")) {
+            continue;
+        }
         let Some(m_at) = learned.mods.iter().position(|(m, v)| *m == error.mod_id && *v == error.version) else { continue };
         let (m_at, e_at) = (m_at as u32, e_at as u32);
         let with_mod: Vec<&&LearnedSession> = sessions.iter().filter(|s| s.mods.contains(&m_at)).collect();
@@ -580,7 +676,11 @@ pub fn issues(learned: &Learned, build: &str, installed_version: &dyn Fn(&str) -
         if (seen.len() as u32) < MIN_SESSIONS {
             continue;
         }
-        let closed = with_mod.len() >= CLOSED_AFTER && with_mod.iter().rev().take(CLOSED_AFTER).all(|s| !s.errors.contains(&e_at));
+        // Closed by the latest sessions that could have shown it: five servers or menu-only
+        // restarts after an error seen only with a save loaded say nothing.
+        let shows = ShowsIn::of(seen.iter().map(|s| **s));
+        let could: Vec<&&LearnedSession> = with_mod.iter().copied().filter(|s| could_show(shows.as_ref(), s)).collect();
+        let closed = could.len() >= CLOSED_AFTER && could.iter().rev().take(CLOSED_AFTER).all(|s| !s.errors.contains(&e_at));
         out.push(LearnedIssue {
             mod_id: error.mod_id.clone(),
             version: error.version.clone(),
@@ -668,15 +768,29 @@ fn pending(zomboid: &Path, learned: &Learned) -> Vec<(PathBuf, bool, String, u64
     todo
 }
 
+/// The logs not read yet for what the Java mods did (or grown since).
+fn java_pending(zomboid: &Path, learned: &Learned) -> Vec<(PathBuf, String, u64)> {
+    let mut todo = Vec::new();
+    for (path, _) in session_logs(zomboid) {
+        let Ok(md) = std::fs::metadata(&path) else { continue };
+        let rel = path.strip_prefix(zomboid).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+        if learned.java_files.get(&rel) != Some(&md.len()) {
+            todo.push((path, rel, md.len()));
+        }
+    }
+    todo
+}
+
 /// Whether there is a log or a crash report to learn from.
 pub fn has_pending(zomboid: &Path) -> bool {
     let learned = load(zomboid);
-    !pending(zomboid, &learned).is_empty() || diary_changed(zomboid, &learned) || crash_files().iter().any(|(name, _)| !learned.files.contains_key(&format!("hs_err:{}", name)))
+    !pending(zomboid, &learned).is_empty()
+        || !java_pending(zomboid, &learned).is_empty() || diary_changed(zomboid, &learned) || crash_files(zomboid).iter().any(|(name, _)| !learned.files.contains_key(&format!("hs_err:{}", name)))
 }
 
-/// Java's crash reports in the game's folder (name, path).
-fn crash_files() -> Vec<(String, PathBuf)> {
-    let dir = crate::vfs::trusted_install_dir();
+/// Java's crash reports in the folder of the build this data folder plays (name, path).
+fn crash_files(zomboid: &Path) -> Vec<(String, PathBuf)> {
+    let dir = crate::game_builds::judged::for_folder(&zomboid.to_string_lossy()).map(|j| j.build.dir).unwrap_or_else(crate::vfs::trusted_install_dir);
     if dir.is_empty() {
         return vec![];
     }
@@ -714,8 +828,8 @@ fn read_diary(zomboid: &Path, learned: &mut Learned) -> usize {
     let lines: Vec<&str> = text.lines().collect();
     let kept = if lines.len() > DIARY_KEPT {
         let t = lines[lines.len() - DIARY_KEPT..].join("\n") + "\n";
-        let _ = std::fs::write(&path, &t);
-        t.len()
+        // Whole or not at all: a game appending meanwhile keeps the file as it was.
+        if crate::load_order::ini_parser::atomic_write(&path, &t).is_ok() { t.len() } else { text.len() }
     } else {
         text.len()
     };
@@ -729,9 +843,9 @@ fn diary_changed(zomboid: &Path, learned: &Learned) -> bool {
 }
 
 /// Reads the crash reports not read yet; how many were new.
-fn read_new_crashes(learned: &mut Learned) -> usize {
+fn read_new_crashes(zomboid: &Path, learned: &mut Learned) -> usize {
     let mut n = 0;
-    for (name, path) in crash_files() {
+    for (name, path) in crash_files(zomboid) {
         let key = format!("hs_err:{}", name);
         if learned.files.contains_key(&key) {
             continue;
@@ -748,14 +862,55 @@ fn read_new_crashes(learned: &mut Learned) -> usize {
     n
 }
 
+/// Reads the logs not read yet for what the Java mods did; how many sessions with one were kept.
+fn learn_java(zomboid: &Path, catalog: &crate::catalog::ModCatalog, learned: &mut Learned) -> usize {
+    // Sessions kept before "got into a save" was read: their logs are read again for it, once.
+    let backfill = learned.java_sessions.iter().any(|s| s.in_game.is_none());
+    if backfill {
+        learned.java_files.clear();
+    }
+    let todo = java_pending(zomboid, learned);
+    if todo.is_empty() {
+        return 0;
+    }
+    let installed = installed_mods(catalog);
+    let by_folder = crate::java_seen::mods_by_folder(catalog, &installed);
+    let mut n = 0;
+    for (path, rel, len) in todo {
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let log = crate::java_seen::read_log(&String::from_utf8_lossy(&bytes));
+        let mod_of = |f: &str| {
+            by_folder
+                .get(f)
+                .map(|v| v.iter().filter(|(_, now)| !now.skip).map(|(id, now)| (id.clone(), crate::java_seen::version_then(now, log.started))).collect())
+                .unwrap_or_default()
+        };
+        if let Some(old) = learned.java_sessions.iter_mut().find(|s| s.id == log.id && s.in_game.is_none()) {
+            old.in_game = Some(log.in_game);
+        } else if let Some(s) = crate::java_seen::session_of(&log, &mod_of) {
+            crate::java_seen::keep(&mut learned.java_sessions, s);
+            n += 1;
+        }
+        learned.java_files.insert(rel, len);
+    }
+    if backfill {
+        // Its log is gone: not known to have got into a save, so it is not counted as one.
+        for s in learned.java_sessions.iter_mut() {
+            s.in_game.get_or_insert(false);
+        }
+    }
+    learned.java_files.retain(|rel, _| zomboid.join(rel).exists());
+    n.max(1) // the files read are kept even when no session had a Java mod
+}
+
 pub fn learn(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> Result<usize, String> {
     let mut learned = load(zomboid);
     // Read with an older way of telling errors apart: read again.
     if learned.version < VERSION {
-        learned = Learned { version: VERSION, ..Default::default() };
+        learned = carry_over(learned);
     }
     let todo = pending(zomboid, &learned);
-    let new_crashes = read_new_crashes(&mut learned) + read_diary(zomboid, &mut learned);
+    let new_crashes = read_new_crashes(zomboid, &mut learned) + read_diary(zomboid, &mut learned) + learn_java(zomboid, catalog, &mut learned);
     if todo.is_empty() {
         if new_crashes > 0 {
             save(zomboid, &learned)?;
@@ -801,7 +956,7 @@ pub fn current_issues(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> V
 /// installed version, whose log line makes the same kind of card (and names the same file).
 pub fn index_says_it(issue: &LearnedIssue, registry: &crate::rules::index::Registry, installed_version: Option<&str>) -> bool {
     let base = |f: &str| f.rsplit(['/', '\\']).next().unwrap_or(f).to_string();
-    registry.issues.iter().filter(|i| crate::rules::index::issue_applies_to_version(i, installed_version)).any(|i| {
+    registry.known_issues().into_iter().filter(|i| crate::rules::index::issue_applies_to_version(i, installed_version)).any(|i| {
         let Some(log) = i.log.as_deref() else {
             return issue.file.is_some() && issue.file.as_deref().map(base) == i.file.as_deref().map(base);
         };
@@ -842,22 +997,33 @@ pub fn summary(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> LearnedS
     }
 }
 
+/// The data folders learned from, each into its own file: the Zomboid folder and, once made, the
+/// pre-release's (its sessions never count for the stable).
+pub fn learned_folders(user_zomboid_dir: &str) -> Vec<PathBuf> {
+    let Some(primary) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() else { return vec![] };
+    let pre = crate::game_builds::prerelease_dir(&crate::game_builds::load_config(), &primary);
+    let mut out = vec![primary];
+    if crate::game_builds::data_dir::is_prepared(&pre) {
+        out.push(pre);
+    }
+    out
+}
+
 /// Learns every few minutes in the background: at the start (the logs kept so far) and after each
 /// session the game or a server writes.
 pub fn learn_in_background() {
     std::thread::spawn(|| loop {
         let paths = crate::vfs::studio_paths();
         if !paths.user_zomboid_dir.is_empty() {
-            if let Some(zomboid) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
+            for zomboid in learned_folders(&paths.user_zomboid_dir) {
                 if !has_pending(&zomboid) {
-                    std::thread::sleep(std::time::Duration::from_secs(180));
                     continue;
                 }
                 let started = std::time::Instant::now();
-                let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
+                let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &zomboid.to_string_lossy(), None);
                 match learn(&zomboid, &catalog) {
                     Ok(0) => {}
-                    Ok(n) => crate::diagnostics::log("INFO", &format!("Learned from {} game session(s) in {:.1}s", n, started.elapsed().as_secs_f32())),
+                    Ok(n) => crate::diagnostics::log("INFO", &format!("Learned from {} game session(s) in {} in {:.1}s", n, zomboid.display(), started.elapsed().as_secs_f32())),
                     Err(e) => crate::diagnostics::log("WARN", &format!("Could not keep what this PC learned: {}", e)),
                 }
             }
@@ -895,6 +1061,38 @@ mod tests {
         if with_error { text } else { text.lines().filter(|l| !l.contains("RuntimeException") && !l.contains("MOD:")).collect::<Vec<_>>().join("\n") }
     }
 
+    /// The game's own naming is learned (on the line, the echo of the frame above, the ERROR over
+    /// a known exception); a mod only named a line above a Java exception is not.
+    #[test]
+    fn only_a_mod_the_game_named_is_learned() {
+        let text = "[17-11-26 05:47:58.000] LOG  : General      f:0> version=42.22.2 demo=false\n\
+[17-11-26 05:48:00.000] LOG  : Mod          f:0> loading RC_RealisticColdMod.\n\
+[17-11-26 05:48:00.000] LOG  : Mod          f:0> loading FancyHandwork.\n\
+[17-11-26 05:48:00.000] LOG  : Mod          f:0> loading ComputerMod.\n\
+\tLua((MOD:Fancy Handwork B42.20)).FHhandleKeybinds(aFancyHandwork.lua:126)\n\
+[17-11-26 05:49:00.000] ERROR: General      f:240> 20)).FHhandleKeybinds> Exception thrown\n\
+[17-11-26 05:49:01.000] ERROR: General      f:275597> Lua((MOD:Computer Mod)).pcall> Exception thrown\n\
+\tjava.nio.BufferOverflowException at Buffer.nextPutIndex(null:-1).\n\
+[17-11-26 05:49:02.000] LOG  : General      f:3> between\n\
+\tLua((MOD:Realistic Temperature)).checkpoint(ThermalWork.lua:18)\n\
+\tjava.lang.NullPointerException: Cannot invoke \"zombie.iso.IsoGridSquare.getRoom()\" because \"sq\" is null\n\
+[17-11-26 05:49:03.000] LOG  : General      f:3> after\n";
+        let f = session_facts(text, false);
+        let named: Vec<(&str, bool)> = f.cards.iter().map(|c| (c.mod_name.as_deref().unwrap_or(""), crate::sandbox::blame_is_solid(c))).collect();
+        assert!(named.contains(&("Fancy Handwork B42.20", true)) && named.contains(&("Computer Mod", true)), "{:?}", named);
+        assert!(named.contains(&("Realistic Temperature", false)), "{:?}", named);
+        let installed = |id: &str| match id {
+            "RC_RealisticColdMod" => Some(now("Realistic Temperature", "2.4.0")),
+            "FancyHandwork" => Some(now("Fancy Handwork B42.20", "1")),
+            "ComputerMod" => Some(now("Computer Mod", "1")),
+            _ => None,
+        };
+        let mut learned = Learned::default();
+        record(&mut learned, &f, &installed);
+        let ids: Vec<&str> = learned.errors.iter().map(|e| e.mod_id.as_str()).collect();
+        assert!(ids.contains(&"FancyHandwork") && ids.contains(&"ComputerMod") && !ids.contains(&"RC_RealisticColdMod"), "{:?}", ids);
+    }
+
     #[test]
     fn reads_the_build_the_mods_and_the_errors_of_a_session() {
         let f = session_facts(LOG, false);
@@ -927,7 +1125,7 @@ mod tests {
 
     #[test]
     fn reads_java_s_crash_reports() {
-        let oom = "#\n# There is insufficient memory for the Java Runtime Environment to continue.\n# Native memory allocation (malloc) failed\n#\nCommand Line: -Xmx6144m -cachedir=C:\\Users\\x\\Zomboid2\nTime: Mon Nov 16 00:34:40 2026 Argentina Standard Time elapsed time: 468.286953 seconds (0d 0h 7m 48s)\njava_command: zombie.network.GameServer -servername knoxtest\n";
+        let oom = "#\n# There is insufficient memory for the Java Runtime Environment to continue.\n# Native memory allocation (malloc) failed\n#\nCommand Line: -Xmx6144m -cachedir=C:\\Users\\x\\Zomboid2\nTime: Mon Nov 16 00:34:40 2026 Argentina Standard Time elapsed time: 468.286953 seconds (0d 0h 7m 48s)\njava_command: zombie.network.GameServer -servername myserver\n";
         let c = read_jvm_crash("hs_err_pid7340.log", oom).unwrap();
         assert_eq!((c.kind.as_str(), c.role.as_str(), c.elapsed, c.second_player), ("out_of_memory", "server", 468, true));
         assert!(c.at > 0);
@@ -969,6 +1167,131 @@ mod tests {
         assert_eq!((found[0].seen, found[0].on, found[0].closed), (3, 8, true));
     }
 
+    /// A session of LOG with its stamp moved by `n` minutes, how far it got and its kind.
+    fn session_as(n: u32, with_error: bool, reached: &str, server: bool) -> SessionFacts {
+        let mut f = session_facts(&session(0, with_error), server);
+        f.stamp = format!("{}|{}", f.stamp, n);
+        f.started += n as u64 * 60;
+        f.reached = reached.to_string();
+        f
+    }
+
+    #[test]
+    fn servers_and_menu_only_sessions_do_not_close_an_error_seen_in_game() {
+        let mut l = Learned::default();
+        for n in 0..3 {
+            record(&mut l, &session_as(n, true, "game", false), &installed);
+        }
+        let v = |id: &str| installed(id).map(|m| m.version);
+        // a game's error: the server's log of the same mod never shows it
+        for n in 3..9 {
+            record(&mut l, &session_as(n, false, "started", true), &installed);
+            record(&mut l, &session_as(n + 10, false, "menu", false), &installed);
+        }
+        let found = issues(&l, "42.22.2", &v);
+        assert_eq!((found[0].seen, found[0].closed), (3, false), "{:?}", found[0]);
+        for n in 20..25 {
+            record(&mut l, &session_as(n, false, "game", false), &installed);
+        }
+        assert!(issues(&l, "42.22.2", &v)[0].closed);
+    }
+
+    fn version_of(l: &Learned, session_id: &str, mod_id: &str) -> Option<String> {
+        let s = l.sessions.iter().find(|s| s.id == session_id)?;
+        s.mods.iter().filter_map(|i| l.mods.get(*i as usize)).find(|(m, _)| m == mod_id).map(|(_, v)| v.clone())
+    }
+
+    /// The mod as Steam left it after an update made after the session ran.
+    fn updated_since(id: &str) -> Option<ModNow> {
+        installed(id).map(|mut m| {
+            if id == "RC_RealisticColdMod" {
+                m.version = "2.5.0".into();
+                m.changed = u64::MAX;
+            }
+            m
+        })
+    }
+
+    #[test]
+    fn reading_a_moved_log_again_keeps_the_version_the_session_ran() {
+        let mut l = Learned::default();
+        let facts = session_facts(LOG, false);
+        let id = "client|17-11-26 05:47:58";
+        // read while the game ran (the app was open), then moved into logs_<date> and read again
+        // after Steam updated the mod
+        record(&mut l, &facts, &installed);
+        record(&mut l, &facts, &updated_since);
+        assert_eq!(l.sessions.len(), 1);
+        assert_eq!(version_of(&l, id, "RC_RealisticColdMod").as_deref(), Some("2.4.0"));
+        // its error stays with the version that gave it
+        assert!(l.errors.iter().all(|e| e.version == "2.4.0"), "{:?}", l.errors);
+        assert_eq!(issues(&l, "42.22", &|id: &str| installed(id).map(|m| m.version)).len(), 0, "one session is no finding");
+        // first read after the update: not known, and a third read does not make it up
+        let mut l = Learned::default();
+        record(&mut l, &facts, &updated_since);
+        record(&mut l, &facts, &updated_since);
+        assert_eq!(version_of(&l, id, "RC_RealisticColdMod").as_deref(), Some(UNKNOWN));
+        // a mod not updated since takes what is installed
+        assert_eq!(version_of(&l, id, "OtherMod").as_deref(), Some("1.0"));
+    }
+
+    #[test]
+    fn a_format_change_keeps_the_diary_the_crashes_and_the_versions() {
+        let mut old = Learned { version: VERSION - 1, ..Default::default() };
+        record(&mut old, &session_facts(LOG, false), &installed);
+        old.diary = read_diary_text("start\t1000\tSurvivor/W\t1,2,0\nmark\t1500\tSurvivor/W\t1,2,0\n");
+        old.crashes.push(JvmCrash { file: "hs_err_pid1.log".into(), at: 5, kind: "fatal".into(), role: "client".into(), ..Default::default() });
+        old.files.insert("Logs/x_DebugLog.txt".into(), 10);
+        // a session of a format before that one, never read again since: still kept
+        old.kept_versions.insert("client|01-01-26 00:00:00".into(), BTreeMap::from([("Gone".to_string(), "3".to_string())]));
+        let mut l = carry_over(old);
+        assert_eq!(l.version, VERSION);
+        assert!(l.sessions.is_empty() && l.errors.is_empty() && l.files.is_empty(), "read again from the logs");
+        assert_eq!((l.diary.len(), l.crashes.len()), (2, 1));
+        let id = "client|17-11-26 05:47:58";
+        assert_eq!(l.kept_versions[id]["RC_RealisticColdMod"], "2.4.0");
+        assert!(l.kept_versions.contains_key("client|01-01-26 00:00:00"));
+        // the log read again after the mod was updated keeps the version it ran
+        record(&mut l, &session_facts(LOG, false), &updated_since);
+        assert_eq!(version_of(&l, id, "RC_RealisticColdMod").as_deref(), Some("2.4.0"));
+        assert!(!l.kept_versions.contains_key(id), "carried by the session from then on");
+        // what is kept survives a save and a load
+        let back: Learned = serde_json::from_str(&serde_json::to_string(&l).unwrap()).unwrap();
+        assert_eq!(back.kept_versions, l.kept_versions);
+        // a file with nothing kept writes no field
+        assert!(!serde_json::to_string(&Learned::default()).unwrap().contains("kept_versions"));
+    }
+
+    /// A `-debug` session repeats the stack after `DEBUG-MODE STACK TRACE:.`, its first frame on an
+    /// ERROR line of its own: one error learned, at the failing line (it was learned twice, the
+    /// second at the caller's line 521: PZModStudio_Learned.json errors 25 and 28).
+    #[test]
+    fn a_debug_mode_error_is_learned_once() {
+        let debug = LOG.replace(
+            "[17-11-26 05:49:01.000] LOG  : General      f:3> after\n",
+            "\tLua((MOD:Realistic Temperature)).edgeIsPassable(RC_RoomLogic.lua:521)\n\
+[17-11-26 05:49:00.500] ERROR: General      f:3 at KahluaThread.flushErrorMessage      > dumping Lua stack trace\n\
+STACK TRACE\n\
+\tLua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare(RC_RoomLogic.lua:439)\n\
+\tLua((MOD:Realistic Temperature)).edgeIsPassable(RC_RoomLogic.lua:521).\n\
+[17-11-26 05:49:00.501] ERROR: Lua          f:3> DEBUG-MODE STACK TRACE:.\n\
+[17-11-26 05:49:00.502] ERROR: Lua          f:3> \tLua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare(RC_RoomLogic.lua:439)\n\
+\tLua((MOD:Realistic Temperature)).edgeIsPassable(RC_RoomLogic.lua:521)\n\
+[17-11-26 05:49:01.000] LOG  : General      f:3> after\n",
+        );
+        assert!(debug.contains("DEBUG-MODE"));
+        let facts = session_facts(&debug, false);
+        assert_eq!(facts.cards.len(), 1, "{:?}", facts.cards.iter().map(|c| &c.raw_error).collect::<Vec<_>>());
+        let mut l = Learned::default();
+        record(&mut l, &facts, &installed);
+        assert_eq!(l.errors.len(), 1, "{:?}", l.errors);
+        assert_eq!((l.errors[0].file.as_deref(), l.errors[0].line), (Some("RC_RoomLogic.lua"), Some(439)));
+        // The same as a session without -debug.
+        let mut plain = Learned::default();
+        record(&mut plain, &session_facts(LOG, false), &installed);
+        assert_eq!(plain.errors.iter().map(|e| &e.key).collect::<Vec<_>>(), l.errors.iter().map(|e| &e.key).collect::<Vec<_>>());
+    }
+
     #[test]
     fn an_update_starts_the_count_again() {
         let mut l = Learned::default();
@@ -999,6 +1322,10 @@ mod tests {
         assert!(l.errors.is_empty());
     }
 }
+
+#[cfg(test)]
+#[path = "learned_folders_tests.rs"]
+mod folder_tests;
 
 #[cfg(test)]
 mod on_this_pc {

@@ -1,0 +1,19 @@
+/* A module screen with its own look: the layer sits behind the screen's content, inside <main>. */
+main[data-screen-look] {
+  position: relative;
+  isolation: isolate;
+}
+.pz-screen-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #000;
+}
+.pz-screen-img {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}

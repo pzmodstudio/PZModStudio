@@ -6,6 +6,8 @@ interface SplashScreenProps {
   isLoading: boolean;
   statusMessage: string;
   progress: number;
+  /** Called once the splash has left the screen. */
+  onGone?: () => void;
 }
 
 const CINEMATIC_PHRASES = [
@@ -18,6 +20,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   isLoading,
   statusMessage,
   progress,
+  onGone,
 }) => {
   const [currentPhraseIndex, setCurrentPhraseIndex] = useState(0);
   const [phraseVisible, setPhraseVisible] = useState(true);
@@ -34,9 +37,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       setIsFadingOut(true);
       setTimeout(() => {
         setShouldRender(false);
+        onGone?.();
       }, 700);
     }
-  }, [isFadingOut]);
+  }, [isFadingOut, onGone]);
 
   /** Like the game's intro: nothing leaves on its own; a key or a click does, at any moment. */
   const requestDismiss = useCallback(() => {

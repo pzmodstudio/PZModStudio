@@ -66,6 +66,8 @@ pub struct StudioFolder {
     pub kind: String,
     pub path: String,
     pub bytes: u64,
+    /// The drive it is on (`D:`), with its space in `DiskReport::disks`.
+    pub disk: String,
 }
 
 /// One disk among those holding the game, the Workshop items and the Zomboid folder.
@@ -104,7 +106,7 @@ pub(crate) fn disk_name(path: &Path) -> String {
 }
 
 /// Bytes and files under `dir`.
-fn size_of(dir: &Path) -> (u64, u64) {
+pub(crate) fn size_of(dir: &Path) -> (u64, u64) {
     let mut bytes = 0;
     let mut files = 0;
     for entry in walkdir::WalkDir::new(dir).follow_links(false).into_iter().flatten() {
@@ -246,7 +248,7 @@ pub fn report(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path,
             let n = e.file_name().to_string_lossy().to_string();
             n.starts_with("PZModStudio_") || n == "Logs"
         })
-        .map(|e| StudioFolder { name: e.file_name().to_string_lossy().to_string(), kind: e.file_name().to_string_lossy().to_string(), path: e.path().to_string_lossy().to_string(), bytes: size_of(&e.path()).0 })
+        .map(|e| StudioFolder { name: e.file_name().to_string_lossy().to_string(), kind: e.file_name().to_string_lossy().to_string(), path: e.path().to_string_lossy().to_string(), bytes: size_of(&e.path()).0, disk: String::new() })
         .filter(|f| f.bytes > 0)
         .collect();
     // The game's own folders too: the install, the Workshop items, the local mods, the saves.
@@ -258,7 +260,7 @@ pub fn report(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path,
         }
         let bytes = size_of(dir).0;
         if bytes > 0 {
-            folders.push(StudioFolder { name: dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), kind: kind.to_string(), path: dir.to_string_lossy().to_string(), bytes });
+            folders.push(StudioFolder { name: dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), kind: kind.to_string(), path: dir.to_string_lossy().to_string(), bytes, disk: String::new() });
         }
     }
     // The kept versions of mods, when the player moved them to another folder.
@@ -268,8 +270,14 @@ pub fn report(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path,
         let bytes = size_of(&store_root).0;
         if bytes > 0 {
             let name = crate::snapshots::store::STORE_DIR.to_string();
-            folders.push(StudioFolder { name: name.clone(), kind: name, path: store_root.to_string_lossy().to_string(), bytes });
+            folders.push(StudioFolder { name: name.clone(), kind: name, path: store_root.to_string_lossy().to_string(), bytes, disk: String::new() });
         }
+    }
+    // Player 2's Zomboid folder of a multiplayer test, beside the player's (links not followed).
+    let second = crate::server_manager::mp_test::second_dir(user_zomboid_dir);
+    if second.is_dir() {
+        let name = second.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        folders.push(StudioFolder { name, kind: "second".into(), path: second.to_string_lossy().to_string(), bytes: size_of(&second).0, disk: String::new() });
     }
     folders.sort_by(|a, b| b.bytes.cmp(&a.bytes));
 
@@ -277,7 +285,8 @@ pub fn report(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path,
     let mut disks: Vec<DiskSpace> = Vec::new();
     let no_store = PathBuf::new();
     let versions_dir: &Path = if store_outside { &store_root } else { &no_store };
-    for (what, dir) in [("game", game), ("workshop", workshop), ("zomboid", user_zomboid_dir), ("versions", versions_dir)] {
+    let second_dir: &Path = if second.is_dir() { &second } else { &no_store };
+    for (what, dir) in [("game", game), ("workshop", workshop), ("zomboid", user_zomboid_dir), ("versions", versions_dir), ("second", second_dir)] {
         if dir.as_os_str().is_empty() {
             continue;
         }
@@ -289,6 +298,10 @@ pub fn report(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path,
         if let Some((free, total)) = crate::save_backup::disk_space(dir) {
             disks.push(DiskSpace { name, free_bytes: free, total_bytes: total, holds: vec![what.to_string()] });
         }
+    }
+
+    for f in &mut folders {
+        f.disk = disk_name(Path::new(&f.path));
     }
 
     let space = crate::save_backup::disk_space(if workshop_dir.is_empty() { user_zomboid_dir } else { workshop });
@@ -323,13 +336,76 @@ pub fn recycle(report: &DiskReport, folder: &str, game_running: bool) -> Result<
     to_recycle_bin(Path::new(&unit.folder))
 }
 
+/// A folder that is a link, or holds one: a junction to a mod in development must never be
+/// followed by the shell's delete. Refused, the link and its target left as they are.
+fn refuse_links(path: &Path) -> Result<(), String> {
+    if is_link(path) {
+        return Err(format!("{} is a link to a folder elsewhere (a mod in development?): the Studio does not remove it. Remove the link by hand if you mean to.", path.display()));
+    }
+    if let Some(inner) = walkdir::WalkDir::new(path).follow_links(false).into_iter().flatten().map(|e| e.into_path()).find(|p| is_link(p)) {
+        return Err(format!("{} holds a link to a folder elsewhere ({}): the Studio does not remove it.", path.display(), inner.display()));
+    }
+    Ok(())
+}
+
+/// Whether the Recycle Bin of the folder's drive keeps `bytes` (it does not when switched off
+/// for that drive, or the folder is larger than its size): Windows would delete it for good.
+#[cfg(windows)]
+pub(crate) fn bin_takes(path: &Path, bytes: u64) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{GetVolumeNameForVolumeMountPointW, GetVolumePathNameW};
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut root = [0u16; 512];
+    let mut volume = [0u16; 128];
+    // SAFETY: NUL-ended input, output buffers with their lengths.
+    let guid = unsafe {
+        if GetVolumePathNameW(wide.as_ptr(), root.as_mut_ptr(), root.len() as u32) == 0 || GetVolumeNameForVolumeMountPointW(root.as_ptr(), volume.as_mut_ptr(), volume.len() as u32) == 0 {
+            None
+        } else {
+            let name = String::from_utf16_lossy(&volume[..volume.iter().position(|&c| c == 0).unwrap_or(0)]);
+            name.find('{').and_then(|a| name.find('}').map(|b| name[a..=b].to_string()))
+        }
+    };
+    let read = |name: &str| -> Option<u32> {
+        let key: Vec<u16> = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{}", guid.as_deref()?).encode_utf16().chain([0]).collect();
+        let value: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        let mut out: u32 = 0;
+        let mut size = 4u32;
+        // SAFETY: NUL-ended key and value names, a DWORD out with its size.
+        let ok = unsafe { RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), value.as_ptr(), RRF_RT_REG_DWORD, std::ptr::null_mut(), (&mut out as *mut u32).cast(), &mut size) } == 0;
+        ok.then_some(out)
+    };
+    let refused = |why: &str| Err(format!("{} was not removed: {}, so Windows would delete it for good. Delete it by hand if you mean to.", path.display(), why));
+    if read("NukeOnDelete") == Some(1) {
+        return refused("the Recycle Bin is switched off for that drive");
+    }
+    // Without a setting of its own, a drive's bin is 5% of the drive (Windows' default).
+    let capacity = match read("MaxCapacity") {
+        Some(mb) => mb as u64 * 1024 * 1024,
+        None => crate::save_backup::disk_space(path).map(|(_, total)| total / 20).unwrap_or(u64::MAX),
+    };
+    if bytes > capacity {
+        return refused("it is larger than the Recycle Bin of that drive");
+    }
+    Ok(())
+}
+
+/// Linux's trash has no size limit of its own.
+#[cfg(not(windows))]
+pub(crate) fn bin_takes(_path: &Path, _bytes: u64) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(windows)]
 pub(crate) fn to_recycle_bin(path: &Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::UI::Shell::{SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE, SHFILEOPSTRUCTW};
+    use windows_sys::Win32::UI::Shell::{SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW};
     if !path.is_dir() {
         return Err(format!("{} is not there any more.", path.display()));
     }
+    refuse_links(path)?;
+    bin_takes(path, size_of(path).0)?;
     // A list of paths, each ended by a NUL, the list by another.
     let mut from: Vec<u16> = path.as_os_str().encode_wide().collect();
     from.push(0);
@@ -337,7 +413,8 @@ pub(crate) fn to_recycle_bin(path: &Path) -> Result<(), String> {
     let mut op: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
     op.wFunc = FO_DELETE;
     op.pFrom = from.as_ptr();
-    op.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT) as u16;
+    // Should Windows still mean to delete it for good, it asks first (and No leaves it).
+    op.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT | FOF_WANTNUKEWARNING) as u16;
     let result = unsafe { SHFileOperationW(&mut op) };
     if result != 0 || op.fAnyOperationsAborted != 0 {
         return Err(format!("Windows could not move {} to the Recycle Bin (code {}).", path.display(), result));
@@ -353,6 +430,7 @@ pub(crate) fn to_recycle_bin(path: &Path) -> Result<(), String> {
     if !path.is_dir() {
         return Err(format!("{} is not there any more.", path.display()));
     }
+    refuse_links(path)?;
     let trash = std::env::var_os("XDG_DATA_HOME")
         .map(std::path::PathBuf::from)
         .or_else(|| dirs_next::home_dir().map(|h| h.join(".local").join("share")))
@@ -564,6 +642,25 @@ pub fn remove_second_player(user_zomboid_dir: &Path, in_use: bool) -> Result<(),
 
 #[cfg(test)]
 mod cleanup_tests {
+    #[test]
+    fn a_link_to_a_dev_mod_is_never_recycled() {
+        let base = std::env::temp_dir().join(format!("pzms_recycle_links_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (dev, mods) = (base.join("dev").join("MyMod"), base.join("mods"));
+        std::fs::create_dir_all(&dev).unwrap();
+        std::fs::write(dev.join("mod.info"), "id=MyMod").unwrap();
+        std::fs::create_dir_all(mods.join("Holder")).unwrap();
+        if crate::platform::link_dir(&mods.join("MyMod"), &dev).is_err() || crate::platform::link_dir(&mods.join("Holder").join("inner"), &dev).is_err() {
+            return;
+        }
+        assert!(super::to_recycle_bin(&mods.join("MyMod")).unwrap_err().contains("link"));
+        assert!(super::to_recycle_bin(&mods.join("Holder")).unwrap_err().contains("link"));
+        assert!(dev.join("mod.info").is_file(), "the mod in development is untouched");
+        let _ = std::fs::remove_dir(mods.join("MyMod"));
+        let _ = std::fs::remove_dir(mods.join("Holder").join("inner"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn clearing_the_cache_keeps_what_cannot_be_built_again() {
         let z = std::env::temp_dir().join(format!("pzms_cleanup_{}", std::process::id())).join("Zomboid");

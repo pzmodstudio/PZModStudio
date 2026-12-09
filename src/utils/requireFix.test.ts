@@ -29,7 +29,7 @@ describe('applyRequireFix', () => {
 });
 
 describe('packageForPatch', () => {
-  const pkg = (folder_name: string, extra: Partial<{ is_companion_bridge: boolean; is_active_in_modlist: boolean; is_packaged: boolean }> = {}) => ({
+  const pkg = (folder_name: string, extra: Partial<{ is_companion_bridge: boolean; is_active_in_modlist: boolean; is_packaged: boolean; built_for_profile_id: string | null }> = {}) => ({
     folder_name,
     is_companion_bridge: false,
     is_active_in_modlist: false,
@@ -41,5 +41,19 @@ describe('packageForPatch', () => {
     expect(packageForPatch([pkg('Z_PZModStudio_Bridge', { is_companion_bridge: true, is_active_in_modlist: true, is_packaged: true }), pkg('Z_PZModStudio_A'), pkg('Z_PZModStudio_B', { is_active_in_modlist: true, is_packaged: true })])).toBe('Z_PZModStudio_B');
     expect(packageForPatch([pkg('Z_PZModStudio_Bridge', { is_companion_bridge: true }), pkg('Z_PZModStudio_A')])).toBe('Z_PZModStudio_A');
     expect(packageForPatch([])).toBe('Z_PZModStudio_MergedPatch');
+  });
+
+  it('never picks a package built for another profile, and prefers the active profile own package', () => {
+    const other = pkg('Z_PZModStudio_Other', { is_active_in_modlist: true, is_packaged: true, built_for_profile_id: 'test' });
+    const mine = pkg('Z_PZModStudio_Mine', { built_for_profile_id: 'vp' });
+    const legacy = pkg('Z_PZModStudio_Old');
+    expect(packageForPatch([other, legacy, mine], 'vp')).toBe('Z_PZModStudio_Mine');
+    expect(packageForPatch([other, legacy], 'vp')).toBe('Z_PZModStudio_Old');
+    expect(packageForPatch([other], 'vp')).toBe('Z_PZModStudio_MergedPatch');
+    // A profile with no package gets its own name, never a folder another profile owns.
+    expect(packageForPatch([other], 'vp', 'My profile')).toBe('Z_PZModStudio_My_profile_MergePatch');
+    const takenOwn = pkg('Z_PZModStudio_My_profile_MergePatch', { built_for_profile_id: 'other' });
+    expect(packageForPatch([takenOwn], 'vp', 'My profile')).toBe('Z_PZModStudio_My_profile_MergePatch_2');
+    expect(packageForPatch([other])).toBe('Z_PZModStudio_Other');
   });
 });

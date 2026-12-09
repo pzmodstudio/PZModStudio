@@ -58,6 +58,16 @@ local function placeOf(name)
     local okLook, fn = pcall(lookUp, name)
     if not okLook then return nil end
     if type(fn) ~= "function" then return nil end
+    -- The Studio's profiler puts a clocked wrapper in a class's place, and a wrapper of the
+    -- Studio's says what it wraps in PZStudioInnerOf (wrapper -> function): the version that runs
+    -- is the one inside, never the profiler's.
+    if type(PZStudioInnerOf) == "table" then
+        for _ = 1, 8 do
+            local inner = PZStudioInnerOf[fn]
+            if type(inner) ~= "function" then break end
+            fn = inner
+        end
+    end
     -- Only a Lua function has a file: asked of one of the game's Java functions, the game writes
     -- an error in its log even inside pcall. Made a string, a Lua function reads "closure 0x...",
     -- one of the game's Java "function 0x...".

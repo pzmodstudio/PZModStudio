@@ -196,6 +196,7 @@ pub fn conflict_for_mod_file(
             m.name, m.name, m.name
         ),
         auto_mergeable: false,
+        on_purpose: false,
     })
 }
 

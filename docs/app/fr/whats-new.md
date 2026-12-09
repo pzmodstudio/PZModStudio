@@ -2,6 +2,34 @@
 
 Vos mods du Workshop mis à jour depuis votre dernière partie, et ceux dont la mise à jour attend encore dans Steam, chacun avec ses notes de mise à jour. Lisez-les avant de charger une partie en cours, pour qu'une mise à jour qui casse les sauvegardes ne vous prenne pas par surprise.
 
+Il vous guide aussi à travers chaque mise à jour, étape par étape : une nouvelle pré-version du jeu, une build qui passe en stable, votre jeu qui se met à jour, et chaque mise à jour de mod.
+
+## Les mises à jour du jeu, étape par étape
+
+Quand il arrive quelque chose au jeu, Nouveautés commence par ça, au-dessus des mods :
+
+- **La pré-version (version) est sortie** : préparez-vous à l'essayer, puis essayez-la.
+- **La (version) est maintenant stable**, ou **Votre jeu est passé en (version)** : ce qu'il faut faire après la mise à jour.
+
+Chacune est une liste d'étapes lues sur votre PC, avec un tampon par étape (**Fait**, **Maintenant**, **En attente**, **À faire**, **Impossible**, **Inconnu**), « N étapes faites sur M » et un bouton principal par étape. Quand une étape ne peut pas être faite, elle dit pourquoi et quelle est la meilleure chose à faire ensuite.
+
+Pour une nouvelle pré-version :
+
+1. **Figer la stable** : une copie de la build stable à côté de celle de Steam, pour continuer à jouer vos sauvegardes dessus quoi que Steam installe. Conseillé en premier. Voir [Stable et pré-version](help:builds).
+2. **Quels mods sont prêts ?** : chaque mod actif lu avec les propres règles de la nouvelle build. **Vérifier mes mods** ; relu plus tard, il dit ce qui a changé (« 3 → 7 mods prêts sur 40 ») et quels mods sont devenus prêts ou ont cessé de l'être.
+3. **Garder les versions d'aujourd'hui** : la version d'aujourd'hui de chaque mod actif du Workshop va dans la réserve de versions. D'abord, il dit combien, à peu près quelle place et dans quel dossier ; les fichiers déjà gardés ne sont pas recopiés.
+4. **Changer de branche dans Steam** : **Me montrer comment dans Steam**, et le téléchargement de Steam suivi ici.
+5. **Dossier de données et jouer** : **Préparer son dossier de données**, puis **Jouer à la pré-version**.
+
+Après qu'une build passe en stable ou que le jeu se met à jour :
+
+- Une recommandation pour vos mods : continuer sur votre stable figée jusqu'à ce qu'ils soient prêts, figer maintenant tant que Steam n'a pas encore mis à jour, ou continuer.
+- **Mettre le Docteur à jour** : compare le code du jeu avec la build d'avant, vérifie les appels de vos mods avec la nouvelle build, et arrête les problèmes connus de l'index qui concernaient l'ancienne build. L'apprentissage repart de zéro sur la nouvelle build.
+- **Après la mise à jour** : d'après vos propres sessions avant et après, quels mods ont cassé, lesquels se sont réparés tout seuls, lesquels échouent encore. Jouez d'abord une fois sur la nouvelle build.
+- **Nettoyer** : ce que la mise à jour a laissé derrière elle (anciennes builds figées, le dossier de données de la pré-version, des versions conservées que personne n'utilise), avec la place que chacun libère. Chacun demande d'abord ; le dossier de données et les anciennes builds figées vont à la Corbeille (ou à la corbeille du Studio quand la Corbeille ne les prend pas), les versions conservées sont supprimées pour de bon.
+
+**J'ai terminé** ferme une mise à jour finie. Chaque nouvelle est annoncée une fois : un avis, la zone d'état de la barre des tâches et le nombre sur Nouveautés. La carte **Actualités du jeu** du Hub la montre aussi, avec **Ouvrir dans Nouveautés**.
+
 ## Ce que vous voyez
 
 - En haut, trois onglets choisissent la période :
@@ -19,6 +47,15 @@ Vos mods du Workshop mis à jour depuis votre dernière partie, et ceux dont la 
 - Une pastille par profil qui a un de ses mods activé, celle du profil actif en vert (la liste que lit le jeu). **Activé dans aucun profil** quand aucun ne l'a activé.
 - Sous les tags, les notes de chaque mise à jour, les plus récentes en premier, avec leur date.
 - **Toutes les notes sur le Workshop** ouvre dans votre navigateur la page complète des notes de mise à jour de l'objet.
+
+## La mise à jour d'un mod, par étapes
+
+Chaque carte montre où en est sa mise à jour : **Nouveau**, **Protéger**, **Lire**, **Décider**, **Apprendre**, **Nettoyer**. En dessous, ce qui convient maintenant :
+
+- **Revenir à la version conservée le (date)** et, si vous êtes revenu en arrière, **Utiliser la nouvelle version**. Pas pendant que le jeu tourne.
+- **Retirer les versions conservées plus anciennes (N)** : la plus récente des versions conservées reste.
+- **Contient 42.xx** : cette mise à jour apporte un dossier pour la build que vous préparez.
+- Une ligne dit quand le Docteur a vu une erreur commencer avec cette mise à jour, ou que le mod a été mis à jour avant qu'une version ne soit gardée.
 
 ## Devancer une mise à jour
 
@@ -51,5 +88,5 @@ Beaucoup de mods fournissent un journal des modifications dans leur propre dossi
 ## Bon à savoir
 
 - Les mods installés à la main n'ont pas d'historique Workshop : ils n'apparaissent ici que par leur propre journal des modifications.
-- Le badge de la barre latérale compte les mods de votre liste active mis à jour depuis votre dernière session ou en attente dans Steam.
+- Le badge sur Nouveautés compte les mods de votre liste active mis à jour depuis votre dernière session ou en attente dans Steam, et une nouvelle mise à jour du jeu.
 - « Depuis votre dernière partie » ne vaut que ce que valent les sessions que le Studio connaît : jouez avec le mod Studio Link activé pour qu'il les enregistre.

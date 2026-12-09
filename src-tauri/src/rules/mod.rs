@@ -8,6 +8,7 @@
 
 pub mod community;
 pub mod index;
+pub mod ficha;
 pub mod brain;
 pub mod learned;
 

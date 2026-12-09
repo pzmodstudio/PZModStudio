@@ -25,8 +25,9 @@ const TONE_BAR = { ok: 'bg-emerald-500', high: 'bg-amber-500', full: 'bg-red-500
  * What the game (and the Studio's server) take from the PC, read every few seconds while one runs:
  * memory against its Java limit, CPU, and what the PC has left. `compact`: one line for the top
  * bar, hidden while nothing runs; otherwise the fuller version for Mod Health's Performance tab.
+ * `only`: one kind of process (the top bar leaves the game to the live strip).
  */
-export const ResourceMeter: React.FC<{ paths: StudioPathsUI; compact?: boolean; onOpen?: () => void }> = ({ paths, compact = false, onOpen }) => {
+export const ResourceMeter: React.FC<{ paths: StudioPathsUI; compact?: boolean; only?: 'game' | 'server'; onOpen?: () => void }> = ({ paths, compact = false, only, onOpen }) => {
   const { t } = useTranslation();
   const [res, setRes] = useState<GameResources | null>(null);
   useEffect(() => {
@@ -38,16 +39,16 @@ export const ResourceMeter: React.FC<{ paths: StudioPathsUI; compact?: boolean; 
       if (cancelled) return;
       setRes(r);
       // Quicker while something runs; a slow look otherwise, to notice the game starting.
-      timer = window.setTimeout(tick, r && r.processes.length > 0 ? 3000 : 8000);
+      timer = window.setTimeout(tick, r && r.processes.some((p) => !only || p.kind === only) ? 3000 : 8000);
     };
     void tick();
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [paths]);
+  }, [paths, only]);
 
-  const procs = res?.processes ?? [];
+  const procs = (res?.processes ?? []).filter((p) => !only || p.kind === only);
   const label = (kind: string, n: number) => (kind === 'server' ? t('meter.server') : procs.filter((p) => p.kind === 'game').length > 1 ? t('meter.gameN', { n }) : t('meter.game'));
   const pcTitle = res ? t('meter.pcFree', { free: gb(res.pc_free_mb), total: gb(res.pc_total_mb) }) : '';
 

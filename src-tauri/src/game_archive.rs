@@ -148,7 +148,12 @@ pub fn archive_installed(install_dir: &Path, zomboid_dir: &Path) -> Result<Optio
     fs::create_dir_all(&dir).map_err(|e| format!("Cannot create {}: {}", dir.display(), e))?;
     // Written aside, then renamed: a half-written zip is never taken for an archive.
     let partial = dir.join(format!("{}.partial", ZIP_NAME));
-    write_zip(install_dir, &files, &partial)?;
+    let bytes: u64 = files.iter().filter_map(|f| fs::metadata(install_dir.join(f)).ok()).map(|m| m.len()).sum();
+    let spec = crate::jobs::Spec::new("game_archive", &build).from_to(install_dir, &dir).totals(bytes, files.len() as u64).cancellable("again_next_start");
+    if let Err(e) = crate::jobs::run(spec, |_| write_zip(install_dir, &files, &partial)) {
+        let _ = fs::remove_file(&partial);
+        return Err(e);
+    }
     let zip = dir.join(ZIP_NAME);
     fs::rename(&partial, &zip).map_err(|e| format!("Cannot finish {}: {}", zip.display(), e))?;
     let made = ArchivedBuild {
@@ -192,9 +197,13 @@ fn write_zip(install_dir: &Path, files: &[String], dest: &Path) -> Result<(), St
         .compression_method(zip::CompressionMethod::Deflated)
         .compression_level(Some(6));
     for rel in files {
+        if crate::jobs::stop_asked() {
+            return Err("cancelled".to_string());
+        }
         zip.start_file(rel.as_str(), options).map_err(|e| format!("Cannot write the archive: {}", e))?;
         let mut input = fs::File::open(install_dir.join(rel)).map_err(|e| format!("Cannot read {}: {}", rel, e))?;
-        io::copy(&mut input, &mut zip).map_err(|e| format!("Cannot archive {}: {}", rel, e))?;
+        let n = io::copy(&mut input, &mut zip).map_err(|e| format!("Cannot archive {}: {}", rel, e))?;
+        crate::jobs::tick(n, 1);
     }
     let writer = zip.finish().map_err(|e| format!("Cannot finish the archive: {}", e))?;
     let file = writer.into_inner().map_err(|e| format!("Cannot finish the archive: {}", e.error()))?;

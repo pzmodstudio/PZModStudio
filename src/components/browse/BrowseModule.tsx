@@ -1,26 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useHelpReveal } from '../common/helpPlaces';
 import {
+  AppWindow,
   AlertTriangle, CheckCircle2, Copy, Download, ExternalLink, FileArchive, FolderOpen, Globe, Heart, KeyRound, Layers, Library, Link2, Loader2, Languages, Plus, Search, Trash2, Users, X,
 } from 'lucide-react';
 import {
-  CatalogModSummary, InstallResult, ModOrigin, NexusCategory, NexusMod, NexusSort, WorkshopInstallState, WorkshopItem, WorkshopLookup, WorkshopSort,
+  CatalogModSummary, DownloadOrigin, InstallResult, ModOrigin, NexusCategory, NexusMod, NexusSort, WorkshopInstallState, WorkshopItem, WorkshopLookup, WorkshopSort,
   AppInstance,
-  RequiredChain,
   profileMembers,
 } from '../../types';
-import { SubscribeRequirements } from './SubscribeRequirements';
+import { SubscribeTarget, useWorkshopActions } from './useWorkshopActions';
 import { appLanguage, translateErrorText } from '../../utils/language';
-import { KeepActions, useKeepActions } from '../common/keep';
+import { KeepActions, StarButton, useKeepActions } from '../common/keep';
 import { ListsTab } from './ListsTab';
 import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, explainError, reportBackendError } from '../../services/tauri';
 import {
-  BuildChips, CardGrid, CategoryBar, cardHover, workshopItemMenu, Chip, InstalledChip, ModCard, PAGE_SIZE, Pagination, SCROLL_ID, Toolbar, UpdateChips, formatCount, formatIsoDate, formatUnixDate, scrollBrowseToTop, selectClass,
+  BuildChips, CardGrid, CategoryBar, StickyFilters, cardHover, workshopItemMenu, workshopPin, Chip, InstalledChip, ModCard, PAGE_SIZE, Pagination, SCROLL_ID, Toolbar, UpdateChips, formatCount, formatIsoDate, formatUnixDate, scrollBrowseToTop, selectClass,
 } from './common';
 import { DetailTarget, ModDetail } from './ModDetail';
+import { PER_PAGE_OPTIONS, STEAM_PAGE_MAX, loadPerPage, savePerPage, searchPaged } from './perPage';
+import { openWorkshopWindow } from '../windows/open';
 import { useContextMenu } from '../common/ContextMenu';
+import { pinMenuItem, usePinFocus } from '../../services/pins';
 import { tHtml } from '../../i18n/html';
 
 interface BrowseModuleProps {
@@ -35,6 +39,8 @@ interface BrowseModuleProps {
   /** Text to search the Workshop for (set when Mod Health or the Mod List look for a missing mod). */
   focusSearch?: string | null;
   onSearchHandled?: () => void;
+  /** Bumped to open My lists > Favorites. */
+  focusFavorites?: number;
   /** Installed mods as the game sees them (from useModHealth). */
   catalog: CatalogModSummary[];
   /** Called after mods were installed, so the mod list is rescanned. */
@@ -155,7 +161,7 @@ function useInstaller(paths: StudioPathsUI, pendingOrigin: (ModOrigin & { kind: 
 }
 
 const InstallResultBanner: React.FC<{ result: InstallResult; onClose: () => void }> = ({ result, onClose }) => (
-  <div className="flex items-start gap-3 px-3 py-2 rounded-lg border border-emerald-800/60 bg-emerald-950/20 text-xs">
+  <div className="pz-card pz-tone-green flex items-start gap-3 px-3 py-2 rounded-lg border border-emerald-800/60 bg-emerald-950/20 text-xs">
     <div className="flex-1 flex flex-col gap-1">
       {result.installed.map((m) => (
         <div key={m.destination} className="flex items-center gap-2 text-emerald-300">
@@ -190,10 +196,13 @@ const workshopCard = (
   onOpen: (t: DetailTarget) => void,
   menu?: (e: React.MouseEvent, item: WorkshopItem, installed: boolean) => void,
   translated?: { title: string; summary: string },
-  extraChips?: React.ReactNode
+  extraChips?: React.ReactNode,
+  keep?: KeepActions
 ) => (
   <ModCard
     key={item.workshop_id}
+    workshopId={item.workshop_id}
+    star={keep && item.found ? <StarButton keep={keep} target={{ workshop_id: item.workshop_id, name: item.title, installedModIds: installedIds }} /> : null}
     image={item.preview_url}
     title={item.found ? translated?.title || item.title : i18next.t('browse.card.item', { id: item.workshop_id })}
     subtitle={item.found ? i18next.t('browse.card.updated', { date: formatUnixDate(item.time_updated) }) : i18next.t('browse.card.notPublic')}
@@ -224,6 +233,7 @@ const collectionCard = (
   return (
     <ModCard
       key={item.workshop_id}
+      groupIds={item.children}
       image={item.preview_url}
       title={item.title}
       subtitle={i18next.t('browse.card.modsUpdated', { count: item.children.length, date: formatUnixDate(item.time_updated) })}
@@ -275,7 +285,7 @@ const SteamKeyForm: React.FC<{ onSaved: () => void; reason: string }> = ({ onSav
     }
   };
   return (
-    <div className="flex flex-col gap-2 px-3 py-2.5 rounded-lg border border-amber-900/60 bg-amber-950/20">
+    <div className="pz-card pz-tone-amber flex flex-col gap-2 px-3 py-2.5 rounded-lg border border-amber-900/60 bg-amber-950/20">
       <div className="flex items-start gap-2 text-[11px] text-slate-300">
         <KeyRound className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
         <span>
@@ -284,14 +294,14 @@ const SteamKeyForm: React.FC<{ onSaved: () => void; reason: string }> = ({ onSav
       </div>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <button type="button" onClick={() => TauriService.openExternalUrl('https://steamcommunity.com/dev/apikey')}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+          className="pz-pill-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
           <ExternalLink className="w-3 h-3" aria-hidden="true" /> {i18next.t('browse.steamKey.get')}
         </button>
         <input type="password" autoComplete="off" spellCheck={false} value={keyInput} onChange={(e) => setKeyInput(e.target.value)}
           placeholder={i18next.t('browse.steamKey.paste')} aria-label={i18next.t('browse.steamKey.label')}
-          className="flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-sky-700 text-[11px] text-slate-100 outline-none placeholder:text-slate-600 font-mono" />
+          className="pz-input-s flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 focus:border-sky-700 text-[11px] text-slate-100 outline-none placeholder:text-slate-600 font-mono" />
         <button type="submit" disabled={saving || !keyInput.trim()}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-50">
+          className="pz-go-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-50">
           {saving && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />} {i18next.t('browse.steamKey.save')}
         </button>
       </form>
@@ -314,14 +324,14 @@ const toBrowseQuery = (q: WorkshopQuery, page: number) => ({
 });
 
 /** Where what a subscription brings goes: a profile named here, switched on (a collection's own). */
-export type SubscribeTarget = { profileId: string; enable: boolean };
+export type { SubscribeTarget };
 
 const WorkshopTab: React.FC<{
   installedByItem: Map<string, string[]>;
   stateByItem: Map<string, WorkshopInstallState>;
   onOpen: (t: DetailTarget) => void;
   steamReady: boolean;
-  onSubscribe: (ids: string[], subscribe: boolean) => Promise<void>;
+  onSubscribe: (ids: string[], subscribe: boolean, origin?: DownloadOrigin) => Promise<void>;
   keep: KeepActions;
   searchFor?: string | null;
   onSearchHandled?: () => void;
@@ -340,6 +350,8 @@ const WorkshopTab: React.FC<{
   const [hasSavedKey, setHasSavedKey] = useState(false);
   // Search through the running Steam client: exact numbers, 50 a page; Steam shows "playing" a moment.
   const [viaSteam, setViaSteam] = useState(() => localStorage.getItem('pz_workshop_via_steam') === 'true');
+  const [perPage, setPerPage] = useState(loadPerPage);
+  const perPageRef = useRef(perPage);
   const [lookup, setLookup] = useState<WorkshopLookup | null>(null);
   const [lookupPage, setLookupPage] = useState(1);
   /** Card summaries in the app's language, by item, once "Translate summaries" was pressed. */
@@ -388,7 +400,10 @@ const WorkshopTab: React.FC<{
     const ticket = ++searchTicket.current;
     setSearching(true);
     try {
-      const r = await TauriService.workshopSearch(toBrowseQuery(q, p), viaSteam && !q.collections);
+      const n = perPageRef.current;
+      const r = viaSteam && !q.collections
+        ? await TauriService.workshopSearch(toBrowseQuery(q, p), true)
+        : await searchPaged((sp, size) => TauriService.workshopSearch({ ...toBrowseQuery(q, sp), perPage: size }), n, p);
       if (ticket !== searchTicket.current) return;
       setTotal(r.total);
       setPages(r.pages);
@@ -397,9 +412,10 @@ const WorkshopTab: React.FC<{
       setSearchError(null);
       TauriService.steamKeyStatus().then(setHasSavedKey).catch(() => undefined);
       // The next page is usually where the user goes: fetch it while they read this one.
-      const next = { ...toBrowseQuery(q, p + 1) };
-      // Not through Steam: each page there opens Steam for a moment, so only the one asked for.
-      if (p + 1 <= r.pages && !(viaSteam && !q.collections)) TauriService.prefetch(TauriService.workshopSearchKey(next), () => TauriService.workshopSearch(next));
+      const next = { ...toBrowseQuery(q, p + 1), perPage: n };
+      // Not through Steam: each page there opens Steam for a moment, so only the one asked for; a
+      // page made of several of Steam's is not warmed either (that would be a burst).
+      if (p + 1 <= r.pages && n <= STEAM_PAGE_MAX && !(viaSteam && !q.collections)) TauriService.prefetch(TauriService.workshopSearchKey(next), () => TauriService.workshopSearch(next));
     } catch (err) {
       if (ticket !== searchTicket.current) return;
       setSearchError(explainError(err));
@@ -454,7 +470,7 @@ const WorkshopTab: React.FC<{
   };
 
   const cardMenu = (e: React.MouseEvent, item: WorkshopItem) =>
-    showContextMenu(e, workshopItemMenu(item, installedByItem.get(item.workshop_id) ?? [], steamReady, onSubscribe, keep));
+    showContextMenu(e, workshopItemMenu(item, installedByItem.get(item.workshop_id) ?? [], steamReady, onSubscribe, keep), { label: item.title || item.workshop_id, image: item.preview_url });
 
   /** A collection card's menu: what is missing of it, its page, its link and id. */
   const collectionMenu = (e: React.MouseEvent, item: WorkshopItem, missingIds: string[]) =>
@@ -462,7 +478,8 @@ const WorkshopTab: React.FC<{
       {
         label: i18next.t('browse.workshop.subscribeMissing', { count: missingIds.length }),
         icon: Plus,
-        onSelect: () => onSubscribe(missingIds, true),
+        slot: 'S',
+        onSelect: () => onSubscribe(missingIds, true, { kind: 'collection', collection: item.title }),
         disabled: !steamReady || missingIds.length === 0,
         disabledReason: missingIds.length === 0 ? i18next.t('browse.card.allInstalled') : i18next.t('browse.workshop.steamNotRunning'),
       },
@@ -475,21 +492,25 @@ const WorkshopTab: React.FC<{
             disabledReason: i18next.t('browse.workshop.steamNotRunning'),
           }]
         : []),
-      { label: i18next.t('browse.workshop.showCollection'), icon: Layers, separatorBefore: true,
+      { label: i18next.t('browse.workshop.showCollection'), icon: Layers, slot: 'N', separatorBefore: true,
         onSelect: () => onOpen({ kind: 'collection', id: item.workshop_id, preview: item }) },
-      { label: i18next.t('browse.workshop.openPage'), icon: ExternalLink,
+      { label: i18next.t('windows.openInWindow'), icon: AppWindow, onSelect: () => openWorkshopWindow('collection', item.workshop_id, item.title, item.preview_url) },
+      { label: i18next.t('browse.workshop.openPage'), icon: ExternalLink, slot: 'E',
         onSelect: () => TauriService.openExternalUrl(item.page_url) },
-      { label: i18next.t('browse.workshop.copyLink'), icon: Copy, onSelect: () => navigator.clipboard.writeText(item.page_url) },
+      { label: i18next.t('browse.workshop.copyLink'), icon: Copy, slot: 'NE', onSelect: () => navigator.clipboard.writeText(item.page_url) },
       { label: i18next.t('browse.workshop.copyId'), icon: Copy, onSelect: () => navigator.clipboard.writeText(item.workshop_id) },
+      pinMenuItem({ ...workshopPin(item), kind: 'collection' }),
     ]);
 
   const lookupMissing = lookup ? lookup.items.filter((i) => !installedByItem.has(i.workshop_id)).length : 0;
-  const lookupItems = lookup ? lookup.items.slice((lookupPage - 1) * PAGE_SIZE, lookupPage * PAGE_SIZE) : [];
+  const lookupItems = lookup ? lookup.items.slice((lookupPage - 1) * perPage, lookupPage * perPage) : [];
+  const lookupPages = lookup ? Math.max(1, Math.ceil(lookup.items.length / perPage)) : 1;
 
   return (
     <div className="flex flex-col gap-3">
+      <StickyFilters>
       <Toolbar onSubmit={submit}>
-        <div className="flex items-center gap-2 flex-1 min-w-[240px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 focus-within:border-sky-700">
+        <div className="pz-input-s flex items-center gap-2 flex-1 min-w-[240px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 focus-within:border-sky-700">
           <Search className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
           <input value={text} onChange={(e) => setText(e.target.value)} aria-label={i18next.t('browse.workshop.searchLabel')}
             onPaste={(e) => {
@@ -502,6 +523,7 @@ const WorkshopTab: React.FC<{
               }
             }}
             placeholder={i18next.t('browse.workshop.searchPlaceholder')}
+            data-screen-search
             className="flex-1 bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-600" />
           {(text || lookup) && (
             <button type="button" onClick={() => { setText(''); setLookup(null); if (query.text) setFilter({ text: '' }); }} aria-label={i18next.t('browse.workshop.clear')}
@@ -525,7 +547,22 @@ const WorkshopTab: React.FC<{
             <option value="">{i18next.t('browse.workshop.anyBuild')}</option>
           </select>
         )}
-        <button type="submit" disabled={searching} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-60">
+        {viaSteam && !query.collections ? (
+          <span className="text-[11px] text-slate-500" title={i18next.t('browse.workshop.perPageSteamTitle')}>{i18next.t('browse.workshop.perPageSteam')}</span>
+        ) : (
+          <select value={perPage} aria-label={i18next.t('browse.workshop.perPage')} title={i18next.t('browse.workshop.perPageTitle')} className={selectClass}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              setPerPage(n);
+              perPageRef.current = n;
+              savePerPage(n);
+              setLookupPage(1);
+              if (!lookup) void runSearch(query, 1);
+            }}>
+            {PER_PAGE_OPTIONS.map((n) => <option key={n} value={n}>{i18next.t('browse.workshop.perPageOption', { count: n })}</option>)}
+          </select>
+        )}
+        <button type="submit" disabled={searching} className="pz-go-s px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-60">
           {i18next.t('browse.workshop.search')}
         </button>
         {steamReady && !query.collections && (
@@ -543,19 +580,19 @@ const WorkshopTab: React.FC<{
           </label>
         )}
         <button type="button" onClick={() => TauriService.openExternalUrl('https://steamcommunity.com/app/108600/workshop/')} title={i18next.t('browse.workshop.webTitle')}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-900 border border-slate-800 hover:bg-slate-800 cursor-pointer">
+          className="pz-pill-s flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-900 border border-slate-800 hover:bg-slate-800 cursor-pointer">
           <Globe className="w-3.5 h-3.5" aria-hidden="true" /> {i18next.t('browse.workshop.web')}
         </button>
       </Toolbar>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 p-0.5 rounded-lg bg-slate-900 border border-slate-800" role="group" aria-label={i18next.t('browse.workshop.whatToList')}>
+        <div className="pz-seg-group flex gap-1 p-0.5 rounded-lg bg-slate-900 border border-slate-800" role="group" aria-label={i18next.t('browse.workshop.whatToList')}>
           {[
             { id: false, label: i18next.t('browse.workshop.mods') },
             { id: true, label: i18next.t('browse.workshop.collections') },
           ].map((o) => (
             <button key={String(o.id)} type="button" onClick={() => setFilter({ collections: o.id })} aria-pressed={query.collections === o.id}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${query.collections === o.id ? 'bg-sky-800/80 text-sky-100' : 'text-slate-400 hover:text-slate-200'}`}>
+              className={`pz-seg px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${query.collections === o.id ? 'bg-sky-800/80 text-sky-100' : 'text-slate-400 hover:text-slate-200'}`}>
               {o.label}
             </button>
           ))}
@@ -564,12 +601,13 @@ const WorkshopTab: React.FC<{
           <CategoryBar categories={WORKSHOP_CATEGORIES} value={query.category} onChange={(c) => setFilter({ category: c })} accent="border-sky-600 bg-sky-900/50 text-sky-200" />
         )}
       </div>
+      </StickyFilters>
       {searchError && !lookup && (searchError === i18next.t('backend.explain.steamBusy') ? (
         // Steam itself is refusing searches: a key would not help, trying again later will.
-        <div className="flex flex-wrap items-center gap-3 px-3 py-2.5 rounded-lg border border-amber-700/60 bg-amber-950/30 text-xs text-amber-100">
+        <div className="pz-card pz-tone-amber flex flex-wrap items-center gap-3 px-3 py-2.5 rounded-lg border border-amber-700/60 bg-amber-950/30 text-xs text-amber-100">
           <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-[240px]">{searchError}</span>
-          <button type="button" onClick={() => runSearch(query, page)} className="px-3 py-1 rounded-md bg-amber-700 hover:bg-amber-600 text-white font-bold cursor-pointer">
+          <button type="button" onClick={() => runSearch(query, page)} className="pz-go-s px-3 py-1 rounded-md bg-amber-700 hover:bg-amber-600 text-white font-bold cursor-pointer">
             {i18next.t('browse.workshop.tryAgain')}
           </button>
         </div>
@@ -593,7 +631,7 @@ const WorkshopTab: React.FC<{
                 <span dangerouslySetInnerHTML={{ __html: tHtml('browse.workshop.collectionLine', { title: lookup.collection.title, count: lookup.items.length }) }} />
                 <span className={lookupMissing ? 'text-amber-300' : 'text-emerald-300'}>{i18next.t('browse.workshop.notInstalled', { count: lookupMissing })}</span>
                 <button type="button" onClick={() => onOpen({ kind: 'collection', id: lookup.collection!.workshop_id, preview: lookup.collection! })}
-                  className="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer" title={i18next.t('browse.workshop.openCollectionTitle')}>
+                  className="pz-go-s px-2 py-0.5 rounded text-[11px] font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer" title={i18next.t('browse.workshop.openCollectionTitle')}>
                   {i18next.t('browse.workshop.openCollection')}
                 </button>
               </>
@@ -601,9 +639,9 @@ const WorkshopTab: React.FC<{
               <>{i18next.t('browse.workshop.itemsNotInstalled', { count: lookup.items.length, missing: lookupMissing })}</>
             )}
           </div>
-          <Pagination page={lookupPage} pageCount={pageCountOf(lookup.items.length)} onPage={setLookupPage} />
-          <CardGrid>{lookupItems.map((i) => workshopCard(i, installedByItem.get(i.workshop_id) ?? [], stateByItem.get(i.workshop_id), onOpen, cardMenu))}</CardGrid>
-          <Pagination page={lookupPage} pageCount={pageCountOf(lookup.items.length)} onPage={setLookupPage} />
+          <Pagination page={lookupPage} pageCount={lookupPages} onPage={setLookupPage} />
+          <CardGrid>{lookupItems.map((i) => workshopCard(i, installedByItem.get(i.workshop_id) ?? [], stateByItem.get(i.workshop_id), onOpen, cardMenu, undefined, undefined, keep))}</CardGrid>
+          <Pagination page={lookupPage} pageCount={lookupPages} onPage={setLookupPage} />
         </>
       ) : (
         <>
@@ -632,7 +670,7 @@ const WorkshopTab: React.FC<{
             {items.map((i) =>
               query.collections
                 ? collectionCard(i, installedByItem, onOpen, collectionMenu)
-                : workshopCard(i, installedByItem.get(i.workshop_id) ?? [], stateByItem.get(i.workshop_id), onOpen, cardMenu, summaries.get(i.workshop_id))
+                : workshopCard(i, installedByItem.get(i.workshop_id) ?? [], stateByItem.get(i.workshop_id), onOpen, cardMenu, summaries.get(i.workshop_id), undefined, keep)
             )}
           </CardGrid>
           <Pagination page={page} pageCount={pages} onPage={(p) => runSearch(query, p)} disabled={searching} />
@@ -648,9 +686,10 @@ const WorkshopTab: React.FC<{
 
 const NEXUS_SORTS: NexusSort[] = ['updated', 'downloads', 'endorsements', 'newest'];
 
-const nexusCard = (m: NexusMod, installed: boolean, onOpen: (t: DetailTarget) => void, menu?: (e: React.MouseEvent, m: NexusMod) => void) => (
+const nexusCard = (m: NexusMod, installed: boolean, onOpen: (t: DetailTarget) => void, menu?: (e: React.MouseEvent, m: NexusMod) => void, keep?: KeepActions, installedIds: string[] = []) => (
   <ModCard
     key={m.mod_id}
+    star={keep ? <StarButton keep={keep} target={{ nexus_id: m.mod_id, name: m.name, installedModIds: installedIds }} /> : null}
     image={m.thumbnail_url}
     title={m.name}
     subtitle={`${i18next.t('browse.card.by', { author: m.author || m.uploader || i18next.t('browse.card.unknown') })}${m.version ? ` · v${m.version}` : ''} · ${formatIsoDate(m.updated_at)}`}
@@ -712,10 +751,11 @@ const NexusTab: React.FC<{ installedByNexusId: Map<number, string[]>; onOpen: (t
 
   return (
     <div className="flex flex-col gap-3">
+      <StickyFilters>
       <Toolbar onSubmit={() => setQuery((q) => ({ ...q, text: text.trim() }))}>
-        <div className="flex items-center gap-2 flex-1 min-w-[240px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 focus-within:border-orange-700">
+        <div className="pz-input-s flex items-center gap-2 flex-1 min-w-[240px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 focus-within:border-orange-700">
           <Search className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={i18next.t('browse.nexus.searchPlaceholder')} aria-label={i18next.t('browse.nexus.searchLabel')}
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={i18next.t('browse.nexus.searchPlaceholder')} data-screen-search aria-label={i18next.t('browse.nexus.searchLabel')}
             className="flex-1 bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-600" />
           {text && (
             <button type="button" onClick={() => { setText(''); setQuery((q) => ({ ...q, text: '' })); }} aria-label={i18next.t('browse.workshop.clear')} className="text-slate-500 hover:text-slate-300 cursor-pointer">
@@ -726,19 +766,20 @@ const NexusTab: React.FC<{ installedByNexusId: Map<number, string[]>; onOpen: (t
         <select value={query.sort} onChange={(e) => setQuery((q) => ({ ...q, sort: e.target.value as NexusSort }))} aria-label={i18next.t('browse.workshop.sort')} className={selectClass}>
           {NEXUS_SORTS.map((id) => <option key={id} value={id}>{i18next.t(`browse.nexusSorts.${id}`)}</option>)}
         </select>
-        <button type="submit" className="px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-700 hover:bg-orange-600 text-white cursor-pointer">{i18next.t('browse.workshop.search')}</button>
+        <button type="submit" className="pz-go-s px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-700 hover:bg-orange-600 text-white cursor-pointer">{i18next.t('browse.workshop.search')}</button>
         <label className="flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer select-none">
           <input type="checkbox" checked={showAdult} onChange={(e) => setShowAdult(e.target.checked)} className="w-3.5 h-3.5" />
           {i18next.t('browse.nexus.adult')}
         </label>
         <button type="button" onClick={() => TauriService.openExternalUrl('https://www.nexusmods.com/games/projectzomboid/mods')} title={i18next.t('browse.nexus.webTitle')}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-900 border border-slate-800 hover:bg-slate-800 cursor-pointer">
+          className="pz-pill-s flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-900 border border-slate-800 hover:bg-slate-800 cursor-pointer">
           <Globe className="w-3.5 h-3.5" aria-hidden="true" /> {i18next.t('browse.workshop.web')}
         </button>
       </Toolbar>
       {categories.length > 0 && (
         <CategoryBar categories={categories} value={query.category} onChange={(c) => setQuery((q) => ({ ...q, category: c }))} accent="border-orange-600 bg-orange-900/50 text-orange-200" />
       )}
+      </StickyFilters>
       <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
         <span>
           {loading && mods.length === 0 ? i18next.t('browse.nexus.loading') : i18next.t('browse.nexus.results', { total, text: query.text ? i18next.t('browse.nexus.matching', { text: query.text }) : '', category: query.category ? i18next.t('browse.workshop.inCategory', { category: query.category }) : '', adult: hiddenAdult ? i18next.t('browse.nexus.adultHidden', { count: hiddenAdult }) : '' })}
@@ -747,7 +788,7 @@ const NexusTab: React.FC<{ installedByNexusId: Map<number, string[]>; onOpen: (t
         <span>{i18next.t('browse.workshop.page', { page, pages: pageCountOf(total) })}</span>
       </div>
       <Pagination page={page} pageCount={pageCountOf(total)} onPage={load} disabled={loading} />
-      <CardGrid>{visible.map((m) => nexusCard(m, installedByNexusId.has(m.mod_id), onOpen, nexusMenu))}</CardGrid>
+      <CardGrid>{visible.map((m) => nexusCard(m, installedByNexusId.has(m.mod_id), onOpen, nexusMenu, keep, installedByNexusId.get(m.mod_id) ?? []))}</CardGrid>
       <Pagination page={page} pageCount={pageCountOf(total)} onPage={load} disabled={loading} />
     </div>
   );
@@ -792,7 +833,7 @@ const MyModsTab: React.FC<{
   stateByItem: Map<string, WorkshopInstallState>;
   onOpen: (t: DetailTarget) => void;
   steamReady: boolean;
-  onSubscribe: (ids: string[], subscribe: boolean) => Promise<void>;
+  onSubscribe: (ids: string[], subscribe: boolean, origin?: DownloadOrigin) => Promise<void>;
   keep: KeepActions;
   catalogLoading?: boolean;
   /** The player's profiles, to say which hold each mod and to filter by one. */
@@ -888,13 +929,16 @@ const MyModsTab: React.FC<{
         label: i18next.t('browse.workshop.unsubscribe'),
         icon: Trash2,
         danger: true,
+        slot: 'SE',
         onSelect: () => onSubscribe([item.workshop_id], false),
         disabled: !steamReady,
         disabledReason: i18next.t('browse.workshop.steamNotRunning'),
       },
-      { label: i18next.t('browse.workshop.openPage'), icon: ExternalLink, separatorBefore: true,
+      { label: i18next.t('windows.openInWindow'), icon: AppWindow, slot: 'N', separatorBefore: true,
+        onSelect: () => openWorkshopWindow('workshop', item.workshop_id, item.title, item.preview_url) },
+      { label: i18next.t('browse.workshop.openPage'), icon: ExternalLink, slot: 'E',
         onSelect: () => TauriService.openExternalUrl(item.page_url) },
-      { label: i18next.t('browse.workshop.copyId'), icon: Copy, onSelect: () => navigator.clipboard.writeText(item.workshop_id) },
+      { label: i18next.t('browse.workshop.copyId'), icon: Copy, slot: 'NE', onSelect: () => navigator.clipboard.writeText(item.workshop_id) },
       ...keep.menuItems({ workshop_id: item.workshop_id, name: item.title, installedModIds: installedByItem.get(item.workshop_id) ?? [] }),
     ]);
 
@@ -906,17 +950,18 @@ const MyModsTab: React.FC<{
   const statusChip = (value: MineStatus, label: string, n: number, cls: string) =>
     n > 0 && (
       <button type="button" onClick={() => setStatus(status === value ? 'all' : value)} aria-pressed={status === value}
-        className={`px-2 py-0.5 rounded-full text-[11px] border cursor-pointer ${status === value ? cls : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'}`}>
+        className={`pz-seg px-2 py-0.5 rounded-full text-[11px] border cursor-pointer ${status === value ? cls : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'}`}>
         {label} <span className="font-mono">{n}</span>
       </button>
     );
 
   return (
     <div className="flex flex-col gap-3">
+      <StickyFilters>
       <Toolbar onSubmit={() => undefined}>
-        <div className="flex items-center gap-2 flex-1 min-w-[240px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 focus-within:border-emerald-700">
+        <div className="pz-input-s flex items-center gap-2 flex-1 min-w-[240px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 focus-within:border-emerald-700">
           <Search className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={i18next.t('browse.mine.filterPlaceholder')} aria-label={i18next.t('browse.mine.filterLabel')}
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={i18next.t('browse.mine.filterPlaceholder')} data-screen-search aria-label={i18next.t('browse.mine.filterLabel')}
             className="flex-1 bg-transparent text-xs text-slate-100 outline-none placeholder:text-slate-600" />
         </div>
         <select value={source} onChange={(e) => setSource(e.target.value as MineSource)} aria-label={i18next.t('browse.mine.source')} className={selectClass}>
@@ -947,12 +992,13 @@ const MyModsTab: React.FC<{
         </div>
       )}
       {categories.length > 0 && <CategoryBar categories={categories} value={category} onChange={setCategory} accent="border-emerald-600 bg-emerald-900/50 text-emerald-200" />}
+      </StickyFilters>
       <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
         <span>{i18next.t('browse.mine.count', { shown: filtered.length, total: rows.length })}</span>
         <span>{i18next.t('browse.workshop.page', { page, pages: pageCountOf(filtered.length) })}</span>
       </div>
       {rows.length === 0 && catalogLoading && (
-        <div className="flex items-center gap-2 p-4 rounded-xl border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
+        <div className="pz-card flex items-center gap-2 p-4 rounded-xl border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin text-slate-400" aria-hidden="true" />
           {i18next.t('browse.mine.readingMods')}
         </div>
@@ -960,7 +1006,7 @@ const MyModsTab: React.FC<{
       {rows.length === 0 && !loading && !catalogLoading && <p className="text-xs text-slate-500">{i18next.t('browse.mine.none')}</p>}
       {/* Until Steam answers, a Workshop card has no picture, build, date or numbers: say it is coming instead. */}
       {loading && details.length === 0 && installedByItem.size > 0 ? (
-        <div className="flex items-center gap-2 p-4 rounded-xl border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
+        <div className="pz-card flex items-center gap-2 p-4 rounded-xl border border-slate-800 bg-slate-900/60 text-xs text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin text-slate-400" aria-hidden="true" />
           {i18next.t('browse.mine.loadingSteam', { count: installedByItem.size })}
         </div>
@@ -970,7 +1016,7 @@ const MyModsTab: React.FC<{
       <CardGrid>
         {pageRows.map((r) => {
           // Every card here is already installed, so the Installed chip would say nothing.
-          if (r.kind === 'workshop') return workshopCard(r.item, [], r.state, onOpen, mineMenu, undefined, <ProfilesChip names={profilesOf(r.modIds)} active={activeProfileName} />);
+          if (r.kind === 'workshop') return workshopCard(r.item, [], r.state, onOpen, mineMenu, undefined, <ProfilesChip names={profilesOf(r.modIds)} active={activeProfileName} />, keep);
           const nexusId = r.mod.origin?.kind === 'nexus' ? r.mod.origin.mod_id : null;
           return (
             <ModCard
@@ -978,6 +1024,7 @@ const MyModsTab: React.FC<{
               image={null}
               title={r.mod.name}
               subtitle={<span className="font-mono">{r.mod.id}</span>}
+              star={<StarButton keep={keep} target={{ mod_id: r.mod.id, nexus_id: nexusId, name: r.mod.name, installedModIds: [r.mod.id] }} />}
               chips={<><Chip className={nexusId !== null ? 'border-orange-700/60 text-orange-300' : 'border-slate-600 text-slate-300'}>{localLabel(r.mod)}</Chip><ProfilesChip names={profilesOf([r.mod.id])} active={activeProfileName} /></>}
               summary={r.mod.loadability.status !== 'loadable' ? i18next.t('browse.mine.notLoadable') : null}
               onOpen={nexusId !== null ? () => onOpen({ kind: 'nexus', modId: nexusId }) : undefined}
@@ -1002,7 +1049,7 @@ const TABS: { id: SourceTab; active: string }[] = [
   { id: 'lists', active: 'bg-amber-950/80 text-amber-200 border-amber-700' },
 ];
 
-export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModList, catalogLoading = false, catalog, onInstalled, onSubscribed, onUnsubscribed, focusWorkshopId, onFocusHandled, focusSearch, onSearchHandled, onMakeProfile, onCollectionProfile, activeProfileName = null, installedBuild = null, profiles = [], onProfilesChanged }) => {
+export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModList, catalogLoading = false, catalog, onInstalled, onSubscribed, onUnsubscribed, focusWorkshopId, onFocusHandled, focusSearch, onSearchHandled, focusFavorites = 0, onMakeProfile, onCollectionProfile, activeProfileName = null, installedBuild = null, profiles = [], onProfilesChanged }) => {
   const { t } = useTranslation();
   const keep = useKeepActions(paths, profiles, onProfilesChanged);
   const [tab, setTab] = useState<SourceTab>('workshop');
@@ -1015,24 +1062,8 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
     onInstalled();
   });
 
-  const installedByItem = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const m of catalog) {
-      // A copy the game ignores (another item ships the same mod id) is still a subscribed, installed item.
-      if (m.source.kind === 'workshop') map.set(m.source.workshop_id, [...(map.get(m.source.workshop_id) ?? []), m.id]);
-    }
-    return map;
-  }, [catalog]);
-  const stateByItem = useMemo(() => {
-    const map = new Map<string, WorkshopInstallState>();
-    for (const m of catalog) if (m.source.kind === 'workshop' && m.workshop_state) map.set(m.source.workshop_id, m.workshop_state);
-    return map;
-  }, [catalog]);
-  const installedByNexusId = useMemo(() => {
-    const map = new Map<number, string[]>();
-    for (const m of catalog) if (m.origin?.kind === 'nexus' && !m.shadowed_by) map.set(m.origin.mod_id, [...(map.get(m.origin.mod_id) ?? []), m.id]);
-    return map;
-  }, [catalog]);
+  const workshop = useWorkshopActions({ paths, catalog, onInstalled, onSubscribed, onUnsubscribed, onCollectionProfile, activeProfileName });
+  const { installedByItem, stateByItem, installedByNexusId, steamReady, handleSubscribe, collectionToProfile } = workshop;
   const myCount = useMemo(() => installedByItem.size + catalog.filter((m) => m.source.kind !== 'workshop' && !m.shadowed_by && !m.id.startsWith('Z_PZModStudio_')).length, [catalog, installedByItem]);
 
   const openTab = (t: SourceTab) => {
@@ -1040,107 +1071,16 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
     setVisited((v) => new Set(v).add(t));
     scrollBrowseToTop();
   };
-  const openDetail = useCallback((t: DetailTarget) => setDetailStack((s) => [...s, t]), []);
-
-  // Subscribing needs the Steam client, not a key: ask it once whether it is there.
-  const [steamReady, setSteamReady] = useState(false);
-  useEffect(() => {
-    if (!paths.is_valid) return;
-    let cancelled = false;
-    const check = () => TauriService.steamClientReady(paths).then((ready) => !cancelled && setSteamReady(ready));
-    void check();
-    // Steam started after the Studio: ask again when the window comes back to the front.
-    window.addEventListener('focus', check);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('focus', check);
-    };
-  }, [paths]);
-
-  /**
-   * What a subscription needs too, asked before it is made: the dialog resolves with the extra
-   * items to subscribe to, or null when the player cancels.
-   */
-  const [requirements, setRequirements] = useState<{ chain: RequiredChain; resolve: (extra: string[] | null) => void; ids: string[] } | null>(null);
-  const askRequirements = useCallback(
-    async (ids: string[]): Promise<string[] | null> => {
-      const chain = await TauriService.workshopRequirements(ids);
-      if (!chain) return [];
-      const missing = chain.items.filter((n) => !installedByItem.has(n.workshop_id));
-      if (missing.length === 0 && chain.unread.length === 0) return [];
-      return await new Promise<string[] | null>((resolve) => setRequirements({ chain, resolve, ids }));
-    },
-    [installedByItem]
-  );
-
-  const handleSubscribe = useCallback(
-    async (ids: string[], subscribe: boolean, target?: SubscribeTarget) => {
-      try {
-        // Many at once into the profile that is on is rarely what is meant: say where they go.
-        if (subscribe && !target && ids.length >= 5 && activeProfileName && !confirm(i18next.t('browse.subscribeIntoActive', { count: ids.length, profile: activeProfileName }))) {
-          throw new Error('cancelled');
-        }
-        // What it needs comes in the same subscription, if the player says so.
-        let extra: string[] = [];
-        // A collection going into a profile of its own brings its requirements itself (its author
-        // put them in), and reading hundreds of pages only gets Steam to refuse most of them.
-        if (subscribe && !target) {
-          const answer = await askRequirements(ids);
-          if (answer === null) throw new Error('cancelled');
-          extra = answer.filter((id) => !ids.includes(id));
-        }
-        const all = [...ids, ...extra];
-        const outcome = await TauriService.workshopSubscribe(paths, all, subscribe);
-        if (outcome.failed.length > 0) {
-          reportBackendError(
-            subscribe ? 'Subscribing' : 'Unsubscribing',
-            i18next.t('browse.subscribePartial', { failed: outcome.failed.length, total: all.length, reason: outcome.failed[0][1] })
-          );
-        }
-        // Steam downloads in the background; pick up whatever has landed, and watch for the rest.
-        onInstalled();
-        if (subscribe && outcome.done.length > 0) onSubscribed?.(outcome.done, target);
-        if (!subscribe && outcome.done.length > 0) onUnsubscribed?.(outcome.done.flatMap((id) => installedByItem.get(id) ?? []));
-        // Nothing went through: the button must not say it did.
-        if (outcome.done.length === 0) throw new Error('none subscribed');
-      } catch (err) {
-        if (!(err instanceof Error && (err.message === 'none subscribed' || err.message === 'cancelled'))) {
-          reportBackendError(subscribe ? 'Subscribing' : 'Unsubscribing', err);
-        }
-        throw err;
-      }
-    },
-    [paths, onInstalled, onSubscribed, onUnsubscribed, installedByItem, askRequirements, activeProfileName]
-  );
-
-  /**
-   * A collection as a profile of its own: made now with what is installed, switched on; what is
-   * missing is subscribed to and joins it, switched on, as Steam downloads it. The profile on stays on.
-   */
-  const collectionToProfile = useCallback(
-    async (name: string, workshopIds: string[], collectionId?: string) => {
-      if (!onCollectionProfile) return;
-      const profileId = await onCollectionProfile(name, workshopIds, collectionId);
-      if (!profileId) return;
-      let missing = workshopIds.filter((id) => !installedByItem.has(id));
-      // A collection can list other collections, and items Steam no longer has: neither ever lands
-      // as a mod, so waiting for them would keep the downloads bar at "148 of 149" for hours.
-      const details = await TauriService.workshopDetails(missing).catch(() => [] as WorkshopItem[]);
-      const notMods = new Set(details.filter((d) => d.is_collection || !d.found || d.banned).map((d) => d.workshop_id));
-      missing = missing.filter((id) => !notMods.has(id));
-      if (missing.length === 0) return;
-      await handleSubscribe(missing, true, { profileId, enable: true }).catch((err) => {
-        // Closed the dialog of what they also need: nothing was subscribed, and it can be taken up again.
-        if (err instanceof Error && err.message === 'cancelled') alert(i18next.t('browse.collectionNotSubscribed'));
-      });
-    },
-    [onCollectionProfile, installedByItem, handleSubscribe]
+  // Workshop pages and collections open as windows; a Nexus page keeps its dialog.
+  const openDetail = useCallback(
+    (t: DetailTarget) => (t.kind === 'nexus' ? setDetailStack((s) => [...s, t]) : openWorkshopWindow(t.kind, t.id, t.preview?.title, t.preview?.preview_url)),
+    []
   );
 
   // The Mod List asked for one item: show it on its own, not stacked on whatever was open.
   useEffect(() => {
     if (!focusWorkshopId) return;
-    setDetailStack([{ kind: 'workshop', id: focusWorkshopId }]);
+    openWorkshopWindow('workshop', focusWorkshopId);
     onFocusHandled?.();
   }, [focusWorkshopId, onFocusHandled]);
   // A search from another screen lands on the Workshop tab's list, not on whatever was open.
@@ -1150,7 +1090,43 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
     setVisited((v) => new Set(v).add('workshop'));
     setDetailStack([]);
   }, [focusSearch]);
+  useEffect(() => {
+    if (!focusFavorites) return;
+    setTab('lists');
+    setVisited((v) => new Set(v).add('lists'));
+    setDetailStack([]);
+  }, [focusFavorites]);
+  // The quick search opens one of the player's lists.
+  const [showList, setShowList] = useState<{ id: string; at: number } | null>(null);
+  useHelpReveal('BROWSE', (sub) => {
+    if (!sub.startsWith('list:')) return;
+    setTab('lists');
+    setVisited((v) => new Set(v).add('lists'));
+    setDetailStack([]);
+    setShowList({ id: sub.slice(5), at: Date.now() });
+  });
+  // A pin of the modules column: that item's or collection's page on its own.
+  const [pinWorkshop, pinWorkshopDone] = usePinFocus('workshop');
+  const [pinCollection, pinCollectionDone] = usePinFocus('collection');
+  useEffect(() => {
+    if (pinWorkshop) openWorkshopWindow('workshop', pinWorkshop);
+    else if (pinCollection) openWorkshopWindow('collection', pinCollection);
+    else return;
+    pinWorkshopDone();
+    pinCollectionDone();
+  }, [pinWorkshop, pinCollection, pinWorkshopDone, pinCollectionDone]);
   const closeDetail = useCallback(() => setDetailStack([]), []);
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    const box = bar?.parentElement;
+    if (!bar || !box) return;
+    const set = () => box.style.setProperty('--browse-bar-h', `${bar.offsetHeight}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, []);
 
   const handleNexusDownload = (m: NexusMod) => {
     setPendingOrigin({ kind: 'nexus', mod_id: m.mod_id, page_url: m.page_url, name: m.name });
@@ -1159,46 +1135,16 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
 
   return (
     <div id={SCROLL_ID} className="flex-1 flex flex-col min-h-0 overflow-y-auto font-sans">
-      {requirements && (
-        <SubscribeRequirements
-          titles={requirements.chain.asked.length > 0 ? requirements.chain.asked.map((a) => a.title) : requirements.ids}
-          chain={requirements.chain}
-          installed={new Set(installedByItem.keys())}
-          onSubscribe={(extra) => {
-            requirements.resolve(extra);
-            setRequirements(null);
-          }}
-          onRetry={async () => {
-            // Only the pages that could not be read, added to what was.
-            const unread = requirements.chain.unread;
-            const again = await TauriService.workshopRequirements(unread);
-            if (!again) return;
-            const known = new Set(requirements.chain.items.map((n) => n.workshop_id));
-            setRequirements({
-              ...requirements,
-              chain: {
-                ...requirements.chain,
-                items: [...requirements.chain.items, ...again.items.filter((n) => !known.has(n.workshop_id))],
-                unread: again.unread,
-                cut_short: requirements.chain.cut_short || again.cut_short,
-              },
-            });
-          }}
-          onCancel={() => {
-            requirements.resolve(null);
-            setRequirements(null);
-          }}
-        />
-      )}
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 px-6 py-3 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+      {workshop.requirementsNode}
+      <div ref={barRef} className="pz-bar sticky top-0 z-10 flex flex-wrap items-center gap-3 px-6 py-3 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
         <div className="flex items-center gap-2 mr-2">
           <Globe className="w-5 h-5 text-emerald-400" aria-hidden="true" />
-          <h1 className="text-sm font-bold text-slate-100">{t('browse.title')}</h1>
+          <h1 className="pz-page-title text-sm font-bold text-slate-100">{t('browse.title')}</h1>
         </div>
         <div role="tablist" aria-label={t('browse.sourceLabel')} className="flex gap-1.5">
           {TABS.map((tab_) => (
             <button key={tab_.id} type="button" role="tab" aria-selected={tab === tab_.id} onClick={() => openTab(tab_.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition ${tab === tab_.id ? tab_.active : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'}`}>
+              className={`pz-seg px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition ${tab === tab_.id ? tab_.active : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'}`}>
               {t(`browse.tabs.${tab_.id}`)}
               {tab_.id === 'mine' && <span className="ml-1.5 font-mono text-[10px] opacity-70">{myCount}</span>}
             </button>
@@ -1207,12 +1153,12 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
         <div className="flex-1" />
         <div className="flex items-center gap-1.5" title={t('browse.installTitle')}>
           <button type="button" onClick={installer.pickZip} disabled={installer.busy || !paths.is_valid}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50">
+            className="pz-go-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50">
             {installer.busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <FileArchive className="w-3.5 h-3.5" aria-hidden="true" />}
             {t('browse.installZip')}
           </button>
           <button type="button" onClick={installer.pickFolder} disabled={installer.busy || !paths.is_valid}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
+            className="pz-pill-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
             title={t('browse.folderTitle')}>
             <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
             {t('browse.folder')}
@@ -1224,7 +1170,7 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
               if (url && url.trim()) await installer.fromUrl(url.trim());
             }}
             disabled={installer.busy || !paths.is_valid}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
+            className="pz-pill-s flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50"
             title={t('browse.linkTitle')}
           >
             <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1235,7 +1181,7 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
 
       <div className="flex flex-col gap-3 px-6 py-4">
         {pendingOrigin && (
-          <div className="flex items-center gap-2 text-[11px] text-orange-200 bg-orange-950/30 border border-orange-800/50 rounded-lg px-3 py-1.5">
+          <div className="pz-card pz-tone-amber flex items-center gap-2 text-[11px] text-orange-200 bg-orange-950/30 border border-orange-800/50 rounded-lg px-3 py-1.5">
             <Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="flex-1" dangerouslySetInnerHTML={{ __html: tHtml('browse.pendingNexus', { name: pendingOrigin.name }) }} />
             <button type="button" onClick={() => setPendingOrigin(null)} className="p-0.5 rounded hover:bg-orange-900/60 cursor-pointer" aria-label={t('browse.noTag')}>
@@ -1290,6 +1236,9 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
               steamReady={steamReady}
               onSubscribe={handleSubscribe}
               onMakeProfile={onMakeProfile}
+              keep={keep}
+              showFavorites={focusFavorites}
+              showList={showList}
             />
           )}
         </div>

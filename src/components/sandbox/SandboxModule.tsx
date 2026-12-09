@@ -3,12 +3,25 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { TranslatedErrorCard, LogFileInfoUI, ModInfo, ExcludedMod } from '../../types';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
 import { LivePanel } from './LivePanel';
+import { ResizeHandle, usePanelSize } from '../common/ResizeHandle';
+import { splitPercent } from '../../utils/panelSize';
 import { useUiMode } from '../../hooks/useUiMode';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, explainError } from '../../services/tauri';
 import { clearLiveConsole, liveConsoleLines, startLiveConsole, subscribeLiveConsole } from '../../services/liveConsole';
 import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
+import { cardForNotice, type NoticeError } from '../../utils/noticeCard';
+import { BuildsApi } from '../builds/buildsApi';
+import { LIVE_TABS, inDataFolder } from './logTabs';
+
+/** The log column's share of the log/cards split, and the least width either one keeps. */
+const SPLIT_KEY = 'pz_monitor_log_split';
+const SPLIT_DEFAULT = 58;
+const SPLIT_MIN_PX = 280;
+
+/** How long the Monitor waits for the card of the game's notice: the log is read about once a second. */
+const NOTICE_WAIT_MS = 8000;
 
 const liveConsoleHeader = () => [i18next.t('monitor.console.header1'), i18next.t('monitor.console.header2')];
 const serverConsoleHeader = () => [
@@ -30,6 +43,7 @@ import {
   ChevronDown,
   Save,
 } from 'lucide-react';
+import { PageHeader } from '../../theme/ui';
 
 interface SandboxModuleProps {
   paths: StudioPathsUI;
@@ -40,6 +54,12 @@ interface SandboxModuleProps {
   /** Re-reads the Mod List after the hunt has written a trial to disk. */
   onRefreshMods: () => void;
   errorCards: TranslatedErrorCard[];
+  /** The error the game's notice showed ("See in the Studio"): its card is shown and lit up. */
+  focus?: { error: NoticeError; token: number } | null;
+  /** The live strip was clicked (its time): the Live panel opens and comes into view. */
+  liveFocus?: number | null;
+  /** The notice's error was found, or given up on. */
+  onFocusDone?: () => void;
   /** The Build 42 shim travels inside a merge package, so repairs start in the Merger. */
   onOpenMerger: () => void;
   /** Switches a mod off by name, for when the game blames it for an error. */
@@ -108,6 +128,9 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
   mods,
   onRefreshMods,
   errorCards,
+  focus = null,
+  liveFocus = null,
+  onFocusDone,
   onOpenMerger,
   onSwitchOffMod,
   onPatchMod,
@@ -140,6 +163,10 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
   const [availableLogs, setAvailableLogs] = useState<LogFileInfoUI[]>([]);
   const addMenuRef = useRef<HTMLDivElement>(null);
   const terminalContainerRef = useRef<HTMLDivElement>(null);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const logColRef = useRef<HTMLDivElement>(null);
+  const [logSplit, setLogSplit] = usePanelSize(SPLIT_KEY, 10, 90);
+  const splitWidth = () => splitRef.current?.clientWidth ?? 0;
 
   // Tabs state with permanent Client and Dedicated Server tabs
   const [tabs, setTabs] = useState<LogTab[]>([
@@ -163,6 +190,13 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
       isLive: true,
       lines: [t('monitor.console.player2Empty')],
     },
+    {
+      // A game of the pre-release, run with its own data folder (-cachedir).
+      id: 'live_prerelease',
+      title: t('monitor.console.prereleaseTab'),
+      isLive: true,
+      lines: [t('monitor.console.prereleaseEmpty')],
+    },
   ]);
   useEffect(() => {
     try {
@@ -175,10 +209,13 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
     }
   }, []);
   const [activeTabId, setActiveTabId] = useState<string>('live_console');
-  // Which of the three live consoles has something running behind it: a live tab shows only
+  // Which of the live consoles has something running behind it: a live tab shows only
   // then. With nothing running the bar holds just the logs opened by hand.
-  const [running, setRunning] = useState<Record<string, boolean>>({ live_console: false, live_server: false, live_player2: false });
+  const [running, setRunning] = useState<Record<string, boolean>>({ live_console: false, live_server: false, live_player2: false, live_prerelease: false });
   const pollCount = useRef(0);
+  const preLog = useRef<string | null>(null);
+  const runningRef = useRef(running);
+  runningRef.current = running;
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [clearedAnchors, setClearedAnchors] = useState<Record<string, string>>({});
 
@@ -212,12 +249,14 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
         let gameOne: boolean | null = null;
         if (pollCount.current++ % 3 === 0) {
           const mp = await TauriService.mpTestStatus(paths).catch(() => null);
+          preLog.current = await BuildsApi.prereleaseLog(paths).catch(() => null);
           if (!isMounted) return;
           if (mp) {
+            const pre = (p: { zomboid_dir: string }) => inDataFolder(p.zomboid_dir, preLog.current);
             const players = mp.processes.filter((p) => p.role === 'player');
-            gameOne = players.some((p) => p.name !== '2');
-            const next = { live_console: gameOne, live_server: srvStatus.is_running || mp.processes.some((p) => p.role === 'server'), live_player2: players.some((p) => p.name === '2') };
-            setRunning((prev) => (prev.live_console === next.live_console && prev.live_server === next.live_server && prev.live_player2 === next.live_player2 ? prev : next));
+            gameOne = players.some((p) => p.name !== '2' && !pre(p));
+            const next = { live_console: gameOne, live_server: srvStatus.is_running || mp.processes.some((p) => p.role === 'server'), live_player2: players.some((p) => p.name === '2'), live_prerelease: players.some(pre) };
+            setRunning((prev) => (Object.keys(next).every((k) => prev[k] === next[k as keyof typeof next]) ? prev : next));
           }
         }
         // Game 1's console.txt while the live stream has nothing (the app did not start that game).
@@ -227,6 +266,14 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
           if (p1.length > 0 && isMounted) {
             const cleanedP1 = p1.map((l) => l.replace(/^\[\d{2}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}\.\d{3}\]\s*/, ''));
             setTabs((prev) => prev.map((tab) => (tab.id === 'live_console' ? { ...tab, lines: [...liveConsoleHeader(), t('monitor.console.fromFile'), ...cleanedP1] } : tab)));
+          }
+        }
+        // The pre-release's console, while a game runs with its data folder.
+        if (preLog.current && runningRef.current.live_prerelease) {
+          const pre = await TauriService.readLogFile(preLog.current, 1500).catch(() => [] as string[]);
+          if (pre.length > 0 && isMounted) {
+            const cleanedPre = pre.map((l) => l.replace(/^\[\d{2}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}\.\d{3}\]\s*/, ''));
+            setTabs((prev) => prev.map((tab) => (tab.id === 'live_prerelease' ? { ...tab, lines: cleanedPre } : tab)));
           }
         }
         // Player 2's console, when the multiplayer test has made its folder.
@@ -338,10 +385,10 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
    * 2's tab player 2's, and the game's tab and any saved log the game's. Their counts and stacks
    * read that same log.
    */
-  const cardLog: 'game' | 'server' | 'player2' = activeTabId === 'live_server' ? 'server' : activeTabId === 'live_player2' ? 'player2' : 'game';
+  const cardLog: 'game' | 'server' | 'player2' | 'prerelease' = activeTabId === 'live_server' ? 'server' : activeTabId === 'live_player2' ? 'player2' : activeTabId === 'live_prerelease' ? 'prerelease' : 'game';
   const cardLines = (cardLog === 'game' ? tabs.find((tab) => tab.id === 'live_console') : tabs.find((tab) => tab.id === activeTabId))?.lines ?? [];
 
-  const isPermanentTab = (tabId: string) => tabId === 'live_console' || tabId === 'live_server' || tabId === 'live_player2';
+  const isPermanentTab = (tabId: string) => LIVE_TABS.includes(tabId);
   /**
    * What the whole log of the tab in front says beyond its lines: a Java mod ZombieBuddy left out
    * and the addons that failed without it (the lines alone read as unrelated class errors). The
@@ -350,10 +397,48 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
   const noticeLog: 'game' | 'server' | null = (() => {
     const tab = tabs.find((x) => x.id === activeTabId);
     if (activeTabId === 'live_server' || tab?.filePath?.toLowerCase().endsWith('server-console.txt')) return 'server';
-    if (activeTabId === 'live_player2') return null;
+    if (activeTabId === 'live_player2' || activeTabId === 'live_prerelease') return null;
     return 'game';
   })();
   const [zbExcluded, setZbExcluded] = useState<ExcludedMod[]>([]);
+
+  /**
+   * The game's notice asked for its error: the card that fits it, on the tab whose cards it is
+   * among (the game's, the server's, player 2's), lit up. The card can come a moment after the
+   * notice; past NOTICE_WAIT_MS without one, one line says so and the log on the left is searched
+   * for the error's words, with the filters that would hide its lines off.
+   */
+  const [noticeCard, setNoticeCard] = useState<{ cardId: string; token: number; count: number } | null>(null);
+  const [noticeMissing, setNoticeMissing] = useState<string | null>(null);
+  const [noticeRecheck, setNoticeRecheck] = useState(0);
+  useEffect(() => {
+    if (!focus) return;
+    const hit = cardForNotice(errorCards, focus.error);
+    if (hit) {
+      const log = hit.log ?? 'game';
+      if (log !== cardLog) setActiveTabId(log === 'game' ? 'live_console' : `live_${log}`);
+      setNoticeMissing(null);
+      setNoticeCard({ cardId: hit.id, token: focus.token, count: focus.error.count });
+      onFocusDone?.();
+      return;
+    }
+    const wait = NOTICE_WAIT_MS - (Date.now() - focus.token);
+    if (wait > 0) {
+      const timer = window.setTimeout(() => setNoticeRecheck((n) => n + 1), wait);
+      return () => window.clearTimeout(timer);
+    }
+    setNoticeCard(null);
+    setNoticeMissing(focus.error.message || '-');
+    if (cardLog !== 'game') setActiveTabId('live_console');
+    if (focus.error.message) {
+      setSearchQuery(focus.error.message);
+      setSeverityFilter('ALL');
+      setFilterSpam(false);
+      if (hideZb) toggleHideZb();
+    }
+    onFocusDone?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, errorCards, noticeRecheck]);
   const runningKey = Object.values(running).join(',');
   useEffect(() => {
     if (!noticeLog || !paths.user_zomboid_dir) {
@@ -500,6 +585,29 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
     }
   }, [filteredLines.length, activeTabId]);
 
+  /** The page's head: title, the Live line (Full mode) and the two buttons, on one line where it fits. */
+  const pageHead = (live: React.ReactNode) => (
+    <PageHeader
+      className="mb-2 shrink-0"
+      icon={<Activity className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />}
+      title={<span title={t('monitor.console.subtitle')}>{t('monitor.console.title')}</span>}
+    >
+      {live}
+      <div className="ml-auto flex items-center gap-1.5 shrink-0">
+        {onShowPerformance && (
+          <button onClick={onShowPerformance} className="pz-btn pz-btn-pill px-2.5 py-1 text-[11px] text-sky-300" title={t('monitor.console.performanceTitle')}>
+            <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('monitor.console.performance')}</span>
+          </button>
+        )}
+        <button onClick={() => TauriService.openLogsFolder(paths.user_zomboid_dir)} className="pz-btn pz-btn-pill px-2.5 py-1 text-[11px] font-medium" title={t('monitor.console.logsFolderTitle')}>
+          <FolderOpen className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+          <span>{t('monitor.console.logsFolder')}</span>
+        </button>
+      </div>
+    </PageHeader>
+  );
+
   if (!paths.is_valid) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-6 bg-slate-950 text-slate-200 font-sans">
@@ -523,64 +631,30 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col bg-slate-950 text-slate-100 overflow-hidden p-6 font-sans min-h-0">
-      {/* Header: the screen's name, what it shows, and its switches */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 shrink-0">
-        <Activity className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-        <h1 className="text-base font-bold text-slate-100">{t('monitor.console.title')}</h1>
-        <span className="flex-1 min-w-[260px] text-[11px] text-slate-400">{t('monitor.console.subtitle')}</span>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {onShowPerformance && (
-            <button
-              onClick={onShowPerformance}
-              className="px-3 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700 rounded-lg transition cursor-pointer flex items-center gap-1.5"
-              title={t('monitor.console.performanceTitle')}
-            >
-              <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{t('monitor.console.performance')}</span>
-            </button>
-          )}
-          {/* Open Real Logs Folder */}
-          <button
-            onClick={() => TauriService.openLogsFolder(paths.user_zomboid_dir)}
-            className="px-3 py-1.5 text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-lg transition cursor-pointer flex items-center gap-1.5 shadow"
-            title={t('monitor.console.logsFolderTitle')}
-          >
-            <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
-            <span>{t('monitor.console.logsFolder')}</span>
-          </button>
-
-          {/* Spam Filter Toggle */}
-          <button
-            onClick={() => setFilterSpam(!filterSpam)}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition cursor-pointer flex items-center gap-1.5 shadow ${
-              filterSpam
-                ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700 shadow-emerald-950/40'
-                : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
-            }`}
-            title={t('monitor.console.spamFilterTitle')}
-          >
-            <Filter className={`w-3.5 h-3.5 ${filterSpam ? 'text-emerald-400' : 'text-slate-500'}`} />
-            <span>{filterSpam ? t('monitor.console.spamActive') : t('monitor.console.spamShowAll')}</span>
-          </button>
-          <label
-            className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-700 bg-slate-900 text-slate-300 flex items-center gap-1.5 cursor-pointer select-none"
-            title={t('monitor.console.hideZbTitle')}
-          >
-            <input type="checkbox" checked={hideZb} onChange={toggleHideZb} className="accent-emerald-500" />
-            <span>{t('monitor.console.hideZb')}</span>
-          </label>
-        </div>
-      </div>
-
-      {/* While the game runs (Full mode): frames, memory, the mods' Lua time and errors as they come */}
-      {fullMode && <LivePanel paths={paths} mods={mods} errorCards={errorCards.filter((c) => (c.log ?? 'game') === 'game')} onModsChanged={onRefreshMods} />}
+    <div className="flex-1 flex flex-col bg-slate-950 text-slate-100 overflow-hidden p-3 sm:p-4 font-sans min-h-0">
+      {/* Head: the screen's name (what it shows is in the help and its tooltip), what is happening now, and two buttons */}
+      {fullMode ? (
+        <LivePanel
+          paths={paths}
+          mods={mods}
+          errorCards={errorCards.filter((c) => (c.log ?? 'game') === 'game')}
+          onModsChanged={onRefreshMods}
+          focusToken={liveFocus}
+          foldToken={focus?.token ?? null}
+          header={pageHead}
+        />
+      ) : (
+        pageHead(null)
+      )}
 
       {/* Main Grid: Console Terminal Watcher (Left) vs Actionable Cards (Right) */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-0 overflow-hidden">
+      <div
+        ref={splitRef}
+        style={{ ['--log-w' as string]: `${logSplit ?? SPLIT_DEFAULT}%` }}
+        className="flex-1 grid grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 lg:gap-0 lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(280px,var(--log-w))_20px_minmax(280px,1fr)] min-h-0 overflow-hidden"
+      >
         {/* Left Column (7 cols): Realtime & Historical Multi-Tab Log Inspector */}
-        <div className="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-xl flex flex-col shadow relative min-h-0 overflow-hidden">
+        <div ref={logColRef} data-own-find className="pz-panel pz-surface-solid flex flex-col shadow relative min-h-0 overflow-hidden">
           {/* Top Tabs Bar */}
           <div className="bg-slate-950 border-b border-slate-800 flex items-center justify-between px-2 pt-1.5 shrink-0 gap-2 relative z-30">
             {/* Tabs List (Only the tabs scroll horizontally if there are many) */}
@@ -735,6 +809,7 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                data-own-find-input
                 placeholder={t('monitor.console.searchPlaceholder')}
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-7 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
               />
@@ -803,20 +878,32 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
               </button>
               )}
             </div>
+
+            {/* What is left out of every tab: translation spam and ZombieBuddy's routine lines */}
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <button
+                onClick={() => setFilterSpam(!filterSpam)}
+                className={`flex items-center gap-1 px-2 py-0.5 rounded border transition cursor-pointer ${filterSpam ? 'text-emerald-300 border-emerald-800' : 'text-slate-400 border-slate-700 hover:text-slate-200'}`}
+                title={t('monitor.console.spamFilterTitle')}
+                aria-pressed={filterSpam}
+              >
+                <Filter className={`w-3 h-3 ${filterSpam ? 'text-emerald-400' : 'text-slate-500'}`} aria-hidden="true" />
+                <span>{filterSpam ? t('monitor.console.spamActive') : t('monitor.console.spamShowAll')}</span>
+              </button>
+              <label className="flex items-center gap-1 px-2 py-0.5 rounded border border-slate-700 text-slate-300 select-none cursor-pointer" title={t('monitor.console.hideZbTitle')}>
+                <input type="checkbox" checked={hideZb} onChange={toggleHideZb} className="accent-emerald-500" />
+                <span>{t('monitor.console.hideZb')}</span>
+              </label>
+            </div>
           </div>
 
           {/* Log Lines Terminal Area */}
           <div ref={terminalContainerRef} className="flex-1 p-3 font-mono text-xs bg-slate-950 overflow-y-auto space-y-1 select-text min-h-0">
             {filteredLines.length === 0 ? (
-              <div className="p-6 text-center text-slate-500 space-y-1">
-                <Search className="w-6 h-6 mx-auto text-slate-600 mb-1" />
-                <p>{t('monitor.console.noLines')}</p>
-                {searchQuery && (
-                  <p className="text-[11px] text-slate-600">
-                    {t('monitor.console.tryChangingSearch', { query: searchQuery })}
-                  </p>
-                )}
-              </div>
+              <p className="px-2 py-1 text-[11px] text-slate-500">
+                {t('monitor.console.noLines')}
+                {searchQuery && <span className="text-slate-600"> {t('monitor.console.tryChangingSearch', { query: searchQuery })}</span>}
+              </p>
             ) : (
               filteredLines.map((log, idx) => {
                 const isErr = /exception|error|stack trace|crash|nullpointer|failed/i.test(log);
@@ -857,7 +944,17 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
           </div>
         </div>
 
-        {/* Right Column (5 cols): what the game threw and warned about, with what can be done. */}
+        <ResizeHandle
+          axis="x"
+          className="hidden lg:flex"
+          getSize={() => logColRef.current?.offsetWidth ?? 0}
+          setSize={(px) => setLogSplit(splitPercent(px, splitWidth(), SPLIT_MIN_PX, SPLIT_MIN_PX + 20))}
+          onReset={() => setLogSplit(null)}
+          title={t('monitor.resize.splitTitle')}
+          label={t('monitor.resize.splitLabel')}
+        />
+
+        {/* Right Column: what the game threw and warned about, with what can be done. */}
         <DiagnosticsPanel
           paths={paths}
           mods={mods}
@@ -879,9 +976,23 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
             setTimeout(() => setSaveStatus(null), 4000);
           }}
           profileName={profileName}
-          viewingOther={activeTab && !['live_console', 'live_server', 'live_player2'].includes(activeTab.id) ? activeTab.title : null}
+          viewingOther={activeTab && !LIVE_TABS.includes(activeTab.id) ? activeTab.title : null}
           cardsFrom={cardLog === 'game' ? null : activeTab?.title ?? null}
-          above={noticeLog ? <ZbExcludedNotice excluded={zbExcluded} place={noticeLog} /> : null}
+          focus={noticeCard}
+          onFocusClose={() => setNoticeCard(null)}
+          above={
+            <>
+              {noticeMissing && (
+                <div className="flex items-start gap-2 px-3 py-1.5 rounded-lg bg-slate-950/60 border border-cyan-800/60 text-[11px] text-cyan-200 shrink-0">
+                  <span className="flex-1">{t('monitor.cards.noticeMissing', { message: noticeMissing })}</span>
+                  <button type="button" onClick={() => setNoticeMissing(null)} className="text-cyan-400 hover:text-cyan-200 cursor-pointer" title={t('monitor.cards.dismiss')}>
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {noticeLog ? <ZbExcludedNotice excluded={zbExcluded} place={noticeLog} /> : null}
+            </>
+          }
         />
       </div>
     </div>

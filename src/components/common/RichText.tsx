@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const PATTERNS = [
-  // C:\Users\me\Zomboid\mods\X, D:\Apps\Steam\steamapps\workshop\content\108600\123\mods\X
+  // C:\Users\me\Zomboid\mods\X, D:\Games\Steam\steamapps\workshop\content\108600\123\mods\X
   String.raw`[A-Za-z]:\\[^\s,;:'"()<>]+`,
   // Zomboid/mods, media/lua/client/X.lua, ISUI/ISVehicleMechanics
   String.raw`(?:[\w.-]+/)+[\w.-]*[\w-]`,

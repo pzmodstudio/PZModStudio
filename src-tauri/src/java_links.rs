@@ -20,7 +20,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-const ENGINE: &str = "java-links-v1";
+const ENGINE: &str = "java-links-v2";
 const MAX_JAR_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_FINDINGS: usize = 60;
 
@@ -37,6 +37,21 @@ pub struct Broken {
     pub descriptor: String,
     /// The mod's class that uses it.
     pub used_by: String,
+    /// Every class of the mod that uses it (`used_by` first): another mod patching all of them at
+    /// load is what fixes it (see `java_seen`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub users: Vec<String>,
+}
+
+impl Broken {
+    /// The mod's classes that use it (an older cache kept only `used_by`).
+    pub fn user_classes(&self) -> Vec<String> {
+        if self.users.is_empty() {
+            vec![self.used_by.clone()]
+        } else {
+            self.users.clone()
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,8 +67,11 @@ pub struct ModLinks {
     pub checked: usize,
     /// Why nothing could be checked: `jar_missing`, `no_package`, `unreadable: ...`, `no_game_jar`.
     pub unknown: Option<String>,
+    /// What the player's own sessions showed of it (`java_seen`); filled by the MCP tool, never cached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<crate::java_seen::Seen>,
     #[serde(default)]
-    key: String,
+    pub(crate) key: String,
 }
 
 // ------------------------------------------------------------------ reading a class file
@@ -346,7 +364,7 @@ pub fn check_jar(bytes: &[u8], game: &GameClasses, patches: &[crate::java_patche
             }
             checked += 1;
             if !game.has_class(owner) {
-                found.insert(Broken { kind: "class".into(), class: dotted(owner), member: String::new(), descriptor: String::new(), used_by: dotted(&c.name) });
+                found.insert(Broken { kind: "class".into(), class: dotted(owner), member: String::new(), descriptor: String::new(), used_by: dotted(&c.name), users: Vec::new() });
             }
         }
         for (tag, owner, name, desc) in &c.member_refs {
@@ -362,7 +380,7 @@ pub fn check_jar(bytes: &[u8], game: &GameClasses, patches: &[crate::java_patche
             };
             if matches!(result, Found::No) {
                 let kind = if *tag == 9 { "field" } else { "method" };
-                found.insert(Broken { kind: kind.into(), class: dotted(owner), member: name.clone(), descriptor: if *tag == 9 { String::new() } else { desc.clone() }, used_by: dotted(&c.name) });
+                found.insert(Broken { kind: kind.into(), class: dotted(owner), member: name.clone(), descriptor: if *tag == 9 { String::new() } else { desc.clone() }, used_by: dotted(&c.name), users: Vec::new() });
             }
         }
     }
@@ -384,12 +402,22 @@ pub fn check_jar(bytes: &[u8], game: &GameClasses, patches: &[crate::java_patche
                 member: if missing_class { String::new() } else { p.target_method.clone().unwrap_or_default() },
                 descriptor: String::new(),
                 used_by: p.patch_class.clone(),
+                users: Vec::new(),
             });
         }
     }
-    // One line per thing missing, whichever of the mod's classes uses it.
-    let mut seen = HashSet::new();
-    let list: Vec<Broken> = found.into_iter().filter(|b| seen.insert((b.kind.clone(), b.class.clone(), b.member.clone(), b.descriptor.clone()))).collect();
+    // One line per thing missing, with every class of the mod that uses it.
+    let mut list: Vec<Broken> = Vec::new();
+    for b in found {
+        if let Some(kept) = list.iter_mut().find(|k| k.kind == b.kind && k.class == b.class && k.member == b.member && k.descriptor == b.descriptor) {
+            if !kept.users.contains(&b.used_by) {
+                kept.users.push(b.used_by);
+            }
+            continue;
+        }
+        let users = vec![b.used_by.clone()];
+        list.push(Broken { users, ..b });
+    }
     Ok((list, checked))
 }
 
@@ -409,7 +437,9 @@ pub fn read_mod(user_zomboid_dir: &Path, install_dir: &Path, m: &crate::catalog:
     }
     let (glen, gtime) = file_stamp(&game_jar(install_dir));
     let (mlen, mtime) = file_stamp(&jar_path);
-    let key = format!("{}|{}|{}|{}|{}|{}", ENGINE, jar_path.display(), mlen, mtime, glen, gtime);
+    // Its mod.info too: a changed javaPkgName changes which @Patch targets are read.
+    let (ilen, itime) = m.mod_info_path.as_deref().map(|p| file_stamp(Path::new(p))).unwrap_or_default();
+    let key = format!("{}|{}|{}|{}|{}|{}|{}|{}", ENGINE, jar_path.display(), mlen, mtime, glen, gtime, ilen, itime);
     let cache = cache_file(user_zomboid_dir, &m.id);
     if let Some(kept) = std::fs::read_to_string(&cache).ok().and_then(|t| serde_json::from_str::<ModLinks>(&t).ok()) {
         if kept.key == key && kept.mod_id == m.id {
@@ -434,6 +464,7 @@ pub fn read_mod(user_zomboid_dir: &Path, install_dir: &Path, m: &crate::catalog:
         Err(e) => out.unknown = Some(format!("unreadable: {}", e)),
     }
     out.key = key;
+    out.seen = None;
     if let Some(dir) = cache.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -464,9 +495,12 @@ pub fn short(b: &Broken) -> String {
     }
 }
 
-/// Diagnostics: one finding per mod whose Java uses what the build lacks.
-pub fn issues(mods: &[ModLinks], zombiebuddy_in_list: bool) -> Vec<crate::catalog::HealthIssue> {
+/// Diagnostics: one finding per mod whose Java uses what the build lacks, said with what the
+/// player's own sessions showed of it (`seen`, by mod id; see `java_seen`): fixed at load by
+/// another mod (nothing to do), failed (when, and the error), or loaded with no failure logged.
+pub fn issues(mods: &[ModLinks], zombiebuddy_in_list: bool, seen: &HashMap<String, crate::java_seen::Seen>) -> Vec<crate::catalog::HealthIssue> {
     use crate::catalog::{issue_params, issue_state, HealthIssue, Severity};
+    use crate::java_seen::{Seen, CLEAN_ENOUGH};
     if !zombiebuddy_in_list {
         return Vec::new(); // no jar loads without ZombieBuddy
     }
@@ -478,16 +512,6 @@ pub fn issues(mods: &[ModLinks], zombiebuddy_in_list: bool) -> Vec<crate::catalo
             let more_text = if more > 0 { format!(" and {} more", more) } else { String::new() };
             let patches = m.broken.iter().filter(|b| b.kind == "patch").count();
             let patch_text = if patches > 0 { " Some are what its patches change: ZombieBuddy skips a patch whose target is gone, so that change does not happen." } else { "" };
-            let message = format!(
-                "{}'s Java uses {} thing(s) this build of the game no longer has: {}{}. That code fails when it runs, often as the game starts or a save loads.{} If the Monitor shows it failing, look for an update of {} or turn it off. If the game runs fine with it, that part is not used (or the mod checks before using it) and there is nothing to do.",
-                m.name,
-                m.total,
-                examples.join(", "),
-                more_text,
-                patch_text,
-                m.name
-            );
-            let severity = Severity::Warning;
             let mut params = issue_params(&[
                 ("mod", m.name.as_str()),
                 ("examples", examples.join(", ").as_str()),
@@ -499,6 +523,79 @@ pub fn issues(mods: &[ModLinks], zombiebuddy_in_list: bool) -> Vec<crate::catalo
             if more > 0 {
                 params.insert("more".to_string(), more.to_string());
             }
+            let base = format!(
+                "{}'s Java uses {} thing(s) this build of the game no longer has: {}{}. That code fails when it runs, often as the game starts or a save loads.{} If the Monitor shows it failing, look for an update of {} or turn it off. If the game runs fine with it, that part is not used (or the mod checks before using it) and there is nothing to do.",
+                m.name, m.total, examples.join(", "), more_text, patch_text, m.name
+            );
+            let (severity, message) = match seen.get(&m.mod_id) {
+                Some(Seen::Failed { sessions, when, error, quiet, .. }) if *quiet >= CLEAN_ENOUGH => {
+                    params.insert("variant".to_string(), "failed_before".to_string());
+                    params.insert("failed".to_string(), sessions.to_string());
+                    params.insert("when".to_string(), when.clone());
+                    params.insert("error".to_string(), error.clone());
+                    params.insert("quiet".to_string(), quiet.to_string());
+                    (
+                        Severity::Info,
+                        format!(
+                            "{}'s Java uses {} thing(s) this build of the game no longer has: {}{}. It failed in {} of your sessions with this version, last on {} ({}), and not in the {} sessions in a save since then. Nothing to do unless the Monitor shows it failing again.",
+                            m.name, m.total, examples.join(", "), more_text, sessions, when, error, quiet
+                        ),
+                    )
+                }
+                Some(Seen::Failed { sessions, on, when, error, .. }) => {
+                    params.insert("variant".to_string(), "failed".to_string());
+                    params.insert("failed".to_string(), sessions.to_string());
+                    params.insert("on".to_string(), on.to_string());
+                    params.insert("when".to_string(), when.clone());
+                    params.insert("error".to_string(), error.clone());
+                    (
+                        Severity::Warning,
+                        format!(
+                            "{}'s Java uses {} thing(s) this build of the game no longer has: {}{}, and it failed in {} of your {} session(s) with this version, last on {}: {}. Look for an update of {} or turn it off.",
+                            m.name, m.total, examples.join(", "), more_text, sessions, on, when, error, m.name
+                        ),
+                    )
+                }
+                Some(Seen::Fixed { fixers, when, sessions }) => {
+                    params.insert("variant".to_string(), "fixed".to_string());
+                    params.insert("fixers".to_string(), fixers.join(", "));
+                    params.insert("when".to_string(), when.clone());
+                    params.insert("fixed".to_string(), sessions.to_string());
+                    (
+                        Severity::Info,
+                        format!(
+                            "{}'s Java uses {} thing(s) this build of the game no longer has ({}{}), but {} patches the classes that use them while the game loads: your last session with it ({}) logged that fix and no failure. Nothing to do while {} stays on.",
+                            m.name, m.total, examples.join(", "), more_text, fixers.join(", "), when, fixers.join(", ")
+                        ),
+                    )
+                }
+                Some(Seen::Clean { sessions }) if *sessions > 0 => {
+                    params.insert("clean".to_string(), sessions.to_string());
+                    if *sessions >= CLEAN_ENOUGH {
+                        params.insert("cleanKey".to_string(), "jl_clean_many".to_string());
+                        (
+                            Severity::Info,
+                            format!(
+                                "{} Its Java loaded in {} of your sessions with this version and the game logged no failure from it: that part is most likely never used, so there is nothing to do unless the Monitor shows it failing.",
+                                base, sessions
+                            ),
+                        )
+                    } else {
+                        params.insert("cleanKey".to_string(), "jl_clean".to_string());
+                        (
+                            Severity::Warning,
+                            format!(
+                                "{} No failure from it in {} of your sessions with this version so far (that is not proof: that code may not have run yet).",
+                                base, sessions
+                            ),
+                        )
+                    }
+                }
+                _ => {
+                    params.insert("cleanKey".to_string(), String::new());
+                    (Severity::Warning, base)
+                }
+            };
             HealthIssue {
                 severity,
                 state: issue_state(severity, "java_link_broken"),

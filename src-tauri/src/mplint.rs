@@ -154,10 +154,10 @@ impl MpFinding {
 /// positive ones, since "not multiplayer compatible" contains "multiplayer compatible".
 const SP_ONLY: &[&str] = &[
     "single player only", "singleplayer only", "single-player only", "sp only", "solo only",
-    "not multiplayer", "no multiplayer", "not mp compatible", "not for multiplayer", "not for mp",
+    "not multiplayer", "not mp compatible", "not for multiplayer", "not for mp",
     "doesn't work in multiplayer", "does not work in multiplayer", "doesn't work on servers", "does not work on servers",
     "multiplayer not supported", "multiplayer is not supported", "no mp support", "without multiplayer support",
-    "not compatible with multiplayer", "incompatible with multiplayer", "not tested in multiplayer",
+    "not compatible with multiplayer", "incompatible with multiplayer",
     "solo un jugador", "solo para un jugador", "no funciona en multijugador", "no es compatible con multijugador",
 ];
 
@@ -169,14 +169,37 @@ const MP_OK: &[&str] = &[
     "compatible con multijugador", "funciona en multijugador",
 ];
 
-/// What a description says about multiplayer, with the words it says it in.
+/// Words that, a few words before a phrase, turn it around ("not server compatible").
+const NEGATIONS: &[&str] = &["not", "no", "never", "isn't", "isnt", "aren't", "without", "nor", "non", "doesn't", "don't", "untested", "no es", "sin"];
+/// Words in the same sentence that make a claim of multiplayer support a hope, not a statement.
+const HEDGES: &[&str] = &["experimental", "untested", "not tested", "may ", "might ", "should work", "probably", "partial", "issues", "bugs", "beta", "wip", "work in progress"];
+
+/// What a description says about multiplayer, with the words it says it in. A phrase with a
+/// negation just before it says nothing; a claim of support hedged in its own sentence
+/// ("experimental, issues may still occur") is not taken as a statement.
 pub fn declared_mp(description: &str) -> Option<(MpDeclared, String)> {
     let text = description.to_lowercase();
-    let find = |phrases: &[&str]| phrases.iter().find(|p| text.contains(*p)).map(|p| p.to_string());
-    if let Some(p) = find(SP_ONLY) {
+    let sentences: Vec<&str> = text.split(['.', '!', '?', '\n', ';']).collect();
+    let negated = |sentence: &str, at: usize| {
+        let before: Vec<&str> = sentence[..at].split(|c: char| c.is_whitespace() || c == ',' || c == '(' || c == ']').filter(|w| !w.is_empty()).collect();
+        let near = before.iter().rev().take(3).copied().collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" ");
+        NEGATIONS.iter().any(|n| near.split(' ').any(|w| w == *n) || (n.contains(' ') && near.contains(n)))
+    };
+    let find = |phrases: &[&str], hedged_out: bool| {
+        sentences.iter().find_map(|sentence| {
+            phrases.iter().find_map(|p| {
+                let at = sentence.find(*p)?;
+                if negated(sentence, at) || (hedged_out && HEDGES.iter().any(|h| sentence.contains(h))) {
+                    return None;
+                }
+                Some(p.to_string())
+            })
+        })
+    };
+    if let Some(p) = find(SP_ONLY, false) {
         return Some((MpDeclared::SpOnly, p));
     }
-    find(MP_OK).map(|p| (MpDeclared::MpOk, p))
+    find(MP_OK, true).map(|p| (MpDeclared::MpOk, p))
 }
 
 /// The game's own path for a mod file: the version folder (`42/`, `42.15/`) or `common/` taken
@@ -191,10 +214,13 @@ pub fn game_relative(rel: &str) -> Option<String> {
 }
 
 fn verdict(report: &MpReport) -> MpVerdict {
+    let against = report.findings.iter().any(MpFinding::counts_against);
     match report.declared {
         Some(MpDeclared::SpOnly) => MpVerdict::No,
+        // The author's word does not hide what the code shows: both are shown.
+        Some(MpDeclared::MpOk) if against => MpVerdict::Partial,
         Some(MpDeclared::MpOk) => MpVerdict::Ok,
-        None if report.findings.iter().any(MpFinding::counts_against) => MpVerdict::Partial,
+        None if against => MpVerdict::Partial,
         None => MpVerdict::LikelyOk,
     }
 }
@@ -288,7 +314,11 @@ pub fn assess(root: &Path, game_dir: Option<&Path>, description: Option<&str>) -
     }
     let mut report = MpReport { root: root.to_string_lossy().to_string(), ..Default::default() };
     let mut game_files: std::collections::HashMap<String, Option<String>> = std::collections::HashMap::new();
-    for entry in walkdir::WalkDir::new(root).into_iter().filter_map(Result::ok) {
+    // Only the folders the game loads on the installed build: not the B41 media/ beside 42/, nor
+    // a 42.x folder a later one replaces.
+    let build = game_dir.and_then(|g| crate::load_order::mod_info::jar_game_version(&g.join("projectzomboid.jar")));
+    let layers = crate::load_order::mod_info::media_layers_for_build(root, build);
+    for entry in layers.iter().flat_map(|l| walkdir::WalkDir::new(l).into_iter().filter_map(Result::ok)) {
         let path = entry.path();
         if !path.is_file() || !path.extension().map(|e| e.eq_ignore_ascii_case("lua")).unwrap_or(false) {
             continue;
@@ -303,12 +333,12 @@ pub fn assess(root: &Path, game_dir: Option<&Path>, description: Option<&str>) -
             continue;
         }
         report.files_checked += 1;
-        if let Ok(text) = std::fs::read_to_string(path) {
+        if let Ok(text) = crate::sandbox::read_log_text(path) {
             let mut found = check_text(&rel, &text);
             if let (Some(game), Some(game_rel)) = (game_dir, game_relative(&rel)) {
                 let game_text = game_files
                     .entry(game_rel.clone())
-                    .or_insert_with(|| std::fs::read_to_string(game.join(&game_rel)).ok())
+                    .or_insert_with(|| crate::sandbox::read_log_text(&game.join(&game_rel)).ok())
                     .clone();
                 if let Some(game_text) = game_text {
                     for f in &mut found {
@@ -331,6 +361,27 @@ pub fn assess(root: &Path, game_dir: Option<&Path>, description: Option<&str>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only the build's folders are read: a call left in the B41 media/ tree, or in a 42.0
+    /// folder that 42.13 replaces, says nothing of the mod on this build.
+    #[test]
+    fn only_the_folders_the_build_loads_are_checked() {
+        let root = std::env::temp_dir().join(format!("pzms-mplint-layers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let put = |rel: &str, text: &str| {
+            let p = root.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        };
+        let call = "local function f(car)\n    car:setRust(1)\nend\n";
+        put("media/lua/client/Old.lua", call);
+        put("42.0/media/lua/client/Old.lua", call);
+        put("42.13/media/lua/client/New.lua", "local x = 1\n");
+        let report = assess(&root, None, None).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(report.files_checked, 1, "{:?}", report.findings);
+        assert!(report.findings.is_empty(), "{:?}", report.findings);
+    }
 
     #[test]
     fn a_direct_world_change_is_found_and_the_guarded_one_is_marked() {
@@ -385,10 +436,10 @@ mod tests {
         let m = dir.join("mod");
         std::fs::create_dir_all(game.join("media/lua/client/ISUI")).unwrap();
         std::fs::create_dir_all(m.join("42.15/media/lua/client/ISUI")).unwrap();
-        std::fs::create_dir_all(m.join("42/media/lua/client")).unwrap();
+        // One version folder is read (the highest the build takes): both files are in it.
         std::fs::write(game.join("media/lua/client/ISUI/Menu.lua"), "item:setExplosionTimer(seconds)\n").unwrap();
         std::fs::write(m.join("42.15/media/lua/client/ISUI/Menu.lua"), "-- changed\nitem:setExplosionTimer(seconds)\n").unwrap();
-        std::fs::write(m.join("42/media/lua/client/Own.lua"), "car:setRust(1)\n").unwrap();
+        std::fs::write(m.join("42.15/media/lua/client/Own.lua"), "car:setRust(1)\n").unwrap();
         let r = assess(&m, Some(&game), None).unwrap();
         let copied = r.findings.iter().find(|f| f.path.ends_with("Menu.lua")).unwrap();
         let own = r.findings.iter().find(|f| f.path.ends_with("Own.lua")).unwrap();
@@ -398,7 +449,7 @@ mod tests {
         // The mod's own line comes first; the game's is a note.
         assert_eq!(r.findings[0].path, own.path);
         // Without the game's own line the mod has nothing against it.
-        std::fs::remove_file(m.join("42/media/lua/client/Own.lua")).unwrap();
+        std::fs::remove_file(m.join("42.15/media/lua/client/Own.lua")).unwrap();
         assert_eq!(assess(&m, Some(&game), None).unwrap().verdict, MpVerdict::LikelyOk);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -409,12 +460,25 @@ mod tests {
         assert_eq!(declared_mp("NOT multiplayer compatible yet"), Some((MpDeclared::SpOnly, "not multiplayer".to_string())));
         assert_eq!(declared_mp("Multiplayer compatible, tested on a 10-player server."), Some((MpDeclared::MpOk, "multiplayer compatible".to_string())));
         assert_eq!(declared_mp("Adds hats."), None);
+        // Negations, hedges and what is no claim at all (2026-12-08 audit; the first is a real mod.info).
+        assert_eq!(declared_mp("Multiplayer support is currently experimental. Some sync issues may still occur in multiplayer support."), None);
+        assert_eq!(declared_mp("This mod is not server compatible."), None);
+        assert_eq!(declared_mp("Fixes desync; no multiplayer issues known."), None);
+        assert_eq!(declared_mp("Not tested in multiplayer yet."), None);
+        // A Workshop page's BBCode reads the same; the app gets [kind, words].
+        let said = declared_mp("[b]Singleplayer only[/b] for now");
+        assert_eq!(serde_json::to_value(&said).unwrap(), serde_json::json!(["sp_only", "singleplayer only"]));
         let dir = std::env::temp_dir().join(format!("pzms-mplint-said-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("42/media/lua/client")).unwrap();
         std::fs::write(dir.join("42/media/lua/client/a.lua"), "v:setRust(1)\n").unwrap();
         assert_eq!(assess(&dir, None, Some("Singleplayer only")).unwrap().verdict, MpVerdict::No);
+        // The author's word beside a direct call: partial, both shown.
+        let said_ok = assess(&dir, None, Some("Works in multiplayer")).unwrap();
+        assert_eq!((said_ok.verdict, said_ok.declared_quote.as_deref()), (MpVerdict::Partial, Some("works in multiplayer")));
+        std::fs::write(dir.join("42/media/lua/client/a.lua"), "local x = 1\n").unwrap();
         assert_eq!(assess(&dir, None, Some("Works in multiplayer")).unwrap().verdict, MpVerdict::Ok);
+        std::fs::write(dir.join("42/media/lua/client/a.lua"), "v:setRust(1)\n").unwrap();
         assert_eq!(assess(&dir, None, Some("Adds hats")).unwrap().verdict, MpVerdict::Partial);
         let _ = std::fs::remove_dir_all(&dir);
     }

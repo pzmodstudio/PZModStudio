@@ -139,7 +139,7 @@ export const RestartsPanel: React.FC<{ paths: StudioPathsUI; server: string }> =
           <select
             value={warnNow}
             onChange={(e) => setWarnNow(Number(e.target.value))}
-            className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200"
+            className="pz-input px-2 py-1 text-xs text-slate-200"
             aria-label={t('servers.restarts.warnFor')}
           >
             {[0, 1, 2, 5, 10, 15, 30].map((m) => (
@@ -163,7 +163,7 @@ export const RestartsPanel: React.FC<{ paths: StudioPathsUI; server: string }> =
               type="button"
               disabled={busy}
               onClick={() => void restartNow(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer disabled:opacity-50"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
               {t('servers.restarts.cancel')}
@@ -187,8 +187,8 @@ export const RestartsPanel: React.FC<{ paths: StudioPathsUI; server: string }> =
                   </button>
                 </span>
               ))}
-              <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} aria-label={t('servers.restarts.newTime')} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-0.5 text-xs text-slate-200" />
-              <button type="button" onClick={addTime} className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+              <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} aria-label={t('servers.restarts.newTime')} className="pz-input px-2 py-0.5 text-xs text-slate-200" />
+              <button type="button" onClick={addTime} className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold pz-pill-s bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
                 <Plus className="w-3 h-3" aria-hidden="true" />
                 {t('servers.restarts.addTime')}
               </button>
@@ -196,7 +196,7 @@ export const RestartsPanel: React.FC<{ paths: StudioPathsUI; server: string }> =
           </div>
           <label className="flex items-center gap-2 text-[11px] text-slate-300">
             <span className="font-bold">{t('servers.restarts.every')}</span>
-            <select value={draft.every_hours} onChange={(e) => set({ every_hours: Number(e.target.value) })} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200">
+            <select value={draft.every_hours} onChange={(e) => set({ every_hours: Number(e.target.value) })} className="pz-input px-2 py-1 text-xs text-slate-200">
               {[0, 2, 3, 4, 6, 8, 12, 24].map((h) => (
                 <option key={h} value={h}>
                   {h === 0 ? t('servers.restarts.everyOff') : t('servers.restarts.hours', { count: h })}
@@ -232,7 +232,7 @@ export const RestartsPanel: React.FC<{ paths: StudioPathsUI; server: string }> =
             type="button"
             disabled={busy || !changed}
             onClick={() => void save()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold pz-go-s bg-purple-600 hover:bg-purple-500 text-white cursor-pointer disabled:opacity-50"
           >
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Check className="w-3.5 h-3.5" aria-hidden="true" />}
             {t('servers.restarts.save')}

@@ -3,12 +3,12 @@ import { fixActsOn, listDifference, serverListIds } from './healthList';
 
 describe("a server's list in Mod Health", () => {
   it("reads Mods= as the game does: backslashes off, order kept, once each", () => {
-    expect(serverListIds(['\\ZombieBuddy', 'Viewpoint', ' \\Viewpoint ', '', 'MyNpcMod'])).toEqual(['ZombieBuddy', 'Viewpoint', 'MyNpcMod']);
+    expect(serverListIds(['\\ZombieBuddy', 'Viewpoint', ' \\Viewpoint ', '', 'SomeMod'])).toEqual(['ZombieBuddy', 'Viewpoint', 'SomeMod']);
   });
 
   it('offers fixes to files on any list, and fixes to the list only on the profile', () => {
     const profile = { kind: 'profile' } as const;
-    const server = { kind: 'server', name: 'knoxtest' } as const;
+    const server = { kind: 'server', name: 'myserver' } as const;
     expect(fixActsOn('move_before', profile)).toBe(true);
     expect(fixActsOn('move_before', server)).toBe(false);
     expect(fixActsOn('enable_mod', server)).toBe(false);

@@ -5,7 +5,7 @@ use crate::load_order::mod_info::scan_all_installed_mods;
 use crate::instance_manager::{activate_instance, create_instance, list_instances};
 use crate::patch_generator::{get_master_patch_status, list_merged_packages, save_draft_resolution};
 use crate::sandbox::{
-    find_running_pz_pid, install_bridge_companion_mod, kill_pz_game, launch_pz_direct,
+    close_pz_game, find_running_pz_pid, install_bridge_companion_mod, launch_pz_direct,
     list_available_log_files, read_game_ipc_response, read_log_file,
     write_game_ipc_command, TranslatedErrorPayload,
 };
@@ -51,23 +51,25 @@ fn available_tools() -> Vec<McpTool> {
                     "debug_mode": { "type": "boolean", "description": "If true, launches with -debug flag (default: true, or false when agent_mode is true; under -debug the Lua debugger breaks on errors even inside pcall)" },
                     "windowed": { "type": "boolean", "description": "If true, forces windowed execution with -windowed (default: true)" },
                     "nosteam": { "type": "boolean", "description": "If true, launches with -nosteam (default: false)" },
-                    "extra_args": { "type": "array", "items": { "type": "string" }, "description": "Optional extra CLI arguments" },
+                    "extra_args": { "type": "array", "items": { "type": "string" }, "description": "Optional extra game options (the game's own only: -debug, -windowed, -nosteam, -safemode, -cachedir=, -modfolders, +connect, ...; JVM options are refused)" },
                     "agent_mode": { "type": "boolean", "description": "Agent play preset: no -debug, -windowed, park the window and give focus back (default: false)" },
                     "park": { "type": "boolean", "description": "No longer acted on: a windowed game is always maximized while it boots and never kept from the player" },
                     "no_focus_steal": { "type": "boolean", "description": "Hand focus back to the previously focused window while the game boots (default: agent_mode)" },
                     "park_width": { "type": "integer", "description": "Unused since the launch no longer resizes the window (kept for old callers)" },
-                    "park_height": { "type": "integer", "description": "Unused since the launch no longer resizes the window (kept for old callers)" }
+                    "park_height": { "type": "integer", "description": "Unused since the launch no longer resizes the window (kept for old callers)" },
+                    "allow_second_instance": { "type": "boolean", "description": "Start another game while one runs (default: false: refused, two games on one Zomboid folder write the same save and options; give the second its own folder with -cachedir=)" }
                 }
             }),
         },
         McpTool {
             name: "terminate_game".to_string(),
-            description: "Terminates the running ProjectZomboid64.exe process cleanly or forcefully via OS process management.".to_string(),
+            description: "Closes the running game the way its window's X does (it saves on the way out) and waits for it; only when it has not closed after wait_seconds, or with force, is it ended at once (what it had not saved is lost). Without pid it closes the one game running; with two (a multiplayer test) give the pid or use mp_test_stop.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "pid": { "type": "integer", "description": "Optional specific Process ID (PID) to terminate. If omitted, terminates any ProjectZomboid64.exe" },
-                    "force": { "type": "boolean", "description": "If true, forces immediate termination (/F flag) (default: true)" }
+                    "force": { "type": "boolean", "description": "End it at once without letting it save (default: false)" },
+                    "wait_seconds": { "type": "integer", "description": "How long to wait for a normal close before ending it at once (default 30, max 300)" }
                 }
             }),
         },
@@ -198,7 +200,7 @@ fn available_tools() -> Vec<McpTool> {
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "path": { "type": "string", "description": "Output PNG path (default: <temp>/pz-mod-studio/game_screenshot.png)" },
+                    "path": { "type": "string", "description": "Output .png path in the temp folder or the Zomboid folder (default: <temp>/pz-mod-studio/game_screenshot.png)" },
                     "max_width": { "type": "integer", "description": "Downscale to at most this width in pixels, 0 = full size (default: 1280)" }
                 }
             }),
@@ -347,7 +349,7 @@ fn available_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "get_error_report".to_string(),
-            description: "Everything needed to fix one error from the player's last session, as Markdown: the log line, the lines around it, the installed game build, the mod the game blamed (id, version, Workshop link, folder, requirements) and the source of the file that failed. Reads console.txt and the installed mods; changes nothing. Without arguments it reports the most recent error the game attributed to a mod, and lists the others. Use `index` to walk back through them, or `raw_error` to pick one by its log line.".to_string(),
+            description: "Everything needed to fix one error from the player's last session, as Markdown: the log line, the lines around it, the installed game build, the mod the game blamed (id, version, Workshop link, folder, requirements) and the source of the file that failed (the log names only the file: when the mod ships several loaded files of that name, the one that has the error's line, else all of them, said so). Reads console.txt and the installed mods; changes nothing. Without arguments it reports the most recent error the game attributed to a mod, and lists the others. Use `index` to walk back through them, or `raw_error` to pick one by its log line.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -423,12 +425,12 @@ fn available_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "publish_file_into_package".to_string(),
-            description: "Puts one corrected file into a Studio package and publishes it in place: everything the package already holds is published again beside it, a packaged package stays packaged, and the game reads the file on its next launch. This is how a mod's own file is patched without touching the mod: the package loads last, so the game reads the package's copy of that path. Prefer this over save_draft_resolution + a manual publish.".to_string(),
+            description: "Puts one corrected file into a Studio package and publishes it in place: everything the package already holds is published again beside it, a packaged package stays packaged, and the game reads the file on its next launch. This is how a mod's own file is patched without touching the mod: the package loads last, so the game reads the package's copy of that path. Prefer this over save_draft_resolution + a manual publish. Refused while the game runs (it holds the package's files); a publish that cannot replace the package changes nothing, its drafts included.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" },
-                    "package_folder_name": { "type": "string", "description": "Package folder (default: Z_PZModStudio_MergedPatch)" },
+                    "package_folder_name": { "type": "string", "description": "Package folder (default: the active profile's package; one built for another profile is never written, the active profile's own takes the file and the result says instead_of)" },
                     "relative_path": { "type": "string", "description": "The path the game reads, e.g. media/lua/shared/aFancyHandwork.lua" },
                     "content": { "type": "string", "description": "The whole corrected file" }
                 },
@@ -447,7 +449,7 @@ fn available_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "remove_file_from_package".to_string(),
-            description: "Takes one file out of a Studio package and publishes it again without it; the game reads the mod's own copy of that path on its next launch. `file` is the path in the package or just the file's name.".to_string(),
+            description: "Takes one file out of a Studio package and publishes it again without it; the game reads the mod's own copy of that path on its next launch. `file` is the path in the package or just the file's name. Refused while the game runs (it holds the package's files); a removal that cannot replace the package changes nothing, its draft included, so it can be tried again.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -548,6 +550,26 @@ fn available_tools() -> Vec<McpTool> {
                     "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" }
                 },
                 "required": ["folder"]
+            }),
+        },
+        McpTool {
+            name: "shared_fixes".to_string(),
+            description: "The fixes a shared list (.pzpack) carries to another PC as recipes, never as the mods: compatible copies (the receiver's Studio makes the same from their copy) and patched jars (only the changed bytes, with the SHA-256 of the jar and of each class before and after; applied only to exactly that jar, in a copy in Zomboid/mods, the Workshop folder untouched). action `list` (default): the fixes this PC would put in a pack for mod_ids (default: the active list). `record`: keeps a jar patch made here (Zomboid/PZModStudio_JarPatches.json) from `original` and `patched` (paths of the two jars, same files inside), with mod_id, jar (path inside the mod folder, as 42/media/java/x.jar) and note. `apply`: repeats the fixes of a pack (fixes: the pack's fixes array) here; refused while the game runs.".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["list", "record", "apply"] },
+                    "mod_ids": { "type": "array", "items": { "type": "string" } },
+                    "mod_id": { "type": "string" },
+                    "workshop_id": { "type": "string" },
+                    "jar": { "type": "string" },
+                    "original": { "type": "string" },
+                    "patched": { "type": "string" },
+                    "note": { "type": "string" },
+                    "fixes": { "type": "array" },
+                    "user_zomboid_dir": { "type": "string" },
+                    "workshop_dir": { "type": "string" }
+                }
             }),
         },
         McpTool {
@@ -665,7 +687,7 @@ fn available_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "java_links".to_string(),
-            description: "What each Java mod's jar uses of the game that the installed build no longer has, read without running anything: every class, method and field of the game its class files name (constant pool), looked up in the installed projectzomboid.jar through superclasses and interfaces (a lookup that leaves the game's jar, e.g. into the JDK, counts as there), and ZombieBuddy @Patch targets (a class or method gone: ZombieBuddy skips the patch). Per mod: jar, broken (kind class/method/field/patch, class, member, descriptor, used_by: the mod's class), total, checked (references looked up), unknown (jar_missing, no_package, unreadable, no_game_jar). Such code fails with NoClassDefFoundError/NoSuchMethodError/NoSuchFieldError when it runs, unless the mod checks first. Diagnostics shows it as java_link_broken. Cached per mod until its jar or the game's jar changes. Default: the active list.".to_string(),
+            description: "What each Java mod's jar uses of the game that the installed build no longer has, read without running anything: every class, method and field of the game its class files name (constant pool), looked up in the installed projectzomboid.jar through superclasses and interfaces (a lookup that leaves the game's jar, e.g. into the JDK, counts as there), and ZombieBuddy @Patch targets (a class or method gone: ZombieBuddy skips the patch). Per mod: jar, broken (kind class/method/field/patch, class, member, descriptor, used_by: the mod's class, users: every class of the mod using it), total, checked (references looked up), unknown (jar_missing, no_package, unreadable, no_game_jar). Such code fails with NoClassDefFoundError/NoSuchMethodError/NoSuchFieldError when it runs, unless the mod checks first. seen: what the player's own sessions with this version showed (outcome fixed: another mod logged `[Tag] patched <class>` for every class using it, with fixers; failed: a linkage error naming it in the mod's stack, with sessions, on, when, error; clean: its Java loaded with no failure in N sessions), read from console.txt and the session logs the brain keeps. Diagnostics shows it as java_link_broken (fixed, or clean in 5+ sessions: info). Cached per mod until its jar or the game's jar changes. Default: the active list.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -746,6 +768,57 @@ fn available_tools() -> Vec<McpTool> {
                 "type": "object",
                 "properties": {
                     "archive_now": { "type": "boolean", "description": "Keep the installed build now when it is not kept yet (default false)" },
+                    "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" },
+                    "pz_install_dir": { "type": "string", "description": "Optional game install directory" }
+                }
+            }),
+        },
+        McpTool {
+            name: "game_news".to_string(),
+            description: "Project Zomboid's official news and the build of each Steam branch, as the Hub's News card shows them. Read-only. news: Steam's announcements (ISteamNews/GetNewsForApp, app 108600, no key), newest first: title, date, plain-text excerpt, the post's page; cached in Zomboid/PZModStudio_Cache/game_news.json, read again at most every 3 hours (news_error when the last try failed: the cache is shown). Branches: stable (public) and the pre-release, each with build_id and time_updated from SteamCMD's anonymous app_info_print 108600 (only when SteamCMD is already on this PC; at most every 4 hours; builds_source steamcmd), else from the news titles alone (builds_source news: build ids unknown); version as the news names it, null when no post matches the build; active false when the pre-release has the stable build. installed: the game's version, build id, branch and up_to_date (null when it cannot be told). events, newest first, from Zomboid/PZModStudio_GameBuilds.json: pre_release_new, stable_new (will_update: Steam will update the game), game_updated. refresh looks again first (news at most once a minute, SteamCMD every 15 minutes).".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "refresh": { "type": "boolean", "description": "Look again now instead of reading what was kept (default false)" },
+                    "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" },
+                    "pz_install_dir": { "type": "string", "description": "Optional game install directory" }
+                }
+            }),
+        },
+        McpTool {
+            name: "update_cycle".to_string(),
+            description: "One update cycle for the game and the mods, as Novedades shows it. action view (default): the open cycles, newest first, each a stepper driven by what is on disk: pre_release (recommended to everyone, whether they try it or not: freeze, ready, keep; optional, marked optional: switch, data (its own data folder, done on its own without switching), play; phase prepare while a recommended step is open, then protected (ready for when it becomes stable) or during (trying it); try_it offered/open/hidden), stable (update, doctor, summary, clean) and game_update (doctor, summary, clean); each step done/current/todo/waiting/blocked/unknown/skipped with a reason (steam_moved, downloading, steam_will_update, after_update, play_once, needs_switch); done = every recommended step done, skipped or impossible; a stable or update after a pre-release carries protected (freeze/ready/keep: used with the frozen version or ready/total, skipped, missing); the facts read, readiness against the pre-release with what changed since the last reading (before -> now, newly, lost, ships), the Doctor's last run for the installed build and the after-the-update summary (per active mod: broke, fixed, still, quiet, from the brain's sessions of each build). action readiness: reads readiness again and keeps it (Zomboid/PZModStudio_UpdateCycle.json). action doctor: keeps the installed build's code (game_code_archive), compares it with the build kept before (files and Lua functions added/removed/changed; active mods with their own copy of a changed game file), runs check_mod_api for the active list on it, lists the index's known issues limited to the build before. action keep_plan: the active Workshop items without a kept copy of the version installed now, with sizes and the store's folder (nothing kept). action cleanup: what may go, with the space it frees (frozen builds older than the stable played, the pre-release's data folder once no pre-release is out, kept versions nobody uses); nothing is removed. action mark: key (a cycle's key, or mod:<workshop_id>:<time> for a mod update), mark (skip:<step>, try, not_now, clean, close), on (default true; false undoes it).".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["view", "readiness", "doctor", "keep_plan", "cleanup", "mark"], "description": "Default view" },
+                    "key": { "type": "string", "description": "mark: the cycle or event key" },
+                    "mark": { "type": "string", "description": "mark: skip:<step>, try, not_now, clean or close" },
+                    "on": { "type": "boolean", "description": "mark: false takes the mark back (default true)" },
+                    "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" },
+                    "pz_install_dir": { "type": "string", "description": "Optional game install directory" }
+                }
+            }),
+        },
+        McpTool {
+            name: "prerelease_readiness".to_string(),
+            description: "Ready for the pre-release? Each active mod (the active profile's list, else default.txt) read with the game's own folder rules for the pre-release build (common/ + the highest version folder up to it, versionMin/versionMax compared on major.minor, a mod left out with every mod requiring it), against the build played now. Read-only. Per mod: status ships_folder (a folder for the target build: folder), blocked (versionMin/versionMax or no folder it can read; takes_down: the active mods that go with it), taken_down (loads by itself, but by: a mod it requires is blocked), same (no specific folder: loads what it loads now; the code may still call what the new build changed), unknown (reason not_installed / invalid_mod_info / off_now). Counts per status, from/to as major.minor, and loads: the list without what the target leaves out. The pre-release's version comes from Steam (the installed game when it is on the pre-release, else the news/branches the Studio watches); target (\"42.23\") gives it when unknown.".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "target": { "type": "string", "description": "The pre-release's version (e.g. 42.23) when the Studio does not know it" },
+                    "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" },
+                    "workshop_dir": { "type": "string", "description": "Optional Workshop content directory" },
+                    "pz_install_dir": { "type": "string", "description": "Optional game install directory" }
+                }
+            }),
+        },
+        McpTool {
+            name: "game_builds".to_string(),
+            description: "Stable and pre-release side by side, read-only: Steam's install (chosen and mounted branch from appmanifest_108600.acf, build id, updating, ready, download bytes), Steam's branches (its own appinfo.vdf cache, else SteamCMD's record), the stable and pre-release versions, the frozen builds the Studio keeps (folder, version, build id, branch, bytes, linked bytes, behind_build/behind_version when Steam's branch moved on), SteamCMD-downloaded builds, the choices Play offers (key, kind steam/frozen/steamcmd, branch, data normal = the Zomboid folder / prerelease = its own -cachedir, problem), the pre-release data folder and whether it is made, a copy in progress, and the last launch's check (java.home in the data folder's console.txt: ok / wrong / no_log); judged: the build the Zomboid folder is judged for (build with plays, why, options) and steam_foreign: files Steam does not ship left in its install while it is on the pre-release. Build-dependent verdicts (catalog, get_mod_health, learned issues, compatible copies) follow the build each data folder plays; a build the folder does not play is a preview and no compatible copy is made or removed for it.".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
                     "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" },
                     "pz_install_dir": { "type": "string", "description": "Optional game install directory" }
                 }
@@ -844,6 +917,17 @@ fn available_tools() -> Vec<McpTool> {
             }),
         },
         McpTool {
+            name: "workshop_downloads".to_string(),
+            description: "The Downloads page as data: every Workshop item Steam is fetching for the game, one row each, read from Steam's own log (logs/workshop_log.txt) and the app's record of what it queued (Zomboid/PZModStudio_Downloads.json). Per row: `id`, `state` (waiting / downloading / installing / installed / failed), `why` (Steam's words when it failed), `origin` (kind collection_profile with collection and profile, profile, collection, list, explore, or steam: Steam fetched it without the app asking, an update or a subscription made elsewhere), `update` (a mod already on disk), `done_bytes`/`total_bytes` of Steam's running job and `job_others` (items sharing that job: Steam reports their bytes together), `asked_next`, `can_remove`. Finished rows stay a day. `steam` is the running job as the downloads bar shows it. Read-only: Steam lets no program pause one item; the app only asks Steam to take an item next or unsubscribes it, from the page.".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "user_zomboid_dir": { "type": "string", "description": "Optional custom user Zomboid directory" },
+                    "workshop_dir": { "type": "string", "description": "Optional Steam Workshop folder (steamapps/workshop/content/108600)" }
+                }
+            }),
+        },
+        McpTool {
             name: "community_index_lookup".to_string(),
             description: "What the Studio's mod index says about one mod (or every mod, without mod_id): builds it runs on, requires, incompatible with, load after, its Build 42 successor, and known issues each with the fix the Studio can apply (shim_patch, require_path, compatible_copy, none), every entry with the build it was seen on and whether it was verified or reported. Carried inside the app (community/index.json when it was built), nothing downloaded; the issues this player dismissed are left out.".to_string(),
             input_schema: json!({
@@ -856,7 +940,7 @@ fn available_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "learned_on_this_pc".to_string(),
-            description: "What this PC learned from its own game and server sessions (Zomboid/PZModStudio_Learned.json; nothing is sent): every session log the game keeps (Zomboid/Logs) read once with the Monitor's card maker, which mods were on in which version, and the errors the game blamed on each. Returns sessions read (on the installed build), and per error a mod gave in 3 or more sessions with the same version on this build: mod, version, title, card code, file, line, the log line, seen (sessions with it) of on (sessions with the mod), first/last seen and closed (its last 5 sessions with the mod went without it: fixed, or no longer happening). A mod update starts its count again. Open ones for active mods are Diagnostics findings (learned_issue) unless the app's mod index already says it. learn_now reads new logs first (slow the first time: every kept log of the build).".to_string(),
+            description: "What this PC learned from its own game and server sessions (Zomboid/PZModStudio_Learned.json; nothing is sent): every session log the game keeps (Zomboid/Logs) read once with the Monitor's card maker, which mods were on in which version, and the errors the game blamed on each. Returns sessions read (on the installed build), and per error a mod gave in 3 or more sessions with the same version on this build: mod, version, title, card code, file, line, the log line, seen (sessions with it) of on (sessions with the mod), first/last seen and closed (its last 5 sessions with the mod that could show it went without it: fixed, or no longer happening; a server or a menu-only game says nothing of an error seen only in a loaded save). A mod update starts its count again. Open ones for active mods are Diagnostics findings (learned_issue) unless the app's mod index already says it. learn_now reads new logs first (slow the first time: every kept log of the build).".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -868,7 +952,7 @@ fn available_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "brain_overview".to_string(),
-            description: "What the Studio's brain tells from this PC's sessions (learned_on_this_pc's facts side by side): the recent sessions (how far each got: game/menu/started/none, clean exit or cut, out of memory, load seconds), insights (error_onset: when an active mod's repeated error began and what changed then, from the last session without it to the first with it: mods added/removed/updated, its place in the order, the game build; load_slower: loading a save takes much longer than before and what changed; game_update: three or more mods began failing right after a game update with none of them updated: the game changed), the fixes Diagnostics applied and whether the mod's error stopped after them (worked / not_worked / waiting / mod_off / no_errors_before), and the pre-launch warning for the active list (its last 3 sessions failed to start or ran out of memory, with what differs from the last one that loaded a save). Read-only.".to_string(),
+            description: "What the Studio's brain tells from this PC's sessions (learned_on_this_pc's facts side by side): the recent sessions (how far each got: game/menu/started/none, clean exit or cut, out of memory, load seconds), insights (error_onset: when an active mod's repeated error began and what changed then, from the last session without it to the first with it: mods added/removed/updated, its place in the order, the game build; load_slower: loading a save takes much longer than before and what changed; game_update: three or more mods began failing right after a game update with none of them updated: the game changed), the fixes applied (noted once done, never when cancelled or failed; the same one within 10 minutes is one) and whether the mod's error stopped in the sessions after them that could show it (worked / not_worked / waiting / mod_off / no_errors_before), and the pre-launch warning for the active list (its last 3 sessions failed to start or ran out of memory, with what differs from the last one that loaded a save). Read-only.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -1065,7 +1149,7 @@ fn available_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "read_log_file".to_string(),
-            description: "Reads lines from any specific log file on disk with optional line limits and error filtering.".to_string(),
+            description: "Reads lines from a .txt or .log file in the Zomboid folder (or player 2's) or the game's folder, with optional line limits (at most 20000) and error filtering.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -1090,9 +1174,16 @@ fn available_tools() -> Vec<McpTool> {
     ]
 }
 
-/// Dispatches a tool execution request by name.
+/// Dispatches a tool execution request by name. A tool that panics answers an error.
 pub fn execute_tool(name: &str, args: Value) -> ToolCallResult {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute_tool_inner(name, args)))
+        .unwrap_or_else(|_| error_result(format!("{} failed unexpectedly (an internal error); nothing else was affected.", name)))
+}
+
+fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
     match name {
+        #[cfg(test)]
+        "__panics" => panic!("test"),
         "get_studio_paths" => handle_get_studio_paths(),
         "get_game_status" => handle_get_game_status(),
         "launch_game" => handle_launch_game(args),
@@ -1170,7 +1261,7 @@ pub fn execute_tool(name: &str, args: Value) -> ToolCallResult {
             let found = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir)
                 .into_iter()
                 .next()
-                .and_then(|z| std::fs::read_to_string(z.join(file)).ok())
+                .and_then(|z| crate::sandbox::read_log_text(&z.join(file)).ok())
                 .map(|t| crate::zb_exclusions::analyze(&t, |_| Vec::new()))
                 .unwrap_or_default();
             json_result::<Vec<crate::zb_exclusions::ExcludedMod>>(Ok(found))
@@ -1178,6 +1269,30 @@ pub fn execute_tool(name: &str, args: Value) -> ToolCallResult {
         "game_code_archive" => {
             let paths = resolve_paths(&args);
             json_result(crate::game_archive::status(&paths, args.get("archive_now").and_then(|v| v.as_bool()).unwrap_or(false)))
+        }
+        "game_news" => {
+            let paths = resolve_paths(&args);
+            json_result(crate::game_news::status(&paths, args.get("refresh").and_then(|v| v.as_bool()).unwrap_or(false)))
+        }
+        "update_cycle" => {
+            let paths = resolve_paths(&args);
+            use crate::update_cycle::commands as uc;
+            match args.get("action").and_then(|v| v.as_str()).unwrap_or("view") {
+                "readiness" => json_result(uc::readiness(&paths)),
+                "doctor" => json_result(uc::doctor(&paths)),
+                "keep_plan" => json_result(uc::keep_plan(&paths)),
+                "cleanup" => json_result(uc::cleanup_list(&paths)),
+                "mark" => json_result(uc::mark(&paths, arg_str(&args, "key"), arg_str(&args, "mark"), args.get("on").and_then(|v| v.as_bool()).unwrap_or(true)).map(|_| json!({ "ok": true }))),
+                _ => json_result(uc::view(&paths)),
+            }
+        }
+        "prerelease_readiness" => {
+            let paths = resolve_paths(&args);
+            json_result(crate::game_builds::commands::readiness_for(&paths, args.get("target").and_then(|v| v.as_str()).map(str::to_string)))
+        }
+        "game_builds" => {
+            let paths = resolve_paths(&args);
+            json_result(crate::game_builds::view(&paths))
         }
         "keep_mod_version" => handle_keep_mod_version(args),
         "list_mod_versions" => handle_list_mod_versions(args),
@@ -1188,6 +1303,30 @@ pub fn execute_tool(name: &str, args: Value) -> ToolCallResult {
         "remove_compatible_copy" => handle_remove_compatible_copy(args),
         "remove_local_mod" => handle_remove_local_mod(args),
         "save_remove" | "save_rename" | "saves_bin" | "saves_lost" => handle_saves_tool(name, args),
+        "shared_fixes" => {
+            let paths = resolve_paths(&args);
+            match arg_str(&args, "action") {
+                "record" => {
+                    let ws = args.get("workshop_id").and_then(|v| v.as_str()).map(str::to_string);
+                    json_result(crate::shared_fixes::record_jar_patch(&paths.user_zomboid_dir, arg_str(&args, "mod_id"), ws, arg_str(&args, "jar"), std::path::Path::new(arg_str(&args, "original")), std::path::Path::new(arg_str(&args, "patched")), arg_str(&args, "note")))
+                }
+                "apply" => {
+                    let fixes: Vec<crate::shared_fixes::SharedFix> = match serde_json::from_value(args.get("fixes").cloned().unwrap_or(json!([]))) {
+                        Ok(f) => f,
+                        Err(e) => return error_result(format!("Invalid fixes: {}", e)),
+                    };
+                    json_result(crate::shared_fixes::apply(&paths, &fixes))
+                }
+                _ => {
+                    let ids: Vec<String> = match args.get("mod_ids").and_then(|v| v.as_array()) {
+                        Some(a) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+                        None => crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default(),
+                    };
+                    let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
+                    json_result(Ok::<_, String>(crate::shared_fixes::collect(&catalog, &paths.user_zomboid_dir, &ids)))
+                }
+            }
+        }
         "compat_author_suggestion" => {
             let paths = resolve_paths(&args);
             let game = crate::load_order::mod_info::read_installed_game_version(&paths.user_zomboid_dir);
@@ -1215,7 +1354,7 @@ pub fn execute_tool(name: &str, args: Value) -> ToolCallResult {
         "mod_notes_and_groups" => {
             let paths = resolve_paths(&args);
             match crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
-                Some(z) => json_result(Ok(crate::mod_meta::read(&z))),
+                Some(z) => json_result(crate::mod_meta::try_read(&z)),
                 None => error_result("No Zomboid folder found".to_string()),
             }
         }
@@ -1248,6 +1387,10 @@ pub fn execute_tool(name: &str, args: Value) -> ToolCallResult {
         "workshop_item" => handle_workshop_item(args),
         "workshop_search" => handle_workshop_search(args),
         "workshop_comments" => handle_workshop_comments(args),
+        "workshop_downloads" => {
+            let paths = resolve_paths(&args);
+            json_result::<crate::downloads::DownloadsView>(Ok(crate::downloads::view(&paths.user_zomboid_dir, &paths.workshop_dir)))
+        }
         "mp_check_mods" => handle_mp_check_mods(args),
         "save_mod_maps" => handle_save_mod_maps(args),
         "save_profile_mods" => handle_save_profile_mods(args),
@@ -1291,7 +1434,14 @@ pub fn execute_tool(name: &str, args: Value) -> ToolCallResult {
                 Some(a) if !a.is_empty() => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
                 _ => crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default(),
             };
-            let mods = crate::java_links::read_mods(std::path::Path::new(&paths.user_zomboid_dir), std::path::Path::new(&paths.pz_install_dir), &catalog, &ids);
+            let mut mods = crate::java_links::read_mods(std::path::Path::new(&paths.user_zomboid_dir), std::path::Path::new(&paths.pz_install_dir), &catalog, &ids);
+            // What the player's sessions showed of each (fixed at load by another mod, failed, quiet).
+            if let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
+                let seen = crate::java_seen::seen_for(&z, &catalog, &mods);
+                for m in mods.iter_mut() {
+                    m.seen = seen.get(&m.mod_id).cloned();
+                }
+            }
             json_result::<Vec<crate::java_links::ModLinks>>(Ok(mods))
         }
         "check_mod_api" => handle_check_mod_api(args),
@@ -1299,7 +1449,7 @@ pub fn execute_tool(name: &str, args: Value) -> ToolCallResult {
         "list_load_rules" => handle_list_load_rules(args),
         "add_load_rule" => handle_add_load_rule(args),
         "remove_load_rule" => handle_remove_load_rule(args),
-        other => match super::server_tools::execute(other, &args, &resolve_paths(&args)) {
+        other => match super::server_tools::execute(other, &args, &exec_paths(&args)) {
             Some(result) => result,
             None => ToolCallResult {
             content: vec![ToolContent {
@@ -1335,6 +1485,73 @@ fn resolve_paths(args: &Value) -> StudioPaths {
         }
     }
     paths
+}
+
+/// [`resolve_paths`] for tools that start programs: the game folder is always the one the Studio
+/// saved or detected, never one a call names (it would run any ProjectZomboid64.exe).
+fn exec_paths(args: &Value) -> StudioPaths {
+    let mut paths = resolve_paths(args);
+    paths.pz_install_dir = crate::vfs::trusted_install_dir();
+    paths
+}
+
+/// The game's own options an agent may pass; values follow their option and never start with
+/// `-` or `+`. Anything else (JVM options, agents) is refused.
+const GAME_ARGS: &[&str] = &[
+    "-debug", "-windowed", "-fullscreen", "-nosteam", "-safemode", "-novoip", "-imgui", "-nosound", "-noaa", "-nolighting",
+    "-debuglog", "-cachedir", "-modfolders", "-width", "-height", "-gamma", "-connect", "-port", "-password", "-servername",
+    "+connect", "+password", "-langfile", "-language", "-noshaders", "-novsync",
+];
+
+pub(crate) fn checked_game_args(args: &[String]) -> Result<(), String> {
+    for a in args {
+        let t = a.trim();
+        if t.starts_with('-') || t.starts_with('+') {
+            let flag = t.split('=').next().unwrap_or(t).to_ascii_lowercase();
+            if !GAME_ARGS.contains(&flag.as_str()) {
+                return Err(format!("'{}' is not one of the game's options this tool passes ({}).", t, GAME_ARGS.join(", ")));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A path a call names for a file to read: inside the Zomboid folder (or player 2's) or the game
+/// folder, as a .txt or .log.
+fn confined_log(file: &str) -> Result<std::path::PathBuf, String> {
+    let target = std::fs::canonicalize(file).map_err(|_| format!("File does not exist: {}", file))?;
+    let ext = target.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
+    if !(ext == "txt" || ext == "log") {
+        return Err("Only .txt and .log files are read.".to_string());
+    }
+    let paths = crate::vfs::studio_paths();
+    let mut roots: Vec<std::path::PathBuf> = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir);
+    if let Some(z) = roots.first().cloned() {
+        roots.push(crate::server_manager::mp_test::second_dir(&z));
+    }
+    roots.push(std::path::PathBuf::from(&paths.pz_install_dir));
+    if roots.iter().filter_map(|r| std::fs::canonicalize(r).ok()).any(|r| target.starts_with(r)) {
+        Ok(target)
+    } else {
+        Err("Only logs inside the Zomboid folder or the game's folder are read.".to_string())
+    }
+}
+
+/// Where a screenshot may be written: a .png in the temp folder or the Zomboid folder.
+fn confined_png(path: &std::path::Path) -> Result<(), String> {
+    if !path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("png")) {
+        return Err("The screenshot path must end in .png.".to_string());
+    }
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).ok_or("The screenshot path needs a folder.")?;
+    let _ = std::fs::create_dir_all(parent);
+    let parent = std::fs::canonicalize(parent).map_err(|e| format!("Cannot use {}: {}", parent.display(), e))?;
+    let paths = crate::vfs::studio_paths();
+    let mut roots = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir);
+    roots.push(std::env::temp_dir());
+    if path.is_dir() || !roots.iter().filter_map(|r| std::fs::canonicalize(r).ok()).any(|r| parent.starts_with(r)) {
+        return Err("Screenshots are written only in the temp folder or the Zomboid folder.".to_string());
+    }
+    Ok(())
 }
 
 fn handle_get_studio_paths() -> ToolCallResult {
@@ -1504,6 +1721,7 @@ fn handle_get_error_report(args: Value) -> ToolCallResult {
             .map(|f| f.trim().to_string())
             .filter(|f| f.ends_with(".lua")),
         log_context: lines[from..to].iter().map(|l| l.to_string()).collect(),
+        ..Default::default()
     };
 
     let mut report = match crate::error_report::build(&paths, &request) {
@@ -1562,10 +1780,13 @@ fn handle_get_crash_diagnostics(args: Value) -> ToolCallResult {
             let mut times: Vec<usize> = Vec::new();
             let mut maker = crate::sandbox::CardMaker::new();
             let take = |card: TranslatedErrorPayload, error_cards: &mut Vec<TranslatedErrorPayload>, times: &mut Vec<usize>| {
+                // A card that counts its failures itself (a Lua failure no mod is named for, sent
+                // again as the count grows) says how many there were.
+                let counted: Option<usize> = card.params.get("times").and_then(|t| t.parse().ok());
                 // A card sent again with its id (a mod's texts, one more key) replaces the old one.
                 if let Some(at) = error_cards.iter().position(|c| c.id == card.id) {
                     error_cards[at] = card;
-                    times[at] += 1;
+                    times[at] = counted.unwrap_or(times[at] + 1);
                     return;
                 }
                 let shape = error_shape(&card.raw_error);
@@ -1573,7 +1794,7 @@ fn handle_get_crash_diagnostics(args: Value) -> ToolCallResult {
                     Some(at) => times[at] += 1,
                     None => {
                         error_cards.push(card);
-                        times.push(1);
+                        times.push(counted.unwrap_or(1));
                     }
                 }
             };
@@ -1590,7 +1811,7 @@ fn handle_get_crash_diagnostics(args: Value) -> ToolCallResult {
                     take(card, &mut error_cards, &mut times);
                 }
             }
-            if let Some(card) = maker.flush() {
+            while let Some(card) = maker.flush() {
                 take(card, &mut error_cards, &mut times);
             }
 
@@ -1673,7 +1894,8 @@ fn handle_sort_mod_load_order(args: Value) -> ToolCallResult {
         None => crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default(),
     };
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    let analysis = crate::catalog::sort_load_order(&catalog, &order);
+    // The player's own rules and the index's too, as the app's Auto-Sort follows them.
+    let analysis = crate::catalog::sort_load_order_with_rules(catalog, &paths.user_zomboid_dir, &order);
 
     ToolCallResult {
         content: vec![ToolContent {
@@ -1822,7 +2044,7 @@ fn handle_save_draft_resolution(args: Value) -> ToolCallResult {
 }
 
 fn handle_launch_game(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = exec_paths(&args);
     let agent_mode = args.get("agent_mode").and_then(|v| v.as_bool()).unwrap_or(false);
     let debug_mode = args.get("debug_mode").and_then(|v| v.as_bool()).unwrap_or(!agent_mode);
     let windowed = args.get("windowed").and_then(|v| v.as_bool()).unwrap_or(true);
@@ -1836,6 +2058,13 @@ fn handle_launch_game(args: Value) -> ToolCallResult {
     }).unwrap_or_default();
     if agent_mode && windowed && !extra_args.iter().any(|a| a.eq_ignore_ascii_case("-windowed")) {
         extra_args.push("-windowed".to_string());
+    }
+    if let Err(e) = checked_game_args(&extra_args) {
+        return error_result(e);
+    }
+    let allow_second = args.get("allow_second_instance").and_then(|v| v.as_bool()).unwrap_or(false);
+    if let Some(why) = second_instance_refusal(find_running_pz_pid(), allow_second) {
+        return error_result(why);
     }
 
     let prev_foreground = claude_agent::current_foreground_window();
@@ -1879,11 +2108,21 @@ fn handle_launch_game(args: Value) -> ToolCallResult {
     }
 }
 
+/// Why a launch is refused while a game runs (None to go on).
+fn second_instance_refusal(running: Option<u32>, allow: bool) -> Option<String> {
+    let pid = running.filter(|_| !allow)?;
+    Some(format!(
+        "The game is already running (PID {}): use it, or close it first with terminate_game (it saves). Two games on one Zomboid folder write the same save and options; for a second one on purpose give it its own folder (-cachedir=) and allow_second_instance: true, or use mp_test_start.",
+        pid
+    ))
+}
+
 fn handle_terminate_game(args: Value) -> ToolCallResult {
     let pid = args.get("pid").and_then(|v| v.as_u64()).map(|p| p as u32);
-    let force = args.get("force").and_then(|v| v.as_bool()).unwrap_or(true);
+    let force = args.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
+    let wait = args.get("wait_seconds").and_then(|v| v.as_u64()).unwrap_or(30).min(300);
 
-    match kill_pz_game(pid, force) {
+    match close_pz_game(pid, force, wait) {
         Ok(msg) => ToolCallResult {
             content: vec![ToolContent {
                 content_type: "text".to_string(),
@@ -2223,6 +2462,9 @@ fn handle_capture_game_screenshot(args: Value) -> ToolCallResult {
         .filter(|s| !s.is_empty())
         .map(std::path::PathBuf::from)
         .unwrap_or_else(claude_agent::default_screenshot_path);
+    if let Err(e) = confined_png(&path) {
+        return error_result(e);
+    }
     let max_width = args.get("max_width").and_then(|v| v.as_u64()).unwrap_or(1280) as u32;
 
     match claude_agent::capture_game_screenshot(&path, max_width) {
@@ -2379,8 +2621,13 @@ fn handle_read_log_file(args: Value) -> ToolCallResult {
         },
     };
 
-    let max_lines = args.get("max_lines").and_then(|v| v.as_u64()).map(|n| n as usize).or(Some(200));
+    let max_lines = args.get("max_lines").and_then(|v| v.as_u64()).map(|n| n.min(20_000) as usize).or(Some(200));
     let errors_only = args.get("errors_only").and_then(|v| v.as_bool()).unwrap_or(false);
+    let file_path = match confined_log(file_path) {
+        Ok(p) => p.to_string_lossy().trim_start_matches(r"\\?\").to_string(),
+        Err(e) => return error_result(e),
+    };
+    let file_path = file_path.as_str();
 
     match read_log_file(file_path, max_lines) {
         Ok(lines) => {
@@ -2438,10 +2685,14 @@ fn arg_str<'a>(args: &'a Value, key: &str) -> &'a str {
 
 fn handle_publish_file_into_package(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let package = args.get("package_folder_name").and_then(|v| v.as_str()).unwrap_or("Z_PZModStudio_MergedPatch");
+    // Without one: the active profile's package (never one built for another profile).
+    let package = args.get("package_folder_name").and_then(|v| v.as_str()).unwrap_or("");
     let (relative_path, content) = (arg_str(&args, "relative_path"), arg_str(&args, "content"));
     if relative_path.is_empty() || content.is_empty() {
         return json_result::<()>(Err("Both 'relative_path' and 'content' are required.".to_string()));
+    }
+    if let Err(e) = crate::patch_generator::refuse_package_change_while_game_runs() {
+        return json_result::<()>(Err(e));
     }
     json_result(crate::patch_generator::publish_file_into_package(&paths.user_zomboid_dir, &paths.mod_list_ini_path, package, relative_path, content))
 }
@@ -2457,6 +2708,9 @@ fn handle_remove_file_from_package(args: Value) -> ToolCallResult {
     let file = arg_str(&args, "file");
     if file.is_empty() {
         return json_result::<()>(Err("'file' is required.".to_string()));
+    }
+    if let Err(e) = crate::patch_generator::refuse_package_change_while_game_runs() {
+        return json_result::<()>(Err(e));
     }
     json_result(crate::patch_generator::remove_file_from_package(&paths.user_zomboid_dir, &paths.mod_list_ini_path, package, file))
 }
@@ -2583,9 +2837,8 @@ fn handle_saves_tool(name: &str, args: Value) -> ToolCallResult {
     let save_id = arg_str(&args, "save_id");
     let result: Result<Value, String> = match name {
         "save_remove" => {
-            let server = crate::server_manager::get_dedicated_server_status(paths.user_zomboid_dir.clone()).ok();
-            if server.as_ref().is_some_and(|s| s.is_running && s.server_name.as_deref().is_some_and(|n| save_id == format!("Multiplayer/{}", n))) {
-                Err("This is the world of the server that is running: stop the server first.".to_string())
+            if let Some(why) = crate::server_manager::running_world_refusal(&paths.user_zomboid_dir, save_id) {
+                Err(why)
             } else {
                 crate::save_backup::remove_save(&z, save_id, game).map(|to| json!({ "removed": save_id, "moved_to": to }))
             }
@@ -2597,13 +2850,16 @@ fn handle_saves_tool(name: &str, args: Value) -> ToolCallResult {
                 "" | "list" => Ok(json!(null)),
                 "recover" => match lost.iter().find(|l| l.id == save_id) {
                     None => Err(format!("{} is not a lost save with backups.", save_id)),
-                    Some(l) => {
-                        let file = match arg_str(&args, "file") {
-                            "" => l.backups[0].file.clone(),
-                            f => f.to_string(),
-                        };
-                        crate::save_backup::restore_backup(&z, save_id, &file, game).map(|_| json!({ "recovered": save_id, "from": file }))
-                    }
+                    Some(l) => match crate::server_manager::running_world_refusal(&paths.user_zomboid_dir, save_id) {
+                        Some(why) => Err(why),
+                        None => {
+                            let file = match arg_str(&args, "file") {
+                                "" => l.backups[0].file.clone(),
+                                f => f.to_string(),
+                            };
+                            crate::save_backup::restore_backup(&z, save_id, &file, game).map(|_| json!({ "recovered": save_id, "from": file }))
+                        }
+                    },
                 },
                 "delete" => crate::save_backup::delete_lost_backups(&z, save_id).map(|freed| json!({ "freed_bytes": freed })),
                 other => Err(format!("Unknown action '{}': list, recover or delete.", other)),
@@ -2663,7 +2919,7 @@ fn handle_remove_compatible_copy(args: Value) -> ToolCallResult {
             return json_result::<()>(Err(format!("The copy of {} stays: the server {} lists it, and a server without Steam reads only Zomboid/mods. Take it out of that server's mods first.", m.id, servers)));
         }
     }
-    json_result(crate::compat::remove_compatible_copy(&paths.user_zomboid_dir, folder).map(|_| json!({ "removed": folder })))
+    json_result(crate::game_builds::judged::guard_mods_write(&paths.user_zomboid_dir).and_then(|_| crate::compat::remove_compatible_copy(&paths.user_zomboid_dir, folder)).map(|_| json!({ "removed": folder })))
 }
 
 fn handle_mp_check_mods(args: Value) -> ToolCallResult {
@@ -2951,7 +3207,7 @@ pub const DOCTOR_READ_TOOLS: &[&str] = &[
     "get_studio_paths", "get_game_status", "get_monitor_logs", "list_available_logs", "get_crash_diagnostics", "get_error_report", "zb_exclusions",
     "server_status", "mp_test_status", "list_installed_mods", "get_mod_health", "sort_mod_load_order", "scan_mod_conflicts", "list_mod_profiles",
     "list_merged_packages", "game_resources", "game_live", "function_overrides", "mp_check_mods", "scan_mod_security", "java_patches", "java_links", "session_changes", "check_mod_api",
-    "get_frame_report", "workshop_item", "workshop_comments", "workshop_search", "community_index_lookup", "learned_on_this_pc", "brain_overview",
+    "get_frame_report", "workshop_item", "workshop_comments", "workshop_downloads", "workshop_search", "community_index_lookup", "learned_on_this_pc", "brain_overview",
     "brain_mod_history", "mod_notes_and_groups", "list_load_rules", "save_inside", "learned_index_drafts", "brain_suspects", "brain_period", "brain_marks",
 ];
 /// The tools the Doctor's chat runs only after the player confirms: they change the Studio's
@@ -2999,3 +3255,47 @@ fn handle_list_merged_packages(args: Value) -> ToolCallResult {
     }
 }
 
+#[cfg(test)]
+mod hardening_tests {
+    use super::*;
+
+    #[test]
+    fn a_second_game_is_refused_unless_asked_for() {
+        let why = second_instance_refusal(Some(4242), false).unwrap();
+        assert!(why.contains("4242") && why.contains("terminate_game") && why.contains("allow_second_instance"), "{}", why);
+        assert!(second_instance_refusal(Some(4242), true).is_none());
+        assert!(second_instance_refusal(None, false).is_none());
+    }
+
+    #[test]
+    fn a_panicking_tool_answers_an_error() {
+        let r = execute_tool("__panics", json!({}));
+        assert!(r.is_error);
+    }
+
+    #[test]
+    fn only_the_game_s_own_options_are_passed() {
+        assert!(checked_game_args(&["-debug".into(), "+connect".into(), "127.0.0.1:16261".into(), "-cachedir=C:/x".into()]).is_ok());
+        for bad in ["-javaagent:evil.jar", "-agentpath:x.dll", "-XX:OnError=calc", "-Dfoo=1", "--", "-jar"] {
+            assert!(checked_game_args(&[bad.to_string()]).is_err(), "{}", bad);
+        }
+    }
+
+    #[test]
+    fn logs_and_screenshots_stay_in_their_folders() {
+        assert!(confined_log("C:/Windows/win.ini").is_err());
+        let outside = std::env::temp_dir().join(format!("pzms-confined-{}.txt", std::process::id()));
+        std::fs::write(&outside, "x").unwrap();
+        assert!(confined_log(&outside.to_string_lossy()).is_err(), "a .txt outside Zomboid and the game");
+        let _ = std::fs::remove_file(&outside);
+        assert!(confined_png(std::path::Path::new("C:/Windows/System32/x.dll")).is_err());
+        assert!(confined_png(&std::env::temp_dir().join("pz-mod-studio").join("shot.exe")).is_err());
+        assert!(confined_png(&std::env::temp_dir().join("pz-mod-studio").join("shot.png")).is_ok());
+    }
+
+    #[test]
+    fn a_server_name_cannot_walk_out_of_the_server_folder() {
+        let r = execute_tool("server_start", json!({ "name": "../../secret" }));
+        assert!(r.is_error && r.content[0].text.contains("letters"), "{}", r.content[0].text);
+    }
+}

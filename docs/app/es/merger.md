@@ -16,7 +16,7 @@ Cuando no hay ningún paquete abierto, ves la lista **Paquetes de fusión**. Cad
 
 - **🔍 Abrir / Entrar al paquete** lo abre en el espacio de trabajo y escanea tus mods activos buscando conflictos.
 - **Visible en la Lista de mods** / **Oculto en la Lista de mods** prende o apaga el paquete en la lista de mods del juego (`default.txt`).
-- El lápiz edita el nombre y la descripción; el tacho lo borra del disco (primero te pregunta). Los perfiles que lo tenían se quedan con el nombre nuevo después de renombrarlo.
+- El lápiz edita el nombre y la descripción; el tacho lo borra (primero te pregunta): sale de la lista de mods y su carpeta va a la papelera del Studio, con tus decisiones guardadas y los archivos que pusiste a mano. Los perfiles que lo tenían se quedan con el nombre nuevo después de renombrarlo.
 - El ícono de descarga lo guarda como archivo `.pzmerge` para compartirlo; el ícono de carpeta abre su carpeta en el Explorador de Windows.
 - **Paquetes de otros perfiles** muestra los paquetes de otros perfiles; **Solo "nombre"** vuelve a los del perfil activo.
 
@@ -70,4 +70,4 @@ Un archivo propio de un mod abierto para parchear es la excepción: en un paquet
 - El juego lee un paquete cuando arranca: después de publicar, reiniciá el juego si está abierto.
 - Si no se encuentra la carpeta del juego, la pantalla te pide que primero configures las rutas en **Configuración**.
 - Si dejás un archivo con ediciones sin guardar, te pregunta si querés descartarlas.
-- Borrar un paquete lo saca del disco; los mods que fusionaba no se tocan.
+- Un paquete borrado nunca se borra para siempre: va a la papelera del Studio (o a la Papelera de reciclaje), y **Diagnóstico > Disco > Las copias del Studio** lo devuelve. Los mods que fusionaba no se tocan.

@@ -1,0 +1,40 @@
+/* What a pin opened: ringed for a moment in its screen. */
+.pz-pin-flash {
+  animation: pz-pin-flash 2.1s ease-out;
+}
+@keyframes pz-pin-flash {
+  0%,
+  45% {
+    box-shadow: 0 0 0 2px rgb(52 211 153 / 0.95), 0 0 18px rgb(52 211 153 / 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgb(52 211 153 / 0), 0 0 18px rgb(52 211 153 / 0);
+  }
+}
+[data-theme="survival"] .pz-pin-flash {
+  animation-name: pz-pin-flash-amber;
+}
+@keyframes pz-pin-flash-amber {
+  0%,
+  45% {
+    box-shadow: 0 0 0 2px rgb(226 185 59 / 0.95), 0 0 20px rgb(226 185 59 / 0.4);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgb(226 185 59 / 0), 0 0 20px rgb(226 185 59 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-pin-flash,
+  [data-theme="survival"] .pz-pin-flash {
+    animation-duration: 0.01s;
+    outline: 2px solid rgb(52 211 153 / 0.9);
+  }
+}
+
+[data-theme="survival"] .pz-pin-icon {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgb(255 225 150 / 0.14);
+}
+[data-theme="survival"] .pz-pin[data-gone] {
+  color: rgb(214 200 160 / 0.45);
+}

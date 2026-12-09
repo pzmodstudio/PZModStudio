@@ -77,7 +77,7 @@ export const Tip: React.FC<TipProps> = ({ content, children, className = '' }) =
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
-            className="fixed z-[100] max-w-[440px] rounded-lg border border-slate-700 bg-slate-950/95 backdrop-blur px-3 py-2 text-[11.5px] leading-relaxed text-slate-300 shadow-2xl shadow-black/60 normal-case tracking-normal font-sans font-normal text-left whitespace-normal"
+            className="pz-float fixed z-[100] max-w-[440px] rounded-lg border border-slate-700 bg-slate-950/95 backdrop-blur px-3 py-2 text-[11.5px] leading-relaxed text-slate-300 shadow-2xl shadow-black/60 normal-case tracking-normal font-sans font-normal text-left whitespace-normal"
           >
             {content}
           </div>,

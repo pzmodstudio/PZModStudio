@@ -691,7 +691,11 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
         if entry.file_type().is_dir() {
             std::fs::create_dir_all(&target)?;
         } else {
-            std::fs::copy(entry.path(), &target)?;
+            if crate::jobs::stop_asked() {
+                return Err(std::io::Error::other("cancelled"));
+            }
+            let n = std::fs::copy(entry.path(), &target)?;
+            crate::jobs::tick(n, 1);
         }
     }
     Ok(())
@@ -835,9 +839,9 @@ mod tests {
         let (game, ded) = (base.join("game"), base.join("dedicated"));
         fs::create_dir_all(&game).unwrap();
         fs::create_dir_all(&ded).unwrap();
-        let ini = "Mods=\\ZombieBuddy;\\MyNpcMod\n";
+        let ini = "Mods=\\ZombieBuddy;\\SomeMod\n";
         let code = |program: &Path, dedicated: bool| agent_issue(ini, program, &game, dedicated).map(|i| i.code);
-        assert_eq!(agent_issue("Mods=MyNpcMod\n", &ded, &game, true).map(|i| i.code), None, "no ZombieBuddy in Mods=");
+        assert_eq!(agent_issue("Mods=SomeMod\n", &ded, &game, true).map(|i| i.code), None, "no ZombieBuddy in Mods=");
         assert_eq!(code(&game, false).as_deref(), Some("server_java_no_agent"));
         assert_eq!(code(&ded, true).as_deref(), Some("server_java_no_agent_dedicated_nowhere"));
         for f in ZOMBIEBUDDY_FILES {
@@ -863,9 +867,9 @@ mod tests {
 
     #[test]
     fn the_agent_goes_in_only_when_mods_has_zombiebuddy() {
-        assert_eq!(agent_arg_for("Mods=\\ZombieBuddy;\\MyNpcMod\r\n"), Some(ZOMBIEBUDDY_AGENT_ARG));
-        assert_eq!(agent_arg_for("Mods=MyNpcMod;ZombieBuddy\n"), Some(ZOMBIEBUDDY_AGENT_ARG));
-        assert_eq!(agent_arg_for("Mods=MyNpcMod\nWorkshopItems=ZombieBuddy\n"), None);
+        assert_eq!(agent_arg_for("Mods=\\ZombieBuddy;\\SomeMod\r\n"), Some(ZOMBIEBUDDY_AGENT_ARG));
+        assert_eq!(agent_arg_for("Mods=SomeMod;ZombieBuddy\n"), Some(ZOMBIEBUDDY_AGENT_ARG));
+        assert_eq!(agent_arg_for("Mods=SomeMod\nWorkshopItems=ZombieBuddy\n"), None);
         assert_eq!(agent_arg_for("Mods=ZombieBuddyAddon\n"), None);
         assert!(ZOMBIEBUDDY_AGENT_ARG.ends_with("policy=deny-new"), "a server must never wait on the approval window");
     }
@@ -880,27 +884,27 @@ mod tests {
         write_mod(&zb, "id=ZombieBuddy\nname=ZombieBuddy\njavaJarFile=../libs/ZombieBuddy.jar\n");
         fs::create_dir_all(zb.join("libs")).unwrap();
         fs::write(zb.join("libs").join("ZombieBuddy.jar"), b"zb").unwrap();
-        let kl = zomboid.join("mods").join("MyNpcMod");
-        write_mod(&kl, "id=MyNpcMod\nname=MyNpcMod\njavaJarFile=media/java/MyNpcMod.jar\n");
+        let kl = zomboid.join("mods").join("SomeMod");
+        write_mod(&kl, "id=SomeMod\nname=Some Mod\njavaJarFile=media/java/SomeMod.jar\n");
         fs::create_dir_all(kl.join("42").join("media").join("java")).unwrap();
-        let jar = kl.join("42").join("media").join("java").join("MyNpcMod.jar");
+        let jar = kl.join("42").join("media").join("java").join("SomeMod.jar");
         fs::write(&jar, b"version 1").unwrap();
 
         let catalog = crate::catalog::build_catalog(&workshop.to_string_lossy(), &zomboid.to_string_lossy(), None);
-        let mods = vec!["ZombieBuddy".to_string(), "MyNpcMod".to_string()];
-        let m = catalog.resolve("MyNpcMod").unwrap();
-        assert_eq!(java_jars(m), vec![kl.join("42").join("media/java/MyNpcMod.jar")]);
+        let mods = vec!["ZombieBuddy".to_string(), "SomeMod".to_string()];
+        let m = catalog.resolve("SomeMod").unwrap();
+        assert_eq!(java_jars(m), vec![kl.join("42").join("media/java/SomeMod.jar")]);
 
         let codes = |a: &[Approval]| java_issues(&catalog, &mods, a).into_iter().map(|i| i.code).collect::<Vec<_>>();
         assert_eq!(codes(&[]), vec!["server_java_not_approved"], "ZombieBuddy's own jar is never asked about");
 
         let hash = sha256_file(&jar).unwrap();
         assert_eq!(hash.len(), 64);
-        let approved = Approval { id: "MyNpcMod".into(), jar_hash: hash.clone(), decision: true };
+        let approved = Approval { id: "SomeMod".into(), jar_hash: hash.clone(), decision: true };
         assert!(codes(&[approved.clone()]).is_empty());
         let other_mod = Approval { id: "Other".into(), jar_hash: hash.clone(), decision: true };
         assert_eq!(codes(&[other_mod]), vec!["server_java_not_approved"], "approvals are per mod id");
-        let denied = Approval { id: "MyNpcMod".into(), jar_hash: hash, decision: false };
+        let denied = Approval { id: "SomeMod".into(), jar_hash: hash, decision: false };
         assert_eq!(codes(&[denied]), vec!["server_java_denied"]);
 
         // A mod.info in common/ with its jar in the version folder is found too.
@@ -918,16 +922,16 @@ mod tests {
         assert_eq!(codes(&[approved]), vec!["server_java_not_approved"]);
 
         // Without ZombieBuddy in Mods= the jar never loads at all.
-        let no_zb = java_issues(&catalog, &["MyNpcMod".to_string()], &[]);
+        let no_zb = java_issues(&catalog, &["SomeMod".to_string()], &[]);
         assert_eq!(no_zb.iter().map(|i| i.code.as_str()).collect::<Vec<_>>(), vec!["server_java_without_zombiebuddy"]);
 
         // The approvals file as ZombieBuddy writes it.
         let file = base.join("mod_approvals.json");
-        fs::write(&file, r#"{"formatVersion":2,"mods":[{"id":"MyNpcMod","jar_hash":"ABC","decision":true,"author_id":1},{"id":"X","workshop_id":5,"jar_hash":"def","decision":false}]}"#).unwrap();
+        fs::write(&file, r#"{"formatVersion":2,"mods":[{"id":"SomeMod","jar_hash":"ABC","decision":true,"author_id":1},{"id":"X","workshop_id":5,"jar_hash":"def","decision":false}]}"#).unwrap();
         assert_eq!(
             read_approvals(&file),
             vec![
-                Approval { id: "MyNpcMod".into(), jar_hash: "abc".into(), decision: true },
+                Approval { id: "SomeMod".into(), jar_hash: "abc".into(), decision: true },
                 Approval { id: "X".into(), jar_hash: "def".into(), decision: false }
             ]
         );
@@ -975,7 +979,7 @@ mod tests {
         let mods = vec!["MoodleFramework".to_string()];
         let catalog = || crate::catalog::build_catalog(&workshop.to_string_lossy(), &zomboid.to_string_lossy(), None);
         let mut servers = std::collections::BTreeMap::new();
-        servers.insert("MoodleFramework".to_string(), vec!["knoxtest".to_string()]);
+        servers.insert("MoodleFramework".to_string(), vec!["myserver".to_string()]);
 
         let copies = mod_copies(&catalog(), &mods);
         assert_eq!(copies.len(), 1);
@@ -983,7 +987,7 @@ mod tests {
         let issues = mod_copy_issues(&copies, &servers);
         assert_eq!(issues[0].code, "workshop_copy_by_hand");
         assert_eq!(issues[0].state, crate::catalog::IssueState::Recommended);
-        assert!(issues[0].message.contains("knoxtest"), "{}", issues[0].message);
+        assert!(issues[0].message.contains("myserver"), "{}", issues[0].message);
         assert!(matches!(issues[0].fixes[0], crate::catalog::SuggestedFix::AdoptWorkshopCopy { .. }));
         assert!(recopy(&zomboid, &copies[0]).is_err(), "a copy made by hand is not replaced before it is kept");
 

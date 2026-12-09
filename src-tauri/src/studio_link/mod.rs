@@ -532,7 +532,9 @@ fn handle_requests<R: tauri::Runtime>(app: &tauri::AppHandle<R>, z_dir: &Path, r
     // "Open PZ Mod Studio" on the game's Mods screen: the window comes to the front.
     for r in requests.iter().filter(|r| r.verb == "show") {
         crate::window_prefs::bring_to_front(app);
-        // "show monitor": the error notice in the game opens the Monitor, which has its card.
+        // "show monitor": the error notice in the game opens the Monitor, which has its card. A
+        // Link 1.21.3+ follows it with "monitor:error|<count>|<File.lua:48>|<mod>|<message>", the
+        // error it showed, for the app to light that card up (src/utils/noticeCard.ts).
         if !r.arg.is_empty() {
             let _ = app.emit(NAVIGATE_EVENT, r.arg.clone());
         }
@@ -569,7 +571,7 @@ pub fn drop_mods_from_save(z_dir: &Path, save_id: &str, ids: &[String]) -> Resul
     if dropped > 0 {
         let out = kept.concat();
         let out = if out.ends_with('\n') || out.is_empty() { out } else { format!("{}{}", out, eol) };
-        std::fs::write(&path, out).map_err(|e| format!("Cannot write {}: {}", path.display(), e))?;
+        crate::load_order::ini_parser::atomic_write(&path, out).map_err(|e| format!("Cannot write {}: {}", path.display(), e))?;
     }
     Ok(dropped)
 }
@@ -1099,6 +1101,34 @@ fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
+/// The files whose change elsewhere the window should show: every profile, the notes and
+/// groups, and Steam's record of the Workshop items (a subscription landing). Backups and the
+/// temporary files of a write in progress are left out.
+fn outside_files(z_dir: &Path, paths: Option<&crate::vfs::StudioPaths>) -> std::collections::HashMap<PathBuf, SystemTime> {
+    let mut out = std::collections::HashMap::new();
+    if let Ok(entries) = std::fs::read_dir(z_dir.join("PZModStudio_Instances")) {
+        for path in entries.flatten().map(|e| e.path()) {
+            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            if name.starts_with('.') || !name.ends_with(".json") || name.contains(".bak") {
+                continue;
+            }
+            if let Some(t) = modified(&path) {
+                out.insert(path, t);
+            }
+        }
+    }
+    let mut single = vec![z_dir.join(crate::mod_meta::META_FILE)];
+    if let Some(acf) = paths.and_then(|p| Path::new(&p.workshop_dir).parent().and_then(|w| w.parent()).map(|s| s.join("appworkshop_108600.acf"))) {
+        single.push(acf);
+    }
+    for path in single {
+        if let Some(t) = modified(&path) {
+            out.insert(path, t);
+        }
+    }
+    out
+}
+
 /// Follows `mods/default.txt`. When it changes and no longer matches the active profile — the
 /// player accepted the game's Mods screen — the profile takes what the game wrote and the window
 /// is told to show it. The Studio's own writes match the profile and are let through.
@@ -1130,6 +1160,10 @@ pub fn watch_mod_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
         // The live reading (crate::live): every beat while the game runs, every 10 s otherwise.
         let mut live_paths: Option<crate::vfs::StudioPaths> = None;
         let mut game_live = false;
+        // The files changed outside the app (see `outside_files`): as last seen, and the round
+        // to tell the window on (a burst of writes counts once).
+        let mut outside_known: Option<std::collections::HashMap<PathBuf, SystemTime>> = None;
+        let mut outside_due: Option<u64> = None;
         loop {
             ticks += 1;
             thread::sleep(Duration::from_secs(2));
@@ -1243,6 +1277,24 @@ pub fn watch_mod_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
                 write_saves_file(&z_dir);
                 write_updated_file(&z_dir);
                 saves_written = now;
+            }
+
+            // Profiles, notes or Steam's list of Workshop items changed by someone else (the MCP
+            // server, a script, Steam): the window reads them again a few seconds later, so the
+            // app never has to be closed for a change made outside it.
+            if ticks % 2 == 0 {
+                let now_files = outside_files(&z_dir, live_paths.as_ref());
+                if let Some(known) = outside_known.as_ref() {
+                    let changed: Vec<&PathBuf> = now_files.iter().filter(|(p, t)| known.get(*p) != Some(t)).map(|(p, _)| p).collect();
+                    if changed.iter().any(|p| !crate::load_order::ini_parser::holds_own_write(p)) {
+                        outside_due = Some(ticks + 2);
+                    }
+                }
+                outside_known = Some(now_files);
+            }
+            if outside_due.is_some_and(|due| ticks >= due) {
+                outside_due = None;
+                let _ = app.emit(PROFILE_CHANGED_EVENT, serde_json::Value::Null);
             }
 
             let default_txt = z_dir.join("mods").join("default.txt");
@@ -1773,6 +1825,15 @@ at="));
     #[test]
     fn the_game_can_ask_for_the_window() {
         assert_eq!(parse_requests("9-1\tshow\n9-2\tshow\n"), vec![LinkRequest { id: "9-1".into(), verb: "show".into(), arg: String::new() }]);
+    }
+
+    #[test]
+    fn the_error_notice_asks_for_the_monitor_then_for_its_error() {
+        // Link 1.21.3: plain "monitor" for an older app, then the error, "|" and all, whole.
+        let asked = parse_requests("9-1\tshow\tmonitor\n9-2\tshow\tmonitor:error|11|MainOptions.lua:3020||Conversion = ')' | x\n");
+        assert_eq!(asked.len(), 2);
+        assert_eq!(asked[0].arg, "monitor");
+        assert_eq!(asked[1].arg, "monitor:error|11|MainOptions.lua:3020||Conversion = ')' | x");
     }
 
     #[test]

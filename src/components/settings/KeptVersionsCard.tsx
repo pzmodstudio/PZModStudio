@@ -77,7 +77,7 @@ export const KeptVersionsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) 
   };
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-4">
+    <div data-help="settings.app.kept" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
       <div className="space-y-1.5 min-w-0">
         <div className="text-xs font-bold text-slate-200 flex items-center gap-2">
           <Archive className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" /> {t('settings.keptVersions.title')}
@@ -90,7 +90,7 @@ export const KeptVersionsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) 
               value={CAPS.includes(Math.round(cap / GB)) ? Math.round(cap / GB) : ''}
               onChange={(e) => void save(enabled, Number(e.target.value) * GB)}
               disabled={!enabled}
-              className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 cursor-pointer disabled:opacity-50"
+              className="pz-input px-2 py-1 text-xs text-slate-200 cursor-pointer disabled:opacity-50"
             >
               {!CAPS.includes(Math.round(cap / GB)) && <option value="">{gb(cap)}</option>}
               {CAPS.map((c) => (

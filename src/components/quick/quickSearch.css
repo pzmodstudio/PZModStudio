@@ -1,0 +1,251 @@
+/* Quick search (Ctrl+F). Classic: plain slate with emerald; Survival: amber glass. */
+.pz-qs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 16px 16px;
+  background: rgb(2 6 23 / 0.55);
+  animation: pz-qs-dim 0.12s ease-out;
+}
+.pz-qs {
+  --qs-accent: var(--color-emerald-400);
+  --qs-sel: rgb(16 185 129 / 0.14);
+  width: min(640px, 100%);
+  max-height: min(560px, 76vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-slate-900);
+  border: 1px solid var(--color-slate-700);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  color: var(--color-slate-200);
+  animation: pz-qs-in 0.14s ease-out;
+}
+.pz-qs-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-slate-800);
+  color: var(--color-slate-400);
+}
+.pz-qs-field input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 15px;
+  color: var(--color-slate-100);
+  caret-color: var(--qs-accent);
+}
+.pz-qs-field input::placeholder {
+  color: var(--color-slate-500);
+}
+.pz-qs kbd,
+.pz-qs-open kbd {
+  font-family: var(--pz-font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--color-slate-700);
+  background: var(--color-slate-950);
+  color: var(--color-slate-400);
+}
+.pz-qs-list {
+  overflow-y: auto;
+  padding: 4px 6px 8px;
+  min-height: 0;
+}
+.pz-qs-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-slate-500);
+}
+.pz-qs-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+.pz-qs-row.is-sel {
+  background: var(--qs-sel);
+  border-left-color: var(--qs-accent);
+}
+.pz-qs-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--color-slate-400);
+}
+.pz-qs-row.is-sel .pz-qs-icon {
+  color: var(--qs-accent);
+}
+.pz-qs-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.pz-qs-label {
+  font-size: 13px;
+  color: var(--color-slate-100);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+}
+.pz-qs-sub {
+  font-size: 11px;
+  color: var(--color-slate-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 2;
+  min-width: 0;
+}
+.pz-qs-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--color-slate-700);
+  color: var(--color-slate-400);
+  flex-shrink: 0;
+}
+.pz-qs-badge.is-on {
+  border-color: rgb(16 185 129 / 0.45);
+  color: var(--color-emerald-300);
+}
+.pz-qs-empty {
+  padding: 18px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-slate-400);
+}
+.pz-qs-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-slate-800);
+  font-size: 11px;
+  color: var(--color-slate-500);
+}
+.pz-qs-foot kbd {
+  margin-right: 2px;
+}
+
+/* The top bar's field. */
+.pz-qs-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-slate-800);
+  background: var(--color-slate-950);
+  color: var(--color-slate-400);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pz-qs-open:hover {
+  border-color: rgb(16 185 129 / 0.6);
+  color: var(--color-slate-200);
+}
+.pz-qs-open:focus-visible {
+  outline: 2px solid var(--color-emerald-500);
+  outline-offset: 1px;
+}
+@media (max-width: 1280px) {
+  .pz-qs-open-label {
+    display: none;
+  }
+}
+
+[data-theme="survival"] .pz-qs-backdrop {
+  background: rgb(10 8 3 / 0.45);
+}
+[data-theme="survival"] .pz-qs {
+  --qs-accent: var(--pz-amber);
+  --qs-sel: rgb(226 185 59 / 0.15);
+  background: rgb(38 33 21 / 0.88);
+  backdrop-filter: blur(20px) saturate(1.2);
+  border-color: rgb(255 225 150 / 0.2);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 235 180 / 0.14);
+  color: var(--pz-text);
+}
+[data-theme="survival"] .pz-qs-field,
+[data-theme="survival"] .pz-qs-foot {
+  border-color: rgb(255 225 150 / 0.12);
+}
+[data-theme="survival"] .pz-qs-group {
+  font-family: var(--pz-font-display);
+  color: rgb(226 185 59 / 0.75);
+}
+[data-theme="survival"] .pz-qs-label,
+[data-theme="survival"] .pz-qs-field input {
+  color: var(--pz-text);
+}
+[data-theme="survival"] .pz-qs kbd,
+[data-theme="survival"] .pz-qs-open kbd {
+  background: rgb(10 10 5 / 0.45);
+  border-color: rgb(255 225 150 / 0.18);
+  color: rgb(243 234 210 / 0.7);
+}
+[data-theme="survival"] .pz-qs-open {
+  background: rgb(255 230 160 / 0.1);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgb(255 240 200 / 0.18);
+  color: rgb(243 234 210 / 0.75);
+}
+[data-theme="survival"] .pz-qs-open:hover {
+  background: rgb(255 230 160 / 0.18);
+  color: var(--pz-text);
+}
+[data-theme="survival"] .pz-qs-open:focus-visible {
+  outline-color: var(--pz-amber);
+}
+[data-theme="survival"][data-effects="reduced"] .pz-qs {
+  backdrop-filter: none;
+  background: rgb(38 33 21 / 0.97);
+}
+
+/* Only the colour: an opacity here would stop the box's glass from blurring the app. */
+@keyframes pz-qs-dim {
+  from {
+    background-color: transparent;
+  }
+}
+@keyframes pz-qs-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+[data-effects="reduced"] .pz-qs-backdrop,
+[data-effects="reduced"] .pz-qs {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-qs-backdrop,
+  .pz-qs {
+    animation: none;
+  }
+}

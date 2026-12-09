@@ -1,29 +1,45 @@
 # PZ Mod Studio
 
-PZ Mod Studio is a free mod manager for Project Zomboid on Windows and Linux. It keeps your mods in profiles, backs up your saves, checks your mod list the way the game reads it, and helps you fix what breaks. Press "?" on any screen for its own help page.
+PZ Mod Studio is a free mod manager for Project Zomboid on Windows and Linux. It keeps your mods in profiles, backs up your saves, checks your mod list the way the game reads it, and helps you fix what breaks. Press ["?"](ui:shell.help) on any screen for its own help page.
 
-The first time you open the Studio a **Welcome** tour shows: a card at the bottom right that walks through every screen with the real screen behind it and its button lit up in the sidebar, with what the Studio already knows about your install (the folders it found, your profiles, the problems in your list). Go on with **Next** or the arrow keys; the X closes it. To see it again, open help ("?") and click **Show the welcome tour again**.
+The first time you open the Studio a short **Welcome** tour shows over the real app: a few centred windows, each lighting up the part it talks about (your profile, Play, Diagnostics, the modules column, and Settings > Appearance, where you can try a theme and a bigger text and keep it or put it back) and ending on **First steps**, a card on the Hub that lists what is still missing (game and Zomboid folders, Steam, a profile, a look of your own) with a button for each; it goes away by itself once everything is done, or with its X. Go on with **Next** or the arrow keys; **Skip** or Esc closes the tour. To see it again, open help ("?") and click **Show the welcome tour again**. What changed since the last version: [What's new in 2.0](help:new-in-2).
 
 ## The screens
 
-The sidebar lists the screens under **Studio Modules**. Screens with a lock need an active profile first: create or activate one in Profiles.
+The sidebar lists the screens under [Studio Modules](ui:shell.modules). Screens with a lock need an [active profile](ui:shell.profile) first: create or activate one in Profiles.
 
+- **Home**: the [Hub](help:hub), where the Studio opens: your mods, profiles, folders, disk space and the game's news on one board.
 - **Profiles**: named mod lists; create them, switch between them with one click, share them as `.pzpack` files.
 - **Saves**: your saves and their backups; make one, keep one, or restore one.
 - **Monitor Center**: launch the game and read its log, with one card per error and the mod it came from.
 - **Mod List**: switch mods on and off and set the load order, with filters, groups, notes and undo.
-- **What's new**: your Workshop mods updated since you last played, with their change notes and a warning when an update may break saves.
+- **What's new**: your Workshop mods updated since you last played, with their change notes and a warning when an update may break saves, and every game or mod update as a list of steps.
 - **Diagnostics**: what the app knows about your mods (checked the way the game reads them: missing or switched-off requirements, wrong order, incompatible mods, mods your build cannot load, with fixes), the game (memory, CPU, start-up, frames, disk) and the server running on your PC, with the Doctor on the front page.
 - **Browse Mods**: search the Steam Workshop, subscribe, keep your own lists, and install mods downloaded from elsewhere.
+- **Downloads**: every Workshop mod Steam is fetching, one row each, with where it came from, how far it is, and why one failed.
 - **Maps**: every map mod's cells over the game's world, and where two map mods fight over the same cells.
 - **Mod Merger**: when two mods change the same file, combine them into a patch package that loads last.
 - **Developer**: for mod makers: check a mod's Lua and script files before the game does, and start the game with only that mod on. It shows only with **Developer features** on in App Settings.
 - **Servers**: host and manage a dedicated server and keep its mods in step with yours.
-- **App Settings**: where your game and mods live, which warnings you see, and other options.
+- [App Settings](ui:shell.settings): where your game and mods live, which warnings you see, and other options.
+
+## More help
+
+- [The Hub](help:hub): the opening board, First steps and the game's news.
+- [Stable and pre-release](help:builds): keep the stable build, try the pre-release, and pick the build when you play.
+- [Your workspace](help:workspace): the modules column, the taskbar and pins, windows inside the app, work layouts, quick search and the right-click menu.
+- [How the Studio looks](help:look): themes, your background, panels and text.
+- [Keyboard shortcuts](help:shortcuts).
+- [What's new in 2.0](help:new-in-2).
+
+## Quick search
+
+- **Ctrl+F**: the [quick search](ui:shell.search). Type a mod's name, id, Workshop id or author, a profile, a save, a server, one of your lists, a screen, a setting ("language", "theme", "bigger text") or a help topic. **↑ ↓** move, **Enter** opens it (a setting lights up where it is), **Tab** jumps to the next group, **Esc** closes. With the box empty it shows what you opened lately. Only safe things run at once (Play, Check again); anything that would change your list only opens its screen. In the code editors of the Merger and Developer, Ctrl+F is the editor's own find; in the Monitor's log it goes to the log's search box.
+- Every other key, grouped by where it works: [Keyboard shortcuts](help:shortcuts) (also in Settings › The app).
 
 ## Starting the game
 
-The green button at the top right starts Project Zomboid with your mod list. The arrow beside it opens the menu:
+[The green button at the top right](ui:shell.play) starts Project Zomboid with your mod list. The arrow beside it opens the menu:
 
 - **Launch modes**: with debugging (`-debug`, the Monitor Center follows the log live) or the plain game, each fullscreen or windowed.
 - **Where to**: **Main menu**, as always, or **Custom…**, which opens **Custom launch** to go straight somewhere:
@@ -31,7 +47,7 @@ The green button at the top right starts Project Zomboid with your mod list. The
   - **A server**: your kept servers. Joins like **Join** in Servers, with the kept password and your username; the game loads the server's mods.
   - **How** picks the launch mode. **Pick** sets it as the button's place; **Pick and start** also starts the game. **Back to the main menu** clears it.
 
-With a place picked, the button names it (**Play: (save)** or **Join: (server)**) and remembers it, like the mode, while **Remember how the game starts** is on in Settings.
+With a place picked, the button names it ([Play: (save)](ui:shell.play) or **Join: (server)**) and remembers it, like the mode, while **Remember how the game starts** is on in Settings.
 
 ## The Studio Link mod in the game
 
@@ -41,7 +57,7 @@ PZ Mod Studio Link (`Z_StudioLink`) is a small mod for Build 42 that the Studio 
 
 The main menu's **MODS** button opens the Link's Mods screen instead of the game's. On its own it offers:
 
-- every installed mod with a search box (name, mod id, Workshop id, author) and filters (**All**, **On**, **Off**, **Favourites**, **Updated**, **Problems**, **Maps**);
+- every installed mod with a search box (name, mod id, Workshop id, author) and filters (**All**, **On**, **Off**, **Favorites**, **Updated**, **Problems**, **Maps**);
 - each mod's details: what it requires and what needs it, its builds, its Workshop page;
 - turning mods on and off together with what they require, several at once with Ctrl or Shift;
 - the load order: sorted by it, moved up and down, or dragged, never above what a mod requires;

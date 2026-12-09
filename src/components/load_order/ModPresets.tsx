@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ModInfo, ModPreset, MissingModsReport } from '../../types';
+import { FixOutcome, ModInfo, ModPreset, MissingModsReport } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, explainError } from '../../services/tauri';
 import {
@@ -11,6 +11,7 @@ import {
   Plus,
   Save,
   ShieldCheck,
+  Wrench,
   Sparkles,
   Trash2,
   Upload,
@@ -62,6 +63,9 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
   const [newPresetName, setNewPresetName] = useState<string>('');
   const [newPresetDesc, setNewPresetDesc] = useState<string>('');
   const [importedPreset, setImportedPreset] = useState<ModPreset | null>(null);
+  // The fixes of the imported pack, once applied here: what happened to each.
+  const [fixOutcomes, setFixOutcomes] = useState<FixOutcome[] | null>(null);
+  const [fixesBusy, setFixesBusy] = useState(false);
   const [missingReport, setMissingReport] = useState<MissingModsReport | null>(null);
 
   const activeCount = mods.filter((m) => m.enabled).length;
@@ -171,8 +175,9 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
       const defaultFileName = `${presetToExport.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.pzpack`;
       const filePath = await TauriService.pickSaveFile(defaultFileName, t('presets.filter'), 'pzpack');
       if (filePath) {
-        await TauriService.exportPresetFile(paths, presetToExport, filePath, sandboxName);
-        toast(t('presets.exported', { path: filePath }), 4000);
+        const written = await TauriService.exportPresetFile(paths, presetToExport, filePath, sandboxName);
+        const fixes = (written?.fixes ?? []).length;
+        toast(t('presets.exported', { path: filePath }) + (fixes > 0 ? t('profiles.savedWithFixes', { count: fixes }) : ''), 6000);
       }
     } catch (err: any) {
       alert(t('presets.exportError', { error: explainError(err) }));
@@ -210,7 +215,20 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
     setMissingReport(null);
   };
 
+  const applyFixes = async () => {
+    if (!importedPreset?.fixes?.length) return;
+    setFixesBusy(true);
+    try {
+      setFixOutcomes(await TauriService.applySharedFixes(paths, importedPreset.fixes));
+    } catch (err) {
+      alert(t('presets.fixesError', { error: explainError(err) }));
+    } finally {
+      setFixesBusy(false);
+    }
+  };
+
   const closeImport = () => {
+    setFixOutcomes(null);
     setIsImportModalOpen(false);
     setImportedPreset(null);
     setMissingReport(null);
@@ -233,7 +251,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
   const subscribeToMissing = async () => {
     setSubscribeState({ kind: 'working' });
     try {
-      const outcome = await TauriService.workshopSubscribe(paths, missingWorkshopIds, true);
+      const outcome = await TauriService.workshopSubscribe(paths, missingWorkshopIds, true, { kind: 'list', list: importedPreset?.name ?? '' });
       setSubscribeState({ kind: 'done', done: outcome.done.length, failed: outcome.failed });
     } catch (err) {
       setSubscribeState({ kind: 'done', done: 0, failed: [['', explainError(err)]] });
@@ -347,7 +365,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
       {/* Save Preset Dialog Modal */}
       {isSaveModalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+          <div className="pz-dialog bg-slate-900 border border-emerald-500/40 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <Bookmark className="w-5 h-5 text-emerald-400" />
@@ -408,7 +426,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
       {/* Imported Preset & Missing Mods Diagnostic Modal */}
       {isImportModalOpen && importedPreset && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-cyan-500/40 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
+          <div className="pz-dialog bg-slate-900 border border-cyan-500/40 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <Sparkles className="w-5 h-5 text-cyan-400" />
@@ -524,6 +542,47 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                     >
                       {t('presets.sandboxSave')}
                     </button>
+                  </div>
+                )}
+
+                {/* What the sender's PC did to some mods so they work: repeated here on your copies. */}
+                {importedPreset?.fixes && importedPreset.fixes.length > 0 && (
+                  <div className="p-3 bg-slate-900 border border-sky-800/60 rounded-xl space-y-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
+                      <Wrench className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                      {t('presets.fixesTitle', { count: importedPreset.fixes.length })}
+                    </div>
+                    <p className="text-[10px] text-slate-400 leading-relaxed">{t('presets.fixesBlurb')}</p>
+                    <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                      {importedPreset.fixes.map((f) => {
+                        const done = fixOutcomes?.find((o) => o.mod_id === f.mod_id && o.kind === f.kind);
+                        const name = mods.find((m) => m.mod_id === f.mod_id)?.name ?? importedPreset.mods.find((m) => m.mod_id === f.mod_id)?.name ?? f.mod_id;
+                        return (
+                          <div key={f.kind + f.mod_id} className="p-1.5 bg-slate-950/80 rounded border border-slate-800 text-[11px]">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-slate-200 truncate">{name}</span>
+                              <span className="text-[10px] text-slate-400 shrink-0">{f.kind === 'jar_patch' ? t('presets.fixJar') : t('presets.fixCopy')}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 leading-snug">{f.kind === 'jar_patch' ? f.note : f.changes.join(' ')}</div>
+                            {done && (
+                              <div className={`text-[10px] mt-0.5 ${done.status === 'applied' || done.status === 'already' ? 'text-emerald-300' : done.status === 'skipped' ? 'text-amber-300' : 'text-red-300'}`}>
+                                {t(`presets.fixStatus.${done.status}`)} {done.detail}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {!fixOutcomes && (
+                      <button
+                        type="button"
+                        onClick={() => void applyFixes()}
+                        disabled={fixesBusy}
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-500 text-white cursor-pointer disabled:opacity-60"
+                      >
+                        {fixesBusy ? t('presets.fixesApplying') : t('presets.fixesApply')}
+                      </button>
+                    )}
                   </div>
                 )}
 

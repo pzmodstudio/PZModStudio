@@ -5,6 +5,7 @@ import { useChangeRevision } from '../../services/changes';
 import { ModCost, ModInfo, ProfilerStatus } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
+import { Panel } from '../../theme/ui';
 import { RichText } from '../common/RichText';
 
 interface GameTimePanelProps {
@@ -68,7 +69,7 @@ export const GameTimePanel: React.FC<GameTimePanelProps> = ({ paths, mods, onMod
   const live = report !== null && report.age_secs < 15;
 
   return (
-    <section className="flex flex-col gap-3 p-5 rounded-xl border border-slate-800 bg-slate-900/60">
+    <Panel as="section" className="flex flex-col gap-3 p-5">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <Gauge className="w-5 h-5 text-sky-400 mt-0.5" aria-hidden="true" />
@@ -161,6 +162,6 @@ export const GameTimePanel: React.FC<GameTimePanelProps> = ({ paths, mods, onMod
       )}
 
       {status && !report && status.on && <div className="text-xs text-slate-400">{t('gameTime.waiting')}</div>}
-    </section>
+    </Panel>
   );
 };

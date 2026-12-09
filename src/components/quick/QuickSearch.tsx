@@ -1,0 +1,299 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import i18next from 'i18next';
+import { Archive, BookOpen, Globe, History, Layers, Library, ListChecks, Network, Puzzle, Search, Server, SlidersHorizontal, Sparkles, SquareMousePointer, Zap } from 'lucide-react';
+import type { ActiveTab, ModInfo, StudioPathsUI } from '../../types';
+import type { HealthTab } from '../health/HealthModule';
+import { TauriService } from '../../services/tauri';
+import { getPins, requestPinFocus } from '../../services/pins';
+import { installCtrlF, onQuickSearchOpen } from '../../services/quickSearch';
+import { useUiMode } from '../../hooks/useUiMode';
+import { QsGroup, QsHit, QsKind, RECENT_KEY, buildIndex, emptyGroups, flatHits, nextGroupStart, parseRecent, pushRecent, searchQuick } from '../../utils/quickSearch';
+import { Loaded, QsTarget, STARTERS, fixedEntries, helpEntries, modEntries, placeEntries } from './quickEntries';
+import { helpTopics, openHelpPage } from '../common/HelpPanel';
+import { helpPlace, revealHelp } from '../common/helpPlaces';
+import { spotlight } from '../common/HelpSpotlight';
+import { SHOW_WELCOME_EVENT } from '../onboarding/tour';
+import './quickSearch.css';
+
+const ICONS: Record<QsKind | 'recent' | 'suggested', React.ElementType> = {
+  recent: History,
+  suggested: Sparkles,
+  action: Zap,
+  module: SquareMousePointer,
+  setting: SlidersHorizontal,
+  mod: Puzzle,
+  profile: Layers,
+  save: Archive,
+  server: Server,
+  join: Network,
+  list: ListChecks,
+  collection: Library,
+  help: BookOpen,
+};
+const ROW_ICON: Partial<Record<string, React.ElementType>> = { workshop: Globe };
+
+const EMPTY: Loaded = { saves: [], servers: [], joined: [], lists: [], collections: [] };
+const readRecent = () => parseRecent(typeof localStorage === 'undefined' ? null : localStorage.getItem(RECENT_KEY));
+const developerOn = () => localStorage.getItem('pz_show_advanced') === 'true';
+
+interface Props {
+  paths: StudioPathsUI;
+  mods: ModInfo[];
+  profiles: { id: string; name: string; is_active?: boolean }[];
+  hasActiveProfile: boolean;
+  go: (tab: ActiveTab, healthTab?: HealthTab) => void;
+  openMod: (modId: string) => void;
+  openServers: (view: 'MINE' | 'HOST') => void;
+  recheck: () => void;
+}
+
+/** Ctrl+F: one box over the app that finds a mod, a save, a setting, a screen or a help page. */
+export const QuickSearch: React.FC<Props> = ({ paths, mods, profiles, hasActiveProfile, go, openMod, openServers, recheck }) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [wanted, setWanted] = useState(false);
+  const [bump, setBump] = useState(0);
+  const [query, setQuery] = useState('');
+  const [sel, setSel] = useState(0);
+  const [recent, setRecent] = useState<string[]>(readRecent);
+  const [loaded, setLoaded] = useState<Loaded>(EMPTY);
+  const [developer, setDeveloper] = useState(developerOn);
+  const [uiMode] = useUiMode();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const backTo = useRef<HTMLElement | null>(null);
+  const lang = i18next.language;
+
+  useEffect(() => installCtrlF(), []);
+  useEffect(
+    () =>
+      onQuickSearchOpen(() => {
+        if (!document.querySelector('.pz-qs')) backTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        // At once, so keys typed right after Ctrl+F land in the box.
+        flushSync(() => {
+          setWanted(true);
+          setOpen(true);
+          setDeveloper(developerOn());
+          setBump((n) => n + 1);
+        });
+        inputRef.current?.focus();
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [open, bump]);
+
+  // What lives on disk is read each time the box opens; the rest comes from the app.
+  useEffect(() => {
+    if (!open || !paths?.is_valid || !hasActiveProfile) return;
+    let off = false;
+    void (async () => {
+      const dir = paths.user_zomboid_dir;
+      const [saves, servers, joined, lists] = await Promise.all([
+        TauriService.saveNames(paths).catch(() => [] as string[]),
+        TauriService.listServerConfigs(dir).catch(() => [] as { name: string }[]),
+        TauriService.savedServers(paths).catch(() => []),
+        TauriService.modLists(dir).catch(() => []),
+      ]);
+      if (off) return;
+      setLoaded({
+        saves: saves.filter((s) => !s.startsWith('bin:')),
+        servers: (servers as { name: string }[]).map((s) => s.name).filter(Boolean),
+        joined: joined.map((s) => ({ name: s.name, address: s.address })),
+        lists: lists.map((l) => ({ id: l.id, name: l.name, count: l.items.length })),
+        collections: getPins()
+          .pins.filter((p) => p.kind === 'collection' || p.kind === 'workshop')
+          .map((p) => ({ kind: p.kind as 'collection' | 'workshop', id: p.id, name: p.name })),
+      });
+    })();
+    return () => {
+      off = true;
+    };
+  }, [open, paths, hasActiveProfile]);
+
+  // Built once the box was wanted, again only when its part changes.
+  const simple = uiMode === 'simple';
+  const fixedIdx = useMemo(() => (wanted ? buildIndex(fixedEntries(t, { simple, developer, hasProfile: hasActiveProfile })) : []), [wanted, t, lang, simple, developer, hasActiveProfile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const modIdx = useMemo(() => (wanted && hasActiveProfile ? buildIndex(modEntries(mods)) : []), [wanted, mods, hasActiveProfile]);
+  const placeIdx = useMemo(() => (wanted ? buildIndex(placeEntries(t, profiles, loaded)) : []), [wanted, t, lang, profiles, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  const helpIdx = useMemo(() => (wanted ? buildIndex(helpEntries(helpTopics(lang))) : []), [wanted, lang]);
+  const index = useMemo(() => [...fixedIdx, ...modIdx, ...placeIdx, ...helpIdx], [fixedIdx, modIdx, placeIdx, helpIdx]);
+
+  // Not deferred: Enter right after typing must pick from what was typed (a search takes a few ms).
+  const q = query;
+  const groups: QsGroup<QsTarget>[] = useMemo(
+    () => (q.trim() ? searchQuick(index, q, { perGroup: 5, limits: { mod: 8, setting: 6 }, recent }) : emptyGroups(index, recent, STARTERS)),
+    [index, q, recent],
+  );
+  const flat = useMemo(() => flatHits(groups), [groups]);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-qs-i="${sel}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [sel]);
+
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+    const back = backTo.current;
+    if (back?.isConnected) back.focus({ preventScroll: true });
+  };
+
+  const perform = (target: QsTarget) => {
+    switch (target.t) {
+      case 'tab':
+        go(target.tab, target.healthTab);
+        if (target.spot) spotlight.pin(target.spot);
+        return;
+      case 'setting': {
+        const place = helpPlace(target.spot);
+        revealHelp({ screen: place.screen ?? 'SETTINGS', sub: place.sub });
+        spotlight.pin(target.spot);
+        return;
+      }
+      case 'mod':
+        return openMod(target.id);
+      case 'pin':
+        requestPinFocus(target.kind, target.id);
+        if (target.kind === 'server' || target.kind === 'join') openServers(target.kind === 'server' ? 'HOST' : 'MINE');
+        return go(({ profile: 'PROFILES', save: 'SAVES', server: 'SERVERS', join: 'SERVERS', collection: 'BROWSE', workshop: 'BROWSE' } as const)[target.kind]);
+      case 'list':
+        return revealHelp({ screen: 'BROWSE', sub: `list:${target.id}` });
+      case 'help':
+        return openHelpPage(target.page);
+      case 'run':
+        if (target.id === 'play') {
+          const play = document.querySelector<HTMLButtonElement>('.pz-play');
+          if (play) play.click();
+          else spotlight.pin('shell.play');
+        } else if (target.id === 'recheck') {
+          recheck();
+          go('HEALTH');
+        } else window.dispatchEvent(new Event(SHOW_WELCOME_EVENT));
+    }
+  };
+
+  const pick = (hit: QsHit<QsTarget> | undefined) => {
+    if (!hit) return;
+    const next = pushRecent(recent, hit.item.key);
+    setRecent(next);
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch {
+      // only a convenience
+    }
+    setOpen(false);
+    setQuery('');
+    requestAnimationFrame(() => perform(hit.item.target));
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    const n = flat.length;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (e.key === 'ArrowDown' && n) {
+      e.preventDefault();
+      setSel((s) => (s + 1) % n);
+    } else if (e.key === 'ArrowUp' && n) {
+      e.preventDefault();
+      setSel((s) => (s - 1 + n) % n);
+    } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+      e.preventDefault();
+      setSel((s) => Math.max(0, Math.min(n - 1, s + (e.key === 'PageDown' ? 6 : -6))));
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      setSel((s) => nextGroupStart(groups, s, e.shiftKey));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      pick(flat[sel]);
+    }
+  };
+
+  if (!open) return null;
+  let i = -1;
+  const active = flat[sel];
+  return (
+    <div className="pz-qs-backdrop" onMouseDown={close}>
+      <div
+        className="pz-qs"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('quickSearch.title')}
+        onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={onKey}
+      >
+        <div className="pz-qs-field">
+          <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSel(0);
+            }}
+            placeholder={t('quickSearch.placeholder')}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="pz-qs-list"
+            aria-activedescendant={active ? `pz-qs-${sel}` : undefined}
+            aria-autocomplete="list"
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <kbd>Esc</kbd>
+        </div>
+        <div ref={listRef} id="pz-qs-list" role="listbox" className="pz-qs-list">
+          {flat.length === 0 && <p className="pz-qs-empty">{q.trim() ? t('quickSearch.nothing', { q: q.trim() }) : t('quickSearch.typeToSearch')}</p>}
+          {groups.map((g) => {
+            const GroupIcon = ICONS[g.kind];
+            return (
+              <div key={g.kind} role="group" aria-label={t(`quickSearch.kind.${g.kind}`)}>
+                <div className="pz-qs-group">
+                  <GroupIcon className="w-3 h-3" aria-hidden="true" />
+                  {t(`quickSearch.kind.${g.kind}`)}
+                </div>
+                {g.hits.map((h) => {
+                  const at = ++i;
+                  const it = h.item;
+                  const target = it.target;
+                  const Icon = (target.t === 'pin' && ROW_ICON[target.kind]) || ICONS[it.kind];
+                  return (
+                    <div
+                      key={it.key}
+                      id={`pz-qs-${at}`}
+                      data-qs-i={at}
+                      role="option"
+                      aria-selected={at === sel}
+                      className={`pz-qs-row${at === sel ? ' is-sel' : ''}`}
+                      onMouseMove={() => at !== sel && setSel(at)}
+                      onClick={() => pick(h)}
+                    >
+                      <Icon className="pz-qs-icon" aria-hidden="true" />
+                      <span className="pz-qs-text">
+                        <span className="pz-qs-label">{it.label}</span>
+                        {it.sub && <span className="pz-qs-sub">{it.sub}</span>}
+                      </span>
+                      {it.on !== undefined && <span className={`pz-qs-badge${it.on ? ' is-on' : ''}`}>{t(it.on ? 'quickSearch.on' : 'quickSearch.off')}</span>}
+                      {at === sel && <kbd aria-hidden="true">↵</kbd>}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+        <div className="pz-qs-foot" aria-hidden="true">
+          <span><kbd>↑</kbd><kbd>↓</kbd> {t('quickSearch.keys.move')}</span>
+          <span><kbd>↵</kbd> {t('quickSearch.keys.open')}</span>
+          <span><kbd>Tab</kbd> {t('quickSearch.keys.group')}</span>
+          <span><kbd>Esc</kbd> {t('quickSearch.keys.close')}</span>
+        </div>
+      </div>
+    </div>
+  );
+};

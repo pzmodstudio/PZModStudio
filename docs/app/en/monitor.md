@@ -6,23 +6,20 @@ The Monitor shows the game's log as it is written and turns each error into a ca
 
 - On the left, the log viewer, with one tab per log.
 - On the right, **ERRORS AND WARNINGS**: the error cards, and above them the **Find the mod that does it** panel.
-- At the top, **See how the game runs** opens Diagnostics > Game > Live: memory, CPU and which screen the game is on.
-- Above the log, while the game runs (Full view), the **Live** panel: see below.
-- At the top, **📁 Logs Folder** opens the folder with `console.txt` and the `Logs` subfolder in Windows Explorer.
-- Next to it, the spam filter button. While it reads **Spam Filter: ACTIVE** it hides the lines about missing translations; press it to switch to **Filter: SHOW ALL**.
+- At the top, one line says what is happening now (**Live**, Full view: see below), with two buttons: **See how the game runs** opens Diagnostics > Game > Live (memory, CPU and which screen the game is on), and **📁 Logs Folder** opens the folder with `console.txt` and the `Logs` subfolder in Windows Explorer. Rest the mouse on the page title for a one-line description of the page.
 
 If the game folder is not set yet, the screen only shows **Configure Directory Paths in Settings**.
 
 ## Live (while the game runs)
 
-In the Full view, while the game is open, a **Live** panel sits above the log. Its title line sums it up (FPS, Java memory, CPU, Lua errors); a click folds it. It is read every 2 seconds:
+In the Full view the top line of the page says what is happening now: **game closed**, or **game running** with FPS (once known), memory, CPU and the session's Lua errors. Click it (or **Details**) to fold the details open under it, and again to fold them away; the Studio remembers your choice. When you come from the game's error notice (**See in the Studio**) the details fold for that visit, so the card gets the room. The details are read every 2 seconds:
 
 - **FPS, last minutes**: a line of the last 10 minutes (move the mouse over it to read a moment); the dashed line is 30 FPS. Under it the average frame and the longest frame of the last 10 seconds, the memory Java uses against its limit, the whole process's memory with what the PC has free, and the CPU. A second line follows the memory.
-- **Lua time now, by mod**: the 5 mods whose Lua took the most time over the last 10 seconds, in milliseconds per second of play. It comes from the Studio profiler. When the profiler is off nothing is timed, and the panel says so with **Turn it on for the next start**: the profiler goes first in the mod list (and in the save you played last) and measures from the next time you start the game.
+- **Lua time now, by mod**: the 5 mods whose Lua took the most time over the last 10 seconds, in milliseconds per second of play. It comes from the Studio profiler. Until it has numbers, one line says what is known: measuring is off (with **Turn measuring on**: the profiler goes first in the mod list, and in the save you played last, and measures from the next time you start the game); the profiler loaded and waits for a game; it runs in this game and its numbers are on their way; this game runs without it although the list has it (the game was opened before it was switched on, or the save loaded its own mod list without it); or the list has it but nothing shows it in this game yet.
 - **Lua errors this session**: how many, and which mods the game blamed, as the Studio Link counts them in the game; under it the newest error cards, marked **new** when they came while you watched.
 - A last line says whether the Link's overlay shows in the game and what its own code costs.
 
-FPS, Java memory and errors come from the Studio Link (version 1.20 or newer), once you are in a game. The panel goes away when the game closes.
+FPS, Java memory and errors come from the Studio Link (version 1.20 or newer), once you are in a game; until then the details leave them out. When the game closes the line says so, and whether measuring is on.
 
 ### The overlay in the game
 
@@ -41,6 +38,7 @@ Under the tabs:
 
 - The search box keeps only the lines that contain what you type.
 - The chips **All**, **🚨 Errors**, **🌙 Lua** and **☕ Java** keep only lines of that kind. **⚡ Bridge** appears only with Developer features on.
+- **Spam Filter: ACTIVE** hides the lines about missing translations; press it for **Filter: SHOW ALL**. **Hide ZombieBuddy** hides ZombieBuddy's routine lines (any line that reports trouble stays). Both apply to every tab.
 - The footer shows how many lines are shown out of the total.
 
 The small buttons at the right of the tabs:
@@ -54,6 +52,8 @@ Error lines are shown in red, warnings in amber.
 ## The error cards
 
 A card appears when the game throws an error, or when it writes a warning and names a mod. Everything else stays in the log on the left. Cards that threw (red) come first, warnings (amber, marked **warning · the game carried on**) after them. The same problem appears once, however many times the game repeats it; the number like **600×** says how many times it is in the log, and the ones that repeat are the ones worth fixing first.
+
+When you come from the game's error notice (**See in the Studio**), its card is lit up and scrolled to the top of the list, so all of it shows.
 
 Above the cards, a badge counts the exceptions and another the warnings (each card says whether there is anything to do), with a line that sums up the log. When the Studio remembers earlier sessions, each card says **new** or **seen in N sessions since** a date, and **Only the new ones** hides the rest.
 
@@ -96,6 +96,8 @@ For problems the log does not name: a freeze, a recipe that never appears, a sav
 At the end the panel names the mod, shows any lines the log has about it (with **Patch File.lua** when a line names a file, and **Show its lines in the console**), and offers **Patch a file of it**, **Switch it off** or **Keep it on**. Your original list is put back whichever way the hunt ends. **Stop and put my list back** ends it early.
 
 If the last mod does not do it on its own, the hunt goes on by itself: it keeps that mod on and looks for the other mod that does it together with it, then names the pair. If it finds neither a mod nor a pair, the panel says why: one of the required mods, more than two mods, or not a mod at all.
+
+While the hunt runs it owns the mod list: the Mod List cannot be changed, no other profile can be switched on, and **Play** launches the trial as it is. The profile keeps your own list the whole time. Stop the hunt to change them.
 
 ## Good to know
 

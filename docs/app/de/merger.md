@@ -16,7 +16,7 @@ Ist kein Paket offen, siehst du die Liste **Merge-Pakete**. Jede Karte zeigt den
 
 - **🔍 Paket öffnen** öffnet es im Arbeitsbereich und durchsucht deine aktiven Mods nach Konflikten.
 - **Sichtbar in der Mod-Liste** / **Ausgeblendet in der Mod-Liste** schaltet das Paket in der Mod-Liste des Spiels (`default.txt`) an oder aus.
-- Der Stift bearbeitet Name und Beschreibung; der Papierkorb löscht es von der Festplatte (du wirst vorher gefragt). Profile, die es enthielten, behalten nach dem Umbenennen den neuen Namen.
+- Der Stift bearbeitet Name und Beschreibung; der Papierkorb löscht es (du wirst vorher gefragt): es verlässt die Modliste und sein Ordner kommt in den Papierkorb des Studios, mit deinen gespeicherten Entscheidungen und den Dateien, die du von Hand hineingelegt hast. Profile, die es enthielten, behalten nach dem Umbenennen den neuen Namen.
 - Das Download-Symbol speichert es als `.pzmerge`-Datei zum Teilen; das Ordnersymbol öffnet seinen Ordner im Windows Explorer.
 - **Pakete anderer Profile** zeigt Pakete, die zu anderen Profilen gehören; **Nur "Name"** geht zurück zu denen des aktiven Profils.
 
@@ -70,4 +70,4 @@ Die eigene Datei einer Mod, die zum Patchen geöffnet wurde, ist die Ausnahme: I
 - Das Spiel liest ein Paket beim Start: Starte das Spiel nach dem Veröffentlichen neu, wenn es läuft.
 - Wird der Spielordner nicht gefunden, bittet der Bildschirm dich, zuerst die Pfade in den **App-Einstellungen** festzulegen.
 - Verlässt du eine Datei mit ungespeicherten Änderungen, wirst du gefragt, ob du sie zurücklassen willst.
-- Ein Paket, das du löschst, wird von der Festplatte entfernt; die Mods, die es zusammengeführt hat, werden nicht angerührt.
+- Ein Paket, das du löschst, ist nie endgültig weg: es kommt in den Papierkorb des Studios (oder den Windows-Papierkorb), und **Diagnose > Speicher > Die Kopien des Studios** legt es zurück. Die Mods, die es zusammengeführt hat, werden nicht angerührt.

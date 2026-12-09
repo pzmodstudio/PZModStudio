@@ -2,6 +2,34 @@
 
 Tus mods del Workshop que se actualizaron desde la última vez que jugaste, y los que tienen una actualización esperando en Steam, cada uno con sus notas de cambios. Leelo antes de cargar una partida en curso, para que una actualización que rompe partidas no te tome por sorpresa.
 
+También te guía en cada actualización, paso a paso: una pre-release nueva del juego, una build que pasa a estable, tu juego que se actualiza, y cada actualización de un mod.
+
+## Actualizaciones del juego, paso a paso
+
+Cuando le pasa algo al juego, Novedades empieza por eso, arriba de los mods:
+
+- **Salió la (versión) pre-release**: prepararte para probarla, y después probarla.
+- **La (versión) ya es estable**, o **Tu juego se actualizó a la (versión)**: qué hacer después de la actualización.
+
+Cada una es una lista de pasos leída de tu PC, con un sello por paso (**Listo**, **Ahora**, **Esperando**, **Falta**, **No se puede**, **No se sabe**), "N de M pasos listos" y un botón principal por paso. Cuando un paso no se puede hacer, dice por qué y cuál es la mejor alternativa.
+
+Para una pre-release nueva:
+
+1. **Congelar la estable**: una copia de la build estable al lado de la de Steam, para que puedas seguir jugando tus partidas en ella instale lo que instale Steam. Recomendado primero. Mirá [Estable y pre-release](help:builds).
+2. **¿Qué mods están listos?**: cada mod activo leído con las reglas de la build nueva. **Revisar mis mods**; si lo volvés a leer más tarde, dice qué cambió ("3 → 7 de 40 mods listos") y qué mods pasaron a estar listos o dejaron de estarlo.
+3. **Guardar las versiones de hoy**: la versión de hoy de cada mod activo del Workshop va al almacén de versiones. Antes dice cuántos, más o menos cuánto espacio y en qué carpeta; los archivos ya guardados no se vuelven a copiar.
+4. **Cambiar de rama en Steam**: **Mostrame cómo en Steam**, y la descarga de Steam seguida desde acá.
+5. **Carpeta de datos y jugar**: **Preparar su carpeta de datos**, y después **Jugar la pre-release**.
+
+Después de que una build pasa a estable o el juego se actualiza:
+
+- Una recomendación para tus mods: seguir jugando tu estable congelada hasta que estén listos, congelar ahora mientras Steam todavía no actualizó, o seguir adelante.
+- **Actualizar al Doctor**: compara el código del juego con la build anterior, revisa las llamadas de tus mods contra la build nueva y apaga los problemas conocidos del índice que eran de la build vieja. El aprendizaje arranca de cero en la build nueva.
+- **Después de la actualización**: según tus propias sesiones de antes y de después, qué mods se rompieron, cuáles se arreglaron solos y cuáles siguen fallando. Primero jugá una vez en la build nueva.
+- **Limpiar**: lo que dejó la actualización (builds congeladas viejas, la carpeta de datos de la pre-release, versiones guardadas que nadie usa), con el espacio que libera cada cosa. Cada una pregunta antes; la carpeta de datos y las builds congeladas viejas van a la Papelera de reciclaje (o a la papelera del Studio cuando la de Windows no las acepta), las versiones guardadas se borran para siempre.
+
+**Terminé con esto** cierra una actualización terminada. Cada una nueva se avisa una sola vez: un aviso, la bandeja de la barra de tareas y el número en Novedades. La tarjeta **Novedades del juego** del Hub también la muestra, con **Abrir en Novedades**.
+
 ## Qué ves
 
 - Arriba, tres pestañas eligen el período:
@@ -19,6 +47,15 @@ Tus mods del Workshop que se actualizaron desde la última vez que jugaste, y lo
 - Una etiqueta por cada perfil que tiene alguno de sus mods prendido, con la del perfil activo en verde (la lista que lee el juego). **Prendido en ningún perfil** cuando ninguno lo tiene prendido.
 - Debajo de las etiquetas, las notas de cada actualización, de la más nueva a la más vieja, con su fecha.
 - **Todas las notas en el Workshop** abre la página completa de notas del ítem en tu navegador.
+
+## La actualización de un mod, por etapas
+
+Cada tarjeta muestra en qué etapa está su actualización: **Nuevo**, **Proteger**, **Revisar**, **Decidir**, **Aprender**, **Limpiar**. Debajo, lo que corresponde ahora:
+
+- **Volver a la versión guardada el (fecha)** y, si volviste, **Usar la versión nueva**. No con el juego abierto.
+- **Quitar versiones guardadas más viejas (N)**: la guardada más nueva queda.
+- **Ya trae 42.xx**: esta actualización trae una carpeta para la versión que estás preparando.
+- Una línea dice cuándo el Doctor vio un error que empezó con esta actualización, o que se actualizó antes de que se guardara una versión.
 
 ## Ganarle a una actualización
 
@@ -51,5 +88,5 @@ Muchos mods traen un changelog en su propia carpeta (`ChangeLog.txt`, `CHANGELOG
 ## Bueno saber
 
 - Los mods que instalaste a mano no tienen historial del Workshop: aparecen acá solo por su propio changelog.
-- El número de la barra lateral cuenta los mods de tu lista activa actualizados desde tu última sesión o que esperan en Steam.
+- El número en Novedades cuenta los mods de tu lista activa actualizados desde tu última sesión o que esperan en Steam, y una actualización nueva del juego.
 - "Desde que jugaste" depende de las sesiones que conoce el Studio: jugá con el mod Studio Link prendido para que las registre.

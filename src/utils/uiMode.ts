@@ -19,7 +19,7 @@ export const UI_MODE_CHOSEN_KEY = 'pz_ui_mode_chosen';
 export const SIMPLE_OFFER_KEY = 'pz_simple_offer_done';
 
 /** Keys that do not tell an install that was used before (written before anything else, or ours). */
-const NOT_A_SIGN_OF_USE = new Set([UI_MODE_KEY, UI_MODE_CHOSEN_KEY, SIMPLE_OFFER_KEY, 'pz_language']);
+const NOT_A_SIGN_OF_USE = new Set([UI_MODE_KEY, UI_MODE_CHOSEN_KEY, SIMPLE_OFFER_KEY, 'pz_language', 'pz_appearance']);
 
 /**
  * The mode of a PC that never chose one: Complete when the Studio was already used here (it left
@@ -127,19 +127,13 @@ export const launchModeFor = (mode: UiMode, storage?: Storage | null): GameLaunc
   return mode === 'simple' ? simpleLaunchMode(launch) : launch;
 };
 
-/** The screens Simple shows, in the sidebar's order. Home is Simple's own front page. */
-export const SIMPLE_TABS: ActiveTab[] = ['HOME', 'PROFILES', 'MOD_LIST', 'BROWSE', 'SAVES', 'HEALTH', 'SETTINGS'];
+/** The screens Simple shows, in the sidebar's order. Home is the Hub, both modes' front page. */
+export const SIMPLE_TABS: ActiveTab[] = ['HOME', 'PROFILES', 'MOD_LIST', 'BROWSE', 'DOWNLOADS', 'SAVES', 'HEALTH', 'SETTINGS'];
 
-export const tabShown = (tab: ActiveTab, mode: UiMode): boolean => (mode === 'simple' ? SIMPLE_TABS.includes(tab) : tab !== 'HOME');
+export const tabShown = (tab: ActiveTab, mode: UiMode): boolean => (mode === 'simple' ? SIMPLE_TABS.includes(tab) : true);
 
-/**
- * Where the player lands after switching modes: the same screen when the new mode shows it, else
- * the front page of that mode (Home in Simple when a profile is active, Profiles otherwise).
- */
-export const tabAfterSwitch = (tab: ActiveTab, mode: UiMode, hasProfile: boolean): ActiveTab => {
-  if (tabShown(tab, mode)) return tab === 'HOME' && !hasProfile ? 'PROFILES' : tab;
-  return mode === 'simple' && hasProfile ? 'HOME' : 'PROFILES';
-};
+/** Where the player lands after switching modes: the same screen when the new mode shows it, else the Hub. */
+export const tabAfterSwitch = (tab: ActiveTab, mode: UiMode): ActiveTab => (tabShown(tab, mode) ? tab : 'HOME');
 
 /**
  * Diagnostics in Simple: only what needs something done (the "act" rows), plus the one row

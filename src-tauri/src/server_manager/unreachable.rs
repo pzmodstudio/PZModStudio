@@ -112,7 +112,7 @@ pub fn ask_steam(ids: &[String]) -> Option<Vec<(String, bool, bool)>> {
 /// `WorkshopItems=` (the file backed up first). Returns what was left out.
 pub fn leave_out(ini_path: &Path, zomboid: &Path, catalog: &ModCatalog) -> Result<Vec<UnreachableItem>, String> {
     let content = std::fs::read_to_string(ini_path).map_err(|e| format!("Cannot read {}: {}", ini_path.display(), e))?;
-    let log = std::fs::read_to_string(zomboid.join("server-console.txt")).unwrap_or_default();
+    let log = crate::sandbox::read_log_text(&zomboid.join("server-console.txt")).unwrap_or_default();
     let found = find(catalog, &content, &log, &ask_steam);
     if found.is_empty() {
         return Ok(found);

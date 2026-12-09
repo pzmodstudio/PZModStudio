@@ -79,24 +79,22 @@ describe('the launch mode Play uses', () => {
 
 describe('the screens each mode shows', () => {
   it('Simple shows the player screens and hides the advanced ones', () => {
-    for (const tab of ['HOME', 'PROFILES', 'MOD_LIST', 'BROWSE', 'SAVES', 'HEALTH', 'SETTINGS'] as ActiveTab[]) expect(tabShown(tab, 'simple')).toBe(true);
+    for (const tab of ['HOME', 'PROFILES', 'MOD_LIST', 'BROWSE', 'DOWNLOADS', 'SAVES', 'HEALTH', 'SETTINGS'] as ActiveTab[]) expect(tabShown(tab, 'simple')).toBe(true);
     for (const tab of ['MERGER', 'DEVELOPER', 'MONITOR', 'SERVERS', 'MAPS', 'WHATS_NEW'] as ActiveTab[]) expect(tabShown(tab, 'simple')).toBe(false);
   });
 
-  it('Complete is every screen of the app as it was, without Simple’s Home', () => {
-    const all: ActiveTab[] = ['MOD_LIST', 'HEALTH', 'BROWSE', 'SERVERS', 'PROFILES', 'SAVES', 'WHATS_NEW', 'MAPS', 'MERGER', 'MONITOR', 'DEVELOPER', 'SETTINGS'];
+  it('Complete is every screen of the app, the Hub first', () => {
+    const all: ActiveTab[] = ['HOME', 'MOD_LIST', 'HEALTH', 'BROWSE', 'DOWNLOADS', 'SERVERS', 'PROFILES', 'SAVES', 'WHATS_NEW', 'MAPS', 'MERGER', 'MONITOR', 'DEVELOPER', 'SETTINGS'];
     for (const tab of all) expect(tabShown(tab, 'advanced')).toBe(true);
-    expect(tabShown('HOME', 'advanced')).toBe(false);
-    expect(SIMPLE_TABS.every((tab) => tab === 'HOME' || all.includes(tab))).toBe(true);
+    expect(SIMPLE_TABS.every((tab) => all.includes(tab))).toBe(true);
   });
 
   it('switching keeps the screen in front when the new mode has it, else goes to its front page', () => {
-    expect(tabAfterSwitch('MOD_LIST', 'simple', true)).toBe('MOD_LIST');
-    expect(tabAfterSwitch('MERGER', 'simple', true)).toBe('HOME');
-    expect(tabAfterSwitch('MERGER', 'simple', false)).toBe('PROFILES');
-    expect(tabAfterSwitch('HOME', 'advanced', true)).toBe('PROFILES');
-    expect(tabAfterSwitch('HOME', 'simple', false)).toBe('PROFILES');
-    expect(tabAfterSwitch('SERVERS', 'advanced', true)).toBe('SERVERS');
+    expect(tabAfterSwitch('MOD_LIST', 'simple')).toBe('MOD_LIST');
+    expect(tabAfterSwitch('MERGER', 'simple')).toBe('HOME');
+    expect(tabAfterSwitch('HOME', 'advanced')).toBe('HOME');
+    expect(tabAfterSwitch('HOME', 'simple')).toBe('HOME');
+    expect(tabAfterSwitch('SERVERS', 'advanced')).toBe('SERVERS');
   });
 });
 

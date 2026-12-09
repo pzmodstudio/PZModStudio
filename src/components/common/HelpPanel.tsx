@@ -1,9 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { SHOW_WELCOME_EVENT } from './WelcomeTour';
+import { SHOW_WELCOME_EVENT } from '../onboarding/tour';
 import i18next from 'i18next';
 import { HelpCircle, X } from 'lucide-react';
 import { ActiveTab } from '../../types';
+import { PageGuide } from './PageGuide';
+import { GUIDE_OF_TAB, guideSeen, markGuideSeen } from './screenGuides';
+import { HelpRef, HelpScreenContext, HelpSpotlightLayer, spotlight } from './HelpSpotlight';
+import { HelpFrame, HelpTab } from './HelpWindow';
+import { HelpWindowState, readHelpWindow, saveHelpWindow } from './helpWindowState';
+import { getWins, useExternalWindow, useWindowLayer, useWins, winFocus } from '../../services/windows';
+import { frontWin, stackIndex } from '../../utils/windows';
+import { useTaskbar } from '../../services/taskbar';
+import { SHORTCUTS_PAGE, shortcutsMarkdown } from './shortcutsPage';
 
 /**
  * The help of each screen: `docs/app/<lang>/<page>.md`, written for the player, bundled into the
@@ -12,8 +22,7 @@ import { ActiveTab } from '../../types';
 const PAGES = import.meta.glob('../../../docs/app/*/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 const PAGE_OF_TAB: Record<ActiveTab, string> = {
-  // Simple mode's front page: its help is where the two modes are told.
-  HOME: 'settings',
+  HOME: 'hub',
   PROFILES: 'profiles',
   SAVES: 'saves',
   MONITOR: 'monitor',
@@ -21,6 +30,7 @@ const PAGE_OF_TAB: Record<ActiveTab, string> = {
   WHATS_NEW: 'whats-new',
   HEALTH: 'health',
   BROWSE: 'browse',
+  DOWNLOADS: 'downloads',
   MAPS: 'maps',
   MERGER: 'merger',
   DEVELOPER: 'developer',
@@ -30,6 +40,7 @@ const PAGE_OF_TAB: Record<ActiveTab, string> = {
 
 /** A page's text in this language, else in English. */
 export function helpPage(page: string, language: string): string | null {
+  if (page === SHORTCUTS_PAGE) return shortcutsMarkdown(i18next.getFixedT(language));
   // the folder of this language: its exact code (pt-BR), else its first part (es-AR reads es)
   const has = (l: string) => Object.keys(PAGES).some((path) => path.includes(`/${l}/`));
   const lang = has(language) ? language : language.split('-')[0];
@@ -38,17 +49,35 @@ export function helpPage(page: string, language: string): string | null {
   return find(lang) ?? find('en');
 }
 
-/** `**bold**` and `` `code` `` inside a line, as React nodes (nothing is read as HTML). */
+const HELP_PAGE_EVENT = 'pzms-help-page';
+/** Opens the help on one page (the quick search's help topics). */
+export const openHelpPage = (page: string) => window.dispatchEvent(new CustomEvent<string>(HELP_PAGE_EVENT, { detail: page }));
+
+/** Every page's title and its "##" headings, in this language. */
+export const helpTopics = (language: string): { page: string; title: string; headings: string[] }[] =>
+  [...new Set([...Object.keys(PAGES).map((p) => p.replace(/^.*\/([^/]+)\.md$/, '$1')), SHORTCUTS_PAGE])].map((page) => {
+    const text = helpPage(page, language) ?? '';
+    const clean = (h: string) => h.replace(/[*`]/g, '').trim();
+    return { page, title: clean(text.match(/^#\s+(.+)$/m)?.[1] ?? page), headings: [...text.matchAll(/^##\s+(.+)$/gm)].map((m) => clean(m[1])) };
+  });
+
+/** `**bold**`, `` `code` ``, `[text](ui:id)` (points at the screen) and `[text](help:page)` inside a line, as React nodes. */
 function inline(text: string): React.ReactNode[] {
   const out: React.ReactNode[] = [];
-  const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  const re = /(\[[^\]]+\]\((?:ui|help):[\w.-]+\)|\*\*[^*]+\*\*|`[^`]+`)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const token = m[0];
+    const ref = token.match(/^\[([^\]]+)\]\(ui:([\w.-]+)\)$/);
+    const page = token.match(/^\[([^\]]+)\]\(help:([\w.-]+)\)$/);
     out.push(
-      token.startsWith('**') ? (
+      page ? (
+        <button key={m.index} type="button" onClick={() => openHelpPage(page[2])} className="text-sky-300 hover:text-sky-200 underline cursor-pointer">{page[1]}</button>
+      ) : ref ? (
+        <HelpRef key={m.index} id={ref[2]}>{ref[1]}</HelpRef>
+      ) : token.startsWith('**') ? (
         <b key={m.index} className="text-slate-100">{token.slice(2, -2)}</b>
       ) : (
         <code key={m.index} className="px-1 rounded bg-slate-800 text-emerald-300 text-[0.92em]">{token.slice(1, -1)}</code>
@@ -114,77 +143,170 @@ export const MiniMarkdown: React.FC<{ text: string }> = ({ text }) => {
   return <div className="space-y-2.5">{blocks}</div>;
 };
 
-/** The "?" button in the corner and the page it opens over the right side. */
+/** The "?" button in the corner and the help it toggles: a column on the right, a window, or a tab on the edge. */
 export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [win, setWin] = useState<HelpWindowState>(readHelpWindow);
+  const [open, setOpen] = useState(win.minimised);
   const [page, setPage] = useState<string>(PAGE_OF_TAB[tab]);
+  const shown = open && !win.minimised;
+  const panelRef = useRef<HTMLElement | null>(null);
+  const tabRef = useRef<HTMLButtonElement | null>(null);
+  const roundRef = useRef<HTMLButtonElement | null>(null);
+
+  const changeWin = (next: HelpWindowState, persist = true) => {
+    setWin(next);
+    if (persist) saveHelpWindow(next);
+  };
+  const minimise = (m: boolean) => changeWin({ ...win, minimised: m });
+  const close = () => {
+    setOpen(false);
+    if (win.minimised) minimise(false);
+  };
+  const toggle = () => {
+    if (!open) setOpen(true);
+    else if (win.minimised) minimise(false);
+    else close();
+  };
+  // One of the app's windows: in the taskbar (minimised there instead of the edge tab), in Ctrl+Tab, stacked with the others.
+  const bar = useTaskbar();
+  const winId = useExternalWindow('help', open, win.minimised, t('help.title'), { minimise, close });
+  const layer = useWindowLayer();
+  const wins = useWins();
+  const z = winId ? stackIndex(wins, winId) : 0;
+  const toFront = () => winId && frontWin(getWins())?.id !== winId && winFocus(winId);
+  const toggleRefLatest = useRef(toggle);
+  toggleRefLatest.current = toggle;
+  const closeLatest = useRef(close);
+  closeLatest.current = close;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
 
   useEffect(() => {
     setPage(PAGE_OF_TAB[tab]);
   }, [tab]);
+  const openPageLatest = useRef((_p: string) => {});
+  openPageLatest.current = (p: string) => {
+    setPage(p);
+    setOpen(true);
+    if (win.minimised) minimise(false);
+  };
+  useEffect(() => {
+    const on = (e: Event) => openPageLatest.current((e as CustomEvent<string>).detail);
+    window.addEventListener(HELP_PAGE_EVENT, on);
+    return () => window.removeEventListener(HELP_PAGE_EVENT, on);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F1') {
         e.preventDefault();
-        setOpen((o) => !o);
-      } else if (e.key === 'Escape') {
-        setOpen(false);
+        toggleRefLatest.current();
+      } else if (e.key === 'Escape' && shownRef.current) {
+        closeLatest.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const text = helpPage(page, i18next.language) ?? t('help.missing');
+  // Focus follows the help: into it when it appears, back to the "?" or the tab when it goes.
+  const wasShown = useRef(shown);
+  useEffect(() => {
+    if (shown && !wasShown.current) panelRef.current?.focus({ preventScroll: true });
+    if (!shown && wasShown.current) {
+      const a = document.activeElement;
+      if (!a || a === document.body || !a.isConnected) (open ? tabRef : roundRef).current?.focus({ preventScroll: true });
+    }
+    wasShown.current = shown;
+  }, [shown, open]);
 
-  return (
+  const text = helpPage(page, i18next.language) ?? t('help.missing');
+  const guide = page === PAGE_OF_TAB[tab] ? GUIDE_OF_TAB[tab] : null;
+  const [hintDone, setHintDone] = useState(0);
+  const hint = GUIDE_OF_TAB[tab];
+  const showHint = !open && hint !== null && hintDone >= 0 && !guideSeen(hint);
+
+  useEffect(() => {
+    if (shown && guide) markGuideSeen(guide);
+  }, [shown, guide]);
+  useEffect(() => {
+    if (!shown) spotlight.clear();
+  }, [shown]);
+
+  const dismissHint = () => {
+    if (hint) markGuideSeen(hint);
+    setHintDone((n) => n + 1);
+  };
+
+  const link = 'text-[11px] font-normal text-slate-400 hover:text-slate-200 underline cursor-pointer';
+  const links = (
     <>
+      {page !== 'index' && (
+        <button type="button" onClick={() => setPage('index')} className={link}>
+          {t('help.allScreens')}
+        </button>
+      )}
+      {page === 'index' && PAGE_OF_TAB[tab] !== 'index' && (
+        <button type="button" onClick={() => setPage(PAGE_OF_TAB[tab])} className={link}>
+          {t('help.thisScreen')}
+        </button>
+      )}
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-4 right-4 z-40 w-9 h-9 rounded-full bg-slate-800 hover:bg-emerald-700 border border-slate-600 text-slate-200 flex items-center justify-center shadow-lg cursor-pointer"
-        title={t('help.button')}
-        aria-label={t('help.button')}
+        onClick={() => {
+          close();
+          window.dispatchEvent(new Event(SHOW_WELCOME_EVENT));
+        }}
+        className="ml-auto text-[11px] text-emerald-400 hover:text-emerald-300 underline cursor-pointer"
       >
-        <HelpCircle className="w-5 h-5" aria-hidden="true" />
+        {t('welcome.again')}
       </button>
-      {open && (
-        <aside className="fixed top-14 right-0 bottom-0 z-50 w-full max-w-[520px] bg-slate-950/98 border-l border-slate-700 shadow-2xl flex flex-col" role="dialog" aria-label={t('help.title')}>
-          <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-800">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
-              <HelpCircle className="w-4 h-4 text-emerald-400" aria-hidden="true" /> {t('help.title')}
-              {page !== 'index' && (
-                <button type="button" onClick={() => setPage('index')} className="ml-2 text-[11px] font-normal text-slate-400 hover:text-slate-200 underline cursor-pointer">
-                  {t('help.allScreens')}
-                </button>
-              )}
-              {page === 'index' && PAGE_OF_TAB[tab] !== 'index' && (
-                <button type="button" onClick={() => setPage(PAGE_OF_TAB[tab])} className="ml-2 text-[11px] font-normal text-slate-400 hover:text-slate-200 underline cursor-pointer">
-                  {t('help.thisScreen')}
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                window.dispatchEvent(new Event(SHOW_WELCOME_EVENT));
-              }}
-              className="ml-auto text-[11px] text-emerald-400 hover:text-emerald-300 underline cursor-pointer"
-            >
-              {t('welcome.again')}
-            </button>
-            <button type="button" onClick={() => setOpen(false)} className="p-1 rounded hover:bg-slate-800 text-slate-400 cursor-pointer" aria-label={t('help.close')}>
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto px-5 py-4">
-            <MiniMarkdown text={text} />
-          </div>
-        </aside>
+    </>
+  );
+
+  const helpFrame = (
+    <HelpFrame win={win} onWin={changeWin} onClose={close} onMinimise={() => minimise(true)} links={links} panelRef={panelRef} z={z} onFront={toFront}>
+      {guide && <PageGuide page={guide} />}
+      <HelpScreenContext.Provider value={tab}>
+        <MiniMarkdown text={text} />
+      </HelpScreenContext.Provider>
+    </HelpFrame>
+  );
+
+  // Docked, the column covers the corner: the "?" sits on its left edge, by its title, so it can still close it.
+  const docked = shown && win.mode === 'docked';
+  return (
+    <>
+      {showHint && (
+        <div style={{ bottom: 'calc(1.25rem + var(--pz-taskbar-bottom, 0px))' }} className="pz-float fixed right-16 z-40 flex items-center gap-1 rounded-full bg-slate-900 border border-sky-800 shadow-lg pl-3 pr-1 py-1 text-[11px] text-sky-200">
+          <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-1.5 hover:text-sky-100 cursor-pointer">
+            <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+            {t('guide.whatIsThis')}
+          </button>
+          <button type="button" onClick={dismissHint} className="p-1 rounded-full hover:bg-slate-800 text-slate-400 cursor-pointer" aria-label={t('help.close')}>
+            <X className="w-3 h-3" aria-hidden="true" />
+          </button>
+        </div>
       )}
+        <button
+          ref={roundRef}
+          type="button"
+          onClick={toggle}
+          data-help="shell.help"
+          aria-pressed={open}
+          style={docked ? { right: 'min(calc(min(520px, 100vw) - 18px), calc(100vw - 44px))', top: 'calc(58px + var(--pz-taskbar-top, 0px))' } : { right: 16, bottom: 'calc(16px + var(--pz-taskbar-bottom, 0px))' }}
+          className={`pz-help-round fixed z-[55] w-9 h-9 rounded-full border flex items-center justify-center shadow-lg cursor-pointer ${
+            open ? 'pz-help-round-on' : 'bg-slate-800 hover:bg-emerald-700 border-slate-600 text-slate-200'
+          }`}
+          title={t('help.button')}
+          aria-label={t('help.button')}
+        >
+          <HelpCircle className="w-5 h-5" aria-hidden="true" />
+        </button>
+      <HelpSpotlightLayer />
+      {open && win.minimised && !bar.on && <HelpTab tabRef={tabRef} onRestore={() => minimise(false)} />}
+      {shown && (layer ? createPortal(helpFrame, layer) : helpFrame)}
     </>
   );
 };

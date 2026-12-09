@@ -9,13 +9,15 @@ import { SupportLinks } from '../common/SupportLinks';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
 import { findInstalledDependencyInMods } from './modLookup';
-import { Activity, BookOpen, Check, ChevronRight, Info, Layers, MessageSquare, Newspaper, Link2, ListOrdered, MapPin, Package, Pencil, Power, ShieldAlert, ShieldCheck, StickyNote, Wand2, Brain, X } from 'lucide-react';
+import { Activity, AppWindow, BookOpen, Check, ChevronRight, Info, Layers, MessageSquare, Newspaper, Link2, ListOrdered, MapPin, Package, Pencil, Power, ShieldAlert, ShieldCheck, StickyNote, Wand2, Brain, X } from 'lucide-react';
 import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { tHtml } from '../../i18n/html';
 import { useUiMode } from '../../hooks/useUiMode';
 import { simpleRowIssues } from '../../utils/uiMode';
 import { ModVersionsLine } from './KeptVersions';
+import { useScreenModFocus } from '../../services/modFocus';
+import { CopyExplainer } from '../copies/CopyExplainer';
 
 /** The first problem of each kind the health check found for the selected mod, if any. */
 export interface InspectorProblems {
@@ -63,6 +65,12 @@ interface ModInspectorProps {
   onEditGroups?: (mod: ModInfo) => void;
   /** Opens the versions of the mod the Studio kept (shown when an earlier one is kept or one is in use). */
   onOpenVersions?: (mod: ModInfo) => void;
+  /** Its star (Favorites), beside its switch. */
+  star?: React.ReactNode;
+  /** Inside a window: no panel of its own. */
+  framed?: boolean;
+  /** Opens this mod in a window of its own. */
+  onPopOut?: () => void;
 }
 
 type InspectorTab = 'studio' | 'page' | 'comments';
@@ -176,6 +184,9 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
   onEditNote,
   onEditGroups,
   onOpenVersions,
+  star,
+  framed = true,
+  onPopOut,
 }) => {
   const { t } = useTranslation();
   /**
@@ -183,6 +194,8 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
    * what the Studio learned of it, load and play times and its Java are Complete's.
    */
   const simple = useUiMode()[0] === 'simple';
+  // The Mod List's selection is the mod the top bar's Diagnosis button is about (a window says its own).
+  useScreenModFocus(framed && mod ? { kind: 'mod', id: mod.mod_id, name: mod.name || mod.mod_id } : null);
   const loadMs = simple ? undefined : allLoadMs;
   const gameShare = simple ? undefined : allGameShare;
   const [imageError, setImageError] = useState<boolean>(false);
@@ -315,7 +328,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
 
   if (!mod) {
     return (
-      <div className="col-span-12 lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-xl flex flex-col overflow-hidden shadow p-4">
+      <div className="pz-panel pz-surface-glass col-span-12 lg:col-span-5 flex flex-col overflow-hidden shadow p-4">
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center text-slate-500 text-xs">
           <div className="w-12 h-12 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center">
             <ListOrdered className="w-6 h-6 text-slate-600" />
@@ -373,7 +386,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
   );
 
   return (
-    <div className="col-span-12 lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-xl flex flex-col overflow-hidden shadow">
+    <div className={framed ? 'pz-panel pz-surface-glass col-span-12 lg:col-span-5 flex flex-col overflow-hidden shadow' : 'flex flex-col min-h-full'}>
       {/* Header: picture, kind, name and the few facts that say what it is */}
       <div className="p-4 pb-3 border-b border-slate-800 flex gap-3">
         <button
@@ -433,6 +446,12 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
           <Power className="w-3.5 h-3.5" />
           {mod.enabled ? t('inspector.onWithPlace', { n: position + 1 }) : t('inspector.offTurnOn')}
         </button>
+        {star}
+        {onPopOut && (
+          <button type="button" onClick={onPopOut} className="p-1 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer" title={t('windows.openInWindow')} aria-label={t('windows.openInWindow')}>
+            <AppWindow className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
         <div className="flex-1" />
         {mod.workshop_id && onOpenInBrowser && (
           <button
@@ -483,6 +502,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
         )}
         {/* An earlier version kept, or one in use: going back after an update. */}
         {onOpenVersions && <ModVersionsLine paths={paths} modId={mod.mod_id} onOpen={() => onOpenVersions(mod)} />}
+        {catalogEntry?.origin?.kind === 'compat' && <CopyExplainer paths={paths} kind="compat" />}
         {/* The player's own: note, groups, profiles */}
         {!simple && <Section icon={StickyNote} iconClass="text-sky-300" title={t('inspector.sections.notes')}>
           <div className="space-y-2.5">

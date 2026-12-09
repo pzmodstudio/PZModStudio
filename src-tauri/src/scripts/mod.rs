@@ -514,6 +514,7 @@ pub fn as_merger_conflicts(
                 strategy,
                 // A list merges by itself; a single value is a decision.
                 auto_mergeable: !c.clashing.is_empty() && undecided == 0,
+                on_purpose: false,
             }
         })
         .collect()

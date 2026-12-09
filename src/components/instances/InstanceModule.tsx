@@ -1,14 +1,20 @@
 import { freshProfile, profileModCounts } from '../../utils/profiles';
 import { ChangePreview } from '../common/ChangePreview';
-import React, { useState, useEffect } from 'react';
-import { Layers, ListOrdered, Plus, Check, Trash2, Zap, FolderArchive, RefreshCw, Edit3, Share2, X, Save, Loader2, Unplug } from 'lucide-react';
-import { ModInfo, StudioPathsUI, AppInstance, STUDIO_LINK_MOD_ID } from '../../types';
+import React, { useState, useEffect, useRef } from 'react';
+import { Layers, ListOrdered, Plus, Check, Trash2, Zap, FolderArchive, RefreshCw, Edit3, Share2, X, Save, Loader2, Unplug, AppWindow } from 'lucide-react';
+import { ModInfo, StudioPathsUI, AppInstance, STUDIO_LINK_MOD_ID, profileMembers } from '../../types';
+import { GroupDownloadBadge } from '../common/DownloadBadge';
+import { ProfileDiskSize } from './ProfileDiskSize';
 import { TauriService, explainError } from '../../services/tauri';
 import { useTranslation } from 'react-i18next';
 import { tHtml } from '../../i18n/html';
 import { useChangeRevision } from '../../services/changes';
 import { planProfileCleanup, ProfileCleanupPlan } from '../../utils/profileCleanup';
+import { Button, PageHeader, Panel, Stamp } from '../../theme/ui';
 import { useUiMode } from '../../hooks/useUiMode';
+import { useContextMenu } from '../common/ContextMenu';
+import { flashPinTarget, pinMenuItem, usePinFocus } from '../../services/pins';
+import { openProfileWindow } from '../windows/open';
 
 interface InstanceModuleProps {
   paths: StudioPathsUI;
@@ -25,6 +31,8 @@ interface InstanceModuleProps {
   onProfilesChanged?: () => void;
   /** Mods were unsubscribed with a deleted profile: the list is scanned again. */
   onRefreshMods?: () => void;
+  /** Open the new-profile form at once, with these mods (the Hub's buttons). */
+  createWith?: { start: 'current' | 'none'; at: number } | null;
 }
 
 /** The delete dialog: which Workshop items of the profile could go with it, and which are ticked. */
@@ -49,12 +57,21 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
   onGoToModList,
   onProfilesChanged,
   onRefreshMods,
+  createWith,
 }) => {
   const { t } = useTranslation();
   /** Simple: the profile's own saves (isolating) stay in Complete; the launch file said in plain words. */
   const simple = useUiMode()[0] === 'simple';
   const changeRev = useChangeRevision();
   const [instances, setInstances] = useState<AppInstance[]>([]);
+  const showMenu = useContextMenu();
+  // A pin of the modules column: that profile in view, ringed (not switched on).
+  const [pinProfile, pinProfileDone] = usePinFocus('profile');
+  useEffect(() => {
+    if (!pinProfile || !instances.some((i) => i.id === pinProfile)) return;
+    flashPinTarget(`profile:${pinProfile}`);
+    pinProfileDone();
+  }, [pinProfile, instances, pinProfileDone]);
   /** The mods on disk now, by id: a profile's mods that are not among them are counted on its card. */
   const installedIds = React.useMemo(() => new Set(mods.filter((m) => !m.not_installed).map((m) => m.mod_id)), [mods]);
   /** The same mods with the Workshop item each comes from, for the card's counts. */
@@ -232,19 +249,44 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
     }
   };
 
-  /** `justCreated`: the profile was made a moment ago, and the message says so once it is on. */
-  const handleActivateInstance = async (inst: AppInstance, justCreated = false) => {
-    // The launch file is the game's, outside the mods folder: its change is shown first.
-    const plan = await TauriService.javaAgentsPlan(paths, inst.active_mod_ids);
-    if (plan && (plan.removed.length > 0 || plan.restored.length > 0)) {
-      setPendingActivation({ inst, plan, justCreated });
-      return;
-    }
-    await activateNow(inst, justCreated);
+  /** The profile being switched on: one switch at a time (two at once would move saves both ways). */
+  const [activating, setActivating] = useState<string | null>(null);
+  const activatingRef = useRef(false);
+  const busyWith = (id: string | null) => {
+    activatingRef.current = id !== null;
+    setActivating(id);
   };
 
+  /** `justCreated`: the profile was made a moment ago, and the message says so once it is on. */
+  const handleActivateInstance = async (inst: AppInstance, justCreated = false) => {
+    if (activatingRef.current) return;
+    busyWith(inst.id);
+    try {
+      // The launch file is the game's, outside the mods folder: its change is shown first.
+      const plan = await TauriService.javaAgentsPlan(paths, inst.active_mod_ids);
+      if (plan && (plan.removed.length > 0 || plan.restored.length > 0)) {
+        setPendingActivation({ inst, plan, justCreated });
+        return;
+      }
+      await switchOn(inst, justCreated);
+    } finally {
+      busyWith(null);
+    }
+  };
+
+  /** From the launch-file window: the switch it was waiting for. */
   const activateNow = async (inst: AppInstance, justCreated = false) => {
     setPendingActivation(null);
+    if (activatingRef.current) return;
+    busyWith(inst.id);
+    try {
+      await switchOn(inst, justCreated);
+    } finally {
+      busyWith(null);
+    }
+  };
+
+  const switchOn = async (inst: AppInstance, justCreated: boolean) => {
     try {
       await TauriService.activateInstance(paths.user_zomboid_dir, inst.id);
       onApplyInstanceLoadOrder(inst.load_order, inst.active_mod_ids);
@@ -289,8 +331,9 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
       const fileName = `${inst.name.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'profile'}.pzpack`;
       const filePath = await TauriService.pickSaveFile(fileName, t('profiles.pzpackFilter'), 'pzpack');
       if (!filePath) return;
-      await TauriService.exportPresetFile(paths, preset as never, filePath);
-      setStatusMessage(t('profiles.savedTo', { name: inst.name, path: filePath }));
+      const written = await TauriService.exportPresetFile(paths, preset as never, filePath);
+      const fixes = (written?.fixes ?? []).length;
+      setStatusMessage(t('profiles.savedTo', { name: inst.name, path: filePath }) + (fixes > 0 ? t('profiles.savedWithFixes', { count: fixes }) : ''));
     } catch (err) {
       alert(t('profiles.saveError', { error: explainError(err) }));
     }
@@ -329,10 +372,13 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
     setPendingDelete((cur) => (cur ? { ...cur, busy: true } : cur));
     try {
       await TauriService.deleteInstance(paths.user_zomboid_dir, inst.id);
+      // Packages go to the Studio's bin (never deleted for good): they may hold hand-made files.
+      let packagesBinned = 0;
       if (alsoPackages) {
         for (const folder of itsPackages) {
           try {
-            await TauriService.deleteMergedPackage(paths.user_zomboid_dir, paths.mod_list_ini_path, folder);
+            const went = await TauriService.deleteMergedPackage(paths.user_zomboid_dir, paths.mod_list_ini_path, folder);
+            if (went?.to === 'studio_bin') packagesBinned++;
           } catch (err) {
             alert(t('profiles.packageDeleteError', { folder, error: explainError(err) }));
           }
@@ -361,8 +407,8 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
           ? t('profiles.deletedUnsubscribeFailed', { name: inst.name, done: unsubscribed, error: unsubscribeFailed })
           : unsubscribed > 0
           ? t('profiles.deletedUnsubscribed', { name: inst.name, count: unsubscribed })
-          : alsoPackages
-          ? t('profiles.deletedWithPackages', { name: inst.name, count: itsPackages.length })
+          : packagesBinned > 0
+          ? t('profiles.deletedWithPackages', { name: inst.name, count: packagesBinned })
           : t('profiles.deleted', { name: inst.name })
       );
       setPendingDelete(null);
@@ -392,6 +438,12 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
     setShowCreate(true);
   };
   const closeCreate = () => setShowCreate(false);
+  useEffect(() => {
+    if (!createWith) return;
+    setNewProfileMods(createWith.start);
+    openCreate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createWith?.at]);
   /** How many mods the new profile starts with switched on, for the last step. */
   const chosenCount =
     newProfileMods === 'all' ? mods.length : newProfileMods === 'none' ? 0 : newProfileMods === 'pick' ? picked.size : activeMods.length;
@@ -432,21 +484,15 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
         />
       )}
       {/* Header: the screen's name, how many profiles, and the way to make a new one */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Layers className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-        <h1 className="text-base font-bold text-slate-100">{t('profiles.title')}</h1>
+      <PageHeader icon={<Layers className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('profiles.title')}>
         <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-slate-700 text-slate-300">{t('profiles.saved', { count: instances.length })}</span>
         {isLoading && <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin" aria-hidden="true" />}
         <span className="flex-1 min-w-[240px] text-[11px] text-slate-400" dangerouslySetInnerHTML={{ __html: tHtml('profiles.blurb') }} />
-        <button
-          type="button"
-          onClick={openCreate}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition bg-emerald-600 hover:bg-emerald-500 text-white"
-        >
+        <Button kind="primary" size="sm" onClick={openCreate}>
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           {t('profiles.newProfile')}
-        </button>
-      </div>
+        </Button>
+      </PageHeader>
 
       {statusMessage && (
         <div className="p-3 bg-emerald-950/80 border border-emerald-700/80 rounded-xl text-xs text-emerald-300 font-bold flex items-center justify-between">
@@ -515,7 +561,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && newInstanceName.trim()) setCreateStep(2);
                 }}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-medium"
+                className="pz-input w-full px-3.5 py-2 text-xs focus:outline-none focus:border-emerald-500 font-medium"
               />
             </div>
 
@@ -528,7 +574,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                 placeholder={t('profiles.descriptionPlaceholder')}
                 value={newInstanceDesc}
                 onChange={(e) => setNewInstanceDesc(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-sans"
+                className="pz-input w-full px-3.5 py-2 text-xs focus:outline-none focus:border-emerald-500 font-sans"
               />
             </div>
 
@@ -594,7 +640,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                       type="text"
                       value={pickSearch}
                       onChange={(e) => setPickSearch(e.target.value)}
-                      placeholder={t('profiles.searchMods')}
+                      placeholder={t('profiles.searchMods')} data-screen-search
                       className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-emerald-500"
                     />
                     <button
@@ -711,25 +757,33 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
               {/* The active profile first: it is the one the game reads now. */}
               {[...instances].sort((x, y) => Number(y.is_active) - Number(x.is_active)).map((inst) => (
-                <div
+                <Panel
                   key={inst.id}
-                  className={`p-4 rounded-2xl border transition flex flex-col justify-between space-y-4 shadow-lg ${
-                    inst.is_active
-                      ? 'bg-gradient-to-br from-emerald-950/80 via-slate-900 to-slate-900 border-emerald-500/90 ring-1 ring-emerald-500/50'
-                      : 'bg-slate-900/80 border-slate-800 hover:border-slate-700'
-                  }`}
+                  data-pin-target={`profile:${inst.id}`}
+                  onContextMenu={(e: React.MouseEvent) =>
+                    showMenu(e, [
+                      { label: t('windows.openInWindow'), icon: AppWindow, onSelect: () => openProfileWindow(inst.id, inst.name) },
+                      pinMenuItem({ kind: 'profile', id: inst.id, name: inst.name }),
+                    ], { label: inst.name, icon: Layers })
+                  }
+                  surface={inst.is_active ? 'paper' : 'glass'}
+                  tape={inst.is_active}
+                  className={`p-4 transition flex flex-col justify-between space-y-4 ${inst.is_active ? 'ring-1 ring-emerald-500/60' : 'hover:border-slate-700'}`}
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-2">
                         <FolderArchive className={`w-5 h-5 ${inst.is_active ? 'text-emerald-400' : 'text-slate-400'}`} />
                         <h4 className="text-sm font-bold text-slate-100">{inst.name}</h4>
+                        <button type="button" onClick={() => openProfileWindow(inst.id, inst.name)} className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-slate-800 cursor-pointer" title={t('windows.openInWindow')} aria-label={`${t('windows.openInWindow')}: ${inst.name}`}>
+                          <AppWindow className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
                       </div>
 
                       {inst.is_active ? (
-                        <span className="text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded-full flex items-center gap-1">
-                          <Check className="w-3 h-3" /> {t('profiles.active')}
-                        </span>
+                        <Stamp tone="ok" className="flex items-center gap-1">
+                          <Check className="w-3 h-3 inline" /> {t('profiles.active')}
+                        </Stamp>
                       ) : (
                         <span className="text-[10px] font-mono text-slate-500">{t('profiles.inactive')}</span>
                       )}
@@ -759,6 +813,8 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                           </>
                         ) : null;
                       })()}
+                      <span>•</span>
+                      <ProfileDiskSize paths={paths} name={inst.name} />
                       {inst.target_build ? (
                         <>
                           <span>•</span>
@@ -771,6 +827,11 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                         </>
                       ) : null}
                     </div>
+                    {/* Its mods Steam is still fetching (an update, or what the app queued for it). */}
+                    <GroupDownloadBadge
+                      profileName={inst.name}
+                      workshopIds={profileMembers(inst).map((id) => installedWorkshop.get(id)).filter((w): w is string => !!w)}
+                    />
                   </div>
 
                   <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -819,9 +880,11 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                     {!inst.is_active && (
                       <button
                         onClick={() => handleActivateInstance(inst)}
-                        className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow"
+                        disabled={activating !== null}
+                        aria-busy={activating === inst.id}
+                        className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow disabled:opacity-60 disabled:cursor-wait disabled:hover:bg-emerald-600"
                       >
-                        <Zap className="w-3.5 h-3.5 fill-white" />
+                        {activating === inst.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Zap className="w-3.5 h-3.5 fill-white" />}
                         <span>{t('profiles.activate')}</span>
                       </button>
                     )}
@@ -853,7 +916,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                </div>
+                </Panel>
               ))}
             </div>
           ) : (
@@ -981,7 +1044,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
       {/* Edit Profile Modal */}
       {editingInstance && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in fade-in zoom-in-95">
+          <div className="pz-dialog bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-emerald-400" />
@@ -1004,7 +1067,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-medium"
+                  className="pz-input w-full px-3.5 py-2 text-xs focus:outline-none focus:border-emerald-500 font-medium"
                 />
               </div>
 
@@ -1016,7 +1079,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                   rows={3}
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-sans"
+                  className="pz-input w-full px-3.5 py-2 text-xs focus:outline-none focus:border-emerald-500 font-sans"
                 />
               </div>
 
@@ -1028,7 +1091,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                   value={editBuild}
                   onChange={(e) => setEditBuild(e.target.value)}
                   aria-label={t('profiles.gameBuildLabel')}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                  className="pz-input w-full px-3.5 py-2 text-xs focus:outline-none focus:border-emerald-500"
                 >
                   <option value="">
                     {editingInstance.last_played_build ? t('profiles.asPlayed', { build: editingInstance.last_played_build }) : t('profiles.asPlayedNever')}
@@ -1062,7 +1125,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
       )}
       {ownSaves && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-sky-700/60 rounded-2xl p-5 max-w-lg w-full space-y-3 shadow-2xl">
+          <div className="pz-dialog bg-slate-900 border border-sky-700/60 rounded-2xl p-5 max-w-lg w-full space-y-3 shadow-2xl">
             <h3 className="text-sm font-bold text-slate-100">{t('profiles.ownSaves.title', { name: ownSaves.inst.name })}</h3>
             <p className="text-xs text-slate-300 leading-relaxed">{t('profiles.ownSaves.explain')}</p>
             <ul className="list-disc pl-5 space-y-1 text-xs text-slate-200 leading-relaxed">

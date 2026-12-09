@@ -149,7 +149,11 @@ pub(crate) fn copy_tree(src: &Path, dst: &Path) -> io::Result<()> {
         } else if meta.is_dir() {
             copy_tree(&entry.path(), &target)?;
         } else {
-            fs::copy(entry.path(), &target)?;
+            if crate::jobs::stop_asked() {
+                return Err(io::Error::other("cancelled"));
+            }
+            let n = fs::copy(entry.path(), &target)?;
+            crate::jobs::tick(n, 1);
         }
     }
     Ok(())
