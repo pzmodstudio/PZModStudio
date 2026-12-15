@@ -1,21 +1,24 @@
 {
  "latest": "2.1.0",
- "count": 45,
+ "count": 46,
  "built": "2026-12-15",
  "releases": [
   {
-   "version": null,
+   "version": "2.1.0",
    "date": "2026-12-15",
    "notes": [
-    "Glossary: Forge is the app inside Core",
-    "Handoff: the Doctor as the assistant first, sessions archived, exes note",
-    "Site releases list: 2.0.0 entry written at release time",
-    "Design and queue: guides as interactive demos inside the app",
-    "Design: the Doctor is the assistant, guided workflows that close the loop",
-    "Design and queue: flows library of tips and community practice, hidden flows made explicit",
-    "Queue: brain dictionary of concepts, synonyms and meanings",
-    "Internal glossary of our words, linked from CLAUDE.md and the handoff",
-    "And 284 smaller fixes"
+    "Diagnostics gives a verdict and the next step, then asks if it worked",
+    "Search by symptom: say what goes wrong and the Doctor finds the cause",
+    "The Doctor learns from your games and says how sure it is",
+    "Help is now a Wiki: press F1 on any control, or Show me",
+    "Every link inside the app takes you to the spot and marks it",
+    "Mod List: cleaner rows, a wider list, nothing overlaps",
+    "Monitor errors land on the mod that caused them, with true counts",
+    "Jobs pill on every screen: downloads and copies, live",
+    "Move the Studio folder safely, or bridge a game folder",
+    "One explainer for every kind of mod",
+    "New app icon; Spanish texts in Rioplatense throughout",
+    "Studio is now open source under MPL 2.0"
    ]
   },
   {
@@ -149,21 +152,6 @@
     "Mods no longer on disk leave profiles, servers and saves",
     "Mod List: your note under the mod's name",
     "Monitor: says when a require points to a file Build 42 moved"
-   ]
-  },
-  {
-   "version": "1.9.0",
-   "date": "2026-11-17",
-   "notes": [
-    "Diagnostics replaces Mod Health: your mods, the game and the server",
-    "Diagnostics: the Doctor on its front page, one step at a time",
-    "Diagnostics: what the game and your server use while they run",
-    "Mod List: the side panel in tabs, with the Workshop page and comments",
-    "Mod List: your notes readable on each row, fewer tags",
-    "Explore Mods: Page and Comments tabs, and which profile holds each mod",
-    "Profiles: a guided window to make a new profile",
-    "Monitor: a mod's Lua errors said in plain words, with file and line",
-    "Every screen: one tidy header and tabs side by side"
    ]
   }
  ]
