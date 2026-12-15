@@ -1,8 +1,23 @@
 {
- "latest": "2.0.0",
+ "latest": "2.1.0",
  "count": 45,
- "built": "2026-12-09",
+ "built": "2026-12-15",
  "releases": [
+  {
+   "version": null,
+   "date": "2026-12-15",
+   "notes": [
+    "Glossary: Forge is the app inside Core",
+    "Handoff: the Doctor as the assistant first, sessions archived, exes note",
+    "Site releases list: 2.0.0 entry written at release time",
+    "Design and queue: guides as interactive demos inside the app",
+    "Design: the Doctor is the assistant, guided workflows that close the loop",
+    "Design and queue: flows library of tips and community practice, hidden flows made explicit",
+    "Queue: brain dictionary of concepts, synonyms and meanings",
+    "Internal glossary of our words, linked from CLAUDE.md and the handoff",
+    "And 284 smaller fixes"
+   ]
+  },
   {
    "version": "2.0.0",
    "date": "2026-12-09",

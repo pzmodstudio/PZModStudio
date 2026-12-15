@@ -1,6 +1,6 @@
 // The twelve screens of the app, as cards on the home page. A card opens its module's page in place
 // (index.html#module-<id>), so the address can be shared and Back closes it. The texts follow the
-// app's own help pages (docs/app/en/*.md): keep them in step when a screen changes.
+// app's own help pages (docs/app/en/studio/*.md): keep them in step when a screen changes.
 const MODULES = [
   {
     id: 'mod-list', name: 'Mod List', color: '#10b981',
@@ -306,7 +306,7 @@ const MODULES = [
   }
 ];
 
-// Screenshots for the module pages, in site/img (captured from the app; Diagnostics from v1.11.1, the rest from v1.7.13).
+// Screenshots for the module pages, in app/release/site/img (captured from the app; Diagnostics from v1.11.1, the rest from v1.7.13).
 const SHOTS = {
   'mod-list': ['mod-list', 'Mod List'], health: ['diagnostics', 'Diagnostics: the overview and the Doctor'], profiles: ['profiles', 'Profiles'],
   browse: ['browse', 'Browse Mods: the Workshop inside the app'], merger: ['merger', 'Mod Merger: the packages'],

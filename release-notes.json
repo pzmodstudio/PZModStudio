@@ -1,4 +1,18 @@
 {
+ "2.1.0": [
+  "Diagnostics gives a verdict and the next step, then asks if it worked",
+  "Search by symptom: say what goes wrong and the Doctor finds the cause",
+  "The Doctor learns from your games and says how sure it is",
+  "Help is now a Wiki: press F1 on any control, or Show me",
+  "Every link inside the app takes you to the spot and marks it",
+  "Mod List: cleaner rows, a wider list, nothing overlaps",
+  "Monitor errors land on the mod that caused them, with true counts",
+  "Jobs pill on every screen: downloads and copies, live",
+  "Move the Studio folder safely, or bridge a game folder",
+  "One explainer for every kind of mod",
+  "New app icon; Spanish texts in Rioplatense throughout",
+  "Studio is now open source under MPL 2.0"
+ ],
  "2.0.0": [
   "The Hub: the app opens on a board of your mods, profiles, folders and disk",
   "Two themes, Classic and Survival, your own background, and text your way",
