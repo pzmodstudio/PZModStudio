@@ -1,0 +1,134 @@
+{
+ "format": 2,
+ "sampleRate": 48000,
+ "codec": "opus",
+ "referenceLufs": -19.25,
+ "tracks": [
+  {
+   "id": "porch-light",
+   "name": "Porch Light",
+   "file": "porch-light.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 50.526,
+   "lu": -2.7,
+   "for": [
+    "menu",
+    "idle"
+   ],
+   "bytes": 412030
+  },
+  {
+   "id": "wasteland-dawn",
+   "name": "Grey Morning",
+   "file": "wasteland-dawn.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 120,
+   "lu": -2.7,
+   "for": [
+    "menu",
+    "idle"
+   ],
+   "bytes": 976779
+  },
+  {
+   "id": "wasteland-ruins",
+   "name": "Empty Main Street",
+   "file": "wasteland-ruins.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 132.414,
+   "lu": -2.7,
+   "for": [
+    "menu",
+    "loading"
+   ],
+   "bytes": 1077626
+  },
+  {
+   "id": "wasteland-ashes",
+   "name": "Ashes on the Wind",
+   "file": "wasteland-ashes.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 144,
+   "lu": -3.7,
+   "for": [
+    "background",
+    "loading"
+   ],
+   "bytes": 1171739
+  },
+  {
+   "id": "creek-hollow",
+   "name": "Creek Hollow",
+   "file": "creek-hollow.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 43.636,
+   "lu": -2.7,
+   "for": [
+    "menu",
+    "idle"
+   ],
+   "bytes": 356127
+  },
+  {
+   "id": "last-broadcast",
+   "name": "Last Broadcast",
+   "file": "last-broadcast.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 56.471,
+   "lu": -3.2,
+   "for": [
+    "menu",
+    "idle"
+   ],
+   "bytes": 460222
+  },
+  {
+   "id": "lamp-in-the-window",
+   "name": "Lamp in the Window",
+   "file": "lamp-in-the-window.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 43.636,
+   "lu": -3.7,
+   "for": [
+    "background",
+    "idle"
+   ],
+   "bytes": 356017
+  },
+  {
+   "id": "the-long-road",
+   "name": "The Long Road",
+   "file": "the-long-road.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 41.739,
+   "lu": -2.7,
+   "for": [
+    "menu",
+    "idle"
+   ],
+   "bytes": 340651
+  },
+  {
+   "id": "chapel-at-dusk",
+   "name": "Chapel at Dusk",
+   "file": "chapel-at-dusk.ogg",
+   "channels": 2,
+   "loop": true,
+   "seconds": 53.333,
+   "lu": -3.8,
+   "for": [
+    "background",
+    "idle"
+   ],
+   "bytes": 434771
+  }
+ ]
+}

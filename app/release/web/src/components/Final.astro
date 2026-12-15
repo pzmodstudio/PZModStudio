@@ -1,0 +1,23 @@
+---
+import { page, useStrings, type Lang } from '../lib/i18n';
+import { LATEST, WORKSHOP_LINK } from '../lib/links';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useStrings(lang);
+const cards = t<Record<string, string[]>>('final.cards');
+---
+<section class="final" id="download">
+  <div class="wrap">
+    <span class="kicker">{t('final.kicker')}</span>
+    <h2 set:html={t('final.h2')} />
+    <div class="dlgrid">
+      {['win', 'appimage', 'deb'].map((k) => (
+        <a class:list={['dl', { win: k === 'win' }]} data-dl={k} href={LATEST}><b>{cards[k][0]}</b><span set:html={cards[k][1]} /><small data-dl-note>{cards[k][2]}</small></a>
+      ))}
+      <a class="dl link" href={WORKSHOP_LINK}><b>{cards.link[0]}</b><span>{cards.link[1]}</span><small>{cards.link[2]}</small></a>
+    </div>
+    <p class="dim small" set:html={t('final.note')} />
+    <p class="dim small" set:html={t('final.more', { url: page(lang, 'download/') })} />
+  </div>
+</section>

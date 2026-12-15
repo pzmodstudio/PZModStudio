@@ -1,46 +1,23 @@
 {
-  "name": "pz-mod-studio",
-  "version": "2.0.0",
-  "description": "The ultimate desktop suite for managing, resolving conflicts, and ensuring mod compatibility in Project Zomboid.",
-  "author": "Pichu6",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/pzmodstudio/PZModStudio.git"
-  },
-  "bugs": {
-    "url": "https://github.com/pzmodstudio/PZModStudio/issues"
-  },
-  "homepage": "https://github.com/pzmodstudio/PZModStudio",
-  "type": "module",
+  "name": "pz-mod-studio-root",
+  "private": true,
+  "description": "Forwards the usual commands to the app in app/code.",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "tauri": "tauri",
-    "build:portable": "tauri build --no-bundle && cargo build --release --bin pz-mcp-server --manifest-path src-tauri/Cargo.toml && node scripts/package-portable.js"
-  },
-  "dependencies": {
-    "@monaco-editor/react": "^4.7.0",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-opener": "^2",
-    "i18next": "^25.5.2",
-    "lucide-react": "^1.30.0",
-    "monaco-editor": "0.55.1",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "react-i18next": "^16.0.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2",
-    "@types/react": "^19.1.8",
-    "@types/react-dom": "^19.1.6",
-    "@vitejs/plugin-react": "^4.6.0",
-    "tailwindcss": "^4.3.3",
-    "typescript": "~5.8.3",
-    "vite": "^7.0.4",
-    "vitest": "^3.2.7"
+    "dev": "npm --prefix app/code run dev",
+    "build": "npm --prefix app/code run build",
+    "test": "npm --prefix app/code run test",
+    "tauri": "npm --prefix app/code run tauri --",
+    "build:portable": "npm --prefix app/code run build:portable",
+    "kits:sync": "npm --prefix app/code run kits:sync",
+    "sounds:sync": "npm --prefix app/code run sounds:sync",
+    "music:sync": "npm --prefix app/code run music:sync",
+    "splash:render": "npm --prefix app/code run splash:render",
+    "ui:shot": "npm --prefix app/code run ui:shot --",
+    "ui:record": "npm --prefix app/code run ui:record --",
+    "procs": "npm --prefix app/code run procs",
+    "brain:judge": "npm --prefix app/code run brain:judge --",
+    "brain:trim": "npm --prefix app/code run brain:trim --",
+    "web:dev": "npm --prefix app/release/web run dev",
+    "web:build": "npm --prefix app/release/web run build"
   }
 }

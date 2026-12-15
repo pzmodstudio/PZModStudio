@@ -1,0 +1,279 @@
+{
+  "meta.locale": "en_US",
+  "final.more": "System needs, checksums, what the first run creates and how to remove it: <a href=\"{url}\">the download page</a>.",
+  "404.metaTitle": "Page not found · PZ Mod Studio",
+
+  "download.title": "Download PZ Mod Studio for Windows and Linux · free and portable",
+  "download.description": "Get the latest PZ Mod Studio: a portable zip for Windows 10 / 11, an AppImage and a .deb for Linux. Version, size, SHA-256, system needs, what the first run creates, and how to update or remove it.",
+  "download.kicker": "Download · free · open source",
+  "download.h1": "Get PZ Mod Studio",
+  "download.lede": "Latest version: <b>v{v}</b> · {date}. Every file comes from the project's GitHub release.",
+  "download.noDate": "date on the release page",
+  "download.otherOs": "There is no macOS or phone build: PZ Mod Studio runs on Windows 10 / 11 and on Linux (x86_64).",
+  "download.mine": "Your system",
+  "download.cards": {
+    "win": ["Windows", "Portable zip: unzip it into a folder you own and run <code>Project-Zomboid-Mod-Studio.exe</code>.", "Download the zip"],
+    "appimage": ["Linux · AppImage", "One file for most distributions: make it executable (<code>chmod +x</code>) and run it. Beta.", "Download the AppImage"],
+    "deb": ["Linux · .deb", "For Debian, Ubuntu and their family: <code>sudo apt install ./file.deb</code>. Beta.", "Download the .deb"]
+  },
+  "download.facts": ["Version", "Size", "Date", "SHA-256"],
+  "download.onRelease": "on the release page",
+  "download.inSums": "listed in SHA256SUMS.txt",
+  "download.all": "Every file, with <code>SHA256SUMS.txt</code> and its signature <code>SHA256SUMS.txt.sig</code>, is on <a href=\"{release}\">the GitHub release page</a> and on <a href=\"{itch}\">itch.io</a>. The zip also holds <code>pz-mcp-server.exe</code>, a console program for AI assistants that a player can ignore. The game's side, the free Link mod, is <a href=\"{link}\">on the Steam Workshop</a>.",
+  "download.info": [
+    ["System needs", [
+      "<b>Windows 10 or 11</b>, 64-bit, with the WebView2 runtime (built into both).",
+      "<b>Linux x86_64</b> with WebKitGTK 4.1 (built on Ubuntu 24.04).",
+      "<b>Project Zomboid</b>: made for Build 42, Build 41 works too. Steam, GOG or a manual install.",
+      "No admin rights and no account. It goes online only for what is listed under <a href=\"#safe\">Is it safe?</a>"
+    ]],
+    ["First run", [
+      "<b>Nothing is installed</b>: no installer, no registry entries, no shortcuts, no service. The folder you unzipped is the program.",
+      "It finds the game, the Workshop and your <code>Zomboid</code> folder by itself.",
+      "Its settings go to <code>%APPDATA%\\PZModStudio</code> and its window data to <code>%LOCALAPPDATA%\\com.pzmodstudio.app</code>; on Linux to <code>~/.config/PZModStudio</code> and <code>~/.local/share/com.pzmodstudio.app</code>.",
+      "In your <code>Zomboid</code> folder it adds files and folders named <code>PZModStudio_*</code> (backups, logs, cache), and in <code>Zomboid/mods</code> only the mods it makes for you (<code>Z_PZModStudio_*</code>, <code>Z_StudioLink</code>)."
+    ]],
+    ["Updating", [
+      "At start and every 6 hours it asks GitHub which version is the latest (itch.io if GitHub is down). You can switch that off in Settings.",
+      "<b>Windows</b>: a notice offers <b>Update now</b>. It checks the signature of <code>SHA256SUMS.txt</code> and the SHA-256 of the new zip before it touches a file, then restarts.",
+      "<b>Linux</b>: the notice opens the release page. Replace the AppImage, or install the new .deb over the old one.",
+      "By hand: unzip the new zip over the old folder. Settings, profiles and backups stay where they are."
+    ]],
+    ["Uninstalling", [
+      "Close the app and delete the folder (on Linux, the AppImage, or <code>sudo apt remove project-zomboid-mod-studio</code>). Your mods and saves stay as they are, and the game keeps its current mod list.",
+      "To remove everything it made: <code>PZModStudio_*</code> in <code>Zomboid</code>; <code>Z_PZModStudio_*</code>, <code>PZModStudio_Profiler</code> and <code>Z_StudioLink</code> in <code>Zomboid/mods</code>; the settings folders above, and <code>%LOCALAPPDATA%\\PZModStudio</code> on Windows.",
+      "Copies of Workshop mods it made for you carry a <code>.pzms_workshop_copy.json</code> file inside.",
+      "Unsubscribe from the Link mod on the Workshop if you had it."
+    ]]
+  ],
+
+  "safe.kicker": "Is it safe?",
+  "safe.h2": "What you can check yourself",
+  "safe.lede": "Each point below can be checked in the source code or in the files you download.",
+  "safe.items": [
+    ["Open source", [
+      "The app and the Link mod are MIT-licensed; all the code is at <a href=\"https://github.com/pzmodstudio/PZModStudio\">github.com/pzmodstudio/PZModStudio</a>.",
+      "Releases are built from that code and published with signed checksums.",
+      "The Link mod is plain Lua: no Java, no DLLs, nothing compiled."
+    ]],
+    ["What goes online", [
+      "<b>No telemetry, no analytics, no crash reports sent, no account, no ads.</b> The code has no such endpoint.",
+      "<b>The update check</b>: a plain request to GitHub's public API (itch.io as a fallback). It can be switched off.",
+      "<b>Only when you use them</b>: the Workshop browser and game news (Steam), the Nexus search, installing a mod from a link, translating a description you asked for, downloading SteamCMD to host a server.",
+      "<b>Discord</b> notices and commands, only if you turn them on with your own webhook."
+    ]],
+    ["The SmartScreen warning", [
+      "The Windows build is not code-signed (that needs a paid certificate), so the first time Windows may show <i>Windows protected your PC</i>.",
+      "Click <b>More info</b>, check that the app is <code>Project-Zomboid-Mod-Studio.exe</code>, then <b>Run anyway</b>.",
+      "Your browser may also say the file is not commonly downloaded: choose <b>Keep</b>.",
+      "Not sure? Check the file's SHA-256 first."
+    ]],
+    ["Checksums and signature", [
+      "<code>SHA256SUMS.txt</code> lists the SHA-256 of every file; <code>SHA256SUMS.txt.sig</code> is an Ed25519 signature of that list with the project's key.",
+      "Windows: <code>certutil -hashfile &lt;file&gt; SHA256</code>. Linux: <code>sha256sum -c SHA256SUMS.txt --ignore-missing</code>. The result must match the list.",
+      "Signature too: <code>node app/code/scripts/verify-release.cjs &lt;folder&gt;</code> from the repository (public key in <code>app/release/keys/</code>).",
+      "The app's own updater checks both before it replaces anything."
+    ]],
+    ["Privacy", [
+      "What the app learns about your sessions, profiles and notes stays on your PC, in the folders listed above.",
+      "Keys you give it (a Discord webhook, a translation or Steam key) go to Windows Credential Manager; on Linux to <code>~/.config/PZModStudio/secrets.json</code>, readable only by you.",
+      "This website sets no cookies and runs no analytics. To show the newest files, the download buttons ask GitHub's public API from your browser and keep the answer for this tab only."
+    ]],
+    ["Licence", [
+      "MIT: free to use, change and share. Full text in <a href=\"https://github.com/pzmodstudio/PZModStudio/blob/main/LICENSE\">LICENSE</a>.",
+      "The site's fonts are under the SIL Open Font License.",
+      "A fan-made tool, not affiliated with The Indie Stone. Project Zomboid is theirs."
+    ]]
+  ],
+
+  "dfaq.kicker": "Questions",
+  "dfaq.h2": "Before you download",
+  "dfaq.items": [
+    ["Which file do I need?", "Windows: the zip. Linux: the AppImage runs on most distributions; the .deb suits Debian, Ubuntu and their family."],
+    ["Why a zip and not an installer?", "So nothing is installed: no admin rights, no registry, nothing to undo. Unzip it where you like; delete the folder to remove it."],
+    ["Where should I unzip it?", "A folder you own, like <code>Documents</code> or a games drive. Avoid <code>Program Files</code>: the app updates itself in its own folder, so it must be able to write there."],
+    ["My antivirus flagged it.", "New programs without a paid certificate are sometimes flagged on reputation alone. Compare the file's SHA-256 with <code>SHA256SUMS.txt</code>: if it matches, it is the file that was published. The code is open to read and build."],
+    ["Does it change my game or my mods?", "It never edits Workshop mods. Switching a profile changes the game's active mod list, which is the point. What it adds is named <code>PZModStudio_*</code> or <code>Z_PZModStudio_*</code>, and a save is only changed when you say yes, after a backup."],
+    ["Is there a macOS version?", "No. Windows 10 / 11 and Linux x86_64 only."]
+  ],
+
+  "meta.title": "PZ Mod Studio - more mods, fewer crashes in Project Zomboid",
+  "meta.description": "Free, open-source mod manager for Project Zomboid Build 42, for Windows and Linux. It names the mod behind each error in plain words, backs up your save before changed mods can hurt it, keeps profiles the game follows and runs your dedicated server. In 7 languages.",
+  "meta.ogTitle": "PZ Mod Studio - more mods, fewer crashes",
+  "meta.ogDescription": "A free, open-source mod manager for Project Zomboid: the mod behind every error, save backups, profiles, servers. Windows and Linux.",
+  "nav.skip": "Skip to content",
+  "nav.label": "Main",
+  "nav.what": "What it does",
+  "nav.how": "How it works",
+  "nav.faq": "FAQ",
+  "nav.screens": "Screens",
+  "nav.download": "Download",
+  "nav.language": "Language",
+
+  "hero.kicker": "Free · Build 42 · Windows + Linux",
+  "hero.h1a": "More mods.",
+  "hero.h1b": "Fewer crashes.",
+  "hero.lede": "The free mod manager that tells you which mod broke your game. PZ Mod Studio reads the game's own log, names the mod behind each error in plain words and, when there is a fix, gives you the button for it. It also backs up your save before changed mods can ruin it.",
+  "dl.windows": "Download for Windows",
+  "dl.windowsNote": "portable zip · no installer",
+  "dl.linux": "Download for Linux",
+  "dl.linuxNote": "AppImage · make it executable and run it",
+  "dl.altLinux": "Linux:",
+  "dl.alsoOn": "Also on",
+  "hero.trustLabel": "In short",
+  "hero.trust": ["Open source (MIT)", "No account", "No telemetry", "Never edits your Workshop mods", "7 languages"],
+  "hero.stage": "The app and the game",
+  "hero.app": "PZ Mod Studio",
+  "hero.appTag": "the app",
+  "hero.game": "In the game",
+  "hero.gameTag": "Link mod",
+  "hero.appVideo": "A tour of PZ Mod Studio's screens: mod list, mod check, Workshop browser, what's new, maps, merger and profiles",
+  "hero.gameVideo": "On the game's main menu a notice appears: 1 new Lua error in Unnamed Mod, with Copy report, Show in Mods and See in the Studio",
+
+  "num.label": "The project in numbers",
+  "num.latest": "latest version",
+  "num.releases": "releases so far",
+  "num.languages": "languages",
+  "num.screens": "screens",
+  "num.zero": "accounts · ads · telemetry",
+
+  "errors.kicker": "01 · When something breaks",
+  "errors.h2": "The mod behind every error.<br>In plain words.",
+  "errors.lede": "The game's log says <i>something</i> failed. PZ Mod Studio says which mod, what it means and what to do about it.",
+  "errors.steps": [
+    { "img": "error-notice", "w": 436, "h": 284, "fit": true, "alt": "In the game: a notice that says 1 new Lua error in Unnamed Mod, with Copy report, Show in Mods and See in the Studio", "h3": "The game names the mod", "p": "The moment a mod's Lua fails, the Link mod says which one, and which mod called it. <b>Copy report</b> puts it on the clipboard for the author." },
+    { "img": "monitor", "w": 1440, "h": 598, "alt": "Monitor Center: the game's log on the left and, on the right, the same error as a card that names the mod, with Save report and Switch it off", "h3": "The app explains it", "p": "Monitor Center follows the log as the game writes it and turns each error into a card: the mod behind it, how often it happened, whether the game carried on." },
+    { "img": "diagnostics", "w": 1440, "h": 900, "alt": "Diagnostics: one card each for mods, game and server, and the Doctor asking what is wrong", "h3": "Diagnostics fixes it", "p": "Your list is checked with the game's own rules: missing requirements, wrong order, mods your build can't load. Each problem says if you need to act, and has its fix button." }
+  ],
+
+  "doctor.kicker": "02 · The Doctor",
+  "doctor.h2": "\"Why did my<br>game close?\"",
+  "doctor.lede": "Ask it like that. The Doctor answers from what this PC's own game sessions show, with no AI and nothing sent anywhere.",
+  "doctor.ticks": [
+    "<b>Which mod goes with the bad sessions</b>: it compares sessions with and without each mod, and says how sure it is.",
+    "<b>What changed</b> when an error began: mods added, updated, moved, or a game update.",
+    "<b>Real crashes</b> told apart from closing the window, and out-of-memory said as such.",
+    "<b>Hunt it by halves</b> when the log names nobody: about 8 launches for a hundred mods.",
+    "Understands questions in all <b>seven languages</b>."
+  ],
+  "doctor.alt": "The Doctor chat: asked Why did it close?, it answers that the last 8 sessions reached the menu or a save, and that almost all crashes were the PC running out of memory, not a mod",
+  "doctor.caption": "A real answer, from this PC's sessions",
+
+  "saves.kicker": "03 · Your save",
+  "saves.h2": "A check before<br>your save loads.",
+  "saves.lede": "Loading a save with different mods can lose items, vehicles or whole map areas for good. When a save's mods changed since you last played it, you see what changed first.",
+  "saves.ticks": [
+    "<b>Automatic zip backups</b> when you leave a save and before it loads with changed mods, each one read back after it's written.",
+    "<b>Play on a copy</b> to try the new mods while the original stays as it was.",
+    "<b>A Steam update broke your save?</b> The Studio keeps the version of each Workshop mod you had before, so you can go back to it."
+  ],
+  "saves.alt": "In the game, before a save loads: two mods taken out, one added, seven updated and the load order changed, with Back, Play on a copy and Load it",
+  "saves.choices": [["Load it", "backed up first"], ["Play on a copy", "the original stays"], ["Back", "nothing is touched"]],
+  "saves.cta": "Ready to try it?",
+
+  "link.kicker": "04 · Profiles the game follows",
+  "link.h2": "One click from solo<br>to your co-op list.",
+  "link.lede": "Keep a profile for each way you play. Switching one unsubscribes nothing, and with the free <b>Link mod</b> the game's own Mods screen shows the active profile.",
+  "link.ticks": [
+    "<b>Auto-Sort</b> puts each mod after what it needs, the way the game reads it, says why it moved each one, and leaves the rest where you put it.",
+    "Each profile keeps <b>its own saves, game options, mod settings and memory</b>.",
+    "Change mods in the game and the change goes back to the profile."
+  ],
+  "link.button": "Get the Link mod on the Workshop",
+  "link.video": "The Link's Mods screen in the game with the app's profile: picking mods, the Maps and Libraries filters, search",
+  "link.caption": "The Link's Mods screen, in the game",
+
+  "servers.kicker": "05 · Multiplayer",
+  "servers.h2": "Run a server without<br>babysitting it.",
+  "servers.lede": "Join a server with exactly its mods, or host your own on this PC.",
+  "servers.ticks": [
+    "<b>Installs the official dedicated server</b> for you, on the branch your game is on.",
+    "<b>Restarts on a schedule</b>, after a crash, or when one of its Workshop mods updates, with warnings in the game chat first.",
+    "<b>Mods &amp; Sync</b> writes your mods into the server's <code>Mods=</code>, <code>WorkshopItems=</code> and <code>Map=</code> lines.",
+    "Players with kick and ban, every server and sandbox option, and Discord notices and commands."
+  ],
+  "servers.alt": "Servers, Host a server, Restarts tab: warn the players, restart now, scheduled restarts at set times or every few hours, warnings 30, 15, 5 and 1 minutes before",
+  "servers.caption": "Servers › Restarts",
+
+  "more.kicker": "06 · Also in the box",
+  "more.h2": "And the rest of<br>a modded game.",
+  "more.tiles": [
+    ["Live FPS overlay", "FPS, memory and, with the profiler on, the mods whose Lua takes the most time right now, drawn over the game."],
+    ["Simple view", "A Home screen with Play and what to fix first, for people new to mods."],
+    ["Workshop inside", "Search, read the comments, subscribe to a mod with everything it needs."],
+    ["Mod Merger", "Two mods change one file? Merge them in a package that loads last. The mods stay untouched."],
+    ["Maps", "Every map mod on the real map of Knox Country, and where two of them fight over the same ground."],
+    ["Game memory", "How much memory the game may use, a suggestion for your list, and a warning when a session ran out."],
+    ["Security hints", "What a mod could do beyond modding: programs it ships, Java that starts processes, Lua that reaches the network."],
+    ["For modders", "Check a mod's files before the game does, reload its Lua in the running game, publish to the Workshop."]
+  ],
+
+  "how.kicker": "07 · How it works",
+  "how.h2": "Running in<br>a minute.",
+  "how.steps": [
+    "<b>Download and unzip.</b> Run <code>Project-Zomboid-Mod-Studio.exe</code>: no installer, no admin rights. On Linux, run the AppImage or install the .deb.",
+    "<b>It finds everything.</b> The game, the Workshop and your <code>Zomboid</code> folder, on Steam, GOG or a manual install.",
+    "<b>Press Play.</b> The Home screen says if anything needs fixing first, with the button for it. Subscribe to the Link mod to see it all in the game too."
+  ],
+  "how.alt": "Simple view: the profile in use with a Play button, and a check-up that says Your mods are in order: nothing to do",
+  "how.caption": "Simple view: the Home screen",
+
+  "trust.kicker": "08 · On your side",
+  "trust.h2": "Open, local,<br>and careful.",
+  "trust.items": [
+    ["Open source", "MIT, the app and the Link mod. Every line is <a href=\"https://github.com/pzmodstudio/PZModStudio\">on GitHub</a>."],
+    ["No account, no telemetry", "No sign-up, no ads, no tracking. What it learns about your sessions stays on your PC."],
+    ["Mods stay untouched", "It never edits Workshop mods. Every fix is a separate folder you can delete."],
+    ["Saves need your yes", "A save is only changed when you say so, and after a backup."],
+    ["Signed releases", "Each release has <code>SHA256SUMS.txt</code> and a signature; the app checks both before it updates itself."],
+    ["Online only when needed", "To browse the Workshop or Nexus, translate a description you asked for, and check for a new version (it can be switched off)."]
+  ],
+
+  "screens.kicker": "09 · Every screen",
+  "screens.h2": "Twelve screens.",
+  "screens.lede": "One for each part of keeping a modded game running. Open any of them for the full list of what it does, with a screenshot.",
+  "screens.all": "All screens",
+  "screens.of": "Screen {n} of {total}",
+
+  "updates.kicker": "10 · What's new",
+  "updates.h2": "Updates.",
+  "updates.note": "Latest version: <b>{v}</b>. The app checks for a new version on its own.",
+  "updates.dev": "In development",
+  "updates.changes": "{n} changes",
+  "updates.change": "1 change",
+  "updates.all": "Every version",
+  "updates.pageTitle": "Changelog",
+  "updates.pageLede": "What changed in each version of PZ Mod Studio, in short lines.",
+
+  "faq.kicker": "11 · Questions",
+  "faq.h2": "FAQ",
+  "faq.items": [
+    ["Is it safe?", "The code is open, the app has no account and sends no telemetry, and it never edits your Workshop mods: fixes go into separate folders you can delete. Each release comes with <code>SHA256SUMS.txt</code> and a signature you can check. The Windows build is not code-signed (that needs a paid certificate), so SmartScreen may warn about an app it has not seen often. The Link mod is plain Lua: no Java, no DLLs, nothing compiled."],
+    ["Does it work with the Steam Workshop? And without Steam?", "Yes to both. It reads your Workshop subscriptions, shows what updated and can subscribe through the Steam client. Without Steam (GOG, or mods you put in <code>Zomboid/mods</code> by hand), profiles, load order, error cards and save backups all work; only the Steam parts, like subscribing, need Steam."],
+    ["Does it run on Linux?", "Yes, since version 1.11.0: an AppImage and a .deb, from the same release page. It finds Steam in its usual folders, the Flatpak's included. A few extras are Windows-only: updating the app in place (on Linux it opens the release page), subscribing through the Steam client, downloading SteamCMD for you (install it from your distribution), the Windows out-of-memory log, and capturing the game's window."],
+    ["Does it help with multiplayer servers?", "Both ways. To join: search public servers, see a server's mods and make a profile with exactly them. To host: start a dedicated server from this PC, install the official dedicated server, keep its mod lines in step, restart it on a schedule, after a crash or a mod update, and run it from Discord. Restarts happen while the app is open."],
+    ["Which languages?", "English, Español, Português (Brasil), Français, Deutsch, Русский and 简体中文: the app, its help pages, the Doctor and the Link mod in the game."],
+    ["Which game builds?", "It is made for Build 42 and follows its updates. Build 41 installs work too; a profile can say which build it is for, and the app asks before launching it on the other one."],
+    ["Do I need the Link mod?", "No, but it puts the app in the game: the profile on the Mods screen, the check before a save loads, the error notice that names the mod. On its own, without the app, the Link still gives you that error notice and a clearer Mods screen."],
+    ["Does it cost anything?", "No. It is free, with no ads and no paid version."]
+  ],
+
+  "final.kicker": "Free · portable · Windows 10 / 11 and Linux",
+  "final.h2": "Knox County<br>is waiting.",
+  "final.cards": {
+    "win": ["Windows", "Portable zip · unzip and run", "10 / 11"],
+    "appimage": ["Linux · AppImage", "Make it executable and run it", "x86_64"],
+    "deb": ["Linux · .deb", "<code>sudo apt install ./file.deb</code>", "amd64"],
+    "link": ["Link mod", "The game's side, on the Steam Workshop", "free"]
+  },
+  "final.note": "Every file is on <a href=\"https://github.com/pzmodstudio/PZModStudio/releases/latest\">the release page</a> and on <a href=\"https://pichu66.itch.io/pzmodstudio\">itch.io</a>, with <code>SHA256SUMS.txt</code> and its signature. The download also holds the console server for AI assistants (<code>pz-mcp-server</code>), which a player can ignore.",
+
+  "video.play": "▶ Play",
+  "video.pause": "❚❚ Pause",
+  "footer.fan": "PZ Mod Studio is a fan-made tool, not affiliated with The Indie Stone. Project Zomboid is theirs.",
+  "footer.licence": "MIT licence",
+  "footer.wiki": "Technical wiki",
+  "404.title": "Nothing here.",
+  "404.lede": "This page does not exist. The road back is clear:",
+  "404.home": "Back to the home page"
+}

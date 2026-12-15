@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import { asset, page, useStrings } from '../../lib/i18n';
+import { modules } from '../../lib/data';
+
+export function getStaticPaths() {
+  const all = modules();
+  return all.map((m, i) => ({ params: { id: m.id }, props: { m, i, prev: all[(i + all.length - 1) % all.length], next: all[(i + 1) % all.length], total: all.length } }));
+}
+const { m, i, prev, next, total } = Astro.props;
+const t = useStrings('en');
+---
+<Base lang="en" langs={['en']} path={`screens/${m.id}/`} title={`${m.name} · PZ Mod Studio`} description={m.tagline}>
+  <main id="main" class="wrap">
+    <article class="sheet" style={`--c:${m.color}`}>
+      <a href={page('en', '#features')} class="back">&larr; {t('screens.all')}</a>
+      <span class="num">{t('screens.of', { n: String(i + 1).padStart(2, '0'), total })}</span>
+      <h1>{m.name}</h1>
+      <p class="lead" set:html={m.intro} />
+      {m.shot && <figure class="pic"><img src={asset(`img/${m.shot[0]}.webp`)} alt={`${m.name} in PZ Mod Studio`} decoding="async"><figcaption>{m.shot[1]}</figcaption></figure>}
+      {m.sections.map(([h, items]) => <><h2>{h}</h2><ul>{items.map((s) => <li set:html={s} />)}</ul></>)}
+      <div class="pager"><a href={page('en', `screens/${prev.id}/`)}>&larr; {prev.name}</a><a href={page('en', `screens/${next.id}/`)}>{next.name} &rarr;</a></div>
+    </article>
+  </main>
+</Base>

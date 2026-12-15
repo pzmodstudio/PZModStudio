@@ -63,7 +63,7 @@ Mod B: media/lua/client/ISUI/ISInventoryPane.lua  ─┘
 
 ## 3. 3-Way Merge Engine in Rust
 
-To resolve VFS collisions non-destructively without discarding changes from either mod, **PZ Mod Studio** runs a line-based 3-way merge (the way git merges text) of the game's own file and each mod's copy, with `similar`'s Patience diff (`src-tauri/src/diff_engine/lua.rs`). The `full_moon` Lua parser checks the result's syntax before it is saved; it does not merge by syntax tree.
+To resolve VFS collisions non-destructively without discarding changes from either mod, **PZ Mod Studio** runs a line-based 3-way merge (the way git merges text) of the game's own file and each mod's copy, with `similar`'s Patience diff (`app/code/src-tauri/src/diff_engine/lua.rs`). The `full_moon` Lua parser checks the result's syntax before it is saved; it does not merge by syntax tree.
 
 ```
            [Base Vanilla Script]

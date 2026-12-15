@@ -1,0 +1,28 @@
+---
+import { asset, useStrings, type Lang } from '../lib/i18n';
+import { LATEST, LICENSE, REPO } from '../lib/links';
+import { releases } from '../lib/data';
+
+interface Props { lang: Lang; url: string }
+const { lang, url } = Astro.props;
+const t = useStrings(lang);
+const data = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'PZ Mod Studio',
+  url,
+  description: t('meta.description'),
+  applicationCategory: 'UtilitiesApplication',
+  applicationSubCategory: 'Game mod manager',
+  operatingSystem: 'Windows 10, Windows 11, Linux',
+  softwareVersion: releases().latest,
+  downloadUrl: LATEST,
+  license: LICENSE,
+  codeRepository: REPO,
+  isAccessibleForFree: true,
+  inLanguage: lang,
+  image: new URL(asset('img/key-art.webp'), Astro.site).href,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
+};
+---
+<script type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />

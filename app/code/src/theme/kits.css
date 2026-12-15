@@ -1,0 +1,630 @@
+/* PZ Kit Forge kit looks (theme/kits.ts, kitLoader.ts). A kit sits on Survival glass; everything here
+   applies only once the kit's own CSS is loaded and its frame drawn (html[data-kit-ready]), so a kit
+   that is loading, failed, or cannot be drawn leaves the look underneath untouched. The --kit-*
+   colours come inline from kitVars() (contrast-tested); --frame-*, --bk-*, --f-head and --page-bg
+   are the kit's own. Text keeps the app's ramp (and the player's text colour).
+
+   The second half maps the kit onto the app's roles (theme/roles.css): its frame around panels,
+   cards, dialogs, menus and notices at a width that shows, its button material on the main buttons,
+   and a silhouette of its own for buttons, chips, fields, tabs, switches and rows. A role the kit
+   draws itself (listed in its roles.json, put on <html> as data-kit-roles) is left to its kit.css. */
+
+html[data-kit-ready] {
+  color-scheme: dark;
+  --pz-font-display: var(--kit-font-display, var(--f-head));
+  --pz-amber: var(--kit-accent-hi);
+  --pz-app-bg: var(--kit-deep);
+  --pz-glass-bg: color-mix(in srgb, var(--kit-surface) calc(var(--pz-glass-a, 0.55) * 100%), transparent);
+  --pz-glass-border: var(--kit-line);
+  --pz-glass-shadow: 0 12px 30px rgb(0 0 0 / 0.35), inset 0 1px 0 var(--kit-line-soft);
+  --pz-solid-bg: color-mix(in srgb, var(--kit-surface-2) calc(var(--pz-card-a, 0.9) * 100%), transparent);
+  --pz-solid-border: var(--kit-line);
+  --pz-radius-panel: 6px;
+  --pz-radius-btn: 6px;
+  --pz-radius-input: 4px;
+  --pz-input-border: var(--kit-line);
+  --pz-btn-primary-bg: linear-gradient(var(--kit-btn-top), var(--kit-btn-bot));
+  --pz-btn-primary-hover: linear-gradient(var(--kit-btn-hi), var(--kit-btn-top));
+  --pz-btn-primary-text: var(--kit-btn-text);
+  --pz-btn-primary-shadow: 0 3px 0 var(--kit-btn-edge), 0 8px 18px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --pz-btn-primary-pressed: 0 1px 0 var(--kit-btn-edge), inset 0 1px 0 rgb(255 255 255 / 0.15);
+  --pz-btn-pill-bg: color-mix(in srgb, var(--kit-accent-hi) 14%, transparent);
+  --pz-btn-pill-hover: color-mix(in srgb, var(--kit-accent-hi) 22%, transparent);
+  --pz-btn-pill-shadow: inset 0 1px 0 var(--kit-line-soft), 0 2px 0 rgb(0 0 0 / 0.35);
+  --color-slate-700: var(--kit-line);
+  --color-slate-800: var(--kit-line-soft);
+  --color-slate-900: color-mix(in srgb, var(--kit-surface-2) calc(var(--pz-card-a, 0.88) * 100%), transparent);
+  --color-slate-950: color-mix(in srgb, var(--kit-surface) calc(var(--pz-card-a, 0.88) * 100%), transparent);
+  /* How thick the kit's frame is drawn: at the width it was made for (6-16px), never a hairline. */
+  --kit-edge: clamp(8px, var(--kit-frame-width, 12px), 16px);
+  --kit-edge-dialog: clamp(10px, var(--kit-frame-width, 12px), 16px);
+  --kit-edge-card: clamp(6px, calc(var(--kit-frame-width, 12px) * 0.6), 10px);
+  --kit-edge-menu: clamp(6px, calc(var(--kit-frame-width, 12px) * 0.5), 8px);
+
+  /* The roles' shapes (theme/roles.css). Each kit below gives its own; these are the common ground. */
+  --pz-panel-radius: 6px;
+  --pz-card-radius: 6px;
+  --pz-card-flat-radius: 5px;
+  --pz-row-radius: 5px;
+  --pz-group-head-radius: 5px;
+  --pz-btn-radius: 6px;
+  --pz-btn-icon-radius: 5px;
+  --pz-chip-radius: 4px;
+  --pz-input-radius: 4px;
+  --pz-seg-radius: 5px;
+  --pz-toggle-radius: 999px;
+  --pz-dialog-radius: 4px;
+  --pz-menu-radius: 4px;
+  --pz-menu-item-radius: 3px;
+  --pz-toast-radius: 4px;
+  --pz-tooltip-radius: 4px;
+  --pz-btn-shape: none;
+  --pz-chip-shape: none;
+  --pz-input-shape: none;
+  --pz-seg-shape: none;
+  --pz-card-flat-style: solid;
+  --pz-btn-case: none;
+  --pz-btn-track: 0.03em;
+}
+
+/* ---- Each kit's silhouette ---- */
+/* Survival camp: boards and tags. Buttons are planks cut a little off true, chips are tags with a
+   notch for the string, cards and fields have the corners a saw leaves. */
+html[data-kit="survival"][data-kit-ready] {
+  --pz-card-radius: 3px;
+  --pz-card-flat-radius: 3px;
+  --pz-row-radius: 2px;
+  --pz-group-head-radius: 2px;
+  --pz-btn-radius: 2px;
+  --pz-btn-icon-radius: 3px;
+  --pz-input-radius: 2px;
+  --pz-seg-radius: 2px;
+  --pz-toggle-radius: 3px;
+  --pz-btn-shape: polygon(0 2px, 3px 0, 100% 1px, 100% calc(100% - 2px), calc(100% - 3px) 100%, 1px 100%);
+  --pz-chip-shape: polygon(5px 0, 100% 0, 100% 100%, 5px 100%, 0 50%);
+  --pz-input-shape: polygon(0 1px, 2px 0, 100% 0, 100% calc(100% - 1px), calc(100% - 2px) 100%, 0 100%);
+}
+/* Lab: steel plates with corners cut at 45 degrees, square switches, screens for fields. */
+html[data-kit="lab"][data-kit-ready] {
+  --pz-card-radius: 0;
+  --pz-card-flat-radius: 0;
+  --pz-row-radius: 0;
+  --pz-group-head-radius: 0;
+  --pz-btn-radius: 0;
+  --pz-btn-icon-radius: 0;
+  --pz-chip-radius: 0;
+  --pz-input-radius: 0;
+  --pz-seg-radius: 0;
+  --pz-toggle-radius: 2px;
+  --pz-menu-item-radius: 0;
+  --pz-btn-shape: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  --pz-chip-shape: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  --pz-input-shape: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  --pz-seg-shape: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  --pz-btn-case: uppercase;
+  --pz-btn-track: 0.12em;
+}
+/* Country: painted boards, hand-cut corners, stitched boxes. */
+html[data-kit="country"][data-kit-ready] {
+  --pz-card-radius: 7px 4px 8px 5px;
+  --pz-card-flat-radius: 5px 3px 6px 4px;
+  --pz-row-radius: 4px 3px 5px 3px;
+  --pz-group-head-radius: 4px 6px 3px 5px;
+  --pz-btn-radius: 8px 5px 9px 6px;
+  --pz-btn-icon-radius: 6px 4px 7px 5px;
+  --pz-chip-radius: 3px 6px 4px 7px;
+  --pz-input-radius: 5px 3px 6px 4px;
+  --pz-seg-radius: 6px 4px 7px 5px;
+  --pz-menu-item-radius: 4px 3px 5px 3px;
+  --pz-card-flat-style: dashed;
+}
+/* Military: stencilled plates, one corner clipped, square switches, capitals. */
+html[data-kit="military"][data-kit-ready] {
+  --pz-card-radius: 0;
+  --pz-card-flat-radius: 0;
+  --pz-row-radius: 0;
+  --pz-group-head-radius: 0;
+  --pz-btn-radius: 0;
+  --pz-btn-icon-radius: 0;
+  --pz-chip-radius: 0;
+  --pz-input-radius: 0;
+  --pz-seg-radius: 0;
+  --pz-toggle-radius: 0;
+  --pz-menu-item-radius: 0;
+  --pz-btn-shape: polygon(9px 0, 100% 0, 100% 100%, 0 100%, 0 9px);
+  --pz-chip-shape: polygon(5px 0, 100% 0, 100% 100%, 0 100%, 0 5px);
+  --pz-input-shape: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  --pz-seg-shape: polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px);
+  --pz-btn-case: uppercase;
+  --pz-btn-track: 0.14em;
+}
+/* Occult: wrought iron and pointed arches: tops rounded high, feet square. */
+html[data-kit="occult"][data-kit-ready] {
+  --pz-card-radius: 16px 16px 3px 3px;
+  --pz-card-flat-radius: 10px 10px 2px 2px;
+  --pz-row-radius: 8px 8px 2px 2px;
+  --pz-group-head-radius: 10px 10px 2px 2px;
+  --pz-btn-radius: 14px 14px 3px 3px;
+  --pz-btn-icon-radius: 10px 10px 2px 2px;
+  --pz-chip-radius: 999px;
+  --pz-input-radius: 8px 8px 2px 2px;
+  --pz-seg-radius: 12px 12px 2px 2px;
+  --pz-dialog-radius: 28px 28px 6px 6px;
+  --pz-menu-radius: 14px 14px 4px 4px;
+  --pz-menu-item-radius: 8px 8px 2px 2px;
+  --pz-btn-track: 0.06em;
+}
+
+/* The page behind the panels: the kit's own picture when it has one, else its own colours. */
+html[data-kit-ready]:not([data-kit-roles~="backdrop"]) .pz-backdrop {
+  background: var(--kit-backdrop-img, none) center / cover no-repeat, var(--kit-backdrop);
+}
+html[data-kit-ready]:not([data-kit-roles~="backdrop"]) .pz-backdrop:not(:has(.pz-backdrop-img))::after {
+  opacity: 0.35;
+}
+
+/* ---- Frames: panels, dialogs, cards, menus, notices ---- */
+html[data-kit-ready]:not([data-kit-roles~="panel"]) :is(.pz-kit-frame-panel, .pz-panel),
+html[data-kit-ready]:not([data-kit-roles~="dialog"]) :is(.pz-kit-frame-dialog, .pz-dialog),
+html[data-kit-ready]:not([data-kit-roles~="card"]) :is(.pz-kit-frame-card, .pz-card.pz-card:not(:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-green-"], [class*="border-sky-"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]))),
+html[data-kit-ready]:not([data-kit-roles~="menu"]) .pz-menu,
+html[data-kit-ready]:not([data-kit-roles~="toast"]) .pz-toast {
+  border-style: solid;
+  border-color: var(--kit-frame-color);
+  border-image-source: var(--kit-frame, none);
+  border-image-slice: var(--kit-frame-slice);
+  border-image-repeat: var(--kit-frame-repeat);
+}
+html[data-kit-ready]:not([data-kit-roles~="panel"]) :is(.pz-kit-frame-panel, .pz-panel) {
+  border-width: var(--pz-panel-border, var(--kit-edge));
+  border-image-width: var(--pz-panel-border, var(--kit-edge));
+  border-radius: var(--pz-panel-radius);
+  background: var(--kit-texture), var(--pz-glass-bg);
+}
+/* Paper under a kit: the kit's own surface. Glass's paper (a light sheet: the active profile, first
+   steps, notes, guides) gave its dark ink only through the colour variables, while a kit colours the
+   words of its panels and cards straight in its light ink: light words on light paper. Under a kit a
+   paper panel is the kit's panel and a paper note a plate of the kit's surface, and the ink Glass
+   gives paper goes back to the app's light text (theme/paperInk.test.ts measures it on every kit). */
+html[data-kit-ready][data-kit] :is(.pz-surface-paper, .pz-note):is(.pz-surface-paper, .pz-note) {
+  --pz-text: inherit;
+  --color-slate-50: inherit;
+  --color-slate-100: inherit;
+  --color-slate-200: inherit;
+  --color-slate-300: inherit;
+  --color-slate-400: inherit;
+  --color-slate-500: inherit;
+  --color-slate-600: inherit;
+  --color-slate-700: inherit;
+  --color-slate-800: inherit;
+  --color-slate-900: inherit;
+  --color-slate-950: inherit;
+  --color-emerald-100: inherit;
+  --color-emerald-200: inherit;
+  --color-emerald-300: inherit;
+  --color-emerald-400: inherit;
+  --color-amber-100: inherit;
+  --color-amber-200: inherit;
+  --color-amber-300: inherit;
+  --color-amber-400: inherit;
+  --color-red-200: inherit;
+  --color-red-300: inherit;
+  --color-red-400: inherit;
+  --color-sky-100: inherit;
+  --color-sky-200: inherit;
+  --color-sky-300: inherit;
+  --color-sky-400: inherit;
+  --color-cyan-300: inherit;
+  --color-cyan-400: inherit;
+  --color-violet-200: inherit;
+  --color-violet-300: inherit;
+  --color-orange-200: inherit;
+  --color-orange-300: inherit;
+  --pz-heading-color: var(--kit-head);
+  --pz-paper-ink: initial;
+  --pz-paper-ink-soft: initial;
+  color: var(--pz-text);
+  box-shadow: var(--pz-glass-shadow);
+  rotate: none;
+}
+html[data-kit-ready][data-kit] :is(.pz-surface-paper, .pz-note):not(.pz-panel, .pz-kit-frame-panel, .pz-card, .pz-kit-frame-card) {
+  background: var(--kit-texture), color-mix(in srgb, var(--kit-surface-2) 94%, transparent);
+  border-color: var(--kit-line);
+  box-shadow: inset 0 1px 0 var(--kit-line-soft), 0 4px 12px rgb(0 0 0 / 0.3);
+}
+html[data-kit-ready][data-kit] .hub-ink :is(.pz-btn, .pz-chip, .pz-badge, .pz-tag, .pz-card, .pz-card-flat, .pz-panel, .pz-input, .pz-field, .pz-select) {
+  --pz-paper-ink: initial;
+  --pz-paper-ink-soft: initial;
+}
+/* A light face the kit keeps light (the Hub's paper, folder, clipboard: .hub-ink): its dark ink wins
+   over the kit's light words for its panels and cards, except on what the kit draws dark inside it. */
+html[data-kit-ready][data-kit] .hub-ink.hub-ink :is([class*="text-slate-1"], [class*="text-slate-2"], .pz-body):not(.hub-ink :is(.pz-btn, .pz-chip, .pz-badge, .pz-tag, .pz-card, .pz-card-flat, .pz-panel, .pz-input, .pz-field, .pz-select) *, .pz-btn, .pz-chip, .pz-badge, .pz-tag) {
+  color: var(--color-slate-100);
+}
+html[data-kit-ready][data-kit] .hub-ink.hub-ink :is([class*="text-slate-3"], [class*="text-slate-4"], [class*="text-slate-5"], [class*="text-slate-6"], .pz-quiet, .pz-label):not(.hub-ink :is(.pz-btn, .pz-chip, .pz-badge, .pz-tag, .pz-card, .pz-card-flat, .pz-panel, .pz-input, .pz-field, .pz-select) *, .pz-btn, .pz-chip, .pz-badge, .pz-tag) {
+  color: var(--pz-paper-ink-soft, var(--color-slate-400));
+}
+html[data-kit-ready] :is(.pz-kit-frame-panel, .pz-panel).pz-surface-solid {
+  background: var(--kit-texture), var(--pz-solid-bg);
+}
+html[data-kit-ready]:not([data-kit-roles~="dialog"]) :is(.pz-kit-frame-dialog, .pz-dialog) {
+  border-width: var(--pz-dialog-border, var(--kit-edge-dialog));
+  border-image-width: var(--pz-dialog-border, var(--kit-edge-dialog));
+  border-radius: var(--pz-dialog-radius);
+  background: var(--kit-texture), color-mix(in srgb, var(--kit-surface) 96%, transparent);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+}
+/* Cards: the kit's frame, thinner than a panel's. A card that says something by its colour (a
+   warning, an error, a done: a tone or a coloured border) keeps that colour on a 2px edge instead. */
+html[data-kit-ready]:not([data-kit-roles~="card"]) :is(.pz-kit-frame-card, .pz-card.pz-card:not(:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-green-"], [class*="border-sky-"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]))) {
+  border-width: var(--pz-card-border, var(--kit-edge-card));
+  border-image-width: var(--pz-card-border, var(--kit-edge-card));
+  border-radius: var(--pz-card-radius);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.25), inset 0 1px 0 var(--kit-line-soft);
+}
+html[data-kit-ready]:not([data-kit-roles~="card"]) .pz-card:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-green-"], [class*="border-sky-"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]) {
+  border-width: 2px;
+  border-radius: var(--pz-card-radius);
+}
+html[data-kit-ready]:not([data-kit-roles~="card-flat"]) .pz-card-flat {
+  border-radius: var(--pz-card-flat-radius);
+  border-style: var(--pz-card-flat-style);
+}
+html[data-kit-ready]:not([data-kit-roles~="menu"]) .pz-menu {
+  border-width: var(--pz-menu-border, var(--kit-edge-menu));
+  border-image-width: var(--pz-menu-border, var(--kit-edge-menu));
+  border-radius: var(--pz-menu-radius);
+  background: var(--kit-texture), color-mix(in srgb, var(--kit-surface) 97%, transparent);
+}
+html[data-kit-ready]:not([data-kit-roles~="menu-item"]) .pz-menu-item {
+  border-radius: var(--pz-menu-item-radius);
+}
+html[data-kit-ready]:not([data-kit-roles~="toast"]) .pz-toast {
+  border-width: var(--pz-toast-border, var(--kit-edge-menu));
+  border-image-width: var(--pz-toast-border, var(--kit-edge-menu));
+  border-radius: var(--pz-toast-radius);
+}
+html[data-kit-ready]:not([data-kit-roles~="tooltip"]) .pz-tooltip {
+  border-radius: var(--pz-tooltip-radius);
+  border-color: var(--kit-line);
+  background: color-mix(in srgb, var(--kit-surface) 97%, transparent);
+}
+html[data-kit-ready] .pz-float {
+  background: color-mix(in srgb, var(--kit-surface) 97%, transparent);
+  border-color: var(--kit-line);
+  border-radius: var(--pz-menu-radius);
+}
+
+/* Headings in the kit's head colour and font. Paper keeps its own ink (a more specific rule). */
+html[data-kit-ready] .pz-panel .pz-heading,
+html[data-kit-ready] .pz-kit-frame .pz-heading {
+  --pz-heading-color: var(--kit-head);
+}
+html[data-kit-ready] .pz-heading-mark {
+  box-shadow: none;
+}
+html[data-kit-ready]:not([data-kit-roles~="page-title"]) .pz-page-title,
+html[data-kit-ready]:not([data-kit-roles~="heading"]) .pz-heading,
+html[data-kit-ready]:not([data-kit-roles~="banner"]) .pz-banner,
+html[data-kit-ready]:not([data-kit-roles~="font-display"]) .pz-font-display {
+  font-family: var(--pz-font-display);
+}
+html[data-kit-ready]:not([data-kit-roles~="page-title"]) .pz-page-title {
+  color: var(--kit-head);
+  letter-spacing: 0.06em;
+}
+
+/* ---- Buttons ---- */
+/* Every button: the kit's silhouette and a bevel; its colours stay (they say what it does). */
+html[data-kit-ready]:not([data-kit-roles~="btn"]) .pz-btn {
+  border-radius: var(--pz-btn-radius);
+  clip-path: var(--pz-btn-shape);
+  letter-spacing: var(--pz-btn-track);
+}
+html[data-kit-ready]:not([data-kit-roles~="btn"]) .pz-btn:not(.pz-btn-quiet, .pz-btn-icon, .pz-btn-primary) {
+  box-shadow: inset 0 1px 0 var(--kit-line-soft), inset 0 -2px 0 rgb(0 0 0 / 0.28);
+}
+html[data-kit-ready]:not([data-kit-roles~="btn-icon"]) .pz-btn-icon {
+  border-radius: var(--pz-btn-icon-radius);
+}
+/* The main buttons (Play, Auto-sort, every "go"): the kit's own button material. */
+html[data-kit-ready]:not([data-kit-roles~="btn-primary"]) .pz-btn-primary:not(.pz-button) {
+  background: var(--pz-btn-primary-bg);
+  color: var(--pz-btn-primary-text);
+  border-color: var(--kit-btn-edge);
+  box-shadow: var(--pz-btn-primary-shadow);
+  font-family: var(--pz-font-display);
+  text-transform: var(--pz-btn-case);
+}
+html[data-kit-ready]:not([data-kit-roles~="btn-primary"]) .pz-btn-primary:not(.pz-button):hover:not(:disabled) {
+  background: var(--pz-btn-primary-hover);
+}
+html[data-kit-ready]:not([data-kit-roles~="btn-primary"]) .pz-btn-primary:not(.pz-button) svg {
+  color: inherit;
+}
+html[data-kit-ready]:not([data-kit-roles~="btn-danger"]) .pz-btn-danger {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2px 0 rgb(60 10 10 / 0.6);
+  text-transform: var(--pz-btn-case);
+}
+:is(html[data-kit-ready]) .pz-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+/* Buttons: the kit's material in its accent; its heading font on the primary ones. */
+html[data-kit-ready] :is(.pz-kit-btn, .pz-go-s, .pz-play, .pz-play-more) {
+  font-family: var(--f-head);
+  letter-spacing: 0.05em;
+}
+html[data-kit-ready] .pz-play {
+  border-radius: 6px 0 0 6px;
+}
+html[data-kit-ready] .pz-play-more {
+  border-radius: 0 6px 6px 0;
+}
+
+/* ---- Small things: chips, fields, tabs, switches ---- */
+html[data-kit-ready]:not([data-kit-roles~="chip"]) :is(.pz-chip, .pz-tag) {
+  border-radius: var(--pz-chip-radius);
+  clip-path: var(--pz-chip-shape);
+  text-transform: var(--pz-btn-case);
+  letter-spacing: 0.04em;
+}
+html[data-kit-ready]:not([data-kit-roles~="input"]) :is(.pz-input, .pz-field) {
+  border-radius: var(--pz-input-radius);
+  clip-path: var(--pz-input-shape);
+  border-color: var(--kit-line);
+  background-color: color-mix(in srgb, var(--kit-deep) 80%, transparent);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.4);
+}
+html[data-kit-ready]:not([data-kit-roles~="input"]) :is(.pz-input, .pz-field):is(:focus, :focus-within) {
+  border-color: var(--kit-accent-hi);
+}
+html[data-kit-ready]:not([data-kit-roles~="select"]) .pz-select {
+  border-radius: var(--pz-input-radius);
+  border-color: var(--kit-line);
+  background-color: color-mix(in srgb, var(--kit-deep) 80%, transparent);
+}
+html[data-kit-ready]:not([data-kit-roles~="seg"]) :is(.pz-seg, .pz-tab) {
+  border-radius: var(--pz-seg-radius);
+  clip-path: var(--pz-seg-shape);
+  font-family: var(--pz-font-display);
+  letter-spacing: var(--pz-btn-track);
+}
+html[data-kit-ready]:not([data-kit-roles~="seg"]) :is(.pz-seg, .pz-tab):is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
+  background: color-mix(in srgb, var(--kit-accent-hi) 22%, transparent);
+  color: var(--kit-head);
+  box-shadow: inset 0 -2px 0 var(--kit-accent-hi);
+}
+html[data-kit-ready]:not([data-kit-roles~="toggle"]) .pz-toggle {
+  border-radius: var(--pz-toggle-radius);
+}
+
+/* ---- Lists: rows stay light (only their corners), group heads are opaque plates ---- */
+html[data-kit-ready]:not([data-kit-roles~="row"]) .pz-row {
+  border-radius: var(--pz-row-radius);
+}
+/* The other lists' rows: the mod row's corner, nothing more (a kit draws them lighter than its mod rows). */
+html[data-kit-ready]:not([data-kit-roles~="list-row"]) .pz-list-row {
+  border-radius: var(--pz-list-row-radius, var(--pz-row-radius));
+}
+html[data-kit-ready]:not([data-kit-roles~="group-head"]) .pz-group-head {
+  border-radius: var(--pz-group-head-radius);
+  font-family: var(--pz-font-display);
+  letter-spacing: 0.04em;
+}
+html[data-kit-ready]:not([data-kit-roles~="group-head"]) .pz-group-head:not([class*="bg-emerald"]) {
+  background-color: var(--kit-surface-2);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kit-accent-hi) 45%, transparent);
+}
+
+/* ---- The ring menu ---- */
+html[data-kit-ready]:not([data-kit-roles~="radial"]) .pz-radial {
+  --r-fill: color-mix(in srgb, var(--kit-surface) 94%, transparent);
+  --r-stroke: var(--kit-line);
+  --r-hi: color-mix(in srgb, var(--kit-accent-hi) 30%, var(--kit-surface));
+  --r-hi-stroke: var(--kit-accent-hi);
+  --r-chip: var(--kit-surface-2);
+  --r-chip-border: var(--kit-line);
+  --r-font: var(--pz-font-display);
+}
+html[data-kit-ready]:not([data-kit-roles~="radial"]) .pz-radial-label {
+  border-radius: var(--pz-chip-radius);
+}
+
+/* ---- Labels in the top bar ---- */
+/* The top bar's chips (profile, build, conflicts, diagnostics, search, version) sat straight on the
+   kit's board: a bare label, or Glass's profile paper with its dark ink (.pz-ink), green or dark words
+   on wood. Under a kit each is a small plate of the kit's deep surface with the app's light text,
+   whatever the kit draws for chips elsewhere (theme/paperInk.test.ts measures it on every kit). */
+html[data-kit-ready][data-kit] .pz-top :is(.pz-top-chip, .pz-chip, .pz-badge, .pz-prof):is(.pz-top-chip, .pz-chip, .pz-badge, .pz-prof) {
+  --pz-text: inherit;
+  --color-slate-100: inherit;
+  --color-slate-200: inherit;
+  --color-slate-300: inherit;
+  --color-slate-400: inherit;
+  --color-slate-500: var(--color-slate-400);
+  --color-slate-600: var(--color-slate-400);
+  --color-slate-700: inherit;
+  --color-slate-800: inherit;
+  --color-slate-900: inherit;
+  --color-slate-950: inherit;
+  --color-emerald-200: inherit;
+  --color-emerald-300: inherit;
+  --color-emerald-400: inherit;
+  --color-amber-200: inherit;
+  --color-amber-300: inherit;
+  --color-amber-400: inherit;
+  --color-red-200: inherit;
+  --color-red-300: inherit;
+  --color-red-400: inherit;
+  --color-sky-200: inherit;
+  --color-sky-300: inherit;
+  --color-sky-400: inherit;
+  --color-cyan-300: inherit;
+  --color-cyan-400: inherit;
+  background: var(--kit-deep);
+  border: 1px solid var(--kit-line);
+  border-image: none;
+  border-radius: var(--pz-chip-radius);
+  box-shadow: inset 0 1px 0 var(--kit-line-soft), 0 1px 3px rgb(0 0 0 / 0.55);
+  color: var(--color-slate-100);
+  text-shadow: none;
+  transform: none;
+  rotate: none;
+}
+html[data-kit-ready][data-kit] .pz-top :is(.pz-top-chip, .pz-chip, .pz-badge, .pz-prof):is(.pz-top-chip, .pz-chip, .pz-badge, .pz-prof):is(:hover, :focus-visible) {
+  border-color: var(--kit-accent-hi);
+}
+html[data-kit-ready][data-kit] .pz-top :is(.pz-top-chip, .pz-chip, .pz-badge, .pz-prof):is(.pz-top-chip, .pz-chip, .pz-badge, .pz-prof)::after {
+  content: none;
+}
+
+/* ---- The shell: top bar and side column in the kit's surface ---- */
+html[data-kit-ready] :is(.pz-top, .pz-side) {
+  background: color-mix(in srgb, var(--kit-surface) calc(var(--pz-glass-a, 0.45) * 100%), transparent);
+  border-color: var(--kit-line);
+  border-radius: 8px;
+}
+/* The taskbar: the column's surface; a kit that draws it (role taskbar) gets Glass's bar out of its way. */
+html[data-kit-ready]:not([data-kit-roles~="taskbar"]) .pz-taskbar {
+  background: color-mix(in srgb, var(--kit-surface) calc(var(--pz-glass-a, 0.45) * 100%), transparent);
+  border-color: var(--kit-line);
+}
+html[data-kit-ready] .pz-nav-on {
+  background: color-mix(in srgb, var(--kit-accent-hi) 18%, transparent);
+  color: var(--kit-head);
+  box-shadow: inset 0 1px 0 var(--kit-line-soft), inset 3px 0 0 var(--kit-accent-hi);
+}
+html[data-kit-ready]:not([data-kit-roles~="nav-item"]) .pz-nav-item {
+  border-radius: var(--pz-btn-icon-radius);
+  font-family: var(--pz-font-display);
+}
+
+/* The kit's icons (KitIcon): drawn as the sprite has them, a size up from Lucide's line icons. */
+.pz-kit-icon {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+/* A clipped shape would cut the keyboard focus ring off: the focused one shows whole. */
+html[data-kit-ready] :is(.pz-btn, .pz-chip, .pz-input, .pz-field, .pz-seg, .pz-tab):focus-visible {
+  clip-path: none;
+}
+
+/* Fewer effects: no baked art, a plain border in the frame's colour, the light backdrop or none. */
+html[data-kit-ready][data-effects="reduced"] :is(.pz-kit-frame-panel, .pz-panel, .pz-kit-frame-dialog, .pz-dialog, .pz-kit-frame-card, .pz-card, .pz-menu, .pz-toast) {
+  border-image: none;
+  border-width: 2px;
+}
+html[data-kit-ready][data-effects="reduced"] :is(.pz-kit-frame-panel, .pz-panel) {
+  background: var(--pz-glass-bg);
+}
+html[data-kit-ready][data-effects="reduced"] :is(.pz-kit-frame-dialog, .pz-dialog) {
+  background: var(--kit-surface);
+}
+html[data-kit-ready][data-effects="reduced"] .pz-backdrop {
+  background: var(--kit-backdrop-lite, none) center / cover no-repeat, var(--kit-deep);
+}
+
+/* Reduced motion: a press does not move. */
+html[data-kit-ready][data-motion="reduced"] .pz-btn:active:not(:disabled) {
+  transform: none;
+}
+
+/* ---- A kit never takes a box out of its place ---- */
+/* A kit gives its framed roles position:relative (an anchor for its nails, tape and glows). Unlayered, that
+   beat the Studio's own sticky / fixed / absolute (Tailwind's, layered): a sticky page bar with a top offset
+   (Browse's filters: top = the header's height) became a relative box pushed down by that offset, floating
+   over the count and the page numbers under it with an empty band above; fixed toasts and absolute corner
+   buttons fell into the flow. The Studio's position always wins: relative, sticky, fixed and absolute are
+   all anchors for a kit's ::before/::after, so the kit's art keeps drawing. (Class four times over to outweigh
+   the kits' deepest positioned rule, Survival's :is(.pz-empty,.pz-panel > .pz-quiet:only-child) > span;
+   theme/kitPosition.test.ts checks every synced kit against it.) */
+html[data-kit-ready][data-kit] .sticky.sticky.sticky.sticky {
+  position: sticky;
+}
+html[data-kit-ready][data-kit] .fixed.fixed.fixed.fixed {
+  position: fixed;
+}
+html[data-kit-ready][data-kit] .absolute.absolute.absolute.absolute {
+  position: absolute;
+}
+
+/* ---- A frame never eats the content ---- */
+/* A kit's frame (Forge's kit.css or the frames above) is drawn round the inside the Studio laid out,
+   never in it. kitFrames.ts measures, once the kit draws, how much wider and taller each framed role's
+   border and padding came out than the Studio's own (--pz-<role>-frame-x / -y on <html>, 0px without a
+   kit), and the roles with a set size grow by that much: the module column keeps the width the player
+   dragged it to inside its frame, the top bar its height, a dialog or a box with a max width its
+   inside. Boxes that fill their place (panels and cards in a grid, the page bars) take the frame like
+   any border and wrap their text, as at a slightly narrower window; their height grows by itself. */
+html[data-kit-ready] .pz-side[style] {
+  width: calc(var(--pz-side-w) + var(--pz-side-frame-x, 0px)) !important;
+}
+html[data-kit-ready] .pz-top.h-14 {
+  height: calc(var(--spacing, 0.25rem) * 14 + var(--pz-top-frame-y, 0px));
+}
+html[data-kit-ready] .pz-bar {
+  --pz-frame-x: var(--pz-bar-frame-x, 0px);
+}
+/* A page bar (Browse's header and filters, Developer's tabs, the Merger's package bar) fills its row and
+   sticks: a kit's board is drawn over the bar's own padding instead of beside it, so the bar keeps Glass's
+   height and its words their place (Glass: 16px each side and the padding class above and below, inside a
+   1px border). Each side gives back what the kit's frame is thicker than that 1px, down to a few px. */
+html[data-kit-ready] .pz-bar.pz-bar-s {
+  --pz-bar-give-x: max(0px, calc(var(--pz-bar-frame-x, 0px) / 2 - 1px));
+  --pz-bar-give-y: max(0px, calc(var(--pz-bar-frame-y, 0px) / 2 - 1px));
+  padding-left: max(4px, calc(16px - var(--pz-bar-give-x)));
+  padding-right: max(4px, calc(16px - var(--pz-bar-give-x)));
+}
+html[data-kit-ready] .pz-bar.pz-bar-s.py-2 {
+  padding-top: max(2px, calc(var(--spacing, 0.25rem) * 2 - var(--pz-bar-give-y)));
+  padding-bottom: max(2px, calc(var(--spacing, 0.25rem) * 2 - var(--pz-bar-give-y)));
+}
+html[data-kit-ready] .pz-bar.pz-bar-s.py-3 {
+  padding-top: max(2px, calc(var(--spacing, 0.25rem) * 3 - var(--pz-bar-give-y)));
+  padding-bottom: max(2px, calc(var(--spacing, 0.25rem) * 3 - var(--pz-bar-give-y)));
+}
+html[data-kit-ready] .pz-bar.pz-bar-s.pt-3 {
+  padding-top: max(2px, calc(var(--spacing, 0.25rem) * 3 - var(--pz-bar-give-y)));
+}
+html[data-kit-ready] .pz-bar.pz-bar-s.p-3\.5 {
+  padding-top: max(2px, calc(var(--spacing, 0.25rem) * 3.5 - var(--pz-bar-give-y)));
+  padding-bottom: max(2px, calc(var(--spacing, 0.25rem) * 3.5 - var(--pz-bar-give-y)));
+}
+html[data-kit-ready] .pz-panel {
+  --pz-frame-x: var(--pz-panel-frame-x, 0px);
+}
+html[data-kit-ready] .pz-card {
+  --pz-frame-x: var(--pz-card-frame-x, 0px);
+}
+html[data-kit-ready] .pz-dialog {
+  --pz-frame-x: var(--pz-dialog-frame-x, 0px);
+}
+html[data-kit-ready] :is(.pz-dialog, .pz-panel, .pz-card, .pz-bar).max-w-sm { max-width: calc(var(--container-sm, 24rem) + var(--pz-frame-x)); }
+html[data-kit-ready] :is(.pz-dialog, .pz-panel, .pz-card, .pz-bar).max-w-md { max-width: calc(var(--container-md, 28rem) + var(--pz-frame-x)); }
+html[data-kit-ready] :is(.pz-dialog, .pz-panel, .pz-card, .pz-bar).max-w-lg { max-width: calc(var(--container-lg, 32rem) + var(--pz-frame-x)); }
+html[data-kit-ready] :is(.pz-dialog, .pz-panel, .pz-card, .pz-bar).max-w-xl { max-width: calc(var(--container-xl, 36rem) + var(--pz-frame-x)); }
+html[data-kit-ready] :is(.pz-dialog, .pz-panel, .pz-card, .pz-bar).max-w-2xl { max-width: calc(var(--container-2xl, 42rem) + var(--pz-frame-x)); }
+html[data-kit-ready] :is(.pz-dialog, .pz-panel, .pz-card, .pz-bar).max-w-3xl { max-width: calc(var(--container-3xl, 48rem) + var(--pz-frame-x)); }
+html[data-kit-ready] :is(.pz-dialog, .pz-panel, .pz-card, .pz-bar).max-w-4xl { max-width: calc(var(--container-4xl, 56rem) + var(--pz-frame-x)); }
+html[data-kit-ready] :is(.pz-dialog, .pz-panel, .pz-card, .pz-bar).max-w-5xl { max-width: calc(var(--container-5xl, 64rem) + var(--pz-frame-x)); }
+
+/* The small controls of the column and the top bar keep the Studio's own box: they sit in a set
+   width, where a kit's roomy plank (Forge's buttons: 16px each side and a 2px border) left "Sim…" and
+   "Co…" of the View switch and "STUDIO…" of the column's head. The kit's art still draws (its
+   border-image has its own width), over the Studio's padding instead of beside it. */
+html[data-kit-ready][data-kit] :is(.pz-side, .pz-top) :is(.pz-btn, .pz-seg, .pz-tab, .pz-chip, .pz-badge) {
+  padding: revert-layer;
+  border-width: revert-layer;
+}
+/* An icon button is also a .pz-btn: the plank's text padding is not for it, anywhere. */
+html[data-kit-ready][data-kit] .pz-btn.pz-btn-icon {
+  padding: revert-layer;
+}
+/* Module tiles fill a set cell (the column's grid and banner views, the taskbar): their frame is
+   drawn over the tile's edge, not taken from its name. (Class doubled to outweigh the kit's rule for
+   the tile on screen.) */
+html[data-kit-ready][data-kit] .pz-tile.pz-tile.pz-tile {
+  border-width: revert-layer;
+}

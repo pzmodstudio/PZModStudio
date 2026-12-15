@@ -9,12 +9,15 @@ lerna-debug.log*
 
 # Node / Frontend Build Outputs
 node_modules
+app/code/node_modules
 dist
+app/code/dist
 dist-ssr
 *.local
 
 # Tauri / Rust Build Outputs
 src-tauri/target
+app/code/src-tauri/target
 target
 
 # Standalone Portable Binaries (Tracked for direct repository download)
@@ -23,6 +26,7 @@ target
 # Scratch & Temporary Folders
 scratch/
 tools/
+!app/engine/src/tools/
 .idea/
 .DS_Store
 *.suo
@@ -49,7 +53,7 @@ __pycache__/
 
 # Release signing: only the public half belongs in the repository.
 *.pem
-!keys/*.pub.pem
+!app/release/keys/*.pub.pem
 
 # Reference media, kept locally only
 /[1-8].jpg
@@ -61,9 +65,9 @@ __pycache__/
 /viewpoint.gif
 /workshop.gif
 
-# Raw screen recordings for the Workshop GIFs (scripts/make-workshop-gifs.cjs)
-/workshop/Z_StudioLink/recordings/
-/workshop/Z_StudioLink/preview.html
+# Raw screen recordings for the Workshop GIFs (app/code/scripts/make-workshop-gifs.cjs)
+/app/mods/workshop/Z_StudioLink/recordings/
+/app/mods/workshop/Z_StudioLink/preview.html
 dist-local/
 
 # Private notes and the public repo's working copy
@@ -71,3 +75,10 @@ private/
 publish-repo/
 
 token.txt
+
+# The Studio folder pointer the app writes beside its exe (this PC's choice)
+PZModStudio.home.json
+
+# The Studio folder: the app's own data on this PC (settings, profiles, versions)
+/app-data/
+/app/wsl/

@@ -1,0 +1,70 @@
+.pz-click-ripple {
+  --rip: 255 214 150;
+  --rip-edge: 20 10 2;
+  --rip-glow: 255 180 90;
+  position: fixed;
+  z-index: 2147483000;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 2px solid rgb(var(--rip) / 0.95);
+  background: radial-gradient(circle, rgb(var(--rip) / 0.5) 0 16%, rgb(var(--rip) / 0.14) 46%, transparent 72%);
+  box-shadow: 0 0 0 1px rgb(var(--rip-edge) / 0.5), 0 0 14px rgb(var(--rip-glow) / 0.45);
+  scale: 0.2;
+  opacity: 0;
+}
+.pz-click-ripple[data-kind="menu"] {
+  --rip: 150 220 255;
+  --rip-edge: 2 10 20;
+  --rip-glow: 90 180 255;
+}
+.pz-click-ripple[data-state="press"] {
+  animation: pz-rip-born 130ms cubic-bezier(0.1, 0.9, 0.3, 1) forwards;
+}
+.pz-click-ripple[data-state="hold"] {
+  scale: 0.75;
+  opacity: 1;
+  border-width: 3px;
+  background: radial-gradient(circle, rgb(var(--rip) / 0.6) 0 24%, rgb(var(--rip) / 0.24) 52%, transparent 74%);
+  animation: pz-rip-hold 1400ms ease-in-out infinite alternate;
+}
+.pz-click-ripple[data-state="out"] {
+  animation: pz-rip-out 1000ms cubic-bezier(0.16, 0.7, 0.3, 1) forwards;
+}
+@keyframes pz-rip-born {
+  from {
+    opacity: 0.6;
+    scale: 0.2;
+  }
+  to {
+    opacity: 1;
+    scale: 0.75;
+  }
+}
+@keyframes pz-rip-hold {
+  from {
+    scale: 0.75;
+    box-shadow: 0 0 0 1px rgb(var(--rip-edge) / 0.5), 0 0 10px rgb(var(--rip-glow) / 0.4);
+  }
+  to {
+    scale: 1.05;
+    box-shadow: 0 0 0 1px rgb(var(--rip-edge) / 0.5), 0 0 22px rgb(var(--rip-glow) / 0.7);
+  }
+}
+@keyframes pz-rip-out {
+  from {
+    opacity: 1;
+    scale: var(--rip-from, 0.75);
+    border-width: 2px;
+  }
+  35% {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    scale: 1.6;
+    border-width: 0.5px;
+  }
+}

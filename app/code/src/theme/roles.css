@@ -1,0 +1,237 @@
+/* Role classes: what each thing on screen IS (a card, a row, a button, a chip...), so a kit look can
+   reshape it, not only recolour it. The contract Forge draws for is this list:
+
+     .pz-panel                 a big panel of a screen (the Panel component; components.css)
+     .pz-card / .pz-card-flat  a card in a panel / a quieter box inside a card
+     .pz-row                   one mod of the Mod List: hundreds on screen, kept light. Its parts:
+                               .pz-row-pos (its place, "#12"), .pz-row-name, .pz-row-id (the "ID: ..."
+                               line), .pz-row-note (the icon saying it has a note), .pz-row-chip (a
+                               tag or status on the row: one height, a muted tint per kind given by
+                               data-tint="red|amber|sky|violet|emerald|cyan|orange|teal|slate", or by
+                               --pz-row-chip-tint for a group's own colour; theme/rowChip.css; it truncates,
+                               never overlaps)
+     .pz-list-row              one row of another list (comments, requirements, copies, downloads,
+                               servers, presets, options...): lighter than a mod row
+     .pz-group-head            the head of a folding group (sticky: stays opaque)
+     .pz-btn                   a button; with .pz-btn-primary / .pz-btn-quiet / .pz-btn-danger
+     .pz-btn-icon              a button that is only an icon
+     .pz-chip / .pz-badge / .pz-tag   small labels
+     .pz-count                    a number inside a tab, segment or button that changes (a count)
+     .pz-input / .pz-select    text fields and drop-downs
+     .pz-seg / .pz-tab         segmented filters and tabs (the one on: aria-selected/pressed/current)
+     .pz-toggle                an on/off switch
+     .pz-mode-switch           the view switch (Simple | Complete, and Dev under it in Complete): its
+                               options are .pz-mode-option[data-mode="simple|complete|dev"][aria-pressed],
+                               each with a .pz-mode-lamp; lit by theme/lit.css unless a kit draws it
+     .pz-dialog                a modal dialog
+     .pz-menu / .pz-menu-item  a right-click menu (and the floating pickers) and its rows
+     .pz-radial-ring / .pz-radial-sector / .pz-radial-centre / .pz-radial-label   the ring menu
+     .pz-toast                 a notice in a corner
+     .pz-goto-ring             the ring around where a link, card or search result took the player
+                               (components/common/goTo.ts, ~2.5 s; data-still="true" with less motion);
+                               the target has data-goto-lit="true" meanwhile, and data-goto="<id>" marks targets
+     .pz-tooltip               the label shown on hover
+     .pz-side / .pz-nav-item   the module column and its entries; .pz-nav-icon is the box of a module's
+                               icon (kit icon, Lucide or the player's picture) in the column's list,
+                               icons, grid and banner views and in the taskbar
+     .pz-taskbar               the taskbar's root at the window's bottom or top edge (data-side="bottom|top",
+                               data-auto when it hides itself); its buttons are .pz-bar-btn
+     .pz-top / .pz-bar         the window's top bar (StudioHeader) / a page's sticky bar (Explorar, Developer...)
+     .pz-page-title / .pz-heading / .pz-banner / .pz-font-display   titles and the theme's title font
+     .pz-section-title         a panel's, card's or empty screen's own title (a plain h2/h3); draws
+                               nothing itself, like the kinds of text below
+     .pz-subtitle / .pz-body / .pz-quiet / .pz-label / .pz-mono / .pz-number   kinds of text: a line
+                               under a title, body text, quiet (secondary) text, a small caption or
+                               field label, code, a stat's value. They draw nothing themselves; the
+                               player's text settings (theme/textKinds.ts) reach the app's text through
+                               them and the roles above (titles, buttons, chips, menu items, tooltips,
+                               dialog titles), with variables --pz-text-<kind>-<size|weight|font|color|
+                               opacity|tracking|leading|case> set only for what the player changed.
+                               theme/type.css gives each kind its weight and, where the markup uses
+                               a slate colour, its colour (title > section title > subtitle > body >
+                               quiet); a kit's own rules win over it
+     .pz-backdrop              the picture behind everything
+     .pz-backdrop-motion       an empty layer inside it for a kit's moving backdrop (fog, lights)
+
+   Hooks a kit can draw by (all present in Classic and Survival glass, and drawn by neither):
+     data-tone                 .pz-menu-item and .pz-radial-sector/-glow/-icon/-label: danger | good | go |
+                               look | fav | neutral (menuTone.ts); .pz-btn the same six (btnTone.ts:
+                               danger removes, good switches on/adds/applies, go is the main step,
+                               look changes the look, fav stars or pins, neutral the rest); .pz-toast:
+                               error | done; .pz-dialog: danger | error | neutral
+     data-state                the ring's places: hover | press | chosen (picked, while the ring fades)
+     data-leaving="true"       a menu, ring, toast or dialog on its way out (menus fade ~100 ms; toasts
+                               and the ask dialogs wait LEAVE_MS = 180 ms only under a kit: theme/leaving.ts)
+     aria-current="page"       the module on screen (.pz-nav-item, .pz-tile, .pz-bar-mod), with
+                               data-place="column" | "bar"; .pz-side has data-view (list | icons | grid |
+                               banner) and data-place="column"
+     html[data-game]           closed | starting | menu | ingame;  html[data-server]: off | starting | on
+     html[data-mode]           simple | complete (the view);  html[data-dev="true"]: Dev is on (absent when off)
+     data-object / data-part   one particular place, so a kit can draw it as its own object instead of the
+                               generic role (a loading board, a screen, a radio): data-object names the place,
+                               data-part its pieces. Today: "loading" (the splash's loading box: head, status,
+                               reading = the names being read, track, fill, checks); "splash-key" (the
+                               splash's "press any key" plate); "search" (Browse's search and filters: controls = the search
+                               form, presets = the category buttons, mode = Mods/Collections, dial = a drop-down with its name in data-label
+                               (display: contents until a kit lays it out), data-busy while it searches);
+                               "pager" (the page buttons under the results); "console" (the Monitor's log: tabs, toolbar,
+                               screen, status; each line data-level error | warn | bridge); "week" (the Hub's
+                               week: strip = the "last 7 days" line, perf = the separator, note = each number);
+                               "favorites" (the Hub's row of favourite cards); "live" (the Monitor's live line: badge,
+                               readings, each reading, more); "server" (a server in Servers' lists, data-on when
+                               picked); "bench" (Developer's head card: plate = title and line, picker = the mod
+                               picker). A Diagnostics finding is a .pz-card with data-severity (error | warn | info)
+                               and data-state (act | optional | nothing | fixed).
+                               "mod-filters" (the Mod List's search and filters: data-part main | more, and
+                               states = the state buttons inside). A Hub card has data-card = its widget id.
+                               "doctor" (Diagnostics' Doctor chat panel; the Hub's Doctor card is data-card="doctor").
+     data-look-tab             the open screen (HOME | MOD_LIST | HEALTH | ...) on its <main> and the Hub: section
+                               titles take its colour (theme/placeColours.css; a kit its own, --sv-title / --sv-marker)
+     data-room                a place drawn as a room's furniture, its content keeping the generic roles:
+                               "settings" (Settings, with data-tab paths | alerts | app | look | advanced |
+                               polyfills | mcp), "settings-mode" (the Simple/Complete chooser), "shelving" (the
+                               Mod List's list panel).
+     .pz-dialog-backdrop / .pz-dialog-head / .pz-dialog-title / .pz-dialog-body / .pz-dialog-actions
+     .pz-menu-sep / .pz-menu-icon / .pz-menu-label   a menu's line, an item's icon chip, its text
+     .pz-heading-text          a heading's text (its own box: the heading itself spans the line)
+     .pz-bar-status            an empty place in the top bar (.pz-top) for a state light, out of the flow
+     --pz-paper-ink / --pz-paper-ink-soft   set on a light face (paper) by whoever draws it light: a kit
+                               on its paper roles, the app on .hub-ink and Glass's paper. Kinds of text the
+                               player coloured for dark glass (theme/textKinds.ts) and the app's quiet tints
+                               take these there instead (body and titles the first, quiet and labels the soft)
+     data-look-color           a module's own colour on its .pz-nav-icon (red | amber | lime | teal | sky |
+                               violet | pink): the icon takes it, deepened toward --pz-paper-ink on paper
+   The Studio puts nothing of its own on ::before or ::after of these roles: a kit has both.
+
+   Without a kit a role changes nothing: its default here is exactly the corner the markup had before
+   (the hand-written `rounded-*` the role replaced), and every colour, border and padding stays a
+   Tailwind utility (utilities sit in a later layer, so where an element keeps its own corner that one
+   still wins). Classic and Survival glass therefore look as they did.
+
+   A kit reshapes a role through its variables, all read only here or under html[data-kit-ready]
+   (theme/kits.css):
+     --pz-<role>-radius   corner radius            --pz-<role>-shape   clip-path (chamfers, notches)
+     --pz-<role>-border   border width in kit looks --pz-<role>-bg      background in kit looks
+   e.g. [data-kit="lab"] { --pz-btn-shape: polygon(...); --pz-card-radius: 0; }
+   A kit that draws a role itself lists it in its roles.json; theme/kits.css then leaves that role to
+   the kit's own kit.css. Survival glass's own restyles keep their `-s` markers (.pz-card-s, .pz-seg-s,
+   .pz-dialog-s...), so a role added to an element never brings Survival's restyle with it. */
+
+@layer components {
+  .pz-row {
+    border-radius: var(--pz-row-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-list-row {
+    border-radius: var(--pz-list-row-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-group-head {
+    border-radius: var(--pz-group-head-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-card {
+    border-radius: var(--pz-card-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-card-flat {
+    border-radius: var(--pz-card-flat-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-btn {
+    border-radius: var(--pz-btn-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-btn-icon {
+    border-radius: var(--pz-btn-icon-radius, var(--radius-md, 0.375rem));
+  }
+  .pz-btn-quiet {
+    border-radius: var(--pz-btn-quiet-radius, var(--radius-md, 0.375rem));
+  }
+  .pz-chip,
+  .pz-tag {
+    border-radius: var(--pz-chip-radius, calc(infinity * 1px));
+  }
+  .pz-row-chip {
+    border-radius: var(--pz-row-chip-radius, 0.3rem);
+  }
+  .pz-input {
+    border-radius: var(--pz-input-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-select {
+    border-radius: var(--pz-select-radius, var(--radius-md, 0.375rem));
+  }
+  .pz-seg,
+  .pz-tab {
+    border-radius: var(--pz-seg-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-toggle {
+    border-radius: var(--pz-toggle-radius, calc(infinity * 1px));
+  }
+  .pz-mode-switch {
+    border-radius: var(--pz-mode-switch-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-mode-option {
+    border-radius: var(--pz-mode-option-radius, var(--radius-md, 0.375rem));
+  }
+  .pz-dialog {
+    border-radius: var(--pz-dialog-radius, var(--radius-2xl, 1rem));
+  }
+  .pz-menu {
+    border-radius: var(--pz-menu-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-toast {
+    border-radius: var(--pz-toast-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-tooltip {
+    border-radius: var(--pz-tooltip-radius, var(--radius-md, 0.375rem));
+  }
+  .pz-nav-item {
+    border-radius: var(--pz-nav-item-radius, var(--radius-lg, 0.5rem));
+  }
+  .pz-banner {
+    border-radius: var(--pz-banner-radius, var(--radius-xl, 0.75rem));
+  }
+
+  .pz-font-display {
+    font-family: var(--pz-font-display);
+  }
+
+  /* A dialog box does not clip what it holds (a kit's clip or pin may stand out of it): a head or
+     body painted to its edge keeps the box's corners itself. */
+  .pz-dialog > .pz-dialog-head {
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+  }
+  .pz-dialog > .pz-dialog-body:last-child {
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
+  }
+
+  /* The top bar's state place: nothing to see until a kit draws it, never in the bar's layout. */
+  .pz-bar-status {
+    position: absolute;
+    pointer-events: none;
+  }
+}
+
+
+/* Reduced motion: no role moves (transitions of hover colours included). */
+[data-motion="reduced"] :is(.pz-row, .pz-row-chip, .pz-list-row, .pz-card, .pz-card-flat, .pz-btn, .pz-chip, .pz-seg, .pz-tab, .pz-toggle, .pz-menu, .pz-menu-item, .pz-toast, .pz-dialog, .pz-nav-item) {
+  transition: none;
+  animation: none;
+}
+
+.pz-nav-icon[data-look-color] {
+  color: color-mix(in oklab, var(--pz-look-tone), var(--pz-paper-ink, var(--pz-look-tone)) 55%) !important;
+}
+.pz-nav-icon[data-look-color] .pz-kit-icon {
+  color: inherit !important;
+}
+.pz-nav-icon[data-look-color="red"] { --pz-look-tone: var(--color-red-400); }
+.pz-nav-icon[data-look-color="amber"] { --pz-look-tone: var(--color-amber-400); }
+.pz-nav-icon[data-look-color="lime"] { --pz-look-tone: var(--color-lime-400); }
+.pz-nav-icon[data-look-color="teal"] { --pz-look-tone: var(--color-teal-400); }
+.pz-nav-icon[data-look-color="sky"] { --pz-look-tone: var(--color-sky-400); }
+.pz-nav-icon[data-look-color="violet"] { --pz-look-tone: var(--color-violet-400); }
+.pz-nav-icon[data-look-color="pink"] { --pz-look-tone: var(--color-pink-400); }
+
+html[data-theme="survival"][data-paper="paper"]:not([data-kit-ready]) .pz-surface-paper,
+html[data-theme="survival"]:not([data-kit-ready]) .pz-ink {
+  --pz-paper-ink: var(--pz-text);
+  --pz-paper-ink-soft: var(--color-slate-400);
+}

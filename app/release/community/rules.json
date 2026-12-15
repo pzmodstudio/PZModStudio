@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "updated": "2026-11-17",
+  "about": "Load-order and compatibility facts about Project Zomboid mods that mod.info does not say. Built into PZ Mod Studio when it is compiled; nothing is downloaded or sent. See app/release/community/README.md. Mod ids are the id= line of mod.info.",
+  "load_after": [],
+  "incompatible": []
+}

@@ -1,0 +1,625 @@
+{
+ "version": 1,
+ "name": "demo",
+ "createdAt": "2026-12-10T00:00:00.000Z",
+ "calls": {
+  "get_auto_paths": [
+   {
+    "args": {},
+    "result": {
+     "pz_install_dir": "C:/Games/ProjectZomboid",
+     "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+     "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+     "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+     "is_valid": true
+    }
+   }
+  ],
+  "list_instances": [
+   {
+    "args": {
+     "userZomboidDir": "C:/Users/Demo/Zomboid"
+    },
+    "result": [
+     {
+      "id": "demo",
+      "name": "Demo profile",
+      "created_at": "2026-11-01T10:00:00Z",
+      "is_active": true,
+      "active_mod_ids": [
+       "Z_StudioLink",
+       "ModOptions",
+       "BetterSorting",
+       "TrueActions",
+       "ExpandedHelicopters",
+       "RVInteriors"
+      ],
+      "load_order": [
+       "Z_StudioLink",
+       "ModOptions",
+       "BetterSorting",
+       "TrueActions",
+       "ExpandedHelicopters",
+       "RVInteriors"
+      ],
+      "members": [
+       "Z_StudioLink",
+       "ModOptions",
+       "BetterSorting",
+       "TrueActions",
+       "ExpandedHelicopters",
+       "RVInteriors",
+       "MapDemoTown"
+      ],
+      "last_played_build": "42.13",
+      "target_build": "42"
+     }
+    ]
+   }
+  ],
+  "scan_all_installed_mods_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": [
+     {
+      "id": "Z_StudioLink",
+      "name": "PZ Mod Studio - Link",
+      "workshop_id": null,
+      "author": "PZ Mod Studio",
+      "version": "1.0",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000000
+     },
+     {
+      "id": "ModOptions",
+      "name": "Mod Options",
+      "workshop_id": "2169435993",
+      "author": "Star",
+      "version": "1.1",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765086400
+     },
+     {
+      "id": "BetterSorting",
+      "name": "Better Sorting",
+      "workshop_id": "2313387159",
+      "author": "Blindcoder",
+      "version": "1.2",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765172800
+     },
+     {
+      "id": "TrueActions",
+      "name": "True Actions",
+      "workshop_id": "2487022075",
+      "author": "iBrRus",
+      "version": "1.3",
+      "require": [
+       "ModOptions"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765259200
+     },
+     {
+      "id": "ExpandedHelicopters",
+      "name": "Expanded Helicopter Events",
+      "workshop_id": "2458631365",
+      "author": "Chuckleberry Finn",
+      "version": "1.4",
+      "require": [
+       "ModManager"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765345600
+     },
+     {
+      "id": "RVInteriors",
+      "name": "RV Interiors",
+      "workshop_id": "2822286426",
+      "author": "Maxwell",
+      "version": "1.5",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765432000
+     },
+     {
+      "id": "MapDemoTown",
+      "name": "Demo Town Map",
+      "workshop_id": "2900000001",
+      "author": "Demo Mapper",
+      "version": "1.6",
+      "require": [],
+      "enabled": false,
+      "is_map_mod": true,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765518400
+     }
+    ]
+   }
+  ],
+  "take_forgotten_mods_cmd": [
+   {
+    "args": {},
+    "result": {
+     "unsubscribed": [],
+     "gone": []
+    }
+   }
+  ],
+  "get_mod_health_cmd": [
+   {
+    "args": {},
+    "result": {
+     "catalog": {
+      "game_version": "42.13.1",
+      "mods": [
+       {
+        "id": "Z_StudioLink",
+        "name": "PZ Mod Studio - Link",
+        "source": {
+         "kind": "local"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/Z_StudioLink",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "ModOptions",
+        "name": "Mod Options",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2169435993"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/ModOptions",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "BetterSorting",
+        "name": "Better Sorting",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2313387159"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/BetterSorting",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "TrueActions",
+        "name": "True Actions",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2487022075"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/TrueActions",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "ExpandedHelicopters",
+        "name": "Expanded Helicopter Events",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2458631365"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/ExpandedHelicopters",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "RVInteriors",
+        "name": "RV Interiors",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2822286426"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/RVInteriors",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "MapDemoTown",
+        "name": "Demo Town Map",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2900000001"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/MapDemoTown",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       }
+      ]
+     },
+     "report": {
+      "game_version": "42.13.1",
+      "active_count": 6,
+      "errors": 1,
+      "warnings": 1,
+      "issues": [
+       {
+        "severity": "error",
+        "code": "missing_dependency",
+        "mod_id": "ExpandedHelicopters",
+        "message": "Requires ModManager, which is not installed.",
+        "fixes": [],
+        "related": [
+         "ModManager"
+        ],
+        "params": {
+         "dependency": "ModManager"
+        },
+        "class": {
+         "state": "act",
+         "scope": "mod",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "warning",
+        "code": "load_order",
+        "mod_id": "TrueActions",
+        "message": "Loads before ModOptions, which it needs.",
+        "fixes": [],
+        "related": [
+         "ModOptions"
+        ],
+        "class": {
+         "state": "recommended",
+         "scope": "mod",
+         "certainty": "rule",
+         "auto_fix": true
+        }
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "mod_load_times_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "log_file": null,
+     "session": null,
+     "mods": []
+    }
+   }
+  ],
+  "profiler_status_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "on": false,
+     "saves": [],
+     "report": null
+    }
+   }
+  ],
+  "studio_home_adopt_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "adopted": [],
+     "ambiguous": []
+    }
+   }
+  ],
+  "workshop_search_cmd": [
+   {
+    "args": {},
+    "result": {
+     "total": 8,
+     "page": 1,
+     "pages": 1,
+     "items": [
+      {
+       "workshop_id": "3100000000",
+       "found": true,
+       "title": "Better Car Physics",
+       "summary": "A demo Workshop item: Better Car Physics.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%237f1d1d%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EBetter%20Car%20Physics%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1765000000,
+       "time_created": 1740000000,
+       "subscriptions": 250000,
+       "favorited": 9000,
+       "file_size": 4200000,
+       "tags": [
+        "Build 42",
+        "QoL"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000000",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000001",
+       "found": true,
+       "title": "Fishing Overhaul",
+       "summary": "A demo Workshop item: Fishing Overhaul.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%2314532d%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EFishing%20Overhaul%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764910000,
+       "time_created": 1740000000,
+       "subscriptions": 229000,
+       "favorited": 8300,
+       "file_size": 8400000,
+       "tags": [
+        "Build 42",
+        "Vehicles"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000001",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000002",
+       "found": true,
+       "title": "Bandits Week",
+       "summary": "A demo Workshop item: Bandits Week.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%231e3a8a%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EBandits%20Week%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764820000,
+       "time_created": 1740000000,
+       "subscriptions": 208000,
+       "favorited": 7600,
+       "file_size": 12600000,
+       "tags": [
+        "Build 42",
+        "QoL"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000002",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000003",
+       "found": true,
+       "title": "Military Vehicles Pack",
+       "summary": "A demo Workshop item: Military Vehicles Pack.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23713f12%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EMilitary%20Vehicles%20Pack%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764730000,
+       "time_created": 1740000000,
+       "subscriptions": 187000,
+       "favorited": 6900,
+       "file_size": 16800000,
+       "tags": [
+        "Build 42",
+        "Vehicles"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000003",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000004",
+       "found": true,
+       "title": "Cooking Expanded",
+       "summary": "A demo Workshop item: Cooking Expanded.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%234c1d95%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3ECooking%20Expanded%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764640000,
+       "time_created": 1740000000,
+       "subscriptions": 166000,
+       "favorited": 6200,
+       "file_size": 21000000,
+       "tags": [
+        "Build 42",
+        "QoL"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000004",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000005",
+       "found": true,
+       "title": "Bicycles",
+       "summary": "A demo Workshop item: Bicycles.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23134e4a%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EBicycles%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764550000,
+       "time_created": 1740000000,
+       "subscriptions": 145000,
+       "favorited": 5500,
+       "file_size": 25200000,
+       "tags": [
+        "Build 42",
+        "Vehicles"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000005",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000006",
+       "found": true,
+       "title": "Night Sprinters Lite",
+       "summary": "A demo Workshop item: Night Sprinters Lite.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23831843%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3ENight%20Sprinters%20Lite%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764460000,
+       "time_created": 1740000000,
+       "subscriptions": 124000,
+       "favorited": 4800,
+       "file_size": 29400000,
+       "tags": [
+        "Build 42",
+        "QoL"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000006",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000007",
+       "found": true,
+       "title": "Furniture Moving+",
+       "summary": "A demo Workshop item: Furniture Moving+.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%233f3f46%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EFurniture%20Moving%2B%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764370000,
+       "time_created": 1740000000,
+       "subscriptions": 103000,
+       "favorited": 4100,
+       "file_size": 33600000,
+       "tags": [
+        "Build 42",
+        "Vehicles"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000007",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "events": {
+  "sandbox-log": [
+   {
+    "line": "LOG  : General     , 1765300000000> Loading mods...",
+    "is_error": false
+   },
+   {
+    "line": "LOG  : Mod         , 1765300000100> loading ModOptions",
+    "is_error": false
+   },
+   {
+    "line": "LOG  : Mod         , 1765300000200> loading TrueActions",
+    "is_error": false
+   },
+   {
+    "line": "WARN : Lua         , 1765300000300> TrueActions: sitting animation missing",
+    "is_error": false
+   },
+   {
+    "line": "ERROR: General     , 1765300000400> ExceptionLogger.logException> Exception thrown java.lang.RuntimeException: attempted index: getSquare of non-table: null",
+    "is_error": true
+   },
+   {
+    "line": "LOG  : General     , 1765300000500> game loading took 41 seconds",
+    "is_error": false
+   }
+  ]
+ }
+}

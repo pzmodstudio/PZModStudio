@@ -1,0 +1,179 @@
+{
+ "2.1.0": [
+  "Diagnostics gives a verdict and the next step, then asks if it worked",
+  "Search by symptom: say what goes wrong and the Doctor finds the cause",
+  "The Doctor learns from your games and says how sure it is",
+  "Help is now a Wiki: press F1 on any control, or Show me",
+  "Every link inside the app takes you to the spot and marks it",
+  "Mod List: cleaner rows, a wider list, nothing overlaps",
+  "Monitor errors land on the mod that caused them, with true counts",
+  "Jobs pill on every screen: downloads and copies, live",
+  "Move the Studio folder safely, or bridge a game folder",
+  "One explainer for every kind of mod",
+  "New app icon; Spanish texts in Rioplatense throughout",
+  "Studio is now open source under MPL 2.0"
+ ],
+ "2.0.0": [
+  "The Hub: the app opens on a board of your mods, profiles, folders and disk",
+  "Two themes, Classic and Survival, your own background, and text your way",
+  "Work layouts, column views and module tiles: shape the app the way you play",
+  "Windows inside the app, a taskbar, and an optional radial right-click menu",
+  "Help that points at the screen, a new welcome tour, and First steps",
+  "Quick search (Ctrl+F) and more keyboard shortcuts",
+  "Stable and pre-release side by side: freeze your build, Play picks which one",
+  "What's new guides every game and mod update, step by step",
+  "Downloads page, and every copy the Studio makes in one place",
+  "A mod looks the same in every list, with the same right-click menu",
+  "A full review: safer files, honest checks, smarter auto-sort, a tidier Monitor"
+ ],
+ "1.12.5": [
+  "Mod List: the Workshop page pictures can be hidden or moved below the description",
+  "Easier to read: larger, lighter text on the Monitor error cards",
+  "Mod List: mods that are off are easier to read",
+  "Mod List: a mod in no profile shows its details when picked",
+  "Servers: Stop shows it is working until the server has saved and closed"
+ ],
+ "1.12.4": [
+  "Link 1.21.2: a Clear button in the session error list",
+  "Link: the error notice and windows stay where you left them, across games",
+  "Link: the live overlay shows on the pause menu every time",
+  "Link: an error caught by a mod counts once, on that mod",
+  "Link: saves made while the app was closed are no longer hidden",
+  "Unsubscribing a mod takes it out of every profile and screen",
+  "Servers: the network card says how the running server was started",
+  "Dedicated server: no more asking to download SteamCMD when it is there"
+ ],
+ "1.12.3": [
+  "Game time measuring: asks first, backs up the save and waits for the game to close",
+  "Texts that say what the app really does, on Windows and Linux"
+ ],
+ "1.12.2": [
+  "Link 1.21.1: a save with mods outside your profile gets a clear question, not a game error",
+  "Servers: the player list shows only what the log says (no made-up ping or health)",
+  "A README for players, with how to stop using the app"
+ ],
+ "1.12.1": [
+  "Servers: restart warnings and Discord messages in all seven languages",
+  "Earlier versions of mods: on a new PC the app asks first, with the size and the drive"
+ ],
+ "1.12.0": [
+  "Saves: mods you switched on in the profile can be added to a save, when it loads or from Saves",
+  "Simple Home: says when your last game went badly, and why",
+  "Link 1.21.0: offers the profile's new mods when a save loads; all seven translations installed",
+  "A new website"
+ ],
+ "1.11.1": [
+  "Servers: one button copies the Java mod loader's files into the dedicated server's folder"
+ ],
+ "1.11.0": [
+  "The app in Português (Brasil), Français, Deutsch, Русский and 简体中文",
+  "The Doctor understands questions in all seven languages",
+  "Help pages and the in-game Link in every language",
+  "Linux version: AppImage and .deb",
+  "Servers: install the official dedicated server, restarts on a schedule, after a crash or a mod update",
+  "Kept versions: the version of each mod before a Steam update stays on this PC",
+  "Live panel and in-game overlay: FPS, memory and the mods whose Lua takes the most time",
+  "Diagnostics follow the order the game really loads mods in, fewer false findings",
+  "Diagnostics: a require= with a space after a comma keeps a mod out of the game",
+  "Simple view: plain findings and one-press fixes",
+  "Link 1.20.0: translated, live overlay, Diagnostics codes on each finding"
+ ],
+ "1.10.0": [
+  "Simple view for beginners: a Home screen with Play and what to fix first",
+  "Profiles: each keeps its own saves, game options and mod settings",
+  "Culprit hunt: likely suspects first, pairs, problems that come and go, an answer",
+  "Diagnostics: errors put on the right mod 99.7% of the time, far fewer false alarms",
+  "Diagnostics: functions two mods change, checked in the running game",
+  "Diagnostics: Java mods a game update broke, tiledef numbers two mods share",
+  "Diagnostics: files written in the game folder while the game ran",
+  "Servers: every server and sandbox option can be edited",
+  "Explore Mods: search the Workshop through Steam",
+  "Link 1.19.0: every error of a session, kept on disk, with Copy all",
+  "Link: names the mod when joining a server fails; checks before hosting",
+  "Link: updated mods show their change notes; Copy server lines",
+  "Auto-Sort says why it moved each mod; Java crashes said in plain words",
+  "Doctor: a diary of each game, Mark this moment, a card in the game menu"
+ ],
+ "1.9.1": [
+  "Diagnostics: free up space - clear the app cache, remove player 2's folder",
+  "Mod index reviewed on 42.22: only problems seen in the game stay",
+  "Profiles: the card says how many of its mods are on",
+  "Mods no longer on disk leave profiles, servers and saves",
+  "Mod List: your note under the mod's name",
+  "Monitor: says when a require points to a file Build 42 moved"
+ ],
+ "1.9.0": [
+  "Diagnostics replaces Mod Health: your mods, the game and the server",
+  "Diagnostics: the Doctor on its front page, one step at a time",
+  "Diagnostics: what the game and your server use while they run",
+  "Mod List: the side panel in tabs, with the Workshop page and comments",
+  "Mod List: your notes readable on each row, fewer tags",
+  "Explore Mods: Page and Comments tabs, and which profile holds each mod",
+  "Profiles: a guided window to make a new profile",
+  "Monitor: a mod's Lua errors said in plain words, with file and line",
+  "Every screen: one tidy header and tabs side by side"
+ ],
+ "1.8.7": [
+  "Servers: says when a server closed by itself, and why",
+  "Monitor: names a Java mod left out at boot above the cards",
+  "Mod Health: notes about one mod version end when the mod updates"
+ ],
+ "1.8.6": [
+  "Mod Health: names a Java mod left out at boot and the mods it took down",
+  "Mod Health: one line verdict and the one thing to do first",
+  "Mod Health: an Audit tab sorting every mod (broken, choose, unneeded, keep)",
+  "Mod Health: mods that cancel another mod's change to the game",
+  "Mod Health: mods whose author changed their id, with the one to switch to",
+  "Mod Health: opens without checking again; says what changed since",
+  "Doctor: answers 'what is wrong' step by step",
+  "Merger: asks which version to keep; publishes only what you decided",
+  "Profiles: photos to compare a profile before and after",
+  "Collections: a profile per collection, with download progress",
+  "What's New: mark updates as seen; finds every updated mod",
+  "Faster first check on long lists"
+ ],
+ "1.8.5": [
+  "Monitor: one card per repeated error, with its file and line",
+  "Monitor: cards say only what the log shows",
+  "Monitor: live tabs only while a game or server runs",
+  "Mod Health: each finding says if it is the mod's, your combination's or your install's",
+  "Mod Health: Java mods that change the same game code",
+  "Compatible copies: a ready-made note for the mod's author",
+  "Saves: remove, rename, restore from a bin, recover from backups",
+  "Mod List: remove a mod you put in Zomboid/mods by hand",
+  "Link 1.18.6: group switches, undo the last Accept, error notice with details",
+  "Fix: a normal game no longer skips the character screen by itself"
+ ],
+ "1.8.4": [
+  "Multiplayer test: player 2's mods checked more carefully",
+  "Multiplayer test: a game that closed is no longer counted as joined"
+ ],
+ "1.8.3": [
+  "Multiplayer test on one PC: a server and one or two games joined to it",
+  "Multiplayer test: logs in, makes the character and enters the world by itself",
+  "Multiplayer test: restart one game alone, a console tab per game",
+  "Monitor: console tabs can be reordered",
+  "Merger: a package belongs to the profile it was built with",
+  "Mod List: better filter for mods outside any profile",
+  "Mod Health: hand-made copies of Workshop mods",
+  "Short guides on Mod Health, the Merger and the Developer page"
+ ],
+ "1.8.2": [
+  "Servers: host one with Java mods",
+  "Servers: NoSteam servers get copies of Workshop mods instead of links",
+  "Lua error notice: can be hidden and no longer covers the speed buttons",
+  "Explore: read a mod's Workshop comments before installing it",
+  "Steam downloads bar: no longer stuck at 100%"
+ ],
+ "1.8.1": [
+  "Packages: a file you add stays in every publish",
+  "Monitor: clearer card when a zombie breaks a door"
+ ],
+ "1.8.0": [
+  "Rules and mod index built into the app",
+  "Explore: unsubscribing takes the mods out of the list",
+  "Merger: translation files merged into one JSON",
+  "Monitor: a Java mod's own error gets its own card",
+  "Monitor: harmless require lines marked as noise"
+ ]
+}

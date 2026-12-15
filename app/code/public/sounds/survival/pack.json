@@ -1,0 +1,368 @@
+{
+ "format": 1,
+ "name": "survival",
+ "title": "Survival",
+ "description": "Madera, clavos, tela y bisagras; los avisos en tablas afinadas, como una marimba de cajón.",
+ "clickLufs": -19.51,
+ "truePeakCeilingDb": -1,
+ "sampleRate": 44100,
+ "kinds": {
+  "hover": {
+   "files": [
+    "hover.wav",
+    "hover-2.wav",
+    "hover-3.wav"
+   ],
+   "channels": 1,
+   "lu": -10.7,
+   "seconds": 0.05,
+   "audible": 0.045
+  },
+  "click": {
+   "files": [
+    "click.wav",
+    "click-2.wav",
+    "click-3.wav"
+   ],
+   "channels": 1,
+   "lu": 0,
+   "seconds": 0.085,
+   "audible": 0.073
+  },
+  "toggle-on": {
+   "files": [
+    "toggle-on.wav",
+    "toggle-on-2.wav",
+    "toggle-on-3.wav"
+   ],
+   "channels": 1,
+   "lu": -1.3,
+   "seconds": 0.135,
+   "audible": 0.12
+  },
+  "toggle-off": {
+   "files": [
+    "toggle-off.wav",
+    "toggle-off-2.wav",
+    "toggle-off-3.wav"
+   ],
+   "channels": 1,
+   "lu": -1.4,
+   "seconds": 0.135,
+   "audible": 0.124
+  },
+  "sub-in": {
+   "files": [
+    "sub-in.wav"
+   ],
+   "channels": 1,
+   "lu": -1.2,
+   "seconds": 0.12,
+   "audible": 0.114
+  },
+  "sub-out": {
+   "files": [
+    "sub-out.wav"
+   ],
+   "channels": 1,
+   "lu": -1.2,
+   "seconds": 0.12,
+   "audible": 0.111
+  },
+  "open": {
+   "files": [
+    "open.wav",
+    "open-2.wav",
+    "open-3.wav"
+   ],
+   "channels": 1,
+   "lu": -1.7,
+   "seconds": 0.34,
+   "audible": 0.26
+  },
+  "close": {
+   "files": [
+    "close.wav",
+    "close-2.wav",
+    "close-3.wav"
+   ],
+   "channels": 1,
+   "lu": -1.7,
+   "seconds": 0.34,
+   "audible": 0.272
+  },
+  "success": {
+   "files": [
+    "success.wav"
+   ],
+   "channels": 1,
+   "lu": 2.7,
+   "seconds": 0.55,
+   "audible": 0.412
+  },
+  "error": {
+   "files": [
+    "error.wav"
+   ],
+   "channels": 1,
+   "lu": 2.7,
+   "seconds": 0.42,
+   "audible": 0.303
+  },
+  "danger": {
+   "files": [
+    "danger.wav"
+   ],
+   "channels": 1,
+   "lu": 1.7,
+   "seconds": 0.3,
+   "audible": 0.293
+  },
+  "notify": {
+   "files": [
+    "notify.wav"
+   ],
+   "channels": 1,
+   "lu": 5.7,
+   "seconds": 0.69,
+   "audible": 0.588
+  },
+  "menu-open": {
+   "files": [
+    "menu-open.wav",
+    "menu-open-2.wav",
+    "menu-open-3.wav"
+   ],
+   "channels": 1,
+   "lu": -1.7,
+   "seconds": 0.12,
+   "audible": 0.113
+  },
+  "menu-pick": {
+   "files": [
+    "menu-pick.wav",
+    "menu-pick-2.wav",
+    "menu-pick-3.wav"
+   ],
+   "channels": 1,
+   "lu": -0.8,
+   "seconds": 0.07,
+   "audible": 0.062
+  },
+  "tab": {
+   "files": [
+    "tab.wav",
+    "tab-2.wav",
+    "tab-3.wav"
+   ],
+   "channels": 1,
+   "lu": -3.9,
+   "seconds": 0.08,
+   "audible": 0.073
+  },
+  "drag": {
+   "files": [
+    "drag.wav",
+    "drag-2.wav",
+    "drag-3.wav"
+   ],
+   "channels": 1,
+   "lu": -3.7,
+   "seconds": 0.1,
+   "audible": 0.09
+  },
+  "drop": {
+   "files": [
+    "drop.wav",
+    "drop-2.wav",
+    "drop-3.wav"
+   ],
+   "channels": 1,
+   "lu": -0.8,
+   "seconds": 0.24,
+   "audible": 0.197
+  },
+  "dialog-open": {
+   "files": [
+    "dialog-open.wav"
+   ],
+   "channels": 1,
+   "lu": -1.2,
+   "seconds": 0.2,
+   "audible": 0.187
+  },
+  "dialog-close": {
+   "files": [
+    "dialog-close.wav"
+   ],
+   "channels": 1,
+   "lu": -1.7,
+   "seconds": 0.26,
+   "audible": 0.184
+  },
+  "game-start": {
+   "files": [
+    "game-start.wav"
+   ],
+   "channels": 1,
+   "lu": 3.8,
+   "seconds": 0.86,
+   "audible": 0.722
+  },
+  "game-closed": {
+   "files": [
+    "game-closed.wav"
+   ],
+   "channels": 1,
+   "lu": 1.3,
+   "seconds": 0.73,
+   "audible": 0.578
+  },
+  "download-done": {
+   "files": [
+    "download-done.wav"
+   ],
+   "channels": 1,
+   "lu": 2.8,
+   "seconds": 0.55,
+   "audible": 0.45
+  },
+  "key-press": {
+   "files": [
+    "key-press.wav",
+    "key-press-2.wav",
+    "key-press-3.wav"
+   ],
+   "channels": 1,
+   "lu": -1.6,
+   "seconds": 0.075,
+   "audible": 0.072
+  },
+  "key-select": {
+   "files": [
+    "key-select.wav",
+    "key-select-2.wav",
+    "key-select-3.wav"
+   ],
+   "channels": 1,
+   "lu": -0.8,
+   "seconds": 0.095,
+   "audible": 0.09
+  },
+  "slide-on": {
+   "files": [
+    "slide-on.wav",
+    "slide-on-2.wav",
+    "slide-on-3.wav"
+   ],
+   "channels": 1,
+   "lu": -1.2,
+   "seconds": 0.15,
+   "audible": 0.134
+  },
+  "slide-off": {
+   "files": [
+    "slide-off.wav",
+    "slide-off-2.wav",
+    "slide-off-3.wav"
+   ],
+   "channels": 1,
+   "lu": -1.7,
+   "seconds": 0.15,
+   "audible": 0.135
+  },
+  "scan": {
+   "files": [
+    "scan.wav"
+   ],
+   "channels": 1,
+   "lu": 0.3,
+   "seconds": 0.175,
+   "audible": 0.114
+  },
+  "scan-loop": {
+   "files": [
+    "scan-loop.wav"
+   ],
+   "channels": 1,
+   "lu": -9.7,
+   "seconds": 2,
+   "audible": 2,
+   "loop": true
+  },
+  "lcd-tick": {
+   "files": [
+    "lcd-tick.wav",
+    "lcd-tick-2.wav",
+    "lcd-tick-3.wav"
+   ],
+   "channels": 1,
+   "lu": -2.7,
+   "seconds": 0.048,
+   "audible": 0.017
+  },
+  "tape": {
+   "files": [
+    "tape.wav"
+   ],
+   "channels": 1,
+   "lu": -0.8,
+   "seconds": 0.22,
+   "audible": 0.197
+  },
+  "crt-on": {
+   "files": [
+    "crt-on.wav"
+   ],
+   "channels": 1,
+   "lu": 0.3,
+   "seconds": 1.4,
+   "audible": 1.245
+  },
+  "game-crashed": {
+   "files": [
+    "game-crashed.wav"
+   ],
+   "channels": 1,
+   "lu": 4.8,
+   "seconds": 2.27,
+   "audible": 2.158
+  },
+  "stinger-win": {
+   "files": [
+    "stinger-win.ogg"
+   ],
+   "channels": 2,
+   "lu": 4.8,
+   "seconds": 1.7,
+   "audible": 1.7
+  },
+  "stinger-lose": {
+   "files": [
+    "stinger-lose.ogg"
+   ],
+   "channels": 2,
+   "lu": 3.3,
+   "seconds": 1.7,
+   "audible": 1.7
+  },
+  "stinger-notify": {
+   "files": [
+    "stinger-notify.ogg"
+   ],
+   "channels": 2,
+   "lu": 3.8,
+   "seconds": 1.7,
+   "audible": 1.7
+  },
+  "stinger-level-up": {
+   "files": [
+    "stinger-level-up.ogg"
+   ],
+   "channels": 2,
+   "lu": 5.3,
+   "seconds": 1.7,
+   "audible": 1.7
+  }
+ }
+}

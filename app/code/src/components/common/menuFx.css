@@ -1,0 +1,147 @@
+/* The right-click menus' colours and movement (list: ContextMenu.tsx; ring: radial.css).
+   Each item has a tone (menuTone.ts): its `--tone` colours the list's icon chip and hover, the
+   ring's wedge, glow and centre. Movement is transform/opacity only and stops entirely under
+   data-motion="reduced" ("Fewer effects" or Windows' reduce-motion); the colours stay. */
+.pz-ctx-menu,
+.pz-radial {
+  --tone-danger: #fb7185;
+  --tone-good: #34d399;
+  --tone-go: #38bdf8;
+  --tone-look: #a78bfa;
+  --tone-fav: #fbbf24;
+  --tone-neutral: #94a3b8;
+}
+[data-theme="survival"] :is(.pz-ctx-menu, .pz-radial) {
+  --tone-danger: #ff8f75;
+  --tone-good: #9ad56f;
+  --tone-go: #74c7ec;
+  --tone-look: #bba2f2;
+  --tone-fav: var(--pz-amber, var(--pz-g-accent-hex, #e2b93b));
+  --tone-neutral: var(--pz-g-muted, #c9bc98);
+}
+:is(.pz-ctx-menu, .pz-radial) [data-tone="danger"] { --tone: var(--tone-danger); }
+:is(.pz-ctx-menu, .pz-radial) [data-tone="good"] { --tone: var(--tone-good); }
+:is(.pz-ctx-menu, .pz-radial) [data-tone="go"] { --tone: var(--tone-go); }
+:is(.pz-ctx-menu, .pz-radial) [data-tone="look"] { --tone: var(--tone-look); }
+:is(.pz-ctx-menu, .pz-radial) [data-tone="fav"] { --tone: var(--tone-fav); }
+:is(.pz-ctx-menu, .pz-radial) [data-tone="neutral"] { --tone: var(--tone-neutral); }
+
+/* ---- The list ---- */
+.pz-ctx-menu {
+  transform-origin: var(--ctx-ox, 0) var(--ctx-oy, 0);
+  animation: pz-ctx-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pz-ctx-menu.is-closing {
+  animation: pz-ctx-out 90ms ease-in forwards;
+  pointer-events: none;
+}
+@keyframes pz-ctx-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ctx-dy, -4px)) scale(0.96);
+  }
+}
+@keyframes pz-ctx-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.pz-ctx-row {
+  position: relative;
+  animation: pz-ctx-row-in 150ms ease-out backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 12ms + 20ms);
+}
+@keyframes pz-ctx-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+/* The accent bar at the row's edge, in its tone: an element of its own (.pz-ctx-bar), so the
+   row's own pseudo-elements stay free for a kit look. */
+.pz-ctx-bar {
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--tone);
+  opacity: 0;
+  transform: scaleY(0.2);
+  transition: opacity 120ms ease-out, transform 120ms ease-out;
+}
+.pz-ctx-row:is(:hover, :focus-visible):not(:disabled) {
+  background-color: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+.pz-ctx-row[data-tone="danger"]:is(:hover, :focus-visible):not(:disabled) {
+  background-color: color-mix(in srgb, var(--tone-danger) 22%, transparent);
+}
+.pz-ctx-row:is(:hover, :focus-visible):not(:disabled) .pz-ctx-bar {
+  opacity: 1;
+  transform: scaleY(1);
+}
+.pz-ctx-row:focus-visible {
+  outline: none;
+}
+.pz-ctx-row-body {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  transition: transform 120ms ease-out;
+}
+.pz-ctx-row:is(:hover, :focus-visible):not(:disabled) .pz-ctx-row-body {
+  transform: translateX(2px);
+}
+.pz-ctx-row:active:not(:disabled) .pz-ctx-row-body {
+  transform: translateX(2px) scale(0.97);
+  transition-duration: 50ms;
+}
+/* The icon in a small chip of its tone. */
+.pz-ctx-chip {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 28%, transparent);
+  transition: background-color 120ms ease-out;
+}
+.pz-ctx-row:is(:hover, :focus-visible):not(:disabled) .pz-ctx-chip {
+  background: color-mix(in srgb, var(--tone) 28%, transparent);
+}
+.pz-ctx-row:disabled .pz-ctx-chip {
+  opacity: 0.55;
+  background: transparent;
+}
+.pz-ctx-chip-none {
+  width: 20px;
+  flex-shrink: 0;
+}
+
+@media (forced-colors: active) {
+  .pz-ctx-chip {
+    color: CanvasText;
+    background: none;
+    box-shadow: none;
+  }
+  .pz-ctx-bar {
+    background: Highlight;
+  }
+}
+
+/* Fewer effects / Windows' reduce-motion: everything instant and still; the colours stay. */
+[data-motion="reduced"] :is(.pz-ctx-menu, .pz-ctx-row, .pz-ctx-bar, .pz-ctx-row-body, .pz-ctx-chip) {
+  animation: none !important;
+  transition: none !important;
+}
+[data-motion="reduced"] .pz-ctx-row .pz-ctx-row-body,
+[data-motion="reduced"] .pz-ctx-row .pz-ctx-bar {
+  transform: none !important;
+}

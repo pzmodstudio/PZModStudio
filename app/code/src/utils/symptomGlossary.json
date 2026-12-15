@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "kinds": {
+    "crash": {
+      "chip": "crash",
+      "words": {
+        "es": ["se crashea", "crashea", "se crasheo", "crasheo", "se cierra solo", "se cerro solo", "se me cierra", "se cae el juego", "se me cae", "me saca al escritorio", "se va al escritorio", "peta", "se muere el juego"],
+        "en": ["crash", "crashes", "crashed", "crashing", "closes by itself", "closed by itself", "shuts down", "kicked to desktop", "ctd", "game dies"],
+        "pt": ["crasha", "crashou", "fecha sozinho", "fechou sozinho", "cai pro desktop", "o jogo fecha", "o jogo caiu"],
+        "fr": ["plante", "a planté", "se ferme tout seul", "se ferme", "retour au bureau", "le jeu quitte"],
+        "de": ["stürzt ab", "abgestürzt", "absturz", "crasht", "schließt sich", "beendet sich"],
+        "ru": ["вылет", "вылетает", "вылетел", "крашится", "краш", "закрывается сам", "выкидывает на рабочий стол"],
+        "zh": ["崩溃", "闪退", "崩了", "自己关了", "退到桌面"]
+      }
+    },
+    "failed_to_start": {
+      "chip": "crash",
+      "words": {
+        "es": ["no arranca", "no abre", "no inicia", "no me abre", "no se abre", "no llega al menu", "no carga el menu", "no prende", "no levanta", "pantalla negra"],
+        "en": ["won't start", "wont start", "doesn't start", "does not start", "won't launch", "wont launch", "doesn't launch", "not launching", "won't open", "doesn't open", "never reaches the menu", "black screen"],
+        "pt": ["não abre", "não inicia", "não liga", "não chega no menu", "tela preta"],
+        "fr": ["ne démarre pas", "ne se lance pas", "ne s'ouvre pas", "écran noir"],
+        "de": ["startet nicht", "öffnet nicht", "lässt sich nicht starten", "schwarzer bildschirm"],
+        "ru": ["не запускается", "не открывается", "не стартует", "чёрный экран"],
+        "zh": ["打不开", "无法启动", "启动不了", "启动失败", "黑屏"]
+      }
+    },
+    "load": {
+      "chip": "slow",
+      "words": {
+        "es": ["se traba al cargar", "se queda cargando", "tarda en cargar", "tarda mucho en cargar", "carga eterna", "no termina de cargar", "se cuelga cargando", "pantalla de carga", "cargando"],
+        "en": ["stuck loading", "stuck on loading", "loading forever", "takes forever to load", "slow to load", "loading screen", "hangs while loading"],
+        "pt": ["trava no carregamento", "fica carregando", "demora pra carregar", "demora para carregar", "tela de carregamento"],
+        "fr": ["bloqué au chargement", "reste en chargement", "long à charger", "écran de chargement", "charge à l'infini"],
+        "de": ["hängt beim laden", "lädt ewig", "ladebildschirm", "bleibt beim laden hängen"],
+        "ru": ["висит на загрузке", "долго грузится", "зависает при загрузке", "бесконечная загрузка", "экран загрузки"],
+        "zh": ["卡在加载", "加载很慢", "一直加载", "加载不动", "加载界面"]
+      }
+    },
+    "slow": {
+      "chip": "slow",
+      "words": {
+        "es": ["laguea", "lagea", "lag", "va lento", "anda lento", "pocos fps", "bajan los fps", "tironea", "tirones", "se pone lento", "va a saltos"],
+        "en": ["laggy", "lagging", "lag", "low fps", "fps drops", "stutter", "stuttering", "runs slow"],
+        "pt": ["lagando", "laga", "travando", "fps baixo", "engasgando"],
+        "fr": ["ça rame", "rame", "saccade", "fps bas"],
+        "de": ["laggt", "ruckelt", "ruckler", "wenig fps", "fps einbruch"],
+        "ru": ["лагает", "лаги", "тормозит", "фризы", "низкий фпс", "проседает фпс"],
+        "zh": ["卡顿", "掉帧", "很卡", "帧数低"]
+      }
+    },
+    "freeze": {
+      "chip": "crash",
+      "words": {
+        "es": ["se tilda", "se tildo", "se congela", "se cuelga", "se queda congelado", "se freezea", "se traba"],
+        "en": ["freezes", "frozen", "froze", "hangs", "not responding", "locks up"],
+        "pt": ["congela", "congelou", "trava", "travou", "não responde"],
+        "fr": ["se fige", "figé", "gèle", "ne répond plus"],
+        "de": ["friert ein", "eingefroren", "hängt sich auf", "reagiert nicht"],
+        "ru": ["зависает", "завис", "не отвечает"],
+        "zh": ["卡死", "卡住", "无响应"]
+      }
+    },
+    "oom": {
+      "chip": "crash",
+      "words": {
+        "es": ["sin memoria", "se queda sin memoria", "falta de memoria", "memoria", "ram"],
+        "en": ["out of memory", "memory", "ram", "oom"],
+        "pt": ["sem memória", "falta de memória", "memória"],
+        "fr": ["manque de mémoire", "plus de mémoire", "mémoire"],
+        "de": ["arbeitsspeicher", "kein speicher", "speicher"],
+        "ru": ["не хватает памяти", "нехватка памяти", "память", "памяти"],
+        "zh": ["内存不足", "内存"]
+      }
+    },
+    "error": {
+      "chip": "errors",
+      "words": {
+        "es": ["tira error", "sale un error", "errores", "error", "contador rojo", "cuadrito rojo", "no funciona", "no anda", "roto", "falla"],
+        "en": ["errors", "error", "red box", "red counter", "broken", "not working", "doesn't work", "bug"],
+        "pt": ["erros", "erro", "não funciona", "quebrado", "bugado"],
+        "fr": ["erreurs", "erreur", "ne marche pas", "ne fonctionne pas", "cassé", "bug"],
+        "de": ["fehler", "funktioniert nicht", "kaputt", "geht nicht", "bug"],
+        "ru": ["ошибка", "ошибки", "не работает", "сломан", "баг"],
+        "zh": ["错误", "报错", "出错", "坏了", "不能用", "故障"]
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+---
+import { asset, useStrings, type Lang } from '../lib/i18n';
+
+interface Props { lang: Lang }
+const t = useStrings(Astro.props.lang);
+type Step = { img: string; w: number; h: number; fit?: boolean; alt: string; h3: string; p: string };
+---
+<section class="block" id="errors">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker rust">{t('errors.kicker')}</span>
+      <h2 set:html={t('errors.h2')} />
+      <p class="lede" set:html={t('errors.lede')} />
+    </div>
+    <ol class="flow">
+      {t<Step[]>('errors.steps').map((s) => (
+        <li class="reveal">
+          <div class:list={['shot', { fit: s.fit }]}><img src={asset(`img/${s.img}.webp`)} width={s.w} height={s.h} loading="lazy" decoding="async" alt={s.alt}></div>
+          <h3>{s.h3}</h3><p set:html={s.p} />
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

@@ -1,0 +1,19 @@
+---
+import ReleaseList from './ReleaseList.astro';
+import { page, useStrings, type Lang } from '../lib/i18n';
+import { releases } from '../lib/data';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useStrings(lang);
+const data = releases();
+---
+<section class="block" id="updates">
+  <div class="wrap">
+    <span class="kicker">{t('updates.kicker')}</span>
+    <h2>{t('updates.h2')}</h2>
+    <p class="dim" set:html={t('updates.note', { v: data.latest })} />
+    <ReleaseList lang={lang} items={data.releases.slice(0, 3)} />
+    <p><a class="btn small quiet" href={page(lang, 'changelog/')}>{t('updates.all')}</a></p>
+  </div>
+</section>

@@ -1,0 +1,23 @@
+---
+import { page, useStrings, type Lang } from '../lib/i18n';
+import { modules } from '../lib/data';
+
+interface Props { lang: Lang }
+const t = useStrings(Astro.props.lang);
+---
+<section class="block" id="features">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker">{t('screens.kicker')}</span>
+      <h2>{t('screens.h2')}</h2>
+      <p class="lede">{t('screens.lede')}</p>
+    </div>
+    <div class="screens">
+      {modules().map((m, i) => (
+        <a class="screen" href={page('en', `screens/${m.id}/`)} style={`--c:${m.color}`}>
+          <span class="num">{String(i + 1).padStart(2, '0')}</span><div><h3>{m.name}</h3><p>{m.tagline}</p></div><span class="go" aria-hidden="true">&rarr;</span>
+        </a>
+      ))}
+    </div>
+  </div>
+</section>

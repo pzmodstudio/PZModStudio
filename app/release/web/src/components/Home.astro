@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import Hero from './Hero.astro';
+import Numbers from './Numbers.astro';
+import Errors from './Errors.astro';
+import Features from './Features.astro';
+import HowTrust from './HowTrust.astro';
+import Screens from './Screens.astro';
+import Updates from './Updates.astro';
+import Faq from './Faq.astro';
+import Final from './Final.astro';
+import type { Lang } from '../lib/i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+---
+<Base lang={lang} home app>
+  <Hero lang={lang} />
+  <Numbers lang={lang} />
+  <main id="main">
+    <Errors lang={lang} />
+    <Features lang={lang} />
+    <HowTrust lang={lang} />
+    <Screens lang={lang} />
+    <Updates lang={lang} />
+    <Faq lang={lang} />
+    <Final lang={lang} />
+  </main>
+</Base>

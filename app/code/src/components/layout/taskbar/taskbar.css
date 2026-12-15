@@ -1,0 +1,77 @@
+/* Supervivencia: a floating glass bar with amber accents, like the column beside it. A kit that
+   draws the taskbar itself (role taskbar in its roles.json) keeps only the place (the margins). */
+[data-theme="survival"] .pz-taskbar {
+  margin: 0 12px 12px;
+}
+[data-theme="survival"]:not([data-kit-ready][data-kit-roles~="taskbar"]) .pz-taskbar {
+  border-radius: 18px;
+  border: 1px solid rgb(var(--pz-g-line, 255 225 150) / 0.16);
+  background: rgb(var(--pz-g-fill, 40 34 20) / var(--pz-glass-a, 0.55));
+  backdrop-filter: blur(var(--pz-shell-blur)) saturate(1.2);
+  box-shadow: inset 0 1px 0 rgb(var(--pz-g-hi, 255 235 180) / 0.12), 0 8px 24px rgb(0 0 0 / 0.3);
+  font-family: var(--pz-font-display);
+  letter-spacing: 0.02em;
+}
+[data-theme="survival"] .pz-taskbar[data-side="top"] {
+  margin: 8px 12px 0;
+}
+[data-theme="survival"] .pz-taskbar[data-auto] {
+  margin: 0 12px;
+}
+[data-theme="survival"] .pz-taskbar[data-auto][data-side="bottom"] {
+  margin-bottom: 8px;
+}
+[data-theme="survival"] .pz-taskbar[data-auto][data-side="top"] {
+  margin-top: 8px;
+}
+[data-theme="survival"] .pz-bar-btn {
+  border-radius: 12px;
+}
+[data-theme="survival"] .pz-bar-btn:hover {
+  background: rgb(var(--pz-g-accent, 226 185 59) / 0.16);
+}
+[data-theme="survival"] .pz-bar-btn:focus-visible {
+  --tw-ring-color: var(--pz-amber);
+}
+[data-theme="survival"] .pz-bar-btn[aria-expanded="true"],
+[data-theme="survival"] .pz-bar-btn[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 var(--pz-amber);
+}
+[data-theme="survival"] .pz-bar-sep {
+  background: rgb(var(--pz-g-line, 255 225 150) / 0.2);
+}
+[data-theme="survival"] .pz-tray-progress > span {
+  background: var(--pz-amber);
+}
+[data-theme="survival"] .pz-tray-count {
+  background: var(--pz-amber);
+  color: var(--pz-g-on-accent, #2e2105);
+}
+[data-theme="survival"] .pz-tray-pop {
+  border-radius: 18px;
+  border-color: rgb(var(--pz-g-line, 255 225 150) / 0.18);
+  background: rgb(var(--pz-g-fill, 30 26 16) / 0.97);
+  backdrop-filter: blur(var(--pz-shell-blur));
+}
+[data-theme="survival"] .pz-taskbar-busy > span {
+  background: var(--pz-amber);
+}
+
+/* Clásico: the bar's buttons light up like the ones above. */
+.pz-bar-btn[aria-expanded="true"],
+.pz-bar-btn[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 rgb(52 211 153 / 0.85);
+}
+
+[data-effects="reduced"] .pz-taskbar,
+[data-effects="reduced"] .pz-tray-pop {
+  backdrop-filter: none;
+}
+[data-effects="reduced"] .pz-taskbar-float {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-taskbar-float {
+    transition: none;
+  }
+}

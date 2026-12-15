@@ -1,0 +1,25 @@
+.osnote { margin-top: 12px !important; color: var(--amber) !important; font: 500 14px/1.5 var(--mono); }
+.files { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 36px 0 18px; }
+.file { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 22px 20px; background: var(--panel); border: 1px solid var(--line2); border-radius: 4px; min-width: 0; }
+.file h2 { font-size: 30px; margin: 0; }
+.file p { margin: 0; color: var(--muted); font-size: 14px; }
+.file dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 4px 0; font: 500 12px/1.5 var(--mono); }
+.file dt { color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+.file dd { margin: 0; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.file dd.sha { font-size: 11px; color: var(--muted); }
+.file .fname { align-self: flex-start; font-size: 11px; }
+.file .btn { margin: auto 0 0; justify-content: center; }
+.file .mine { display: none; position: absolute; top: -11px; right: 14px; font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #051512; background: var(--teal); padding: 5px 8px; border-radius: 3px; }
+.file[data-mine] { border-color: var(--teal); box-shadow: 0 0 0 1px rgba(45, 212, 191, .3), 0 18px 50px -20px rgba(45, 212, 191, .5); }
+.file[data-mine] .mine { display: block; }
+.file:not([data-mine]) .btn { background: transparent; color: var(--text); border-color: var(--line2); }
+.file:not([data-mine]) .btn:hover { border-color: var(--teal); color: var(--teal); }
+.infos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin-top: 40px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.infos section { background: var(--panel); padding: 24px 22px; min-width: 0; }
+.infos h2, .infos h3 { font-size: 26px; margin: 0 0 12px; }
+.infos ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+.infos li { margin: 0 0 8px; }
+.infos li b { color: var(--text); font-weight: 600; }
+#safe .head .lede { margin-top: 8px; }
+@media (max-width: 900px) { .files { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .infos { grid-template-columns: 1fr; } }

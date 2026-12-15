@@ -1,0 +1,5 @@
+name=PZ Mod Studio - Agent
+id=Z_ClaudeAgent
+description=Lets an AI agent (Claude or another, through PZ Mod Studio's MCP server) set up scenarios and control the game for testing: menus, sandbox setup and gameplay, through files in Zomboid/Lua. Off until you turn it on.
+modversion=1.0.0
+versionMin=42.0.0

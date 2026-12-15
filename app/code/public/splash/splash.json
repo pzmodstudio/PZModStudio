@@ -1,0 +1,64 @@
+{
+ "duration": 14,
+ "fps": 24,
+ "width": 1280,
+ "height": 720,
+ "loop": "splash-loop.webm",
+ "loopDuration": 8,
+ "cue": "in: fade-in starts (s); fade: each fade (s); hold: fully shown (s); out: fade-out ends (s); null hold and out: shown until the splash closes; x, y: fractions of the window; align: text anchor at x",
+ "phrases": [
+  {
+   "line": 0,
+   "in": 1,
+   "fade": 1,
+   "hold": 2,
+   "out": 5,
+   "x": 0.5,
+   "y": 0.16,
+   "align": "center"
+  },
+  {
+   "line": 1,
+   "in": 6,
+   "fade": 1,
+   "hold": 1.75,
+   "out": 9.75,
+   "x": 0.5,
+   "y": 0.84,
+   "align": "center"
+  },
+  {
+   "line": 2,
+   "in": 11,
+   "fade": 1,
+   "hold": null,
+   "out": null,
+   "x": 0.5,
+   "y": 0.84,
+   "align": "center"
+  }
+ ],
+ "bpm": 60,
+ "beats": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14
+ ],
+ "files": {
+  "splash.webm": 2845035,
+  "splash-loop.webm": 173586,
+  "total": 3018621
+ }
+}

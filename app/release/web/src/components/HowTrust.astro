@@ -1,0 +1,26 @@
+---
+import { asset, useStrings, type Lang } from '../lib/i18n';
+
+interface Props { lang: Lang }
+const t = useStrings(Astro.props.lang);
+---
+<section class="block" id="how">
+  <div class="wrap split">
+    <div class="reveal">
+      <span class="kicker">{t('how.kicker')}</span>
+      <h2 set:html={t('how.h2')} />
+      <ol class="steps3">{t<string[]>('how.steps').map((s) => <li set:html={s} />)}</ol>
+    </div>
+    <figure class="frame reveal"><img src={asset('img/simple-home.webp')} width="1280" height="580" loading="lazy" decoding="async" alt={t('how.alt')}><figcaption>{t('how.caption')}</figcaption></figure>
+  </div>
+</section>
+
+<section class="block" id="trust">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker">{t('trust.kicker')}</span>
+      <h2 set:html={t('trust.h2')} />
+    </div>
+    <div class="principles reveal">{t<string[][]>('trust.items').map(([b, s]) => <div><b>{b}</b><span set:html={s} /></div>)}</div>
+  </div>
+</section>

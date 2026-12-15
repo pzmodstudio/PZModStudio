@@ -1,0 +1,5 @@
+---
+interface Props { items: string[]; reveal?: boolean }
+const { items, reveal = false } = Astro.props;
+---
+<ul class:list={['ticks', { reveal }]}>{items.map((s) => <li set:html={s} />)}</ul>

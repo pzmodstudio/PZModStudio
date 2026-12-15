@@ -1,0 +1,25 @@
+[data-look-tab] { --pz-place: #e9cf86; --pz-place-ink: #5f4a10; }
+[data-look-tab="HOME"] { --pz-place: #f0c862; --pz-place-ink: #6b4707; }
+[data-look-tab="MOD_LIST"] { --pz-place: #93dca0; --pz-place-ink: #175c2b; }
+[data-look-tab="HEALTH"] { --pz-place: #7fd9d0; --pz-place-ink: #0f5751; }
+[data-look-tab="BROWSE"], [data-look-tab="DOWNLOADS"], [data-look-tab="WHATS_NEW"] { --pz-place: #8cc8f2; --pz-place-ink: #0d4a75; }
+[data-look-tab="SERVERS"], [data-look-tab="MONITOR"] { --pz-place: #bcaaf2; --pz-place-ink: #47308c; }
+[data-look-tab="PROFILES"], [data-look-tab="SAVES"] { --pz-place: #e9cf86; --pz-place-ink: #5f4a10; }
+[data-look-tab="MAPS"] { --pz-place: #c4dc7c; --pz-place-ink: #44560f; }
+[data-look-tab="MERGER"], [data-look-tab="DEVELOPER"] { --pz-place: #aab6f6; --pz-place-ink: #2d3b8c; }
+[data-look-tab="SETTINGS"] { --pz-place: #a9c6de; --pz-place-ink: #284a66; }
+
+html:not([data-kit-ready]) [data-look-tab] .pz-heading:not(.pz-card-flat *, .pz-device *, .pz-device-frame *, .pz-btn *, .pz-row *, .pz-list-row *, button, button *, a *, .pz-chip *, .pz-tag *, .pz-badge *, .pz-surface-paper *, .pz-ink *, .hub-ink *, .pz-dialog *, .pz-menu *) {
+  --pz-heading-color: var(--pz-place);
+}
+html:not([data-kit-ready]) [data-look-tab] :is(.pz-panel, .pz-card) :is(h2, h3, h4, .pz-section-title, [class~="font-bold"][class*="text-slate-1"], [class~="font-semibold"][class*="text-slate-1"], [class~="font-bold"][class*="text-slate-2"]):not(.pz-heading, .pz-heading *):not(.pz-card-flat *, .pz-device *, .pz-device-frame *, .pz-btn *, .pz-row *, .pz-list-row *, button, button *, a *, .pz-chip *, .pz-tag *, .pz-badge *, .pz-surface-paper *, .pz-ink *, .hub-ink *, .pz-dialog *, .pz-menu *) {
+  color: var(--pz-place);
+}
+html:not([data-kit-ready]) [data-look-tab] :is(.pz-ink, .hub-ink) .pz-heading:not(.pz-card-flat *, .pz-device *, .pz-device-frame *, .pz-btn *, .pz-row *),
+html[data-paper="paper"]:not([data-kit-ready]) [data-look-tab] .pz-surface-paper .pz-heading:not(.pz-card-flat *, .pz-device *, .pz-device-frame *, .pz-btn *, .pz-row *) {
+  --pz-heading-color: var(--pz-place-ink);
+}
+html:not([data-kit-ready]) [data-look-tab] :is(.pz-ink, .hub-ink) .pz-section-title:where([class*="text-slate-"]):not(.pz-card-flat *, .pz-device *, .pz-device-frame *, .pz-btn *, .pz-row *),
+html[data-paper="paper"]:not([data-kit-ready]) [data-look-tab] .pz-surface-paper .pz-section-title:where([class*="text-slate-"]):not(.pz-card-flat *, .pz-device *, .pz-device-frame *, .pz-btn *, .pz-row *) {
+  color: var(--pz-place-ink);
+}

@@ -1,0 +1,1231 @@
+{
+ "version": 1,
+ "name": "diag",
+ "createdAt": "2026-12-10T00:00:00.000Z",
+ "calls": {
+  "get_auto_paths": [
+   {
+    "args": {},
+    "result": {
+     "pz_install_dir": "C:/Games/ProjectZomboid",
+     "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+     "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+     "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+     "is_valid": true
+    }
+   }
+  ],
+  "list_instances": [
+   {
+    "args": {
+     "userZomboidDir": "C:/Users/Demo/Zomboid"
+    },
+    "result": [
+     {
+      "id": "demo",
+      "name": "Demo profile",
+      "created_at": "2026-11-01T10:00:00Z",
+      "is_active": true,
+      "active_mod_ids": [
+       "Z_StudioLink",
+       "BetterSorting",
+       "TrueActions",
+       "ExpandedHelicopters",
+       "RVInteriors",
+       "Viewpoint",
+       "BetterLockpicking",
+       "Hydrocraft",
+       "RavenCreek",
+       "BedfordFalls",
+       "ViewpointHouses",
+       "ViewpointShops",
+       "ViewpointFarms",
+       "ViewpointRoads",
+       "ViewpointLights",
+       "ViewpointSigns",
+       "ViewpointBridges",
+       "ViewpointParks"
+      ],
+      "load_order": [
+       "Z_StudioLink",
+       "BetterSorting",
+       "TrueActions",
+       "ExpandedHelicopters",
+       "RVInteriors",
+       "Viewpoint",
+       "BetterLockpicking",
+       "Hydrocraft",
+       "RavenCreek",
+       "BedfordFalls",
+       "ViewpointHouses",
+       "ViewpointShops",
+       "ViewpointFarms",
+       "ViewpointRoads",
+       "ViewpointLights",
+       "ViewpointSigns",
+       "ViewpointBridges",
+       "ViewpointParks"
+      ],
+      "members": [
+       "Z_StudioLink",
+       "ModOptions",
+       "BetterSorting",
+       "TrueActions",
+       "ExpandedHelicopters",
+       "RVInteriors",
+       "MapDemoTown",
+       "Viewpoint",
+       "BetterLockpicking",
+       "Hydrocraft",
+       "RavenCreek",
+       "BedfordFalls",
+       "ViewpointHouses",
+       "ViewpointShops",
+       "ViewpointFarms",
+       "ViewpointRoads",
+       "ViewpointLights",
+       "ViewpointSigns",
+       "ViewpointBridges",
+       "ViewpointParks"
+      ],
+      "last_played_build": "42.22",
+      "target_build": "42"
+     }
+    ]
+   }
+  ],
+  "scan_all_installed_mods_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": [
+     {
+      "id": "Z_StudioLink",
+      "name": "PZ Mod Studio - Link",
+      "workshop_id": null,
+      "author": "PZ Mod Studio",
+      "version": "1.0",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000000
+     },
+     {
+      "id": "ModOptions",
+      "name": "Mod Options",
+      "workshop_id": "2169435993",
+      "author": "Star",
+      "version": "1.1",
+      "require": [],
+      "enabled": false,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765086400
+     },
+     {
+      "id": "BetterSorting",
+      "name": "Better Sorting",
+      "workshop_id": "2313387159",
+      "author": "Blindcoder",
+      "version": "1.2",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765172800
+     },
+     {
+      "id": "TrueActions",
+      "name": "True Actions",
+      "workshop_id": "2487022075",
+      "author": "iBrRus",
+      "version": "1.3",
+      "require": [
+       "ModOptions"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765259200
+     },
+     {
+      "id": "ExpandedHelicopters",
+      "name": "Expanded Helicopter Events",
+      "workshop_id": "2458631365",
+      "author": "Chuckleberry Finn",
+      "version": "1.4",
+      "require": [
+       "ModManager"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765345600
+     },
+     {
+      "id": "RVInteriors",
+      "name": "RV Interiors",
+      "workshop_id": "2822286426",
+      "author": "Maxwell",
+      "version": "1.5",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765432000
+     },
+     {
+      "id": "MapDemoTown",
+      "name": "Demo Town Map",
+      "workshop_id": "2900000001",
+      "author": "Demo Mapper",
+      "version": "1.6",
+      "require": [],
+      "enabled": false,
+      "is_map_mod": true,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765518400
+     },
+     {
+      "id": "Viewpoint",
+      "name": "Viewpoint",
+      "workshop_id": "3200000000",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": false,
+      "installed_at": 1765000000
+     },
+     {
+      "id": "BetterLockpicking",
+      "name": "Better Lockpicking",
+      "workshop_id": "3200000100",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "ModOptions"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000001
+     },
+     {
+      "id": "Hydrocraft",
+      "name": "Hydrocraft",
+      "workshop_id": "3200000200",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000002
+     },
+     {
+      "id": "RavenCreek",
+      "name": "Raven Creek",
+      "workshop_id": "3200000300",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000003
+     },
+     {
+      "id": "BedfordFalls",
+      "name": "Bedford Falls",
+      "workshop_id": "3200000400",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000004
+     },
+     {
+      "id": "ViewpointHouses",
+      "name": "Viewpoint Houses",
+      "workshop_id": "3200001000",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "Viewpoint"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000005
+     },
+     {
+      "id": "ViewpointShops",
+      "name": "Viewpoint Shops",
+      "workshop_id": "3200001001",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "Viewpoint"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000006
+     },
+     {
+      "id": "ViewpointFarms",
+      "name": "Viewpoint Farms",
+      "workshop_id": "3200001002",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "Viewpoint"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000007
+     },
+     {
+      "id": "ViewpointRoads",
+      "name": "Viewpoint Roads",
+      "workshop_id": "3200001003",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "Viewpoint"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000008
+     },
+     {
+      "id": "ViewpointLights",
+      "name": "Viewpoint Lights",
+      "workshop_id": "3200001004",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "Viewpoint"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000009
+     },
+     {
+      "id": "ViewpointSigns",
+      "name": "Viewpoint Signs",
+      "workshop_id": "3200001005",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "Viewpoint"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000010
+     },
+     {
+      "id": "ViewpointBridges",
+      "name": "Viewpoint Bridges",
+      "workshop_id": "3200001006",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "Viewpoint"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000011
+     },
+     {
+      "id": "ViewpointParks",
+      "name": "Viewpoint Parks",
+      "workshop_id": "3200001007",
+      "author": "Demo author",
+      "version": "1.0",
+      "require": [
+       "Viewpoint"
+      ],
+      "enabled": true,
+      "is_map_mod": false,
+      "loadable_on_installed_build": true,
+      "installed_at": 1765000012
+     }
+    ]
+   }
+  ],
+  "take_forgotten_mods_cmd": [
+   {
+    "args": {},
+    "result": {
+     "unsubscribed": [],
+     "gone": []
+    }
+   }
+  ],
+  "get_mod_health_cmd": [
+   {
+    "args": {},
+    "result": {
+     "catalog": {
+      "game_version": "42.23.0",
+      "mods": [
+       {
+        "id": "Z_StudioLink",
+        "name": "PZ Mod Studio - Link",
+        "source": {
+         "kind": "local"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/Z_StudioLink",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "ModOptions",
+        "name": "Mod Options",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2169435993"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/ModOptions",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "BetterSorting",
+        "name": "Better Sorting",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2313387159"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/BetterSorting",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "TrueActions",
+        "name": "True Actions",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2487022075"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/TrueActions",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "ExpandedHelicopters",
+        "name": "Expanded Helicopter Events",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2458631365"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/ExpandedHelicopters",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "RVInteriors",
+        "name": "RV Interiors",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2822286426"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/RVInteriors",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       },
+       {
+        "id": "MapDemoTown",
+        "name": "Demo Town Map",
+        "source": {
+         "kind": "workshop",
+         "workshop_id": "2900000001"
+        },
+        "origin": null,
+        "workshop_state": null,
+        "root_dir": "C:/Users/Demo/Zomboid/mods/MapDemoTown",
+        "shadowed_by": null,
+        "loadability": {
+         "status": "loadable"
+        }
+       }
+      ]
+     },
+     "report": {
+      "game_version": "42.23.0",
+      "active_count": 18,
+      "errors": 10,
+      "warnings": 3,
+      "issues": [
+       {
+        "severity": "warning",
+        "code": "dependency_not_enabled",
+        "mod_id": "BetterLockpicking",
+        "message": "Better Lockpicking (BetterLockpicking) requires Mod Options (ModOptions), which is installed but off in this list.",
+        "fixes": [
+         {
+          "action": "enable_mod",
+          "mod_id": "ModOptions"
+         }
+        ],
+        "related": [],
+        "params": {
+         "mod": "Better Lockpicking (BetterLockpicking)",
+         "dep": "Mod Options (ModOptions)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "warning",
+        "code": "duplicate_entry",
+        "mod_id": "Hydrocraft",
+        "message": "Hydrocraft is in the active list more than once",
+        "fixes": [
+         {
+          "action": "remove_from_list",
+          "entry": "Hydrocraft"
+         }
+        ],
+        "related": [],
+        "params": {
+         "mod": "Hydrocraft"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "outside_version_range",
+        "mod_id": "Viewpoint",
+        "message": "Viewpoint (Viewpoint) supports game versions 42.22 to 42.22; you have 42.23. The game will not load it.",
+        "fixes": [
+         {
+          "action": "make_compatible_copy",
+          "mod_id": "Viewpoint"
+         },
+         {
+          "action": "disable_mod",
+          "mod_id": "Viewpoint"
+         }
+        ],
+        "related": [],
+        "params": {
+         "variant": "",
+         "mod": "Viewpoint (Viewpoint)",
+         "build": "42.23",
+         "min": "42.22",
+         "max": "42.22",
+         "minKey": "",
+         "maxKey": ""
+        },
+        "class": {
+         "state": "act",
+         "scope": "mod",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "dependency_unavailable",
+        "mod_id": "ViewpointHouses",
+        "message": "ViewpointHouses requires Viewpoint, which is unavailable: Viewpoint (Viewpoint) cannot load on this build",
+        "fixes": [],
+        "related": [
+         "Viewpoint"
+        ],
+        "params": {
+         "variant": "cannot_load",
+         "mod": "ViewpointHouses (ViewpointHouses)",
+         "dep": "Viewpoint",
+         "culprit": "Viewpoint (Viewpoint)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "dependency_unavailable",
+        "mod_id": "ViewpointShops",
+        "message": "ViewpointShops requires Viewpoint, which is unavailable: Viewpoint (Viewpoint) cannot load on this build",
+        "fixes": [],
+        "related": [
+         "Viewpoint"
+        ],
+        "params": {
+         "variant": "cannot_load",
+         "mod": "ViewpointShops (ViewpointShops)",
+         "dep": "Viewpoint",
+         "culprit": "Viewpoint (Viewpoint)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "dependency_unavailable",
+        "mod_id": "ViewpointFarms",
+        "message": "ViewpointFarms requires Viewpoint, which is unavailable: Viewpoint (Viewpoint) cannot load on this build",
+        "fixes": [],
+        "related": [
+         "Viewpoint"
+        ],
+        "params": {
+         "variant": "cannot_load",
+         "mod": "ViewpointFarms (ViewpointFarms)",
+         "dep": "Viewpoint",
+         "culprit": "Viewpoint (Viewpoint)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "dependency_unavailable",
+        "mod_id": "ViewpointRoads",
+        "message": "ViewpointRoads requires Viewpoint, which is unavailable: Viewpoint (Viewpoint) cannot load on this build",
+        "fixes": [],
+        "related": [
+         "Viewpoint"
+        ],
+        "params": {
+         "variant": "cannot_load",
+         "mod": "ViewpointRoads (ViewpointRoads)",
+         "dep": "Viewpoint",
+         "culprit": "Viewpoint (Viewpoint)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "dependency_unavailable",
+        "mod_id": "ViewpointLights",
+        "message": "ViewpointLights requires Viewpoint, which is unavailable: Viewpoint (Viewpoint) cannot load on this build",
+        "fixes": [],
+        "related": [
+         "Viewpoint"
+        ],
+        "params": {
+         "variant": "cannot_load",
+         "mod": "ViewpointLights (ViewpointLights)",
+         "dep": "Viewpoint",
+         "culprit": "Viewpoint (Viewpoint)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "dependency_unavailable",
+        "mod_id": "ViewpointSigns",
+        "message": "ViewpointSigns requires Viewpoint, which is unavailable: Viewpoint (Viewpoint) cannot load on this build",
+        "fixes": [],
+        "related": [
+         "Viewpoint"
+        ],
+        "params": {
+         "variant": "cannot_load",
+         "mod": "ViewpointSigns (ViewpointSigns)",
+         "dep": "Viewpoint",
+         "culprit": "Viewpoint (Viewpoint)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "dependency_unavailable",
+        "mod_id": "ViewpointBridges",
+        "message": "ViewpointBridges requires Viewpoint, which is unavailable: Viewpoint (Viewpoint) cannot load on this build",
+        "fixes": [],
+        "related": [
+         "Viewpoint"
+        ],
+        "params": {
+         "variant": "cannot_load",
+         "mod": "ViewpointBridges (ViewpointBridges)",
+         "dep": "Viewpoint",
+         "culprit": "Viewpoint (Viewpoint)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "error",
+        "code": "dependency_unavailable",
+        "mod_id": "ViewpointParks",
+        "message": "ViewpointParks requires Viewpoint, which is unavailable: Viewpoint (Viewpoint) cannot load on this build",
+        "fixes": [],
+        "related": [
+         "Viewpoint"
+        ],
+        "params": {
+         "variant": "cannot_load",
+         "mod": "ViewpointParks (ViewpointParks)",
+         "dep": "Viewpoint",
+         "culprit": "Viewpoint (Viewpoint)"
+        },
+        "class": {
+         "state": "act",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "warning",
+        "code": "load_after_order",
+        "mod_id": "RavenCreek",
+        "message": "Raven Creek asks to load after BedfordFalls, but BedfordFalls comes later in the list",
+        "fixes": [
+         {
+          "action": "move_before",
+          "mod_id": "BedfordFalls",
+          "before": "RavenCreek"
+         }
+        ],
+        "related": [],
+        "params": {
+         "mod": "Raven Creek (RavenCreek)",
+         "other": "BedfordFalls"
+        },
+        "class": {
+         "state": "recommended",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "info",
+        "code": "updated_since_last_play",
+        "mod_id": "TrueActions",
+        "message": "True Actions was updated since you last played.",
+        "fixes": [],
+        "related": [],
+        "params": {
+         "mod": "True Actions (TrueActions)"
+        },
+        "class": {
+         "state": "info",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "info",
+        "code": "updated_since_last_play",
+        "mod_id": "BetterSorting",
+        "message": "Better Sorting was updated since you last played.",
+        "fixes": [],
+        "related": [],
+        "params": {
+         "mod": "Better Sorting (BetterSorting)"
+        },
+        "class": {
+         "state": "info",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       },
+       {
+        "severity": "info",
+        "code": "compatible_copy",
+        "mod_id": "RVInteriors",
+        "message": "RV Interiors runs from a fixed copy the Studio made.",
+        "fixes": [
+         {
+          "action": "remove_compatible_copy",
+          "folder": "RVInteriors_compat"
+         }
+        ],
+        "related": [],
+        "params": {
+         "mod": "RV Interiors (RVInteriors)"
+        },
+        "class": {
+         "state": "handled",
+         "scope": "combo",
+         "certainty": "rule",
+         "auto_fix": false
+        }
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "mod_load_times_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "log_file": null,
+     "session": null,
+     "mods": []
+    }
+   }
+  ],
+  "profiler_status_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "on": false,
+     "saves": [],
+     "report": null
+    }
+   }
+  ],
+  "studio_home_adopt_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "adopted": [],
+     "ambiguous": []
+    }
+   }
+  ],
+  "workshop_search_cmd": [
+   {
+    "args": {},
+    "result": {
+     "total": 8,
+     "page": 1,
+     "pages": 1,
+     "items": [
+      {
+       "workshop_id": "3100000000",
+       "found": true,
+       "title": "Better Car Physics",
+       "summary": "A demo Workshop item: Better Car Physics.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%237f1d1d%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EBetter%20Car%20Physics%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1765000000,
+       "time_created": 1740000000,
+       "subscriptions": 250000,
+       "favorited": 9000,
+       "file_size": 4200000,
+       "tags": [
+        "Build 42",
+        "QoL"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000000",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000001",
+       "found": true,
+       "title": "Fishing Overhaul",
+       "summary": "A demo Workshop item: Fishing Overhaul.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%2314532d%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EFishing%20Overhaul%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764910000,
+       "time_created": 1740000000,
+       "subscriptions": 229000,
+       "favorited": 8300,
+       "file_size": 8400000,
+       "tags": [
+        "Build 42",
+        "Vehicles"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000001",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000002",
+       "found": true,
+       "title": "Bandits Week",
+       "summary": "A demo Workshop item: Bandits Week.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%231e3a8a%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EBandits%20Week%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764820000,
+       "time_created": 1740000000,
+       "subscriptions": 208000,
+       "favorited": 7600,
+       "file_size": 12600000,
+       "tags": [
+        "Build 42",
+        "QoL"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000002",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000003",
+       "found": true,
+       "title": "Military Vehicles Pack",
+       "summary": "A demo Workshop item: Military Vehicles Pack.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23713f12%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EMilitary%20Vehicles%20Pack%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764730000,
+       "time_created": 1740000000,
+       "subscriptions": 187000,
+       "favorited": 6900,
+       "file_size": 16800000,
+       "tags": [
+        "Build 42",
+        "Vehicles"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000003",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000004",
+       "found": true,
+       "title": "Cooking Expanded",
+       "summary": "A demo Workshop item: Cooking Expanded.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%234c1d95%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3ECooking%20Expanded%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764640000,
+       "time_created": 1740000000,
+       "subscriptions": 166000,
+       "favorited": 6200,
+       "file_size": 21000000,
+       "tags": [
+        "Build 42",
+        "QoL"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000004",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000005",
+       "found": true,
+       "title": "Bicycles",
+       "summary": "A demo Workshop item: Bicycles.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23134e4a%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EBicycles%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764550000,
+       "time_created": 1740000000,
+       "subscriptions": 145000,
+       "favorited": 5500,
+       "file_size": 25200000,
+       "tags": [
+        "Build 42",
+        "Vehicles"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000005",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000006",
+       "found": true,
+       "title": "Night Sprinters Lite",
+       "summary": "A demo Workshop item: Night Sprinters Lite.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23831843%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3ENight%20Sprinters%20Lite%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764460000,
+       "time_created": 1740000000,
+       "subscriptions": 124000,
+       "favorited": 4800,
+       "file_size": 29400000,
+       "tags": [
+        "Build 42",
+        "QoL"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000006",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      },
+      {
+       "workshop_id": "3100000007",
+       "found": true,
+       "title": "Furniture Moving+",
+       "summary": "A demo Workshop item: Furniture Moving+.",
+       "preview_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22180%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%233f3f46%22%2F%3E%3Ctext%20x%3D%2216%22%20y%3D%22100%22%20font-family%3D%22sans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23fff%22%3EFurniture%20Moving%2B%3C%2Ftext%3E%3C%2Fsvg%3E",
+       "time_updated": 1764370000,
+       "time_created": 1740000000,
+       "subscriptions": 103000,
+       "favorited": 4100,
+       "file_size": 33600000,
+       "tags": [
+        "Build 42",
+        "Vehicles"
+       ],
+       "builds": [
+        "42"
+       ],
+       "is_project_zomboid": true,
+       "banned": false,
+       "page_url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3100000007",
+       "children": [],
+       "is_collection": false,
+       "creator": "Demo author"
+      }
+     ]
+    }
+   }
+  ],
+  "game_builds_view_cmd": [
+   {
+    "args": {},
+    "result": {
+     "game_dir": "C:/Games/ProjectZomboid",
+     "installed_version": "42.23.0",
+     "steam": null,
+     "branches": [],
+     "branches_source": "",
+     "stable_version": "42.23.0",
+     "pre_release_version": null,
+     "pre_release_active": false,
+     "frozen": [
+      {
+       "dir": "D:/Games/PZ-42.22.2",
+       "version": "42.22.2",
+       "build_id": "1",
+       "branch": "public",
+       "frozen_at": 1765000000,
+       "total_bytes": 1,
+       "linked_bytes": 1,
+       "behind_build": null,
+       "behind_version": null
+      }
+     ],
+     "steamcmd_builds": [],
+     "choices": [],
+     "prerelease_dir": "",
+     "prerelease_default": "",
+     "prerelease_ready": false,
+     "freeze_root": ""
+    }
+   }
+  ],
+  "doctor_checks_cmd": [
+   {
+    "args": {},
+    "result": [
+     {
+      "id": "fix|learned_issue|NightSprint|",
+      "target": {
+       "kind": "fix",
+       "code": "learned_issue",
+       "mod_id": "NightSprint",
+       "key": null,
+       "extra": {
+        "action": "disable_mod",
+        "issue_key": "learned_issue|NightSprint|x",
+        "state": "act",
+        "undo": "enable_mod",
+        "undo_mod": "NightSprint"
+       }
+      },
+      "at": 1797103896,
+      "recheck": "fixed",
+      "checked_at": 1797273196,
+      "ask": true,
+      "answer": "",
+      "answered_at": 0,
+      "played": 1,
+      "brain": ""
+     },
+     {
+      "id": "fix|missing_mod|OldMap|",
+      "target": {
+       "kind": "fix",
+       "code": "missing_mod",
+       "mod_id": "OldMap",
+       "key": null,
+       "extra": {
+        "action": "remove_from_list",
+        "issue_key": "missing_mod|OldMap|x",
+        "state": "act"
+       }
+      },
+      "at": 1797273096,
+      "recheck": "fixed",
+      "checked_at": 1797273196,
+      "ask": false,
+      "answer": "",
+      "answered_at": 0,
+      "played": 0,
+      "brain": ""
+     }
+    ]
+   }
+  ],
+  "learned_summary_cmd": [
+   {
+    "args": {},
+    "result": {
+     "build": "42.23",
+     "sessions_on_build": 14,
+     "issues": []
+    }
+   }
+  ]
+ },
+ "events": {
+  "sandbox-log": [
+   {
+    "line": "LOG  : General     , 1765300000000> Loading mods...",
+    "is_error": false
+   },
+   {
+    "line": "LOG  : Mod         , 1765300000100> loading ModOptions",
+    "is_error": false
+   },
+   {
+    "line": "LOG  : Mod         , 1765300000200> loading TrueActions",
+    "is_error": false
+   },
+   {
+    "line": "WARN : Lua         , 1765300000300> TrueActions: sitting animation missing",
+    "is_error": false
+   },
+   {
+    "line": "ERROR: General     , 1765300000400> ExceptionLogger.logException> Exception thrown java.lang.RuntimeException: attempted index: getSquare of non-table: null",
+    "is_error": true
+   },
+   {
+    "line": "LOG  : General     , 1765300000500> game loading took 41 seconds",
+    "is_error": false
+   }
+  ]
+ }
+}

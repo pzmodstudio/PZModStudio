@@ -1,0 +1,39 @@
+---
+import DownloadButton from './DownloadButton.astro';
+import Video from './Video.astro';
+import { useStrings, type Lang } from '../lib/i18n';
+import { LATEST, ITCH } from '../lib/links';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useStrings(lang);
+---
+<header class="hero">
+  <div class="wrap">
+    <div class="pitch">
+      <span class="kicker">{t('hero.kicker')}</span>
+      <h1>{t('hero.h1a')}<br><em>{t('hero.h1b')}</em></h1>
+      <p class="lede">{t('hero.lede')}</p>
+      <div class="get">
+        <DownloadButton lang={lang} />
+        <div class="alt">
+          <span>{t('dl.altLinux')} <a data-dl="appimage" href={LATEST}>AppImage</a> · <a data-dl="deb" href={LATEST}>.deb</a></span>
+          <span>{t('dl.alsoOn')} <a href={ITCH}>itch.io</a></span>
+        </div>
+      </div>
+      <ul class="trust" aria-label={t('hero.trustLabel')}>
+        {t<string[]>('hero.trust').map((s) => <li>{s}</li>)}
+      </ul>
+    </div>
+    <div class="stage" aria-label={t('hero.stage')}>
+      <figure class="window">
+        <figcaption><span class="dot"></span>{t('hero.app')} <i>{t('hero.appTag')}</i></figcaption>
+        <Video lang={lang} name="app-tour" w={1280} h={800} label={t('hero.appVideo')} />
+      </figure>
+      <figure class="ingame">
+        <figcaption><span class="dot rust"></span>{t('hero.game')} <i>{t('hero.gameTag')}</i></figcaption>
+        <Video lang={lang} name="link-error" w={928} h={580} label={t('hero.gameVideo')} />
+      </figure>
+    </div>
+  </div>
+</header>

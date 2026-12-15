@@ -1,0 +1,122 @@
+/* Lit when on: switches whose state should read at a glance.
+
+   The view switch (.pz-mode-switch, StudioSidebar): each mode has its own light, Simple green,
+   Complete amber, Dev violet "terminal". The one on gets a pilot lamp (.pz-mode-lamp) and a glowing
+   edge; the others stay dim. Switching on is a short glow-in; under data-motion="reduced" (or
+   data-effects="reduced") the light changes at once. A kit that draws the role "mode-switch" (its
+   roles.json) gets none of this: it draws the switch as an object of its own, by
+   .pz-mode-option[data-mode="simple|complete|dev"][aria-pressed] and html[data-mode] / html[data-dev].
+
+   The on/off switches (.pz-toggle[role="switch"]): on glows with its colour, off is dim with an edge
+   that still reads (slate-500 on the dark panels: over 3:1). Only shadows: sizes never change.
+
+   The ground, the off edge and the off text come from --pz-lit-ground / --pz-lit-edge /
+   --pz-lit-text, set per look below so they read on Classic, on both Glass tones and under a kit
+   that does not draw the switch (its own --kit-deep / --kit-head): off edges at least 3:1 against
+   the ground, off text at least 4.5:1, active text #f8fafc on its tinted ground (> 10:1). The
+   values are checked in kits.test.ts. */
+
+html {
+  --pz-lit-ground: #020617;
+  --pz-lit-edge: #64748b;
+  --pz-lit-text: #94a3b8;
+}
+html[data-theme="survival"][data-glass-tone="warm"] {
+  --pz-lit-ground: #16130c;
+  --pz-lit-edge: #7d7458;
+  --pz-lit-text: #bcb08c;
+}
+html[data-kit-ready] {
+  --pz-lit-ground: var(--kit-deep);
+  --pz-lit-edge: color-mix(in srgb, var(--kit-head) 45%, var(--kit-deep));
+  --pz-lit-text: color-mix(in srgb, var(--kit-head) 80%, var(--kit-deep));
+}
+
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-switch {
+  background-color: var(--pz-lit-ground);
+}
+
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-option {
+  --pz-lit: #34d399;
+  color: var(--pz-lit-text);
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--pz-lit-edge);
+  transition: color 0.18s ease, background-color 0.18s ease, box-shadow 0.3s ease;
+}
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-option[data-mode="complete"] {
+  --pz-lit: #fbbf24;
+}
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-option[data-mode="dev"] {
+  --pz-lit: #a78bfa;
+}
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-option:hover {
+  color: #e2e8f0;
+}
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-option[aria-pressed="true"] {
+  color: #f8fafc;
+  background-color: color-mix(in srgb, var(--pz-lit) 20%, var(--pz-lit-ground));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pz-lit) 80%, transparent),
+    0 0 10px -2px color-mix(in srgb, var(--pz-lit) 65%, transparent);
+}
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-option[data-mode="dev"][aria-pressed="true"] {
+  color: #ddd6fe;
+  text-shadow: 0 0 6px color-mix(in srgb, var(--pz-lit) 70%, transparent);
+}
+
+/* The pilot lamp: dim glass when off, lit with its mode's colour when on. */
+.pz-mode-lamp {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-lamp {
+  background-color: color-mix(in srgb, var(--pz-lit, #34d399) 22%, var(--pz-lit-ground, #1e293b));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pz-lit, #34d399) 60%, var(--pz-lit-ground, #0f172a));
+  transition: background-color 0.2s ease, box-shadow 0.3s ease;
+}
+html:not([data-kit-ready][data-kit-roles~="mode-switch"]) .pz-mode-option[aria-pressed="true"] .pz-mode-lamp {
+  background-color: var(--pz-lit);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--pz-lit) 75%, transparent);
+  animation: pz-lamp-on 0.38s ease-out;
+}
+@keyframes pz-lamp-on {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* On/off switches: lit when on, dim but outlined when off. */
+html:not([data-kit-ready][data-kit-roles~="toggle"]) .pz-toggle[role="switch"] {
+  transition: background-color 0.18s ease, box-shadow 0.3s ease;
+}
+html:not([data-kit-ready][data-kit-roles~="toggle"]) .pz-toggle[role="switch"][aria-checked="false"] {
+  box-shadow: inset 0 0 0 1px var(--pz-lit-edge);
+}
+html:not([data-kit-ready][data-kit-roles~="toggle"]) .pz-toggle[role="switch"][aria-checked="true"]:not(:disabled) {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.22),
+    0 0 10px 0 rgb(52 211 153 / 0.55);
+}
+html:not([data-kit-ready][data-kit-roles~="toggle"]) .pz-toggle[role="switch"][aria-checked="true"]:not(:disabled) > span {
+  box-shadow: 0 0 6px rgb(255 255 255 / 0.75);
+}
+
+/* Fewer effects: the light changes at once. */
+html[data-motion="reduced"] :is(.pz-mode-option, .pz-mode-lamp, .pz-toggle[role="switch"]),
+html[data-motion="reduced"] .pz-mode-option[aria-pressed="true"] .pz-mode-lamp,
+html[data-effects="reduced"] :is(.pz-mode-option, .pz-mode-lamp, .pz-toggle[role="switch"]),
+html[data-effects="reduced"] .pz-mode-option[aria-pressed="true"] .pz-mode-lamp {
+  transition: none !important;
+  animation: none !important;
+}

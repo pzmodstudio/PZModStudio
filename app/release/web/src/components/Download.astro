@@ -1,0 +1,51 @@
+---
+import Base from '../layouts/Base.astro';
+import Safety from './Safety.astro';
+import { useStrings, type Lang } from '../lib/i18n';
+import { ITCH, LATEST, WORKSHOP_LINK } from '../lib/links';
+import { download, mb } from '../lib/download';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useStrings(lang);
+const d = download();
+const cards = t<Record<string, string[]>>('download.cards');
+const labels = t<string[]>('download.facts');
+const os: Record<string, string> = { win: 'win', appimage: 'linux', deb: 'linux' };
+---
+<Base lang={lang} path="download/" title={t('download.title')} description={t('download.description')} app>
+  <main id="main">
+    <div class="pagehead"><div class="wrap">
+      <span class="kicker">{t('download.kicker')}</span>
+      <h1>{t('download.h1')}</h1>
+      <p set:html={t('download.lede', { v: d.version, date: d.date || t('download.noDate') })} />
+      <p class="osnote" data-osnote hidden>{t('download.otherOs')}</p>
+    </div></div>
+    <div class="wrap">
+      <div class="files">
+        {d.files.map((f) => (
+          <article class="file" data-file={f.kind} data-os={os[f.kind]} data-mine={f.kind === 'win' ? '' : undefined}>
+            <span class="mine">{t('download.mine')}</span>
+            <h2>{cards[f.kind][0]}</h2>
+            <p set:html={cards[f.kind][1]} />
+            <dl>
+              <dt>{labels[0]}</dt><dd data-f="ver">{d.tag}</dd>
+              <dt>{labels[1]}</dt><dd data-f="size">{f.size ? mb(f.size) : t('download.onRelease')}</dd>
+              <dt>{labels[2]}</dt><dd data-f="date">{d.date || t('download.noDate')}</dd>
+              <dt>{labels[3]}</dt><dd data-f="sha" class="sha">{f.sha256 || t('download.inSums')}</dd>
+            </dl>
+            <code class="fname">{f.name}</code>
+            <a class="btn" data-dl={f.kind} href={f.url || LATEST}>{cards[f.kind][2]}</a>
+          </article>
+        ))}
+      </div>
+      <p class="dim small" set:html={t('download.all', { release: LATEST, itch: ITCH, link: WORKSHOP_LINK })} />
+      <div class="infos">
+        {t<[string, string[]][]>('download.info').map(([h, items]) => (
+          <section><h2>{h}</h2><ul>{items.map((s) => <li set:html={s} />)}</ul></section>
+        ))}
+      </div>
+    </div>
+    <Safety lang={lang} />
+  </main>
+</Base>

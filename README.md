@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/package-poster.png" alt="PZ Mod Studio" width="160" />
+<img src="app/art/package-poster.png" alt="PZ Mod Studio" width="160" />
 
 # PZ Mod Studio
 
@@ -8,7 +8,7 @@
 
 **The free mod manager for Project Zomboid (Build 42) that tells you which mod broke your game.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](https://opensource.org/licenses/MIT)
+[![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-emerald.svg)](https://www.mozilla.org/MPL/2.0/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20%7C%20Linux-purple.svg)](https://github.com/pzmodstudio/PZModStudio/releases/latest)
 [![GitHub release](https://img.shields.io/github/v/release/pzmodstudio/PZModStudio?color=emerald)](https://github.com/pzmodstudio/PZModStudio/releases)
 
@@ -22,7 +22,7 @@
 
 PZ Mod Studio reads the game's own log, names the mod behind each error in plain words and, when there is a fix, gives you the button for it. It also backs up your save before changed mods can ruin it.
 
-<img src="site/img/diagnostics.webp" alt="Diagnostics: every problem in your mod list, with what to do" width="720">
+<img src="app/release/site/img/diagnostics.webp" alt="Diagnostics: every problem in your mod list, with what to do" width="720">
 
 - **The mod behind every error.** Each error in the game's log becomes a card: which mod, what it means, whether the game carried on, and a report you can send its author.
 - **Your list checked the way the game loads it.** Missing or switched-off requirements, a wrong order, mods your build can't load, two mods replacing the same file or the same function. Each finding says whether you need to act, and offers the fix.
@@ -36,7 +36,7 @@ PZ Mod Studio reads the game's own log, names the mod behind each error in plain
 
 The free companion mod on the Workshop, **PZ Mod Manager Studio Link**, shows the mod behind each Lua error inside the game and checks every save before it loads.
 
-<img src="site/img/error-notice.webp" alt="In the game: a notice naming the mod behind a Lua error" width="440">
+<img src="app/release/site/img/error-notice.webp" alt="In the game: a notice naming the mod behind a Lua error" width="440">
 
 ## Install
 
@@ -80,7 +80,7 @@ git clone https://github.com/pzmodstudio/PZModStudio.git
 cd PZModStudio
 
 # Install npm dependencies
-npm install
+npm install --prefix app/code
 
 # Run the full desktop application in development mode:
 npm run tauri dev
@@ -130,13 +130,25 @@ See the [**Documentation Index**](docs/INDEX.md) for full details.
 
 ## 🤝 Contributing
 
-Contributions are warmly welcomed! Please read [**`CONTRIBUTING.md`**](CONTRIBUTING.md) for details on code style, submitting polyfill rules, and opening Pull Requests.
+Contributions are warmly welcomed! Please read [**`CONTRIBUTING.md`**](docs/CONTRIBUTING.md) for details on code style, submitting polyfill rules, and opening Pull Requests.
 
 ---
 
 ## 📄 License
 
-This project is licensed under the **MIT License** — see the [**`LICENSE`**](LICENSE) file for details.
+PZ Mod Studio is a community project, and it stays open. Its source code is licensed under the
+**Mozilla Public License 2.0** — see the [**`LICENSE`**](LICENSE) file. Copyright (c) 2026 Pichu66.
+
+- **Open, and it stays open.** Anyone may use, study, change and share Studio's code. A changed copy of a
+  file in this repository must stay under the MPL 2.0, with its source available.
+- **Core is separate.** Studio's look is drawn by Core, the kit engine by the same author. Core is not part of
+  this repository and has its own licence; the Studio exe includes it in compiled form, free to use with
+  Studio.
+- **The name and the logo.** The code is free; the "PZ Mod Studio" name and logo identify the original
+  project. A changed version that is shared must use another name and logo, and may say it is based on
+  PZ Mod Studio.
+- **Older releases.** Releases up to 2.0.0 were published under the MIT License, and that stays true for
+  those copies.
 
 ---
 

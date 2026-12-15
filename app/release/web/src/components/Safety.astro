@@ -1,0 +1,29 @@
+---
+import { useStrings, type Lang } from '../lib/i18n';
+
+interface Props { lang: Lang }
+const t = useStrings(Astro.props.lang);
+---
+<section class="block" id="safe">
+  <div class="wrap">
+    <div class="head">
+      <span class="kicker">{t('safe.kicker')}</span>
+      <h2>{t('safe.h2')}</h2>
+      <p class="lede" set:html={t('safe.lede')} />
+    </div>
+    <div class="infos two">
+      {t<[string, string[]][]>('safe.items').map(([h, items]) => (
+        <section><h3>{h}</h3><ul>{items.map((s) => <li set:html={s} />)}</ul></section>
+      ))}
+    </div>
+  </div>
+</section>
+<section class="block" id="faq">
+  <div class="wrap narrow">
+    <div class="head">
+      <span class="kicker">{t('dfaq.kicker')}</span>
+      <h2>{t('dfaq.h2')}</h2>
+    </div>
+    <div class="faq">{t<string[][]>('dfaq.items').map(([q, a]) => <details><summary>{q}</summary><p set:html={a} /></details>)}</div>
+  </div>
+</section>

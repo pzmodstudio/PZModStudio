@@ -1,0 +1,68 @@
+---
+import '@fontsource/barlow-condensed/800.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '../styles/base.css';
+import '../styles/sections.css';
+import '../styles/screens.css';
+import '../styles/download.css';
+import AppData from '../components/AppData.astro';
+import { LOCALES, complete, useStrings, asset, page, type Lang } from '../lib/i18n';
+import { REPO, ITCH, WIKI, LICENSE } from '../lib/links';
+
+interface Props { lang: Lang; path?: string; title?: string; description?: string; home?: boolean; langs?: Lang[]; app?: boolean; noindex?: boolean }
+const { lang, path = '', title, description, home = false, app = false, noindex = false } = Astro.props;
+const langs = Astro.props.langs || (Object.keys(LOCALES) as Lang[]);
+const t = useStrings(lang);
+const here = (p: string) => (home ? p : page(lang) + p);
+const canonical = new URL(page(lang, path), Astro.site).href;
+const alternates = langs.filter(complete);
+const indexed = complete(lang) && !noindex;
+const pageTitle = title || t('meta.title');
+const pageDesc = description || t('meta.description');
+const image = new URL(asset('img/key-art.webp'), Astro.site).href;
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{pageTitle}</title>
+<meta name="description" content={pageDesc}>
+<link rel="canonical" href={canonical}>
+{!indexed && <meta name="robots" content="noindex">}
+{indexed && alternates.length > 1 && alternates.map((l) => <link rel="alternate" hreflang={l} href={new URL(page(l, path), Astro.site).href}>)}
+{indexed && alternates.length > 1 && <link rel="alternate" hreflang="x-default" href={new URL(page('en', path), Astro.site).href}>}
+<meta property="og:title" content={title || t('meta.ogTitle')}>
+<meta property="og:description" content={description || t('meta.ogDescription')}>
+<meta property="og:image" content={image}>
+<meta property="og:url" content={canonical}>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PZ Mod Studio">
+<meta property="og:locale" content={t('meta.locale')}>
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content={title || t('meta.ogTitle')}>
+<meta name="twitter:description" content={description || t('meta.ogDescription')}>
+<meta name="twitter:image" content={image}>
+{app && <AppData lang={lang} url={canonical} />}
+<meta name="theme-color" content="#090f10">
+<link rel="icon" href={asset('img/badge.webp')}>
+</head>
+<body>
+<a class="skip" href="#main">{t('nav.skip')}</a>
+<nav class="top" aria-label={t('nav.label')}><div class="wrap">
+  <a href={page(lang)} class="brand"><img src={asset('img/badge.webp')} alt="" width="32" height="32">PZ Mod Studio</a>
+  <a class="opt" href={here('#errors')}>{t('nav.what')}</a>
+  <a class="opt" href={here('#how')}>{t('nav.how')}</a>
+  <a class="opt" href={here('#features')}>{t('nav.screens')}</a>
+  <a class="opt" href={here('#faq')}>{t('nav.faq')}</a>
+  {langs.filter((l) => l !== lang).map((l) => <a class="lang" href={page(l, path)} hreflang={l} lang={l} title={t('nav.language')}>{l.toUpperCase()}</a>)}
+  <a class="cta" href={page(lang, 'download/')} aria-current={path === 'download/' ? 'page' : undefined}>{t('nav.download')}</a>
+</div></nav>
+<slot />
+<footer><div class="wrap"><span>{t('footer.fan')}</span><span class="links">
+  <a href={LICENSE}>{t('footer.licence')}</a><a href={REPO}>GitHub</a><a href={ITCH}>itch.io</a><a href={WIKI}>{t('footer.wiki')}</a>
+</span></div></footer>
+<script src="../scripts/site.ts"></script>
+</body>
+</html>

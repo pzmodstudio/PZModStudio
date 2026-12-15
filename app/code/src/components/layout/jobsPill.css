@@ -1,0 +1,37 @@
+.pz-jobs-pill-spin {
+  animation: pz-jobs-pill-spin 1s linear infinite;
+}
+.pz-jobs-pill-sweep {
+  animation: pz-jobs-pill-sweep 1.4s ease-in-out infinite;
+}
+.pz-jobs-pill-dot {
+  animation: pz-jobs-pill-dot 1.6s ease-in-out infinite;
+}
+@keyframes pz-jobs-pill-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pz-jobs-pill-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@keyframes pz-jobs-pill-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-jobs-pill * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+[data-motion="reduced"] .pz-jobs-pill * {
+  animation: none !important;
+  transition: none !important;
+}

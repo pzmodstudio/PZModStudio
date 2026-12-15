@@ -1,0 +1,82 @@
+.hub-body { min-width: 0; }
+.hub-body[data-font],
+.hub-body[data-font] :where(*:not(svg, svg *)) { font-family: var(--hub-font) !important; }
+
+.hub-card[data-density="compact"] { padding-top: 8px; padding-bottom: 10px; min-height: 0; }
+.hub-card[data-density="compact"] .pz-heading { margin-bottom: 6px; }
+.hub-card[data-density="compact"] .hub-row { padding: 3px 0; }
+.hub-card[data-density="compact"] :is(.gap-3, .hub-split) { gap: 6px; }
+.hub-card[data-density="compact"] .hub-step { padding: 6px; }
+
+.hub-seg { display: flex; flex-wrap: wrap; gap: 3px; }
+.hub-seg > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.04);
+  color: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hub-seg > button:hover { background: rgb(255 255 255 / 0.1); }
+.hub-seg > button.is-on { background: var(--color-amber-500, #f59e0b); border-color: transparent; color: #2a1f05; font-weight: 700; }
+.hub-notes { will-change: transform; contain: paint; }
+.hub-pop { max-height: min(70vh, 560px); overflow-y: auto; }
+
+.hub-flow { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); column-gap: 28px; align-content: start; }
+.hub-flow > .hub-row:last-child { border-bottom: 0; }
+.hub-flow-gap { row-gap: 12px; }
+.hub-split { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@container (min-width: 620px) {
+  .hub-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .hub-cal-split { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .hub-notes { min-height: 200px; font-size: 14.5px; }
+  .hub-tcg-row { flex-wrap: wrap; overflow-x: visible; }
+  .hub-cal-day { min-height: 38px; font-size: 13px; }
+}
+@container (min-width: 960px) {
+  .hub-big { font-size: 46px; }
+  .hub-step-n { font-size: 34px; }
+  .hub-step .text-\[11\.5px\] { font-size: 13px; }
+  .hub-step .text-\[10\.5px\] { font-size: 12px; }
+  .hub-tcg { width: 124px; }
+  .hub-notes { min-height: 260px; font-size: 15.5px; }
+  .hub-cal-day { min-height: 48px; font-size: 14px; }
+  .hub-cal-split { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+}
+
+.hub-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.hub-cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 2px 0;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+}
+.hub-cal-day:hover { background: rgb(255 255 255 / 0.08); }
+.hub-ink .hub-cal-day:hover { background: rgb(80 60 20 / 0.12); }
+.hub-cal-day.is-today { background: var(--color-amber-500, #f59e0b); color: #2a1f05; font-weight: 700; }
+.hub-cal-day.is-open { box-shadow: inset 0 0 0 2px var(--color-amber-400, #fbbf24); }
+.hub-cal-dots { display: flex; gap: 2px; height: 5px; }
+.hub-cal-dots > i, .hub-cal-item::before { width: 5px; height: 5px; border-radius: 50%; background: var(--k, #94a3b8); }
+:is(.hub-cal-dots > i, .hub-cal-item)[data-kind="modding"] { --k: #6fb3e8; }
+:is(.hub-cal-dots > i, .hub-cal-item)[data-kind="server"] { --k: #e07a5f; }
+:is(.hub-cal-dots > i, .hub-cal-item)[data-kind="play"] { --k: #8cc65a; }
+:is(.hub-cal-dots > i, .hub-cal-item)[data-kind="other"] { --k: #c9b27a; }
+.hub-cal-dots > i[data-kind="played"] { background: transparent; box-shadow: inset 0 0 0 1.5px #8cc65a; }
+.hub-cal-day.is-today .hub-cal-dots > i { box-shadow: 0 0 0 1px rgb(42 31 5 / 0.6); }
+
+.hub-cal-item { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 7px; font-size: 12px; }
+.hub-cal-item::before { content: ""; flex: none; width: 8px; height: 8px; }
+.hub-cal-item.hub-link:hover { background: rgb(255 255 255 / 0.06); text-decoration: none; }
+
+.hub-cal-pop { top: 34px; left: 50%; right: auto; translate: -50% 0; width: min(290px, calc(100% + 24px)); }

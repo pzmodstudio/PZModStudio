@@ -1,0 +1,11 @@
+---
+import { asset, useStrings, type Lang } from '../lib/i18n';
+
+interface Props { lang: Lang; name: string; w: number; h: number; label: string }
+const { lang, name, w, h, label } = Astro.props;
+const t = useStrings(lang);
+---
+<div class="vid">
+  <video src={asset(`img/${name}.mp4`)} poster={asset(`img/${name}.webp`)} width={w} height={h} muted loop playsinline preload="none" aria-label={label}></video>
+  <button type="button" class="vidbtn" hidden data-play={t('video.play')} data-pause={t('video.pause')}>{t('video.play')}</button>
+</div>

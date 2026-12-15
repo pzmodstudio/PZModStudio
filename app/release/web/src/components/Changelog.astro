@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import ReleaseList from './ReleaseList.astro';
+import { useStrings, type Lang } from '../lib/i18n';
+import { releases } from '../lib/data';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useStrings(lang);
+---
+<Base lang={lang} path="changelog/" title={`${t('updates.pageTitle')} · PZ Mod Studio`} description={t('updates.pageLede')}>
+  <main id="main">
+    <div class="pagehead"><div class="wrap"><h1>{t('updates.pageTitle')}</h1><p set:html={t('updates.note', { v: releases().latest })} /></div></div>
+    <div class="wrap" style="padding-bottom:64px"><ReleaseList lang={lang} items={releases().releases} open={3} /></div>
+  </main>
+</Base>

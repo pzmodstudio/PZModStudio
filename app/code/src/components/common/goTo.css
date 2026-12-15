@@ -1,0 +1,45 @@
+.pz-goto-ring {
+  position: fixed;
+  z-index: 960;
+  pointer-events: none;
+  border-radius: 10px;
+  border: 2px solid var(--pz-spot-ring);
+  box-shadow: 0 0 0 3px var(--pz-spot-glow), 0 0 22px 2px var(--pz-spot-glow);
+  animation: pz-goto-flash var(--pz-goto-ms, 2500ms) ease-out forwards;
+}
+.pz-goto-ring[data-still="true"] {
+  animation: pz-goto-still var(--pz-goto-ms, 2500ms) step-end forwards;
+}
+[data-goto-lit="true"]:focus {
+  outline: none;
+}
+@keyframes pz-goto-flash {
+  0% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  24% {
+    box-shadow: 0 0 0 6px var(--pz-spot-glow), 0 0 30px 4px var(--pz-spot-glow);
+  }
+  40% {
+    box-shadow: 0 0 0 3px var(--pz-spot-glow), 0 0 22px 2px var(--pz-spot-glow);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pz-goto-still {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

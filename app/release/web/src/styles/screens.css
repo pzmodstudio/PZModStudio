@@ -1,0 +1,23 @@
+.screens { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); margin-top: 32px; }
+a.screen { display: grid; grid-template-columns: 56px 1fr 28px; gap: 12px; align-items: baseline; padding: 20px 8px 20px 0; border-bottom: 1px solid var(--line); color: inherit; transition: background .2s; }
+.screens a.screen:nth-child(odd) { border-right: 1px solid var(--line); }
+.screens a.screen:nth-child(even) { padding-left: 24px; }
+a.screen:hover, a.screen:focus-visible { text-decoration: none; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, transparent), transparent 70%); }
+a.screen .num { font: 600 13px/1 var(--mono); color: var(--c); }
+a.screen h3 { font-size: 28px; margin: 0 0 4px; }
+a.screen p { margin: 0; color: var(--muted); font-size: 15px; }
+a.screen .go { font: 700 22px/1 var(--display); color: var(--dim); transition: transform .2s, color .2s; }
+a.screen:hover .go { color: var(--c); transform: translateX(4px); }
+@media (max-width: 760px) { .screens { grid-template-columns: 1fr; } .screens a.screen:nth-child(odd) { border-right: 0; } .screens a.screen:nth-child(even) { padding-left: 0; } a.screen { grid-template-columns: 40px 1fr 20px; } }
+
+.sheet { max-width: 880px; margin: 40px auto 0; background: var(--panel); border: 1px solid var(--line2); border-top: 4px solid var(--c); border-radius: 6px; padding: 18px 32px 28px; }
+.sheet .num { display: block; margin-top: 10px; font: 600 12px/1 var(--mono); color: var(--c); letter-spacing: .16em; text-transform: uppercase; }
+.sheet .back { color: var(--muted); font: 700 14px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.sheet h1 { margin: 8px 0 10px; font-size: clamp(40px, 6vw, 64px); }
+.sheet .lead { color: var(--muted); font-size: 17px; margin: 0 0 18px; }
+.sheet .pic { margin: 0 0 8px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #000; }
+.sheet .pic figcaption { font: 11px/1.4 var(--mono); color: var(--dim); padding: 8px 10px; border-top: 1px solid var(--line); background: var(--panel2); }
+.sheet h2 { margin: 26px 0 8px; font-size: 22px; font-weight: 700; color: var(--c); }
+.sheet ul { margin: 0; padding-left: 20px; font-size: 15px; } .sheet li { margin: 6px 0; } .sheet li b { color: #fff; }
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); font: 700 16px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+@media (max-width: 600px) { .sheet { padding: 14px 16px 24px; margin-top: 0; border-radius: 0; } }

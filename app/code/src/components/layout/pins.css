@@ -1,0 +1,7 @@
+[data-theme="survival"] .pz-pin-icon {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgb(var(--pz-g-line, 255 225 150) / 0.14);
+}
+[data-theme="survival"] .pz-pin[data-gone] {
+  color: rgb(var(--pz-g-line, 214 200 160) / 0.45);
+}

@@ -1,0 +1,279 @@
+{
+  "_complete": true,
+  "meta.locale": "es_AR",
+  "meta.title": "PZ Mod Studio - más mods, menos cierres en Project Zomboid",
+  "meta.description": "Gestor de mods gratis y de código abierto para Project Zomboid Build 42, en Windows y Linux. Nombra en palabras simples el mod detrás de cada error, respalda tu partida antes de que los mods cambiados la dañen, mantiene perfiles que el juego sigue y maneja tu servidor dedicado. En 7 idiomas.",
+  "meta.ogTitle": "PZ Mod Studio - más mods, menos cierres",
+  "meta.ogDescription": "Un gestor de mods gratis y de código abierto para Project Zomboid: el mod detrás de cada error, respaldos de partidas, perfiles, servidores. Windows y Linux.",
+  "nav.skip": "Ir al contenido",
+  "nav.label": "Principal",
+  "nav.what": "Qué hace",
+  "nav.how": "Cómo funciona",
+  "nav.faq": "Preguntas",
+  "nav.screens": "Pantallas",
+  "nav.download": "Descargar",
+  "nav.language": "Idioma",
+
+  "hero.kicker": "Gratis · Build 42 · Windows + Linux",
+  "hero.h1a": "Más mods.",
+  "hero.h1b": "Menos cierres.",
+  "hero.lede": "El gestor de mods gratis que te dice qué mod rompió tu partida. PZ Mod Studio lee el propio log del juego, nombra en palabras simples el mod detrás de cada error y, cuando hay arreglo, te da el botón. También respalda tu partida antes de que los mods cambiados la arruinen.",
+  "dl.windows": "Descargar para Windows",
+  "dl.windowsNote": "zip portable · sin instalador",
+  "dl.linux": "Descargar para Linux",
+  "dl.linuxNote": "AppImage · hacelo ejecutable y abrilo",
+  "dl.altLinux": "Linux:",
+  "dl.alsoOn": "También en",
+  "hero.trustLabel": "En resumen",
+  "hero.trust": ["Código abierto (MIT)", "Sin cuenta", "Sin telemetría", "Nunca edita tus mods del Workshop", "7 idiomas"],
+  "hero.stage": "La app y el juego",
+  "hero.app": "PZ Mod Studio",
+  "hero.appTag": "la app",
+  "hero.game": "En el juego",
+  "hero.gameTag": "mod Link",
+  "hero.appVideo": "Un recorrido por las pantallas de PZ Mod Studio: lista de mods, chequeo de mods, buscador del Workshop, novedades, mapas, fusionador y perfiles",
+  "hero.gameVideo": "En el menú principal del juego aparece un aviso: 1 error de Lua nuevo en Unnamed Mod, con Copiar informe, Ver en Mods y Ver en el Studio",
+
+  "num.label": "El proyecto en números",
+  "num.latest": "última versión",
+  "num.releases": "versiones hasta hoy",
+  "num.languages": "idiomas",
+  "num.screens": "pantallas",
+  "num.zero": "cuentas · publicidad · telemetría",
+
+  "errors.kicker": "01 · Cuando algo se rompe",
+  "errors.h2": "El mod detrás de cada error.<br>En palabras simples.",
+  "errors.lede": "El log del juego dice que <i>algo</i> falló. PZ Mod Studio dice qué mod, qué significa y qué hacer.",
+  "errors.steps": [
+    { "img": "error-notice", "w": 436, "h": 284, "fit": true, "alt": "En el juego: un aviso que dice 1 error de Lua nuevo en Unnamed Mod, con Copiar informe, Ver en Mods y Ver en el Studio", "h3": "El juego nombra el mod", "p": "Apenas falla el Lua de un mod, el mod Link dice cuál fue y qué mod lo llamó. <b>Copiar informe</b> lo deja en el portapapeles para el autor." },
+    { "img": "monitor", "w": 1440, "h": 598, "alt": "Monitor Center: el log del juego a la izquierda y, a la derecha, el mismo error como una tarjeta que nombra el mod, con Guardar informe y Desactivarlo", "h3": "La app lo explica", "p": "Monitor Center sigue el log mientras el juego lo escribe y convierte cada error en una tarjeta: el mod detrás, cuántas veces pasó, si el juego siguió andando." },
+    { "img": "diagnostics", "w": 1440, "h": 900, "alt": "Diagnóstico: una tarjeta para mods, juego y servidor, y el Doctor preguntando qué pasa", "h3": "Diagnóstico lo arregla", "p": "Tu lista se revisa con las reglas del propio juego: requisitos que faltan, orden equivocado, mods que tu build no puede cargar. Cada problema dice si tenés que actuar, y trae su botón para arreglarlo." }
+  ],
+
+  "doctor.kicker": "02 · El Doctor",
+  "doctor.h2": "\"¿Por qué se<br>cerró el juego?\"",
+  "doctor.lede": "Preguntalo así. El Doctor responde con lo que muestran las propias sesiones de juego de esta PC, sin IA y sin mandar nada a ningún lado.",
+  "doctor.ticks": [
+    "<b>Qué mod acompaña a las sesiones malas</b>: compara sesiones con y sin cada mod, y dice qué tan seguro está.",
+    "<b>Qué cambió</b> cuando empezó un error: mods agregados, actualizados, movidos, o una actualización del juego.",
+    "<b>Cierres reales</b> separados de cerrar la ventana, y la falta de memoria dicha como tal.",
+    "<b>Buscarlo por mitades</b> cuando el log no nombra a nadie: unos 8 arranques para cien mods.",
+    "Entiende preguntas en los <b>siete idiomas</b>."
+  ],
+  "doctor.alt": "El chat del Doctor: ante ¿Por qué se cerró?, responde que las últimas 8 sesiones llegaron al menú o a una partida, y que casi todos los cierres fueron la PC quedándose sin memoria, no un mod",
+  "doctor.caption": "Una respuesta real, de las sesiones de esta PC",
+
+  "saves.kicker": "03 · Tu partida",
+  "saves.h2": "Un chequeo antes<br>de cargar tu partida.",
+  "saves.lede": "Cargar una partida con otros mods puede perder objetos, vehículos o zonas enteras del mapa para siempre. Si los mods de una partida cambiaron desde la última vez que jugaste, primero ves qué cambió.",
+  "saves.ticks": [
+    "<b>Respaldos zip automáticos</b> al salir de una partida y antes de que cargue con mods cambiados, cada uno releído después de escribirse.",
+    "<b>Jugá en una copia</b> para probar los mods nuevos mientras el original queda como estaba.",
+    "<b>¿Una actualización de Steam rompió tu partida?</b> El Studio guarda la versión anterior de cada mod del Workshop, así podés volver a ella."
+  ],
+  "saves.alt": "En el juego, antes de cargar una partida: dos mods quitados, uno agregado, siete actualizados y el orden de carga cambiado, con Volver, Jugar en una copia y Cargarla",
+  "saves.choices": [["Cargarla", "con respaldo antes"], ["Jugar en una copia", "el original queda"], ["Volver", "no se toca nada"]],
+  "saves.cta": "¿Lo querés probar?",
+
+  "link.kicker": "04 · Perfiles que el juego sigue",
+  "link.h2": "Un clic de solo<br>a tu lista cooperativa.",
+  "link.lede": "Tené un perfil para cada forma de jugar. Cambiar de perfil no desuscribe nada, y con el <b>mod Link</b> gratis la propia pantalla de Mods del juego muestra el perfil activo.",
+  "link.ticks": [
+    "<b>Auto-Sort</b> pone cada mod después de lo que necesita, como lo lee el juego, dice por qué movió cada uno y deja el resto donde lo pusiste.",
+    "Cada perfil guarda <b>sus propias partidas, opciones de juego, ajustes de mods y memoria</b>.",
+    "Cambiá mods en el juego y el cambio vuelve al perfil."
+  ],
+  "link.button": "Conseguí el mod Link en el Workshop",
+  "link.video": "La pantalla de Mods del Link en el juego con el perfil de la app: elegir mods, los filtros de Mapas y Librerías, búsqueda",
+  "link.caption": "La pantalla de Mods del Link, en el juego",
+
+  "servers.kicker": "05 · Multijugador",
+  "servers.h2": "Un servidor sin<br>tener que vigilarlo.",
+  "servers.lede": "Entrá a un servidor con exactamente sus mods, o armá el tuyo en esta PC.",
+  "servers.ticks": [
+    "<b>Instala el servidor dedicado oficial</b> por vos, en la rama en la que está tu juego.",
+    "<b>Reinicia según un horario</b>, después de un cierre o cuando se actualiza uno de sus mods del Workshop, avisando antes en el chat del juego.",
+    "<b>Mods y Sync</b> escribe tus mods en las líneas <code>Mods=</code>, <code>WorkshopItems=</code> y <code>Map=</code> del servidor.",
+    "Jugadores con kick y ban, todas las opciones del servidor y del sandbox, y avisos y comandos de Discord."
+  ],
+  "servers.alt": "Servidores, Hostear un servidor, pestaña Reinicios: avisar a los jugadores, reiniciar ahora, reinicios programados a horas fijas o cada tantas horas, avisos 30, 15, 5 y 1 minutos antes",
+  "servers.caption": "Servidores › Reinicios",
+
+  "more.kicker": "06 · También en la caja",
+  "more.h2": "Y el resto de<br>un juego con mods.",
+  "more.tiles": [
+    ["FPS en vivo", "FPS, memoria y, con el perfilador activo, los mods cuyo Lua tarda más en este momento, dibujados sobre el juego."],
+    ["Vista simple", "Una pantalla de Inicio con Jugar y lo primero que hay que arreglar, para quien recién empieza con mods."],
+    ["Workshop adentro", "Buscá, leé los comentarios, suscribite a un mod con todo lo que necesita."],
+    ["Mod Merger", "¿Dos mods cambian el mismo archivo? Fusionalos en un paquete que carga último. Los mods quedan intactos."],
+    ["Mapas", "Cada mod de mapa sobre el mapa real de Knox Country, y dónde dos se pelean por el mismo terreno."],
+    ["Memoria del juego", "Cuánta memoria puede usar el juego, una sugerencia para tu lista y un aviso cuando una sesión se quedó sin memoria."],
+    ["Pistas de seguridad", "Lo que un mod podría hacer más allá de modificar el juego: programas que trae, Java que inicia procesos, Lua que sale a la red."],
+    ["Para modders", "Revisá los archivos de un mod antes que el juego, recargá su Lua con el juego abierto, publicá en el Workshop."]
+  ],
+
+  "how.kicker": "07 · Cómo funciona",
+  "how.h2": "Andando en<br>un minuto.",
+  "how.steps": [
+    "<b>Descargá y descomprimí.</b> Abrí <code>Project-Zomboid-Mod-Studio.exe</code>: sin instalador, sin permisos de administrador. En Linux, abrí el AppImage o instalá el .deb.",
+    "<b>Encuentra todo.</b> El juego, el Workshop y tu carpeta <code>Zomboid</code>, en Steam, GOG o una instalación manual.",
+    "<b>Tocá Jugar.</b> La pantalla de Inicio dice si hay algo que arreglar primero, con el botón para hacerlo. Suscribite al mod Link para verlo todo también en el juego."
+  ],
+  "how.alt": "Vista simple: el perfil en uso con un botón Jugar, y un chequeo que dice Tus mods están en orden: nada que hacer",
+  "how.caption": "Vista simple: la pantalla de Inicio",
+
+  "trust.kicker": "08 · De tu lado",
+  "trust.h2": "Abierto, local<br>y cuidadoso.",
+  "trust.items": [
+    ["Código abierto", "MIT, la app y el mod Link. Cada línea está <a href=\"https://github.com/pzmodstudio/PZModStudio\">en GitHub</a>."],
+    ["Sin cuenta, sin telemetría", "Sin registro, sin publicidad, sin rastreo. Lo que aprende de tus sesiones queda en tu PC."],
+    ["Los mods quedan intactos", "Nunca edita mods del Workshop. Cada arreglo es una carpeta aparte que podés borrar."],
+    ["Las partidas necesitan tu sí", "Una partida solo se cambia cuando lo decís, y después de un respaldo."],
+    ["Versiones firmadas", "Cada versión trae <code>SHA256SUMS.txt</code> y una firma; la app revisa las dos antes de actualizarse."],
+    ["En línea solo si hace falta", "Para explorar el Workshop o Nexus, traducir una descripción que pediste y buscar una versión nueva (se puede apagar)."]
+  ],
+
+  "screens.kicker": "09 · Cada pantalla",
+  "screens.h2": "Doce pantallas.",
+  "screens.lede": "Una para cada parte de mantener andando un juego con mods. Abrí cualquiera para ver todo lo que hace, con una captura (en inglés).",
+  "screens.all": "Todas las pantallas",
+  "screens.of": "Pantalla {n} de {total}",
+
+  "updates.kicker": "10 · Novedades",
+  "updates.h2": "Actualizaciones.",
+  "updates.note": "Última versión: <b>{v}</b>. La app busca una versión nueva por su cuenta.",
+  "updates.dev": "En desarrollo",
+  "updates.changes": "{n} cambios",
+  "updates.change": "1 cambio",
+  "updates.all": "Todas las versiones",
+  "updates.pageTitle": "Cambios",
+  "updates.pageLede": "Qué cambió en cada versión de PZ Mod Studio, en líneas cortas (en inglés).",
+
+  "faq.kicker": "11 · Preguntas",
+  "faq.h2": "Preguntas",
+  "faq.items": [
+    ["¿Es seguro?", "El código es abierto, la app no tiene cuenta ni manda telemetría, y nunca edita tus mods del Workshop: los arreglos van en carpetas aparte que podés borrar. Cada versión trae <code>SHA256SUMS.txt</code> y una firma que podés revisar. La versión de Windows no está firmada con certificado (eso requiere uno pago), así que SmartScreen puede avisar sobre una app que no vio seguido. El mod Link es Lua simple: sin Java, sin DLLs, nada compilado."],
+    ["¿Funciona con el Workshop de Steam? ¿Y sin Steam?", "Sí a las dos. Lee tus suscripciones del Workshop, muestra qué se actualizó y puede suscribirte a través del cliente de Steam. Sin Steam (GOG, o mods que pusiste a mano en <code>Zomboid/mods</code>), los perfiles, el orden de carga, las tarjetas de error y los respaldos funcionan; solo lo de Steam, como suscribirse, necesita Steam."],
+    ["¿Anda en Linux?", "Sí, desde la versión 1.11.0: un AppImage y un .deb, en la misma página de versiones. Encuentra Steam en sus carpetas habituales, incluida la de Flatpak. Algunos extras son solo de Windows: actualizar la app en su lugar (en Linux abre la página de la versión), suscribirse a través del cliente de Steam, descargarte SteamCMD (instalalo desde tu distribución), el log de falta de memoria de Windows y capturar la ventana del juego."],
+    ["¿Ayuda con servidores multijugador?", "Para los dos lados. Para entrar: buscá servidores públicos, mirá los mods de un servidor y armá un perfil con exactamente esos. Para hostear: arrancá un servidor dedicado desde esta PC, instalá el servidor dedicado oficial, mantené sus líneas de mods al día, reinicialo según un horario, después de un cierre o de una actualización de mod, y manejalo desde Discord. Los reinicios pasan mientras la app está abierta."],
+    ["¿Qué idiomas?", "English, Español, Português (Brasil), Français, Deutsch, Русский y 简体中文: la app, sus páginas de ayuda, el Doctor y el mod Link en el juego."],
+    ["¿Qué builds del juego?", "Está hecho para Build 42 y sigue sus actualizaciones. Las instalaciones de Build 41 también funcionan; un perfil puede decir para qué build es, y la app pregunta antes de abrirlo en la otra."],
+    ["¿Necesito el mod Link?", "No, pero pone la app dentro del juego: el perfil en la pantalla de Mods, el chequeo antes de cargar una partida, el aviso de error que nombra el mod. Solo, sin la app, el Link igual te da ese aviso de error y una pantalla de Mods más clara."],
+    ["¿Cuesta algo?", "No. Es gratis, sin publicidad y sin versión paga."]
+  ],
+
+  "final.kicker": "Gratis · portable · Windows 10 / 11 y Linux",
+  "final.h2": "Knox County<br>te espera.",
+  "final.cards": {
+    "win": ["Windows", "Zip portable · descomprimí y abrí", "10 / 11"],
+    "appimage": ["Linux · AppImage", "Hacelo ejecutable y abrilo", "x86_64"],
+    "deb": ["Linux · .deb", "<code>sudo apt install ./archivo.deb</code>", "amd64"],
+    "link": ["Mod Link", "El lado del juego, en el Workshop de Steam", "gratis"]
+  },
+  "final.note": "Todos los archivos están en <a href=\"https://github.com/pzmodstudio/PZModStudio/releases/latest\">la página de la versión</a> y en <a href=\"https://pichu66.itch.io/pzmodstudio\">itch.io</a>, con <code>SHA256SUMS.txt</code> y su firma. La descarga también trae el servidor de consola para asistentes de IA (<code>pz-mcp-server</code>), que un jugador puede ignorar.",
+  "final.more": "Requisitos, sumas de verificación, qué crea el primer arranque y cómo quitarlo: <a href=\"{url}\">la página de descarga</a>.",
+
+  "download.title": "Descargar PZ Mod Studio para Windows y Linux · gratis y portable",
+  "download.description": "La última versión de PZ Mod Studio: un zip portable para Windows 10 / 11, un AppImage y un .deb para Linux. Versión, tamaño, SHA-256, requisitos, qué crea el primer arranque y cómo actualizarlo o quitarlo.",
+  "download.kicker": "Descarga · gratis · código abierto",
+  "download.h1": "Descargá PZ Mod Studio",
+  "download.lede": "Última versión: <b>v{v}</b> · {date}. Cada archivo sale de la versión publicada del proyecto en GitHub.",
+  "download.noDate": "fecha en la página de la versión",
+  "download.otherOs": "No hay versión para macOS ni para celulares: PZ Mod Studio corre en Windows 10 / 11 y en Linux (x86_64).",
+  "download.mine": "Tu sistema",
+  "download.cards": {
+    "win": ["Windows", "Zip portable: descomprimilo en una carpeta tuya y abrí <code>Project-Zomboid-Mod-Studio.exe</code>.", "Descargar el zip"],
+    "appimage": ["Linux · AppImage", "Un solo archivo para la mayoría de las distribuciones: hacelo ejecutable (<code>chmod +x</code>) y abrilo. Beta.", "Descargar el AppImage"],
+    "deb": ["Linux · .deb", "Para Debian, Ubuntu y su familia: <code>sudo apt install ./archivo.deb</code>. Beta.", "Descargar el .deb"]
+  },
+  "download.facts": ["Versión", "Tamaño", "Fecha", "SHA-256"],
+  "download.onRelease": "en la página de la versión",
+  "download.inSums": "en SHA256SUMS.txt",
+  "download.all": "Todos los archivos, con <code>SHA256SUMS.txt</code> y su firma <code>SHA256SUMS.txt.sig</code>, están en <a href=\"{release}\">la página de la versión en GitHub</a> y en <a href=\"{itch}\">itch.io</a>. El zip también trae <code>pz-mcp-server.exe</code>, un programa de consola para asistentes de IA que un jugador puede ignorar. El lado del juego, el mod Link gratis, está <a href=\"{link}\">en el Workshop de Steam</a>.",
+  "download.info": [
+    ["Requisitos", [
+      "<b>Windows 10 u 11</b>, 64 bits, con WebView2 (viene incluido en los dos).",
+      "<b>Linux x86_64</b> con WebKitGTK 4.1 (compilado en Ubuntu 24.04).",
+      "<b>Project Zomboid</b>: hecho para Build 42, Build 41 también funciona. Steam, GOG o instalación manual.",
+      "Sin permisos de administrador ni cuenta. Sale a internet solo para lo que figura en <a href=\"#safe\">¿Es seguro?</a>"
+    ]],
+    ["Primer arranque", [
+      "<b>No se instala nada</b>: sin instalador, sin entradas en el registro, sin accesos directos, sin servicios. La carpeta que descomprimiste es el programa.",
+      "Encuentra solo el juego, el Workshop y tu carpeta <code>Zomboid</code>.",
+      "Guarda sus ajustes en <code>%APPDATA%\\PZModStudio</code> y los datos de su ventana en <code>%LOCALAPPDATA%\\com.pzmodstudio.app</code>; en Linux en <code>~/.config/PZModStudio</code> y <code>~/.local/share/com.pzmodstudio.app</code>.",
+      "En tu carpeta <code>Zomboid</code> agrega archivos y carpetas llamados <code>PZModStudio_*</code> (respaldos, logs, caché), y en <code>Zomboid/mods</code> solo los mods que arma para vos (<code>Z_PZModStudio_*</code>, <code>Z_StudioLink</code>)."
+    ]],
+    ["Actualizar", [
+      "Al arrancar y cada 6 horas le pregunta a GitHub cuál es la última versión (a itch.io si GitHub no responde). Lo podés apagar en Ajustes.",
+      "<b>Windows</b>: un aviso ofrece <b>Actualizar ahora</b>. Revisa la firma de <code>SHA256SUMS.txt</code> y el SHA-256 del zip nuevo antes de tocar un archivo, y después se reinicia.",
+      "<b>Linux</b>: el aviso abre la página de la versión. Reemplazá el AppImage, o instalá el .deb nuevo encima del anterior.",
+      "A mano: descomprimí el zip nuevo encima de la carpeta vieja. Ajustes, perfiles y respaldos quedan donde están."
+    ]],
+    ["Desinstalar", [
+      "Cerrá la app y borrá la carpeta (en Linux, el AppImage, o <code>sudo apt remove project-zomboid-mod-studio</code>). Tus mods y partidas quedan como están, y el juego conserva su lista de mods actual.",
+      "Para quitar todo lo que creó: <code>PZModStudio_*</code> en <code>Zomboid</code>; <code>Z_PZModStudio_*</code>, <code>PZModStudio_Profiler</code> y <code>Z_StudioLink</code> en <code>Zomboid/mods</code>; las carpetas de ajustes de arriba, y <code>%LOCALAPPDATA%\\PZModStudio</code> en Windows.",
+      "Las copias de mods del Workshop que hizo para vos tienen adentro un archivo <code>.pzms_workshop_copy.json</code>.",
+      "Desuscribite del mod Link en el Workshop si lo tenías."
+    ]]
+  ],
+
+  "safe.kicker": "¿Es seguro?",
+  "safe.h2": "Lo que podés comprobar vos",
+  "safe.lede": "Cada punto se puede comprobar en el código fuente o en los archivos que descargás.",
+  "safe.items": [
+    ["Código abierto", [
+      "La app y el mod Link tienen licencia MIT; todo el código está en <a href=\"https://github.com/pzmodstudio/PZModStudio\">github.com/pzmodstudio/PZModStudio</a>.",
+      "Las versiones se compilan desde ese código y se publican con sumas de verificación firmadas.",
+      "El mod Link es Lua simple: sin Java, sin DLLs, nada compilado."
+    ]],
+    ["Qué sale a internet", [
+      "<b>Sin telemetría, sin analíticas, sin informes de errores enviados, sin cuenta, sin publicidad.</b> El código no tiene ningún destino así.",
+      "<b>La búsqueda de actualizaciones</b>: un pedido simple a la API pública de GitHub (itch.io como respaldo). Se puede apagar.",
+      "<b>Solo cuando los usás</b>: el buscador del Workshop y las noticias del juego (Steam), la búsqueda en Nexus, instalar un mod desde un enlace, traducir una descripción que pediste, descargar SteamCMD para hostear un servidor.",
+      "<b>Discord</b>: avisos y comandos, solo si los activás con tu propio webhook."
+    ]],
+    ["El aviso de SmartScreen", [
+      "La versión de Windows no está firmada con certificado (eso requiere uno pago), así que la primera vez Windows puede mostrar <i>Windows protegió su PC</i>.",
+      "Hacé clic en <b>Más información</b>, fijate que la app sea <code>Project-Zomboid-Mod-Studio.exe</code> y después en <b>Ejecutar de todas formas</b>.",
+      "El navegador también puede decir que el archivo no se descarga con frecuencia: elegí <b>Conservar</b>.",
+      "¿Dudás? Revisá primero el SHA-256 del archivo."
+    ]],
+    ["Sumas y firma", [
+      "<code>SHA256SUMS.txt</code> lista el SHA-256 de cada archivo; <code>SHA256SUMS.txt.sig</code> es una firma Ed25519 de esa lista con la clave del proyecto.",
+      "Windows: <code>certutil -hashfile &lt;archivo&gt; SHA256</code>. Linux: <code>sha256sum -c SHA256SUMS.txt --ignore-missing</code>. El resultado tiene que coincidir con la lista.",
+      "También la firma: <code>node app/code/scripts/verify-release.cjs &lt;carpeta&gt;</code> desde el repositorio (clave pública en <code>app/release/keys/</code>).",
+      "El actualizador de la app revisa las dos cosas antes de reemplazar nada."
+    ]],
+    ["Privacidad", [
+      "Lo que la app aprende de tus sesiones, perfiles y notas queda en tu PC, en las carpetas de arriba.",
+      "Las claves que le das (un webhook de Discord, una clave de traducción o de Steam) van al Administrador de credenciales de Windows; en Linux a <code>~/.config/PZModStudio/secrets.json</code>, que solo vos podés leer.",
+      "Este sitio no usa cookies ni analíticas. Para mostrar los archivos más nuevos, los botones de descarga le preguntan a la API pública de GitHub desde tu navegador y guardan la respuesta solo para esta pestaña."
+    ]],
+    ["Licencia", [
+      "MIT: libre para usar, cambiar y compartir. Texto completo en <a href=\"https://github.com/pzmodstudio/PZModStudio/blob/main/LICENSE\">LICENSE</a>.",
+      "Las fuentes del sitio tienen la SIL Open Font License.",
+      "Una herramienta hecha por fans, sin relación con The Indie Stone. Project Zomboid es de ellos."
+    ]]
+  ],
+
+  "dfaq.kicker": "Preguntas",
+  "dfaq.h2": "Antes de descargar",
+  "dfaq.items": [
+    ["¿Qué archivo necesito?", "Windows: el zip. Linux: el AppImage anda en la mayoría de las distribuciones; el .deb va con Debian, Ubuntu y su familia."],
+    ["¿Por qué un zip y no un instalador?", "Para que no se instale nada: sin permisos de administrador, sin registro, nada que deshacer. Descomprimilo donde quieras; borrá la carpeta para quitarlo."],
+    ["¿Dónde lo descomprimo?", "En una carpeta tuya, como <code>Documentos</code> o un disco de juegos. Evitá <code>Archivos de programa</code>: la app se actualiza en su propia carpeta, así que necesita poder escribir ahí."],
+    ["Mi antivirus lo marcó.", "A los programas nuevos sin certificado pago a veces los marcan solo por reputación. Compará el SHA-256 del archivo con <code>SHA256SUMS.txt</code>: si coincide, es el archivo que se publicó. El código está abierto para leerlo y compilarlo."],
+    ["¿Cambia mi juego o mis mods?", "Nunca edita mods del Workshop. Cambiar de perfil cambia la lista de mods activa del juego, que es la idea. Lo que agrega se llama <code>PZModStudio_*</code> o <code>Z_PZModStudio_*</code>, y una partida solo se cambia cuando decís que sí, después de un respaldo."],
+    ["¿Hay versión para macOS?", "No. Solo Windows 10 / 11 y Linux x86_64."]
+  ],
+
+  "video.play": "▶ Reproducir",
+  "video.pause": "❚❚ Pausa",
+  "footer.fan": "PZ Mod Studio es una herramienta hecha por fans, sin relación con The Indie Stone. Project Zomboid es de ellos.",
+  "footer.licence": "Licencia MIT",
+  "footer.wiki": "Wiki técnica",
+  "404.title": "Acá no hay nada.",
+  "404.lede": "Esta página no existe. El camino de vuelta está libre:",
+  "404.home": "Volver al inicio",
+  "404.metaTitle": "Página no encontrada · PZ Mod Studio"
+}

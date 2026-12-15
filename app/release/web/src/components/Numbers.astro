@@ -1,0 +1,14 @@
+---
+import { useStrings, type Lang } from '../lib/i18n';
+import { releases, modules } from '../lib/data';
+
+interface Props { lang: Lang }
+const t = useStrings(Astro.props.lang);
+const { latest, count } = releases();
+const items = [[latest, 'num.latest'], [count, 'num.releases'], [7, 'num.languages'], [modules().length, 'num.screens'], [0, 'num.zero']];
+---
+<div class="numbers" aria-label={t('num.label')}>
+  <div class="wrap">
+    {items.map(([v, k]) => <div><b>{v}</b><span>{t(String(k))}</span></div>)}
+  </div>
+</div>

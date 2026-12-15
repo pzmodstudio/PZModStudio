@@ -1,0 +1,77 @@
+---
+import Ticks from './Ticks.astro';
+import Video from './Video.astro';
+import DownloadButton from './DownloadButton.astro';
+import { asset, useStrings, type Lang } from '../lib/i18n';
+import { WORKSHOP_LINK } from '../lib/links';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useStrings(lang);
+---
+<section class="block" id="doctor">
+  <div class="wrap">
+    <div class="split top">
+      <div class="reveal">
+        <span class="kicker">{t('doctor.kicker')}</span>
+        <h2 set:html={t('doctor.h2')} />
+        <p class="lede">{t('doctor.lede')}</p>
+      </div>
+      <Ticks items={t<string[]>('doctor.ticks')} reveal />
+    </div>
+    <figure class="frame wide reveal"><img src={asset('img/doctor.webp')} width="1160" height="462" loading="lazy" decoding="async" alt={t('doctor.alt')}><figcaption>{t('doctor.caption')}</figcaption></figure>
+  </div>
+</section>
+
+<section class="block" id="saves">
+  <div class="wrap">
+    <div class="split flip">
+      <div class="reveal">
+        <span class="kicker">{t('saves.kicker')}</span>
+        <h2 set:html={t('saves.h2')} />
+        <p class="lede">{t('saves.lede')}</p>
+        <Ticks items={t<string[]>('saves.ticks')} />
+      </div>
+      <div class="savecard reveal">
+        <img src={asset('img/save-check.webp')} width="600" height="470" loading="lazy" decoding="async" alt={t('saves.alt')}>
+        <div class="choices">{t<string[][]>('saves.choices').map(([b, s]) => <div><b>{b}</b><span>{s}</span></div>)}</div>
+      </div>
+    </div>
+    <div class="midcta"><p>{t('saves.cta')}</p><DownloadButton lang={lang} /></div>
+  </div>
+</section>
+
+<section class="block" id="link">
+  <div class="wrap split">
+    <div class="reveal">
+      <span class="kicker">{t('link.kicker')}</span>
+      <h2 set:html={t('link.h2')} />
+      <p class="lede" set:html={t('link.lede')} />
+      <Ticks items={t<string[]>('link.ticks')} />
+      <a class="btn small quiet" href={WORKSHOP_LINK}>{t('link.button')}</a>
+    </div>
+    <figure class="frame reveal"><Video lang={lang} name="link-mods" w={1280} h={686} label={t('link.video')} /><figcaption>{t('link.caption')}</figcaption></figure>
+  </div>
+</section>
+
+<section class="block" id="servers">
+  <div class="wrap split flip">
+    <div class="reveal">
+      <span class="kicker">{t('servers.kicker')}</span>
+      <h2 set:html={t('servers.h2')} />
+      <p class="lede">{t('servers.lede')}</p>
+      <Ticks items={t<string[]>('servers.ticks')} />
+    </div>
+    <figure class="frame reveal"><img src={asset('img/server-restarts.webp')} width="1600" height="1000" loading="lazy" decoding="async" alt={t('servers.alt')}><figcaption>{t('servers.caption')}</figcaption></figure>
+  </div>
+</section>
+
+<section class="block" id="more">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker">{t('more.kicker')}</span>
+      <h2 set:html={t('more.h2')} />
+    </div>
+    <div class="tiles reveal">{t<string[][]>('more.tiles').map(([b, s]) => <div><b>{b}</b><span>{s}</span></div>)}</div>
+  </div>
+</section>

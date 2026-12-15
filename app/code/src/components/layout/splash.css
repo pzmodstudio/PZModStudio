@@ -1,0 +1,40 @@
+.pz-splash-line {
+  text-shadow:
+    -1px -1px 0 rgb(0 0 0 / 0.95),
+    1px -1px 0 rgb(0 0 0 / 0.95),
+    -1px 1px 0 rgb(0 0 0 / 0.95),
+    1px 1px 0 rgb(0 0 0 / 0.95),
+    0 2px 10px rgb(0 0 0 / 0.9);
+}
+.pz-splash-key {
+  padding: 12px 28px;
+  border-radius: 12px;
+  background: rgb(10 10 10);
+  border: 1px solid rgb(64 64 64);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(12px);
+  color: rgb(241 245 249);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
+}
+.pz-splash-key svg {
+  color: rgb(248 113 113);
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.9));
+}
+.pz-splash-reading li {
+  animation: pz-splash-read 220ms ease-out;
+}
+@keyframes pz-splash-read {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+[data-motion="reduced"] .pz-splash-reading li {
+  animation: none;
+}
+@media (max-height: 640px) {
+  .pz-splash-line {
+    font-size: 2.25rem;
+    line-height: 1.35;
+  }
+}
