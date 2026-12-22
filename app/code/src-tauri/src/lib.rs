@@ -1129,6 +1129,20 @@ fn write_link_mods_cmd(paths: StudioPaths, text: String) -> Result<(), String> {
     studio_link::write_mods_file(&z_dir, &text)
 }
 
+#[tauri::command]
+fn backup_preferences_cmd(paths: StudioPaths, choice: Option<(String, bool)>) -> Result<(String, bool), String> {
+    let root = zomboid_dir_of(&paths)?;
+    if let Some((mode, exit)) = choice {
+        if !matches!(mode.as_str(), "auto" | "ask" | "off") {
+            return Err("Invalid backup setting".into());
+        }
+        let dir = root.join("Lua");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        crate::load_order::ini_parser::atomic_write(dir.join("PZModStudio_Backups.txt"), format!("{}\n{}\n", mode, if exit { "on" } else { "off" })).map_err(|e| e.to_string())?;
+    }
+    Ok(studio_link::backup_preferences(&root))
+}
+
 fn zomboid_dir_of(paths: &StudioPaths) -> Result<std::path::PathBuf, String> {
     load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir)
         .into_iter()
@@ -3493,6 +3507,8 @@ pub fn run() {
             game_builds::commands::game_builds_check_cmd,
             game_builds::commands::game_builds_remove_cmd,
             game_builds::commands::game_builds_data_plan_cmd,
+            game_builds::commands::preview_saves_cmd,
+            backup_preferences_cmd,
             game_builds::commands::game_builds_data_create_cmd,
             game_builds::commands::game_builds_readiness_cmd,
             game_builds::commands::game_builds_launch_cmd,

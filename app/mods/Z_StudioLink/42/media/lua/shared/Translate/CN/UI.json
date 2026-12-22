@@ -34,6 +34,7 @@
     "UI_StudioLink_whyUpdated": "自上次游玩以来，它有 {1} 个模组更新了。",
     "UI_StudioLink_whyNever": "PZ Mod Studio 没有看到它上次的游玩，无法判断有什么变化。",
     "UI_StudioLink_backupFailed": "无法备份存档：{1}",
+    "UI_StudioLink_askBackup": "更改模组或使用不同的模组加载前备份 {1} 吗？",
     "UI_StudioLink_goOnAnyway": "不备份继续吗？",
     "UI_StudioLink_cancel": "取消",
     "UI_StudioLink_noAppLoad": "PZ Mod Studio 已关闭，无法在载入前备份「{1}」。本来会备份，因为{2}",

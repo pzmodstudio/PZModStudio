@@ -120,3 +120,13 @@ fn a_pre_release_closes_once_the_stable_build_reaches_it() {
     f.steam_branch = Some("unstable".into());
     assert_eq!(keys(&f), ["pre_release:42.23"], "still a pre-release while the stable is older");
 }
+
+#[test]
+fn switching_to_preview_does_not_start_post_update_checks() {
+    let f = Facts {
+        now: 9000,
+        events: vec![event(8000, "game_updated", "42.23.0", "42.23.0", "pre-release")],
+        ..Default::default()
+    };
+    assert!(cycles(&f).is_empty());
+}

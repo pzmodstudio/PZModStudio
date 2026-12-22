@@ -472,6 +472,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
 
             <div className="space-y-2 pt-1 border-t border-slate-800">
               <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t('join.usernamePlaceholder')} title={t('join.usernameTitle')} autoComplete="off" className="pz-input pz-field w-full px-2 py-1 text-xs text-slate-100" />
+              {username.trim() && <p className="pz-quiet text-[11px]">{t('settings.accountHint')}</p>}
               {pickedSaved?.has_password && !changingPw ? (
                 <div className="pz-card-flat flex flex-wrap items-center gap-2 rounded-md border border-emerald-800/60 bg-emerald-950/30 px-2.5 py-1.5 text-[11px] text-emerald-200">
                   <Lock className="w-3.5 h-3.5 shrink-0" />

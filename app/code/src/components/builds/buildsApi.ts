@@ -14,6 +14,7 @@ export const BuildsApi = {
   /** Where it went: recycle, studio_bin, or gone (the folder was not there any more). */
   remove: (paths: StudioPathsUI, dir: string) => invoke<'recycle' | 'studio_bin' | 'gone'>('game_builds_remove_cmd', { paths, dir }),
   dataPlan: (paths: StudioPathsUI, dir: string | null) => invoke<DataDirPlan>('game_builds_data_plan_cmd', { paths, dir }),
+  previewSaves: (paths: StudioPathsUI, dir: string, save: string | null) => invoke<string[]>('preview_saves_cmd', { paths, dir, save }),
   dataCreate: (paths: StudioPathsUI, dir: string) => invoke<DataDirPlan>('game_builds_data_create_cmd', { paths, dir }),
   readiness: (paths: StudioPathsUI, target: string | null) => invoke<Readiness>('game_builds_readiness_cmd', { paths, target }),
   launch: (paths: StudioPathsUI, key: string, mode: string) => invoke<number>('game_builds_launch_cmd', { paths, key, mode }),

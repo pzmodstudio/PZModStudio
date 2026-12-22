@@ -4,6 +4,27 @@
 use super::*;
 use crate::vfs::StudioPaths;
 
+#[tauri::command]
+pub async fn preview_saves_cmd(paths: StudioPaths, dir: String, save: Option<String>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let primary = primary_dir(&paths)?;
+        let target = prerelease_dir(&load_config(), &primary);
+        if target != PathBuf::from(dir) || !data_dir::is_prepared(&target) {
+            return Err("Prepare the pre-release folder first.".into());
+        }
+        if let Some(problem) = data_dir::problem(&target, &primary, &game_dir(&paths)) {
+            return Err(problem);
+        }
+        if let Some(id) = save {
+            if crate::sandbox::find_running_pz_pid().is_some() {
+                return Err("game_running: Close the game first.".into());
+            }
+            return crate::save_backup::copy_world(&primary, &target, &id, true).map(|name| vec![name]);
+        }
+        Ok(crate::save_backup::list_saves(&primary).into_iter().filter(|id| crate::save_backup::preview_candidate(&primary, id)).collect())
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct FreezePlanView {
     pub dest: String,

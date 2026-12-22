@@ -34,6 +34,7 @@
     "UI_StudioLink_whyUpdated": "{1} de ses mods ont été mis à jour depuis sa dernière session.",
     "UI_StudioLink_whyNever": "PZ Mod Studio n'a pas vu sa dernière session, il ne peut donc pas dire ce qui a changé.",
     "UI_StudioLink_backupFailed": "Impossible de faire une copie de secours de la sauvegarde : {1}",
+    "UI_StudioLink_askBackup": "Sauvegarder {1} avant de modifier les mods ou de charger avec des mods différents ?",
     "UI_StudioLink_goOnAnyway": "Continuer sans copie de secours ?",
     "UI_StudioLink_cancel": "Annuler",
     "UI_StudioLink_noAppLoad": "PZ Mod Studio est fermé : aucune copie de secours de \"{1}\" ne peut être faite avant son chargement. Il en faudrait une, car {2}",

@@ -34,6 +34,7 @@
     "UI_StudioLink_whyUpdated": "{1} seiner Mods wurden seit seiner letzten Sitzung aktualisiert.",
     "UI_StudioLink_whyNever": "PZ Mod Studio hat seine letzte Sitzung nicht gesehen und weiß daher nicht, was sich geändert hat.",
     "UI_StudioLink_backupFailed": "Der Spielstand konnte nicht gesichert werden: {1}",
+    "UI_StudioLink_askBackup": "Vor dem Ändern der Mods oder dem Laden mit geänderten Mods eine Sicherung von {1} erstellen?",
     "UI_StudioLink_goOnAnyway": "Ohne Backup weitermachen?",
     "UI_StudioLink_cancel": "Abbrechen",
     "UI_StudioLink_noAppLoad": "PZ Mod Studio ist geschlossen, also kann \"{1}\" vor dem Laden nicht gesichert werden. Es wäre nötig, denn {2}",

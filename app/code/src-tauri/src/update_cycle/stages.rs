@@ -283,7 +283,7 @@ pub fn cycles(f: &Facts) -> Vec<Cycle> {
     let mut out = Vec::new();
     let newest = |kind: &str| f.events.iter().rev().find(|e| e.kind == kind);
     let stable = newest("stable_new").filter(|e| f.now.saturating_sub(e.at) <= RECENT);
-    let update = newest("game_updated").filter(|e| f.now.saturating_sub(e.at) <= RECENT);
+    let update = newest("game_updated").filter(|e| f.now.saturating_sub(e.at) <= RECENT && e.installed_branch.as_deref().is_none_or(is_stable));
     // The newest of the two: a game update right after a new stable is the same update.
     let after = match (stable, update) {
         (Some(s), Some(u)) if u.at > s.at && major_minor(u.installed_version.as_deref().unwrap_or("")) != major_minor(s.version.as_deref().unwrap_or("")) => Some(("game_update", u)),

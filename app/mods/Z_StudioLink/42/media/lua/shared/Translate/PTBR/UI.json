@@ -34,6 +34,7 @@
     "UI_StudioLink_whyUpdated": "{1} dos mods dele foram atualizados desde a última sessão.",
     "UI_StudioLink_whyNever": "o PZ Mod Studio não viu a última sessão dele, então não sabe o que mudou.",
     "UI_StudioLink_backupFailed": "Não foi possível fazer backup do save: {1}",
+    "UI_StudioLink_askBackup": "Fazer backup de {1} antes de alterar os mods ou carregar com mods diferentes?",
     "UI_StudioLink_goOnAnyway": "Continuar sem backup?",
     "UI_StudioLink_cancel": "Cancelar",
     "UI_StudioLink_noAppLoad": "O PZ Mod Studio está fechado, então não dá para fazer backup de \"{1}\" antes de carregar. Seria feito porque {2}",

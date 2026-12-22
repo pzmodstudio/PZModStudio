@@ -244,6 +244,10 @@ pub fn create(catalog: &ModCatalog, primary: &Path, plan: &DataDirPlan, profile:
         std::fs::copy(primary.join("options.ini"), dir.join("options.ini")).map_err(|e| e.to_string())?;
     }
     let text = crate::load_order::ini_parser::build_default_txt(&plan.mods, &[]);
+    let reset = mods_dir.join("reset-mods-42_00.txt");
+    if !reset.exists() {
+        std::fs::write(reset, b"").map_err(|e| e.to_string())?;
+    }
     crate::load_order::ini_parser::atomic_write(mods_dir.join("default.txt"), text).map_err(|e| e.to_string())?;
     let mut done = Vec::new();
     for c in &plan.carry {
@@ -322,6 +326,7 @@ mod tests {
         create(&cat, &primary, &p, "Main").unwrap();
         assert!(is_prepared(&dir));
         assert_eq!(fs::read_to_string(dir.join("options.ini")).unwrap(), "fullscreen=false");
+        assert!(dir.join("mods/reset-mods-42_00.txt").is_file());
         let listed = crate::load_order::ini_parser::try_parse_default_txt(&dir.join("mods/default.txt")).unwrap();
         assert_eq!(listed, list);
         assert!(dir.join("mods/MyTweaks/42/mod.info").is_file());

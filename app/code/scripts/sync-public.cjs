@@ -16,7 +16,7 @@ const run = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8',
 
 // What stays out: the maintainer's own notes (listed in private/sync-private.json, a folder that is
 // never mirrored), the exes (they are Release files), the workflows (no Actions here).
-const EXCLUDE = /^(private\/|publish-repo\/|work\/|app\/engine\/|app\/code\/public\/kits\/|\.github\/(?!ISSUE_TEMPLATE\/)|dist-local\/)|\.exe$|\.exe\.old|\.old-/;
+const EXCLUDE = /^(private\/|publish-repo\/|work\/|tools\/devapp\/|app\/engine\/|app\/code\/public\/kits\/|\.github\/(?!ISSUE_TEMPLATE\/)|dist-local\/)|\.exe$|\.exe\.old|\.old-/;
 const privateList = path.join(root, 'private', 'sync-private.json');
 if (!fs.existsSync(privateList)) throw new Error('private/sync-private.json is missing: without it private notes would be mirrored. Not syncing.');
 const PRIVATE = JSON.parse(fs.readFileSync(privateList, 'utf8')).exclude.map((p) => new RegExp(p));

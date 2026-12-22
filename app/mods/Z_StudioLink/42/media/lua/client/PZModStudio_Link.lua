@@ -176,6 +176,7 @@ local TEXT = {
     noAppLoad = "PZ Mod Studio is closed, so \"{1}\" cannot be backed up before it loads. It would be, because {2}",
     noAppFix = "PZ Mod Studio is closed, so \"{1}\" cannot be backed up before its mod list is changed.",
     backupFailed = "The save could not be backed up: {1}",
+    askBackup = "Back up {1} before changing mods or loading with changed mods?",
     goOnAnyway = "Go on without a backup?",
     cancel = "Cancel",
     screenTitle = "Two mod managers",
@@ -2070,7 +2071,22 @@ end
 
 --- Has PZ Mod Studio back the save up, shows a dialog while it does, and runs `onDone` once the
 --- backup is made and checked. Without the app, or when it fails, the player decides.
-function Link.withBackup(world, reason, why, onDone)
+function Link.withBackup(world, reason, why, onDone, approved)
+    if not approved then
+        local file = getFileReader("PZModStudio_Backups.txt", false)
+        if file then
+            local mode = file:readLine()
+            file:close()
+            if mode == "off" then return onDone() end
+            if mode == "ask" then
+                modal(text("askBackup", world), true, function(answer)
+                    if answer == "YES" then Link.withBackup(world, reason, why, onDone, true)
+                    elseif answer == "NO" then onDone() end
+                end)
+                return
+            end
+        end
+    end
     local saveId = Link.saveId(world)
     local saves = Link.readSaves() or {}
     local size = humanBytes(saves[saveId] and saves[saveId].bytes or 0)
@@ -2467,9 +2483,6 @@ end
 -- it keeps for it (never a password); filled in here when the window is for that server.
 local JOIN_FILE = "PZModStudio_LinkJoin.txt"
 
--- The server joined from the app goes into the game's own Favorites (and the account under it),
--- the way the game's "Add Server" and "Add New Account" do, so it is still there on the
--- Multiplayer screen after a disconnect. Nothing is added twice; no account password is kept.
 local function keepAsFavourite(ip, port, name, username, serverPassword)
     if not (Server and Server.new and getServerList and addServerToAccountList) then return end
     local wantedPort = tonumber(port)
@@ -2493,7 +2506,7 @@ local function keepAsFavourite(ip, port, name, username, serverPassword)
     if not server or not username or username == "" or not (Account and Account.new and addAccountToAccountList) then return end
     local accounts = server:getAccounts()
     for i = 0, accounts:size() - 1 do
-        if accounts:get(i):getUserName() == username then return end
+        if accounts:get(i):getUserName() == username then return accounts:get(i) end
     end
     local account = Account.new()
     account:setUserName(username)
@@ -2502,10 +2515,62 @@ local function keepAsFavourite(ip, port, name, username, serverPassword)
     account:setAuthType(1)
     account:setLastLogonNow()
     addAccountToAccountList(server, account)
+    server = find()
+    if not server then return end
+    accounts = server:getAccounts()
+    for i = 0, accounts:size() - 1 do
+        if accounts:get(i):getUserName() == username then return accounts:get(i) end
+    end
+end
+
+local function bindAccount(popup, account)
+    if not account or not updateAccountToAccountList then return end
+    local entry = popup.passwordEntry
+    if not popup.studioRemember then
+        local tick = ISTickBox:new(entry:getX(), popup.connectBtn:getY() - 25, entry:getWidth(), 22, "")
+        tick:initialise()
+        tick:instantiate()
+        tick:addOption(getText("UI_servers_remember_password"))
+        popup:addChild(tick)
+        popup.studioRemember = tick
+        local changed = popup.usernameEntry.onTextChange
+        popup.usernameEntry.onTextChange = function(input)
+            if popup.studioAccount and input:getText() ~= popup.studioAccount:getUserName() then
+                popup.studioAccount = nil
+                tick:setVisible(false)
+                entry:setText("")
+            end
+            if changed then changed(input) end
+        end
+        local connect = popup.connectBtn.onclick
+        popup.connectBtn.onclick = function(target, button, ...)
+            pcall(function()
+                local current = popup.studioAccount
+                if not current or popup.usernameEntry:getText() ~= current:getUserName() or not popup:checkFields() then return end
+                local password = entry:getInternalText()
+                local keep = tick:isSelected(1) and password ~= ""
+                if not keep and not current:isSavePwd() then return end
+                current:setPwd(keep and password or "")
+                current:setSavePwd(keep)
+                updateAccountToAccountList(current)
+            end)
+            return connect(target, button, ...)
+        end
+    end
+    popup.studioAccount = account
+    popup.studioRemember:setSelected(1, account:isSavePwd())
+    popup.studioRemember:setVisible(true)
+    entry:setText(account:isSavePwd() and account:getPwd() or "")
 end
 
 local setServer = ServerConnectPopup.setServer
 function ServerConnectPopup:setServer(ip, port, passwordStr)
+    if self.studioRemember then
+        self.studioRemember:setVisible(false)
+        self.studioAccount = nil
+        self.passwordEntry:setText("")
+        self.usernameEntry:setText("")
+    end
     setServer(self, ip, port, passwordStr)
     pcall(function()
         local file = getFileReader(JOIN_FILE, false)
@@ -2522,11 +2587,12 @@ function ServerConnectPopup:setServer(ip, port, passwordStr)
         local wantedPort = string.match(address, ":(%d+)$") or "16261"
         if wantedPort ~= tostring(port) then return end
         local host = string.match(address, "^(.-):%d+$") or address
-        if host == ip then
-            pcall(keepAsFavourite, ip, port, name, username, passwordStr)
-        end
+        if host ~= ip then return end
+        local ok, account = pcall(keepAsFavourite, ip, port, name, username, passwordStr)
         if not username or username == "" then return end
-        if (self.usernameEntry:getText() or "") == "" then self.usernameEntry:setText(username) end
+        self.usernameEntry:setText(username)
+        self.passwordEntry:setText("")
+        if ok then bindAccount(self, account) end
         if self.checkFields then self:checkFields() end
     end)
 end

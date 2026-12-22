@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { DiagnosticsCard } from './DiagnosticsCard';
 import { KeptVersionsCard } from './KeptVersionsCard';
 import { StudioHomeCard } from './StudioHomeCard';
@@ -223,8 +224,23 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
   };
   // Which Mods screen the game uses when another mod manager is on.
   const [screenChoice, setScreenChoice] = useState<string>('ask');
+  const [backup, setBackup] = useState<[string, boolean]>(['auto', true]);
+  const [savingBackup, setSavingBackup] = useState(false);
+  const [backupError, setBackupError] = useState('');
+  const saveBackup = async (choice: [string, boolean]) => {
+    setSavingBackup(true);
+    setBackupError('');
+    try {
+      setBackup(await invoke<[string, boolean]>('backup_preferences_cmd', { paths, choice }));
+    } catch (e) {
+      setBackupError(String(e));
+    } finally {
+      setSavingBackup(false);
+    }
+  };
   useEffect(() => {
     if (!paths.user_zomboid_dir) return;
+    void invoke<[string, boolean]>('backup_preferences_cmd', { paths, choice: null }).then(setBackup).catch(e => setBackupError(String(e)));
     void TauriService.linkScreenChoice(paths).then(([c]) => setScreenChoice(c));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths.user_zomboid_dir, changeRev]);
@@ -829,6 +845,21 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
           </div>
         )}
 
+        {activeSubTab === 'APP' && <div className="pz-panel pz-surface-glass p-4 space-y-3 text-xs text-ink-2">
+          <label className="flex items-center justify-between gap-4">
+            {t('settings.modBackups')}
+            <select className="pz-input pz-field px-2 py-1" disabled={savingBackup} value={backup[0]} onChange={e => void saveBackup([e.target.value, backup[1]])}>
+              <option value="auto">{t('settings.autoBackup')}</option>
+              <option value="ask">{t('settings.modsScreenAsk')}</option>
+              <option value="off">{t('settings.offBackup')}</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={backup[1]} disabled={savingBackup} onChange={e => void saveBackup([backup[0], e.target.checked])} />
+            {t('settings.exitBackup')}
+          </label>
+          {backupError && <p role="alert" className="text-warn-300">{backupError}</p>}
+        </div>}
         {activeSubTab === 'APP' && (
           <div data-help="settings.app.modsScreen" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
             <div className="space-y-1">

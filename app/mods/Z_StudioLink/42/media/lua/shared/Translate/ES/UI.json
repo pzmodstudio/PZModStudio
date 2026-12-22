@@ -34,6 +34,7 @@
     "UI_StudioLink_whyUpdated": "{1} de sus mods se actualizaron desde su última sesión.",
     "UI_StudioLink_whyNever": "PZ Mod Studio no vio su última sesión, así que no puede saber qué cambió.",
     "UI_StudioLink_backupFailed": "No se pudo hacer la copia de la partida: {1}",
+    "UI_StudioLink_askBackup": "¿Crear una copia de {1} antes de cambiar los mods o cargar con mods distintos?",
     "UI_StudioLink_goOnAnyway": "¿Seguir sin copia?",
     "UI_StudioLink_cancel": "Cancelar",
     "UI_StudioLink_noAppLoad": "PZ Mod Studio está cerrado, así que no se puede hacer una copia de \"{1}\" antes de cargarla. Haría falta, porque {2}",

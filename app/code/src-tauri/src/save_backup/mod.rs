@@ -563,26 +563,59 @@ pub fn restore_backup(user_zomboid_dir: &Path, save_id: &str, file: &str, game_r
 /// only then given its name, so a half-made copy never shows in the game's Load list. Returns
 /// the copy's `<mode>/<world>`.
 pub fn copy_save(user_zomboid_dir: &Path, save_id: &str) -> Result<String, String> {
+    copy_world(user_zomboid_dir, user_zomboid_dir, save_id, false)
+}
+
+fn preview_link(path: &Path) -> bool {
+    let Ok(meta) = std::fs::symlink_metadata(path) else { return true };
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 { return true; }
+    }
+    meta.file_type().is_symlink()
+}
+
+pub fn preview_candidate(root: &Path, id: &str) -> bool {
+    let Ok((mode, _)) = split_id(id) else { return false };
+    let Ok(src) = save_dir(root, id) else { return false };
+    !mode.eq_ignore_ascii_case("Multiplayer") && !preview_link(&src)
+        && maps::read_map_ver(&src).is_some_and(|(version, _)| version > 0)
+}
+
+pub fn copy_world(user_zomboid_dir: &Path, target: &Path, save_id: &str, preview: bool) -> Result<String, String> {
     let (mode, world) = split_id(save_id)?;
     let src = save_dir(user_zomboid_dir, save_id)?;
+    if preview && !preview_candidate(user_zomboid_dir, save_id) {
+        return Err("Choose a single-player save with a valid map_ver.bin.".into());
+    }
     if !src.is_dir() {
         return Err(format!("There is no save {}.", save_id));
     }
     let scan = scan(&src)?;
-    let parent = src.parent().ok_or("The save has no folder.")?.to_path_buf();
+    let root = saves_dir(target);
+    let parent = root.join(&mode);
+    for path in [&root, &parent] {
+        if !path.exists() {
+            fs::create_dir(path).map_err(|e| e.to_string())?;
+        }
+        if preview && preview_link(path) {
+            return Err("The destination must not be a link.".into());
+        }
+    }
     if let Some((free, _)) = disk_space(&parent) {
         if free < scan.bytes + SPARE_BYTES {
             return Err(format!("Not enough free space to copy {} ({}): the disk has {} free.", save_id, human_bytes(scan.bytes), human_bytes(free)));
         }
     }
-    let mut name = format!("{}_copy", world);
+    let mut name = if preview { world.clone() } else { format!("{}_copy", world) };
     let mut n = 1;
     while parent.join(&name).exists() {
         n += 1;
         name = format!("{}_copy{}", world, n);
     }
     let staging = parent.join(format!(".{}.pzms-copy", name));
-    let _ = fs::remove_dir_all(&staging);
+    fs::create_dir(&staging).map_err(|e| e.to_string())?;
     let copied = (|| -> Result<(), String> {
         for dir in &scan.empty_dirs {
             fs::create_dir_all(staging.join(dir)).map_err(|e| e.to_string())?;
@@ -1226,6 +1259,27 @@ mod tests {
         assert!(restore_backup(&z, "Survival/W", &file, false).is_err());
         assert_eq!(fs::read(dir.join("map.bin")).unwrap(), vec![7u8; 5000]);
         let _ = fs::remove_dir_all(&z);
+    }
+
+    #[test]
+    fn preview_keeps_mode_and_source_and_never_replaces_a_world() {
+        let base = std::env::temp_dir().join(format!("pzms-preview-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let src = base.join("Saves/Sandbox/Farm");
+        let dst = base.join("preview");
+        fs::create_dir_all(src.join("db")).unwrap();
+        fs::create_dir(&dst).unwrap();
+        assert!(copy_world(&base, &dst, "Sandbox/Farm", true).is_err());
+        fs::write(src.join("map_ver.bin"), [0,0,0,240,0,0,0,0]).unwrap();
+        fs::write(src.join("db/data"), "original").unwrap();
+        assert_eq!(copy_world(&base, &dst, "Sandbox/Farm", true).unwrap(), "Sandbox/Farm");
+        let file = dst.join("Saves/Sandbox/Farm/db/data");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+        fs::write(&file, "converted").unwrap();
+        assert!(copy_world(&base, &dst, "Sandbox/Farm", true).unwrap().starts_with("Sandbox/Farm_copy"));
+        assert_eq!(fs::read_to_string(file).unwrap(), "converted");
+        assert_eq!(fs::read_to_string(src.join("db/data")).unwrap(), "original");
+        assert!(copy_world(&base, &dst, "../Farm", true).is_err());
+        fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

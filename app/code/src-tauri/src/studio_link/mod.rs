@@ -27,6 +27,28 @@ pub const OTHER_MANAGERS: [&str; 5] = ["DefinitiveModManager", "PZMMClient", "Mo
 /// `screen=studio|other|ask` and `other=<mod id>`, in Zomboid/Lua.
 pub const SCREEN_FILE: &str = "PZModStudio_LinkScreen.txt";
 
+pub(crate) fn backup_preferences(root: &Path) -> (String, bool) {
+    let value = std::fs::read_to_string(root.join("Lua/PZModStudio_Backups.txt")).unwrap_or_default();
+    let mut lines = value.lines();
+    let mode = lines.next().filter(|s| matches!(*s, "ask" | "off")).unwrap_or("auto");
+    (mode.into(), lines.next() != Some("off"))
+}
+
+#[test]
+fn backup_defaults_and_independent_exit_choice() {
+    let root = std::env::temp_dir().join(format!("pzms-backup-prefs-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    std::fs::create_dir(root.join("Lua")).unwrap();
+    assert_eq!(backup_preferences(&root), ("auto".into(), true));
+    for mode in ["ask", "off", "auto"] {
+        for exit in [true, false] {
+            std::fs::write(root.join("Lua/PZModStudio_Backups.txt"), format!("{}\n{}", mode, if exit { "on" } else { "off" })).unwrap();
+            assert_eq!(backup_preferences(&root), (mode.into(), exit));
+        }
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// The player's choice: "studio", "other" or "ask" (nothing chosen yet), and for which manager.
 pub fn screen_choice(user_zomboid_dir: &Path) -> (String, String) {
     let text = std::fs::read_to_string(user_zomboid_dir.join("Lua").join(SCREEN_FILE)).unwrap_or_default();
@@ -287,6 +309,27 @@ pub struct LinkRequest {
 /// request the game appends meanwhile goes to a new file (read at the next beat). A renamed file
 /// left by an app that closed while reading is read first.
 pub fn take_requests(lua_dir: &Path) -> Option<String> {
+    let legacy = drain_requests(lua_dir);
+    let current = link_storage(lua_dir).and_then(|dir| drain_requests(&dir));
+    match (legacy, current) {
+        (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
+        (a, b) => a.or(b),
+    }
+}
+
+fn link_storage(lua_dir: &Path) -> Option<PathBuf> {
+    if lua_dir.file_name()? != "Lua" {
+        return None;
+    }
+    Some(lua_dir.parent()?.join("mod_storage/z_studiolink"))
+}
+
+fn link_game_file(lua_dir: &Path) -> PathBuf {
+    let legacy = lua_dir.join(GAME_FILE);
+    link_storage(lua_dir).map(|dir| dir.join(GAME_FILE)).filter(|file| modified(file) > modified(&legacy)).unwrap_or(legacy)
+}
+
+fn drain_requests(lua_dir: &Path) -> Option<String> {
     let reading = lua_dir.join(REQUESTS_READING);
     let mut text = std::fs::read_to_string(&reading).ok();
     if text.is_some() {
@@ -474,7 +517,7 @@ at={}
 
 pub fn link_status(user_zomboid_dir: &Path) -> LinkStatus {
     LinkStatus {
-        game: std::fs::read_to_string(user_zomboid_dir.join("Lua").join(GAME_FILE)).ok().and_then(|t| parse_game_state(&t)),
+        game: std::fs::read_to_string(link_game_file(&user_zomboid_dir.join("Lua"))).ok().and_then(|t| parse_game_state(&t)),
         saves: save_references(user_zomboid_dir),
     }
 }
@@ -1024,6 +1067,9 @@ pub fn start_copy<R: tauri::Runtime>(app: &tauri::AppHandle<R>, z_dir: &Path, sa
 /// Backs a save up on a thread of its own; when done, the saves file is rewritten first (so a
 /// Link that reloads Lua finds the save backed up) and then the request, if any, is answered.
 pub fn start_backup<R: tauri::Runtime>(app: &tauri::AppHandle<R>, z_dir: &Path, save_id: &str, reason: &'static str, request: Option<String>) {
+    if reason == crate::save_backup::REASON_EXIT && !backup_preferences(z_dir).1 {
+        return;
+    }
     let app = app.clone();
     let z_dir = z_dir.to_path_buf();
     let save_id = save_id.to_string();
@@ -1290,7 +1336,7 @@ pub fn watch_mod_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
             }
 
             // Where the player is: a game entered becomes its save's reference.
-            let game_file = lua_dir.join(GAME_FILE);
+            let game_file = link_game_file(&lua_dir);
             let stamp = modified(&game_file);
             if stamp.is_some() && stamp != game_seen {
                 game_seen = stamp;
@@ -1739,6 +1785,24 @@ waiting=C
         }
         assert!(code(r#"x = "a//b" -- c // d"#).trim() == "x =", "quotes and comments are not code");
         assert!(code("y = 7 // 2").contains("//"), "integer division in code is found");
+    }
+
+    #[test]
+    fn link_reads_game_and_backup_requests_from_build_42_23_storage() {
+        let root = temp("storage-requests");
+        let lua = root.join("Lua");
+        let storage = root.join("mod_storage/z_studiolink");
+        std::fs::create_dir_all(&lua).unwrap();
+        std::fs::create_dir_all(&storage).unwrap();
+        std::fs::write(storage.join(GAME_FILE), "state=menu").unwrap();
+        assert_eq!(link_game_file(&lua), storage.join(GAME_FILE));
+        std::fs::write(lua.join(REQUESTS_FILE), "a\tshow\tmonitor").unwrap();
+        std::fs::write(storage.join(REQUESTS_FILE), "b\tbackup\tSandbox/W\tbefore-load").unwrap();
+        let rows = parse_requests(&take_requests(&lua).unwrap());
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1].arg, "Sandbox/W\tbefore-load");
+        assert!(take_requests(&lua).is_none());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

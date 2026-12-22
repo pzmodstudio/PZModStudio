@@ -24,6 +24,37 @@ export const DataFolderPanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsV
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [worlds, setWorlds] = useState<string[]>([]);
+  const [world, setWorld] = useState('');
+  const [copied, setCopied] = useState('');
+  useEffect(() => {
+    let current = true;
+    setWorlds([]);
+    setWorld('');
+    setCopied('');
+    if (plan?.prepared && !plan.problem) {
+      void BuildsApi.previewSaves(paths, plan.dir, null).then(items => {
+        if (current) setWorlds(items);
+      }).catch(e => { if (current) setError(problemText(errText(e), t)); });
+    }
+    return () => { current = false; };
+  }, [paths, plan, t]);
+
+  const copyWorld = async () => {
+    if (!plan || !world || busy) return;
+    setBusy(true);
+    setError(null);
+    setCopied('');
+    try {
+      const [name] = await BuildsApi.previewSaves(paths, plan.dir, world);
+      setCopied(name);
+      setWorld('');
+    } catch (e) {
+      setError(problemText(errText(e), t));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const look = useCallback(async (dir: string | null) => {
     setError(null);
@@ -87,6 +118,14 @@ export const DataFolderPanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsV
           {count('skip_compat').length > 0 && <NamedList head={t('builds.data.skipCompatHead', { count: count('skip_compat').length })} names={count('skip_compat').map((c) => c.mod_id)} className="text-slate-400" />}
           {count('kept').length > 0 && <p className="text-slate-400">{t('builds.data.kept', { count: count('kept').length })}</p>}
           <p className="text-slate-400">{t('builds.data.saves')}</p>
+          {plan.prepared && !plan.problem && <div className="flex flex-wrap gap-2 items-center">
+            <select className="pz-input pz-field max-w-full text-xs" aria-label={t('settings.copyPreview')} value={world} disabled={busy} onChange={e => { setWorld(e.target.value); setCopied(''); }}>
+              <option value="">{t('settings.chooseWorld')}</option>
+              {worlds.map(id => <option key={id} value={id}>{id}</option>)}
+            </select>
+            <Button size="sm" disabled={busy || !world || view.game_running} onClick={() => void copyWorld()}>{t('settings.copyPreview')}</Button>
+            {copied && <p role="status" className="text-ink-2">{t('settings.copiedWorld', { name: copied })}</p>}
+          </div>}
           {plan.problem && <p className="text-amber-300">{problemText(plan.problem, t)}</p>}
           {plan.instead && (
             <div>
