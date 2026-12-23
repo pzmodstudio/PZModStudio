@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { Button } from '../../../theme/ui';
 import type { StudioPathsUI } from '../../settings/SettingsModule';
-import { size } from '../../builds/gameBuilds';
+import { formatBytes } from '../../../utils/bytes';
 import { errText } from '../../builds/buildsApi';
 import { CycleApi, KeepPlan } from './cycleApi';
 import { useJobs } from '../../../services/jobs';
@@ -52,13 +52,13 @@ export const KeepBatch: React.FC<{ paths: StudioPathsUI; onDone: () => void }> =
         <p className="text-emerald-300">{t('whatsNew.cycle.keep.none')}</p>
       ) : (
         <>
-          <p>{t('whatsNew.cycle.keep.plan', { count: plan.items.length, size: size(plan.total_bytes), folder: plan.folder, free: plan.free_bytes != null ? size(plan.free_bytes) : '?' })}</p>
+          <p>{t('whatsNew.cycle.keep.plan', { count: plan.items.length, size: formatBytes(plan.total_bytes), folder: plan.folder, free: plan.free_bytes != null ? formatBytes(plan.free_bytes) : '?' })}</p>
           <ModItemList kind="cycle" label={t('modItem.mods', { count: plan.items.length })} items={plan.items.map((i) => ({ id: i.mod_ids[0], name: i.name }))} maxHeight="min(36vh, 300px)" />
           {run ? (
             <p className="text-sky-300">{job ? t('whatsNew.cycle.keep.progress', { done: Math.min(job.steps_done + 1, plan.items.length), total: plan.items.length, name: job.current }) : t('whatsNew.cycle.reading')}</p>
           ) : (
             <div>
-              <Button size="sm" kind="primary" onClick={() => void go()}>{t('whatsNew.cycle.keep.go', { count: plan.items.length, size: size(plan.total_bytes) })}</Button>
+              <Button size="sm" kind="primary" onClick={() => void go()}>{t('whatsNew.cycle.keep.go', { count: plan.items.length, size: formatBytes(plan.total_bytes) })}</Button>
             </div>
           )}
         </>

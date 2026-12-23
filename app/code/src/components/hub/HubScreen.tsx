@@ -57,7 +57,7 @@ export const HubScreen: React.FC<Props> = (props) => {
   const showMenu = useContextMenu();
   const backgroundMenu = (e: React.MouseEvent) => {
     const screen = screenMenu('HOME', { x: e.clientX, y: e.clientY });
-    const cards = hubAddMenu(layouts[key], level, t('hub.picker.open'), () => setPicking(true));
+    const cards = layouts[key].frozen ? [] : hubAddMenu(layouts[key], level, t('hub.picker.open'), () => setPicking(true));
     showMenu(e, withScreenItems(screen.items, cards), screen.subject ?? { label: t('hub.add.button'), icon: Plus });
   };
 
@@ -67,7 +67,7 @@ export const HubScreen: React.FC<Props> = (props) => {
       <FirstStepsCard paths={paths} profile={profile} profiles={profiles} go={go} />
     </>
   );
-  const board = <HubBoard level={level} board={layouts[key]} onBoard={setBoard} paths={paths} mods={mods} profile={profile} profiles={profiles} starred={props.starred} go={go} onShowMod={props.onShowMod} picking={picking} onPicking={setPicking} />;
+  const board = <HubBoard key={key} level={level} board={layouts[key]} onBoard={setBoard} paths={paths} mods={mods} profile={profile} profiles={profiles} starred={props.starred} go={go} onShowMod={props.onShowMod} picking={picking} onPicking={setPicking} />;
   // Every mod on counts, the Studio's own too (they are mods like any other).
   const gameOn = mods.filter((m) => m.enabled).length;
   const gate = !profile && (

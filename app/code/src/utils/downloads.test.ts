@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DownloadRow } from '../types';
-import { barOrigin, canMoveUp, failReason, originLabel, removableIds, rowPercent, sizeText } from './downloads';
+import { barOrigin, canMoveUp, failReason, originLabel, removableIds, rowPercent } from './downloads';
 
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}:${JSON.stringify(o)}` : key);
 const row = (id: string, patch: Partial<DownloadRow> = {}): DownloadRow => ({
@@ -59,12 +59,5 @@ describe('downloads', () => {
     expect(failReason('Steam says this item does not exist (removed or private).', t)).toBe('downloads.why.gone');
     expect(failReason('Disk write failure', t)).toBe('downloads.why.disk:{"why":"Disk write failure"}');
     expect(failReason(null, t)).toBe('downloads.why.unknown');
-  });
-
-  it('sizes read short', () => {
-    expect(sizeText(0)).toBe('');
-    expect(sizeText(2048)).toBe('2 KB');
-    expect(sizeText(5 * 1048576)).toBe('5.0 MB');
-    expect(sizeText(3 * 1073741824)).toBe('3.0 GB');
   });
 });

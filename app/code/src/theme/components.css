@@ -363,7 +363,9 @@
 
 /* A module's own page background gives way to the backdrop. */
 [data-theme="survival"] .pz-main > .bg-slate-950,
-[data-theme="survival"] .pz-main > div > .bg-slate-950:first-child {
+[data-theme="survival"] .pz-main > .bg-surface-deep,
+[data-theme="survival"] .pz-main > div > .bg-slate-950:first-child,
+[data-theme="survival"] .pz-main > div > .bg-surface-deep:first-child {
   background: transparent;
 }
 
@@ -575,7 +577,8 @@
    (their tooltips stay), the chips may shrink, Play's label gets shorter; Play stays whole. */
 @media (max-width: 1120px) {
   .pz-top .pz-top-title + p,
-  .pz-top > div:nth-child(2) span.text-slate-400 {
+  .pz-top > div:nth-child(2) span.text-slate-400,
+  .pz-top > div:nth-child(2) span.text-ink-4 {
     display: none;
   }
   .pz-top > div:nth-child(2) {

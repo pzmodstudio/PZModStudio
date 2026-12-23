@@ -174,9 +174,10 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
 
     try {
       const defaultFileName = `${presetToExport.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.pzpack`;
+      const includeFixes = await ask({ body: t('rights.share'), confirm: t('rights.include'), cancel: t('rights.omit'), danger: true });
       const filePath = await TauriService.pickSaveFile(defaultFileName, t('presets.filter'), 'pzpack');
       if (filePath) {
-        const written = await TauriService.exportPresetFile(paths, presetToExport, filePath, sandboxName);
+        const written = await TauriService.exportPresetFile(paths, presetToExport, filePath, sandboxName, includeFixes);
         const fixes = (written?.fixes ?? []).length;
         toast(t('presets.exported', { path: filePath }) + (fixes > 0 ? t('profiles.savedWithFixes', { count: fixes }) : ''), 6000);
       }
@@ -218,9 +219,11 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
 
   const applyFixes = async () => {
     if (!importedPreset?.fixes?.length) return;
+    const confirmed = await ask({ body: t('rights.apply'), danger: true });
+    if (!confirmed) return;
     setFixesBusy(true);
     try {
-      setFixOutcomes(await TauriService.applySharedFixes(paths, importedPreset.fixes));
+      setFixOutcomes(await TauriService.applySharedFixes(paths, importedPreset.fixes, confirmed));
     } catch (err) {
       void tell(t('presets.fixesError', { error: explainError(err) }));
     } finally {
@@ -273,7 +276,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
       <div className="relative">
         <button data-tone="neutral"
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          className="pz-btn flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-xs font-medium transition cursor-pointer shrink-0"
+          className="pz-btn flex items-center gap-1.5 px-3 py-2 bg-surface-base hover:bg-surface-up text-ink-2 border border-line-soft text-xs font-medium transition cursor-pointer shrink-0"
           title={t('presets.buttonTitle')}
         >
           <Bookmark className="w-3.5 h-3.5 text-cyan-400" />
@@ -281,8 +284,8 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
         </button>
 
         {isDropdownOpen && (
-          <div className="absolute right-0 top-full mt-2 w-72 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl z-50 p-2 space-y-2">
-            <div className="pz-label text-[11px] font-bold text-slate-400 px-2 py-1 uppercase tracking-wider border-b border-slate-800 flex items-center justify-between">
+          <div className="absolute right-0 top-full mt-2 w-72 bg-surface-base border border-line-soft rounded-xl shadow-2xl z-50 p-2 space-y-2">
+            <div className="pz-label text-[11px] font-bold text-ink-4 px-2 py-1 uppercase tracking-wider border-b border-line-soft flex items-center justify-between">
               <span>{t('presets.menuTitle')}</span>
               <span className="text-cyan-400 font-mono text-[10px]">{t('presets.savedCount', { count: savedPresets.length })}</span>
             </div>
@@ -293,9 +296,9 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                   setIsSaveModalOpen(true);
                   setIsDropdownOpen(false);
                 }}
-                className="pz-list-row w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-emerald-300 hover:bg-emerald-950/40 transition text-left cursor-pointer"
+                className="pz-list-row w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-good-300 hover:bg-good-950/40 transition text-left cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 text-emerald-400" />
+                <Plus className="w-3.5 h-3.5 text-good" />
                 <span>{t('presets.saveCurrent')}</span>
               </button>
 
@@ -312,31 +315,31 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                   handleExportPresetFile();
                   setIsDropdownOpen(false);
                 }}
-                className="pz-list-row w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 transition text-left cursor-pointer"
+                className="pz-list-row w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-ink-3 hover:bg-surface-up transition text-left cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-slate-400" />
+                <Download className="w-3.5 h-3.5 text-ink-4" />
                 <span>{t('presets.exportCurrent')}</span>
               </button>
             </div>
 
             {savedPresets.length > 0 && (
               <>
-                <div className="pz-quiet text-[10px] font-bold text-slate-500 px-2 pt-1 uppercase border-t border-slate-800">
+                <div className="pz-quiet text-[10px] font-bold text-ink-5 px-2 pt-1 uppercase border-t border-line-soft">
                   {t('presets.loadSaved')}
                 </div>
                 <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
                   {savedPresets.map((p) => (
                     <div
                       key={p.id}
-                      className="pz-list-row flex items-center justify-between p-1.5 bg-slate-950 hover:bg-slate-800/80 border border-slate-800/80 text-xs group"
+                      className="pz-list-row flex items-center justify-between p-1.5 bg-surface-deep hover:bg-surface-up/80 border border-line-soft/80 text-xs group"
                     >
                       <button
                         onClick={async () => { if (await ask({ body: t('presets.applyConfirm', { name: p.name, count: p.mods.filter((m) => m.enabled).length }) })) handleApplyPreset(p); }}
-                        className="flex-1 text-left truncate pr-2 text-slate-200 hover:text-cyan-300 font-medium text-xs cursor-pointer"
+                        className="flex-1 text-left truncate pr-2 text-ink-2 hover:text-cyan-300 font-medium text-xs cursor-pointer"
                         title={t('presets.loadTitle', { name: p.name, count: p.mods.length })}
                       >
                         <div className="truncate font-semibold" title={p.name}>{p.name}</div>
-                        <div className="text-[10px] text-slate-500 font-mono">{t('presets.activeMods', { count: p.mods.filter((m) => m.enabled).length })}</div>
+                        <div className="text-[10px] text-ink-5 font-mono">{t('presets.activeMods', { count: p.mods.filter((m) => m.enabled).length })}</div>
                       </button>
                       <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100">
                         <button
@@ -348,7 +351,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                         </button>
                         <button
                           onClick={() => handleDeletePreset(p.id)}
-                          className="p-1 hover:text-red-400 transition cursor-pointer"
+                          className="p-1 hover:text-bad transition cursor-pointer"
                           title={t('presets.delete')}
                         >
                           <Trash2 className="w-3 h-3" />
@@ -365,56 +368,56 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
 
       {/* Save Preset Dialog Modal */}
       {isSaveModalOpen && (
-        <div className="pz-dialog-backdrop fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-slate-900 border border-emerald-500/40 p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="pz-dialog-backdrop fixed inset-0 bg-surface-deep/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-surface-base border border-good-500/40 p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-line-soft pb-3">
               <div className="flex items-center gap-2.5">
-                <Bookmark className="w-5 h-5 text-emerald-400" />
-                <h3 className="pz-dialog-title text-base font-bold text-slate-100">{t('presets.saveCurrent')}</h3>
+                <Bookmark className="w-5 h-5 text-good" />
+                <h3 className="pz-dialog-title text-base font-bold text-ink-1">{t('presets.saveCurrent')}</h3>
               </div>
-              <button onClick={() => setIsSaveModalOpen(false)} className="text-slate-500 hover:text-slate-300 p-1">
+              <button onClick={() => setIsSaveModalOpen(false)} className="text-ink-5 hover:text-ink-3 p-1">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <p className="pz-body text-xs text-slate-300 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('presets.saveBlurb', { count: activeCount }) }} />
+            <p className="pz-body text-xs text-ink-3 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('presets.saveBlurb', { count: activeCount }) }} />
 
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">{t('presets.nameLabel')}</label>
+                <label className="text-xs font-bold text-ink-3 block mb-1">{t('presets.nameLabel')}</label>
                 <input
                   type="text"
                   placeholder={t('presets.namePlaceholder')}
                   value={newPresetName}
                   onChange={(e) => setNewPresetName(e.target.value)}
-                  className="pz-input w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 px-3 py-2 text-xs text-slate-200 outline-none"
+                  className="pz-input w-full bg-surface-deep border border-line-soft focus:border-good-500 px-3 py-2 text-xs text-ink-2 outline-none"
                   autoFocus
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">{t('presets.descLabel')}</label>
+                <label className="text-xs font-bold text-ink-3 block mb-1">{t('presets.descLabel')}</label>
                 <input
                   type="text"
                   placeholder={t('presets.descPlaceholder')}
                   value={newPresetDesc}
                   onChange={(e) => setNewPresetDesc(e.target.value)}
-                  className="pz-input w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 px-3 py-2 text-xs text-slate-200 outline-none"
+                  className="pz-input w-full bg-surface-deep border border-line-soft focus:border-good-500 px-3 py-2 text-xs text-ink-2 outline-none"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-line-soft">
               <button data-tone="neutral"
                 onClick={() => setIsSaveModalOpen(false)}
-                className="pz-btn px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer"
+                className="pz-btn px-4 py-2 bg-surface-up hover:bg-surface-hi text-ink-3 text-xs font-medium transition cursor-pointer"
               >
                 {t('presets.cancel')}
               </button>
               <button data-tone="go"
                 onClick={handleSaveCurrentAsPreset}
                 disabled={!newPresetName.trim()}
-                className="pz-btn pz-btn-primary px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white text-xs font-bold shadow transition cursor-pointer flex items-center gap-1.5"
+                className="pz-btn pz-btn-primary px-5 py-2 bg-gradient-to-r from-good-600 to-teal-600 hover:from-good-500 hover:to-teal-500 disabled:opacity-40 text-white text-xs font-bold shadow transition cursor-pointer flex items-center gap-1.5"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{t('presets.save')}</span>
@@ -426,17 +429,17 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
 
       {/* Imported Preset & Missing Mods Diagnostic Modal */}
       {isImportModalOpen && importedPreset && (
-        <div className="pz-dialog-backdrop fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-slate-900 border border-cyan-500/40 p-6 max-w-lg w-full space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="pz-dialog-backdrop fixed inset-0 bg-surface-deep/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-surface-base border border-cyan-500/40 p-6 max-w-lg w-full space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-line-soft pb-3">
               <div className="flex items-center gap-2.5">
                 <Sparkles className="w-5 h-5 text-cyan-400" />
                 <div>
-                  <h3 className="pz-dialog-title text-base font-bold text-slate-100">{t('presets.collection', { name: importedPreset.name })}</h3>
-                  <p className="pz-quiet text-[11px] text-slate-400">{importedPreset.description || t('presets.importedFrom')}</p>
+                  <h3 className="pz-dialog-title text-base font-bold text-ink-1">{t('presets.collection', { name: importedPreset.name })}</h3>
+                  <p className="pz-quiet text-[11px] text-ink-4">{importedPreset.description || t('presets.importedFrom')}</p>
                 </div>
               </div>
-              <button onClick={closeImport} className="text-slate-500 hover:text-slate-300 p-1">
+              <button onClick={closeImport} className="text-ink-5 hover:text-ink-3 p-1">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -445,20 +448,20 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
             {missingReport && (
               <div className="space-y-2">
                 {missingReport.missing_mods.length > 0 ? (
-                  <div className="pz-card-flat p-3.5 bg-amber-950/70 border-2 border-amber-500/80 rounded-xl space-y-2 text-xs shadow-md">
-                    <div className="flex items-center justify-between font-bold text-amber-300">
+                  <div className="pz-card-flat p-3.5 bg-warn-950/70 border-2 border-warn-500/80 rounded-xl space-y-2 text-xs shadow-md">
+                    <div className="flex items-center justify-between font-bold text-warn-300">
                       <div className="flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                        <AlertTriangle className="w-4 h-4 text-warn shrink-0" />
                         <span>{t('presets.missingTitle', { count: missingReport.missing_mods.length })}</span>
                       </div>
                     </div>
-                    <p className="pz-body text-[11px] text-slate-300 leading-relaxed">
+                    <p className="pz-body text-[11px] text-ink-3 leading-relaxed">
                       {t('presets.missingBlurb')}
                     </p>
                     <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
                       {missingReport.missing_mods.map((m, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-1.5 bg-slate-950/80 rounded border border-slate-800 text-[11px] font-mono">
-                          <span className="text-slate-200 truncate max-w-[240px]">{m.name}</span>
+                        <div key={idx} className="flex items-center justify-between p-1.5 bg-surface-deep/80 rounded border border-line-soft text-[11px] font-mono">
+                          <span className="text-ink-2 truncate max-w-[240px]">{m.name}</span>
                           {m.workshop_id ? (
                             <button
                               onClick={() => (onOpenInBrowser ? onOpenInBrowser(m.workshop_id!) : TauriService.openExternalUrl(`https://steamcommunity.com/sharedfiles/filedetails/?id=${m.workshop_id}`))}
@@ -468,7 +471,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                               <ExternalLink className="w-3 h-3" />
                             </button>
                           ) : (
-                            <span className="pz-quiet text-slate-500 text-[10px]">{t('presets.localMod')}</span>
+                            <span className="pz-quiet text-ink-5 text-[10px]">{t('presets.localMod')}</span>
                           )}
                         </div>
                       ))}
@@ -492,9 +495,9 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                           {subscribeState.kind === 'done' && (
                             <button data-tone="good"
                               onClick={checkAgain}
-                              className="pz-btn flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold transition cursor-pointer"
+                              className="pz-btn flex items-center gap-1.5 px-3 py-1.5 bg-surface-up hover:bg-surface-hi text-ink-2 border border-line-strong text-[11px] font-bold transition cursor-pointer"
                             >
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <Check className="w-3.5 h-3.5 text-good" />
                               <span>{t('presets.checkAgain')}</span>
                             </button>
                           )}
@@ -502,7 +505,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                         {subscribeState.kind === 'done' && (
                           <div className="text-[11px] leading-relaxed space-y-0.5">
                             {subscribeState.done > 0 && (
-                              <div className="text-emerald-300">{t('presets.subscribed', { count: subscribeState.done })}</div>
+                              <div className="text-good-300">{t('presets.subscribed', { count: subscribeState.done })}</div>
                             )}
                             {subscribeState.failed.length > 0 && (
                               <div className="text-rose-300">
@@ -515,19 +518,19 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                     )}
                   </div>
                 ) : (
-                  <div className="pz-card-flat p-3.5 bg-emerald-950/60 border border-emerald-700/80 rounded-xl flex items-center gap-3 text-xs text-emerald-300">
-                    <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <div className="pz-card-flat p-3.5 bg-good-950/60 border border-good-700/80 rounded-xl flex items-center gap-3 text-xs text-good-300">
+                    <ShieldCheck className="w-5 h-5 text-good shrink-0" />
                     <div>
                       <div className="font-bold">{t('presets.allInstalled')}</div>
-                      <div className="pz-body text-[11px] text-slate-300">{t('presets.allInstalledBlurb')}</div>
+                      <div className="pz-body text-[11px] text-ink-3">{t('presets.allInstalledBlurb')}</div>
                     </div>
                   </div>
                 )}
 
                 {/* Settings that came with the pack: saved only if the player wants them. */}
                 {importedPreset?.sandbox && (
-                  <div className="pz-card-flat p-3 bg-slate-900 border border-slate-700 rounded-xl space-y-2">
-                    <div className="pz-body text-[11px] text-slate-200" dangerouslySetInnerHTML={{ __html: tHtml('presets.sandboxCarried', { name: importedPreset.sandbox.name, settings: importedPreset.sandbox.settings, mod: importedPreset.sandbox.mod_settings }) }} />
+                  <div className="pz-card-flat p-3 bg-surface-base border border-line-strong rounded-xl space-y-2">
+                    <div className="pz-body text-[11px] text-ink-2" dangerouslySetInnerHTML={{ __html: tHtml('presets.sandboxCarried', { name: importedPreset.sandbox.name, settings: importedPreset.sandbox.settings, mod: importedPreset.sandbox.mod_settings }) }} />
                     <button data-tone="neutral"
                       onClick={async () => {
                         if (!importedPreset?.sandbox) return;
@@ -538,7 +541,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                           void tell(explainError(err));
                         }
                       }}
-                      className="pz-btn px-2.5 py-1.5 text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition"
+                      className="pz-btn px-2.5 py-1.5 text-[11px] font-bold bg-surface-up hover:bg-surface-hi border border-line-strong text-ink-2 cursor-pointer transition"
                       title={t('presets.sandboxSaveTitle')}
                     >
                       {t('presets.sandboxSave')}
@@ -548,25 +551,25 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
 
                 {/* What the sender's PC did to some mods so they work: repeated here on your copies. */}
                 {importedPreset?.fixes && importedPreset.fixes.length > 0 && (
-                  <div className="pz-card-flat p-3 bg-slate-900 border border-sky-800/60 rounded-xl space-y-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
-                      <Wrench className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                  <div className="pz-card-flat p-3 bg-surface-base border border-info-800/60 rounded-xl space-y-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-ink-2">
+                      <Wrench className="w-3.5 h-3.5 text-info" aria-hidden="true" />
                       {t('presets.fixesTitle', { count: importedPreset.fixes.length })}
                     </div>
-                    <p className="pz-quiet text-[10px] text-slate-400 leading-relaxed">{t('presets.fixesBlurb')}</p>
+                    <p className="pz-quiet text-[10px] text-ink-4 leading-relaxed">{t('presets.fixesBlurb')}</p>
                     <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
                       {importedPreset.fixes.map((f) => {
                         const done = fixOutcomes?.find((o) => o.mod_id === f.mod_id && o.kind === f.kind);
                         const name = mods.find((m) => m.mod_id === f.mod_id)?.name ?? importedPreset.mods.find((m) => m.mod_id === f.mod_id)?.name ?? f.mod_id;
                         return (
-                          <div key={f.kind + f.mod_id} className="p-1.5 bg-slate-950/80 rounded border border-slate-800 text-[11px]">
+                          <div key={f.kind + f.mod_id} className="p-1.5 bg-surface-deep/80 rounded border border-line-soft text-[11px]">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-slate-200 truncate">{name}</span>
-                              <span className="pz-quiet text-[10px] text-slate-400 shrink-0">{f.kind === 'jar_patch' ? t('presets.fixJar') : t('presets.fixCopy')}</span>
+                              <span className="text-ink-2 truncate">{name}</span>
+                              <span className="pz-quiet text-[10px] text-ink-4 shrink-0">{f.kind === 'jar_patch' ? t('presets.fixJar') : t('presets.fixCopy')}</span>
                             </div>
-                            <div className="pz-quiet text-[10px] text-slate-500 leading-snug">{f.kind === 'jar_patch' ? f.note : f.changes.join(' ')}</div>
+                            <div className="pz-quiet text-[10px] text-ink-5 leading-snug">{f.kind === 'jar_patch' ? f.note : f.changes.join(' ')}</div>
                             {done && (
-                              <div className={`text-[10px] mt-0.5 ${done.status === 'applied' || done.status === 'already' ? 'text-emerald-300' : done.status === 'skipped' ? 'text-amber-300' : 'text-red-300'}`}>
+                              <div className={`text-[10px] mt-0.5 ${done.status === 'applied' || done.status === 'already' ? 'text-good-300' : done.status === 'skipped' ? 'text-warn-300' : 'text-bad-300'}`}>
                                 {t(`presets.fixStatus.${done.status}`)} {done.detail}
                               </div>
                             )}
@@ -579,7 +582,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                         type="button"
                         onClick={() => void applyFixes()}
                         disabled={fixesBusy}
-                        className="pz-btn px-3 py-1.5 text-[11px] font-bold bg-sky-600 hover:bg-sky-500 text-white cursor-pointer disabled:opacity-60"
+                        className="pz-btn px-3 py-1.5 text-[11px] font-bold bg-info-600 hover:bg-info-500 text-white cursor-pointer disabled:opacity-60"
                       >
                         {fixesBusy ? t('presets.fixesApplying') : t('presets.fixesApply')}
                       </button>
@@ -591,23 +594,23 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
                 {missingReport.pack_game_version &&
                   missingReport.your_game_version &&
                   missingReport.pack_game_version !== missingReport.your_game_version && (
-                    <div className="pz-body pz-card-flat p-3 bg-slate-900 border border-slate-700 rounded-xl text-[11px] text-slate-300" dangerouslySetInnerHTML={{ __html: tHtml('presets.buildDiffers', { pack: missingReport.pack_game_version, yours: missingReport.your_game_version }) }} />
+                    <div className="pz-body pz-card-flat p-3 bg-surface-base border border-line-strong rounded-xl text-[11px] text-ink-3" dangerouslySetInnerHTML={{ __html: tHtml('presets.buildDiffers', { pack: missingReport.pack_game_version, yours: missingReport.your_game_version }) }} />
                   )}
 
                 {/* Installed, but not the copy the pack was made with. */}
                 {missingReport.drift && missingReport.drift.length > 0 && (
-                  <div className="pz-card-flat p-3 bg-slate-900 border border-slate-700 rounded-xl space-y-2">
-                    <div className="text-[11px] font-bold text-slate-200">
+                  <div className="pz-card-flat p-3 bg-surface-base border border-line-strong rounded-xl space-y-2">
+                    <div className="text-[11px] font-bold text-ink-2">
                       {t('presets.driftTitle', { count: missingReport.drift.length })}
                     </div>
-                    <p className="pz-quiet text-[10px] text-slate-400 leading-relaxed">
+                    <p className="pz-quiet text-[10px] text-ink-4 leading-relaxed">
                       {t('presets.driftBlurb')}
                     </p>
                     <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
                       {missingReport.drift.map((d) => (
-                        <div key={d.mod_id} className="flex items-center justify-between gap-2 p-1.5 bg-slate-950/80 rounded border border-slate-800 text-[11px]">
-                          <span className="text-slate-200 truncate">{d.name}</span>
-                          <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                        <div key={d.mod_id} className="flex items-center justify-between gap-2 p-1.5 bg-surface-deep/80 rounded border border-line-soft text-[11px]">
+                          <span className="text-ink-2 truncate">{d.name}</span>
+                          <span className="font-mono text-[10px] text-ink-4 shrink-0">
                             {d.direction === 'older'
                               ? t('presets.older')
                               : d.direction === 'newer'
@@ -623,16 +626,16 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-line-soft">
               <button data-tone="neutral"
                 onClick={closeImport}
-                className="pz-btn px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer"
+                className="pz-btn px-4 py-2 bg-surface-up hover:bg-surface-hi text-ink-3 text-xs font-medium transition cursor-pointer"
               >
                 {t('presets.cancel')}
               </button>
               <button data-tone="good"
                 onClick={handleApplyImportedPreset}
-                className="pz-btn pz-btn-primary px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow transition cursor-pointer flex items-center gap-1.5"
+                className="pz-btn pz-btn-primary px-5 py-2 bg-gradient-to-r from-good-600 to-teal-600 hover:from-good-500 hover:to-teal-500 text-white text-xs font-bold shadow transition cursor-pointer flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
                 <span>{t('presets.apply')}</span>

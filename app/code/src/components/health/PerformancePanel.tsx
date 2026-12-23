@@ -9,6 +9,7 @@ import { StudioPathsUI } from '../settings/SettingsModule';
 import { Panel } from '../../theme/ui';
 import { TauriService } from '../../services/tauri';
 import { ask } from '../common/ask';
+import { formatBytes } from '../../utils/bytes';
 import { useUiMode } from '../../hooks/useUiMode';
 import {
   changeWords,
@@ -35,7 +36,6 @@ const perfApi = {
 
 const day = (secs: number) => new Date(secs * 1000).toLocaleDateString(i18next.language, { dateStyle: 'medium' });
 const when = (secs: number) => new Date(secs * 1000).toLocaleString(i18next.language, { dateStyle: 'medium', timeStyle: 'short' });
-const mb = (bytes: number) => Math.max(1, Math.round(bytes / (1024 * 1024)));
 const VERDICT_TONE: Record<string, string> = { close: 'text-emerald-300', slower: 'text-amber-300', much_slower: 'text-red-300' };
 
 interface PerformancePanelProps {
@@ -238,7 +238,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({ paths, mods,
           <p><span className="font-semibold">{t('perf.vanilla.whyLabel')}</span> {t('perf.vanilla.why')}</p>
           <p>
             <span className="font-semibold">{t('perf.vanilla.whatLabel')}</span> {t('perf.vanilla.what', { dir: plan?.dir ?? '' })}
-            {plan?.prepared && plan.size_now > 0 && <> {t('perf.vanilla.size', { mb: mb(plan.size_now) })}</>}
+            {plan?.prepared && plan.size_now > 0 && <> {t('perf.vanilla.size', { size: formatBytes(plan.size_now) })}</>}
           </p>
           <p><span className="font-semibold">{t('perf.vanilla.howLabel')}</span> {t('perf.vanilla.how', { min: view.min_minutes })}</p>
           {progress ? (

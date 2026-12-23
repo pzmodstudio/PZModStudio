@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
-import { BuildChoice, GameBuildsView, branchKind, branchOptions, choiceLabel, freezeOptions, needsBuildRoute, partToShow, pickChoice, preReleaseBranch, problemCode, problemText, readinessGroups, selectorShown, size, switchStage } from './gameBuilds';
+import { BuildChoice, GameBuildsView, branchKind, branchOptions, choiceLabel, freezeOptions, needsBuildRoute, partToShow, pickChoice, preReleaseBranch, problemCode, problemText, readinessGroups, selectorShown, switchStage } from './gameBuilds';
 
 const t = ((key: string, o?: Record<string, unknown>) => (o?.version !== undefined ? `${key}|${o.version}` : key)) as unknown as TFunction;
 
@@ -66,11 +66,21 @@ describe('game builds shaping', () => {
     expect(branchOptions([], 'public')).toEqual([{ name: 'public', known: true }]);
   });
 
-  it('says problems by code and sizes plainly', () => {
+  it('says a missing or unchosen Zomboid folder in every language', async () => {
+    for (const lang of ['en', 'es', 'de', 'fr', 'pt-BR', 'ru', 'zh-CN']) {
+      const problem = (await import(`../../locales/${lang}.json`)).default.builds.problem as Record<string, string>;
+      const said = ((key: string) => problem[key.replace('builds.problem.', '')] ?? key) as unknown as TFunction;
+      for (const code of ['zomboid_missing', 'zomboid_not_chosen']) {
+        const text = problemText(`${code}: The chosen Zomboid folder D:\\Gone is not there.`, said);
+        expect(text, `${lang} ${code}`).toBe(problem[code]);
+        expect(text.length, `${lang} ${code}`).toBeGreaterThan(10);
+      }
+    }
+  });
+
+  it('says problems by code', () => {
     expect(problemCode('data_missing: The pre-release needs...')).toBe('data_missing');
     expect(problemText('weird_code: Plain words.', t)).toBe('Plain words.');
-    expect(size(9.6 * 1024 ** 3)).toBe('9.6 GB');
-    expect(size(120 * 1024 ** 2)).toBe('120 MB');
     const r = { mods: [{ status: 'same' }, { status: 'blocked' }, { status: 'ships_folder' }] } as never;
     expect(readinessGroups(r).map((g) => g.status)).toEqual(['blocked', 'ships_folder', 'same']);
   });

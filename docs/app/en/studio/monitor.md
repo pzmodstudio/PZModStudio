@@ -10,6 +10,9 @@ related: health, mod-list
 
 The Monitor shows the game's log as it is written and turns each error into a card that says which mod the game blamed and what you can do about it. It follows `console.txt` whether you started the game from the Studio or from Steam.
 
+![The Monitor Center with the log viewer on the left and the error cards on the right](img:monitor)
+*The Monitor Center: the log on the left, and on the right each error as a card naming the mod it came from.*
+
 ## What you see
 
 - On the left, the log viewer, with one tab per log.

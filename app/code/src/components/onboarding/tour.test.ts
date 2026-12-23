@@ -21,7 +21,7 @@ describe('the welcome tour steps', () => {
 
   it('ends on the help button when there is no First steps card', () => {
     const steps = tourSteps(false);
-    expect(steps[steps.length - 1]).toEqual({ key: 'ready', target: 'shell.help' });
+    expect(steps[steps.length - 1]).toEqual({ key: 'ready', target: 'shell.wiki' });
     expect(steps.some((s) => s.key === 'firstSteps')).toBe(false);
   });
 

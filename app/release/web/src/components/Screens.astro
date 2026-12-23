@@ -13,8 +13,8 @@ const t = useStrings(Astro.props.lang);
       <p class="lede">{t('screens.lede')}</p>
     </div>
     <div class="screens">
-      {modules().map((m, i) => (
-        <a class="screen" href={page('en', `screens/${m.id}/`)} style={`--c:${m.color}`}>
+      {modules(Astro.props.lang).map((m, i) => (
+        <a class="screen" href={page(Astro.props.lang, `screens/${m.id}/`)} style={`--c:${m.color}`}>
           <span class="num">{String(i + 1).padStart(2, '0')}</span><div><h3>{m.name}</h3><p>{m.tagline}</p></div><span class="go" aria-hidden="true">&rarr;</span>
         </a>
       ))}

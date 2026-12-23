@@ -14,6 +14,7 @@ export interface GoToEnv {
   switchTo: (screen: ActiveTab | undefined, sub: string | undefined) => void;
   find: (id: string) => HTMLElement | null;
   findHidden: (id: string) => HTMLElement | null;
+  mount?: (id: string) => void;
   flash: (el: HTMLElement) => void;
   notFound: (req: GoToRequest) => void;
   reduced: () => boolean;
@@ -65,6 +66,7 @@ export const runGoTo = async (req: GoToRequest, env: GoToEnv): Promise<HTMLEleme
       opened = true;
       req.open();
     }
+    if (id) env.mount?.(id);
     const hidden = id ? env.findHidden(id) : null;
     if (hidden) openFolds(hidden);
     if (spent >= limit) break;

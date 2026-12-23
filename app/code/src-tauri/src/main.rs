@@ -33,7 +33,7 @@ fn steam_cli(args: &[String]) -> i32 {
         // Each batch on its own line as it comes, so the window can show servers while more answer.
         "--steam-servers" => steam_client::internet_servers(&folder, |batch| {
             use std::io::Write;
-            println!("{}{}", pz_mod_studio_lib::STEAM_PART_PREFIX, serde_json::to_string(&batch).unwrap_or_default());
+            println!("{}{}", steam_client::helper::STEAM_PART_PREFIX, serde_json::to_string(&batch).unwrap_or_default());
             let _ = std::io::stdout().flush();
         })
         .map(|n| n.to_string()),
@@ -46,11 +46,11 @@ fn steam_cli(args: &[String]) -> i32 {
     // Steam's library writes its own lines to stdout, so the answer is marked to stand out.
     match answer {
         Ok(text) => {
-            println!("{}{}", pz_mod_studio_lib::STEAM_ANSWER_PREFIX, text);
+            println!("{}{}", steam_client::helper::STEAM_ANSWER_PREFIX, text);
             0
         }
         Err(e) => {
-            eprintln!("{}{}", pz_mod_studio_lib::STEAM_ANSWER_PREFIX, e);
+            eprintln!("{}{}", steam_client::helper::STEAM_ANSWER_PREFIX, e);
             1
         }
     }

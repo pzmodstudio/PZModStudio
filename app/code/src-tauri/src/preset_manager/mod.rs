@@ -10,6 +10,7 @@
 //! Nothing is downgraded or forced: Steam gives everyone the newest copy and the Studio does not
 //! fight it. The pack says what the list was tested with, and the import says where you differ.
 
+pub mod commands;
 pub mod sandbox_presets;
 
 use serde::{Deserialize, Serialize};
@@ -83,12 +84,13 @@ pub struct MissingModsReport {
 /// Writes the pack, filling in what the sender's own install knows: each mod's version, the
 /// publish time of the copy on disk, and the game build. The caller gives the list; the facts
 /// about it are read here, so a pack cannot claim a version nobody had.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn export_preset_file(
     paths: crate::vfs::StudioPaths,
     preset: ModPreset,
     file_path: String,
     sandbox_preset: Option<String>,
+    include_fixes: Option<bool>,
 ) -> Result<ModPreset, String> {
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
     let mut stamped = preset;
@@ -106,14 +108,18 @@ pub fn export_preset_file(
     }
     // The fixes are read here too, for the mods switched on in the pack.
     let on: Vec<String> = stamped.mods.iter().filter(|m| m.enabled).map(|m| m.mod_id.clone()).collect();
-    stamped.fixes = crate::shared_fixes::collect(&catalog, &paths.user_zomboid_dir, &on);
+    stamped.fixes = if include_fixes == Some(true) {
+        crate::shared_fixes::collect(&catalog, &paths.user_zomboid_dir, &on)
+    } else {
+        Vec::new()
+    };
     let json = serde_json::to_string_pretty(&stamped).map_err(|e| e.to_string())?;
     fs::write(Path::new(&file_path), json)
         .map_err(|e| format!("Cannot write {}: {}", file_path, e))?;
     Ok(stamped)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn import_preset_file(file_path: String) -> Result<ModPreset, String> {
     let content = fs::read_to_string(Path::new(&file_path))
         .map_err(|e| format!("Cannot read {}: {}", file_path, e))?;
@@ -121,7 +127,7 @@ pub fn import_preset_file(file_path: String) -> Result<ModPreset, String> {
 }
 
 /// What is missing for this pack, and where what you have is not what it was made with.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn check_missing_preset_mods(
     preset: ModPreset,
     user_zomboid_dir: String,

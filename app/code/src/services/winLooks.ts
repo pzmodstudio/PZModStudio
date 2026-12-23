@@ -6,7 +6,6 @@ import type { WinKind } from '../utils/windows';
 /** The windows' looks, kept on this PC (per kind, and for single windows). */
 const store = localStore<WinLooks>(WIN_LOOKS_KEY, parseWinLooks, isDefaultWinLooks);
 export const useWinLooks = store.use;
-export const getWinLooks = store.get;
 
 export const saveKindLook = (kind: WinKind, look: WinLook) => store.set(setKindLook(store.get(), kind, look));
 

@@ -5,11 +5,17 @@ import type { Release } from '../lib/data';
 interface Props { lang: Lang; items: Release[]; open?: number }
 const { lang, items, open = 2 } = Astro.props;
 const t = useStrings(lang);
+const localized = t<Record<string, string[]>>('notes');
+const translated = (r: Release) => {
+  const notes = localized[r.version || 'dev'];
+  if (!notes?.length) throw Error(`Missing ${lang} notes for ${r.version}`);
+  return notes;
+};
 const count = (n: number) => (n === 1 ? t('updates.change') : t('updates.changes', { n }));
 ---
 {items.map((r, i) => (
   <details class="rel" open={i < open}>
-    <summary><b>{r.version ? `v${r.version}` : t('updates.dev')}</b> <span class="dim">{[r.date, count(r.notes.length)].filter(Boolean).join(' · ')}</span></summary>
-    <ul>{r.notes.map((n) => <li>{n}</li>)}</ul>
+    <summary><b>{r.version ? `v${r.version}` : t('updates.dev')}</b> <span class="dim">{[r.date, count(translated(r).length)].filter(Boolean).join(' · ')}</span></summary>
+    <ul>{translated(r).map((n) => <li>{n}</li>)}</ul>
   </details>
 ))}

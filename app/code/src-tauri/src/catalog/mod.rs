@@ -10,11 +10,15 @@
 //! - a mod is unavailable outside versionMin..versionMax or when a required mod (at any depth)
 //!   is missing or unavailable.
 
+pub mod commands;
+mod health;
 pub mod modinfo;
+
+pub use health::*;
 
 use crate::studio_home::StudioJoin;
 use crate::load_order::mod_info::{
-    get_existing_user_zomboid_dirs, get_subscribed_workshop_ids, read_installed_game_version,
+    get_subscribed_workshop_ids, read_installed_game_version,
     select_mod_info_for_build, version_dir_int,
 };
 use modinfo::{format_game_version, parse_game_mod_info, GameModInfo};
@@ -115,7 +119,7 @@ fn child_dirs(dir: &Path) -> Vec<PathBuf> {
 /// Every `mods` folder the game searches, in its order, with the source each one represents.
 fn mod_folders_in_game_order(workshop_dir: &str, user_zomboid_dir: &str) -> Vec<(PathBuf, ModSource)> {
     let mut folders = Vec::new();
-    let user_dir = get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next();
+    let user_dir = crate::zomboid_folder::resolve(user_zomboid_dir).ok();
 
     if let Some(user_dir) = &user_dir {
         for item in child_dirs(&user_dir.join("Workshop")) {
@@ -177,9 +181,9 @@ pub fn build_catalog(workshop_dir: &str, user_zomboid_dir: &str, game_version_ov
     // build's folder, ZomboidFileSystem.getAllModFoldersAux) and that mod.info read.
     let mut claims: Vec<bool> = Vec::new();
     let steam_state = crate::workshop::local_state(workshop_dir).unwrap_or_default();
-    let recorded_origins = get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .first()
-        .map(|dir| crate::origins::load(dir))
+    let recorded_origins = crate::zomboid_folder::resolve(user_zomboid_dir)
+        .ok()
+        .map(|dir| crate::origins::load(&dir))
         .unwrap_or_default();
 
     for (mods_dir, source) in mod_folders_in_game_order(workshop_dir, user_zomboid_dir) {
@@ -271,7 +275,7 @@ pub fn build_catalog(workshop_dir: &str, user_zomboid_dir: &str, game_version_ov
         let o = owner[&m.id];
         m.shadowed_by = (o != i).then(|| roots[o].clone());
     }
-    let known_workshop = remember_workshop_ids(Path::new(user_zomboid_dir), &mods);
+    let known_workshop = crate::zomboid_folder::resolve(user_zomboid_dir).map(|z| remember_workshop_ids(&z, &mods)).unwrap_or_default();
     ModCatalog { game_version: game_version.map(format_game_version), mods, known_workshop }
 }
 
@@ -306,312 +310,6 @@ fn remember_workshop_ids(user_zomboid_dir: &Path, mods: &[CatalogMod]) -> BTreeM
         }
     }
     known
-}
-
-/// The catalog and the health report of an active list, as returned to the UI and MCP clients.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ModHealth {
-    pub catalog: ModCatalog,
-    pub report: HealthReport,
-    /// The quick check: the file conflicts, security and build-check findings are the last full
-    /// check's for these same mods (or missing), and a full check follows.
-    #[serde(default)]
-    pub partial: bool,
-}
-
-/// What the slow steps of the last full check found, for the quick check of the same mods.
-struct SlowFindings {
-    /// The active mods (any order) and the Zomboid folder they were checked for.
-    key: String,
-    conflicts: Vec<HealthIssue>,
-    security: Vec<HealthIssue>,
-    api: Vec<HealthIssue>,
-}
-
-static SLOW_FINDINGS: std::sync::Mutex<Option<SlowFindings>> = std::sync::Mutex::new(None);
-
-/// The issues `now` has that `before` did not: a step adds its own and then sorts the whole list by
-/// severity, so they are not simply the ones at the end.
-fn added_since(before: &[HealthIssue], now: &[HealthIssue]) -> Vec<HealthIssue> {
-    let key = |i: &HealthIssue| format!("{}|{:?}|{}", i.code, i.mod_id, i.message);
-    let mut seen: HashMap<String, usize> = HashMap::new();
-    for i in before {
-        *seen.entry(key(i)).or_default() += 1;
-    }
-    now.iter()
-        .filter(|i| match seen.get_mut(&key(i)) {
-            Some(n) if *n > 0 => {
-                *n -= 1;
-                false
-            }
-            _ => true,
-        })
-        .cloned()
-        .collect()
-}
-
-/// The list a full check was made for, in its order: a move changes who wins a file, a
-/// definition or a function, so findings about those belong to that order only.
-fn slow_key(paths: &crate::vfs::StudioPaths, active: &[String]) -> String {
-    let ids: Vec<&str> = active.iter().map(|s| s.trim()).collect();
-    format!("{}\n{}", paths.user_zomboid_dir, ids.join("\n"))
-}
-
-/// Findings that depend on the load order (who loads last): never borrowed for another order or
-/// another list, or a move just made would still show what it fixed.
-fn order_dependent(code: &str) -> bool {
-    code == "function_overridden" || code.starts_with("file_conflict") || code.starts_with("script_definition") || code.starts_with("translation_")
-}
-
-pub fn mod_health(workshop_dir: &str, user_zomboid_dir: &str, active: &[String]) -> ModHealth {
-    let catalog = build_catalog(workshop_dir, user_zomboid_dir, None);
-    let report = health_report(&catalog, active);
-    ModHealth { catalog, report, partial: false }
-}
-
-/// `mod_health` plus shared-file conflicts (needs the game folder for the vanilla files).
-pub fn mod_health_full(paths: &crate::vfs::StudioPaths, active: &[String]) -> ModHealth {
-    mod_health_checked(paths, active, false)
-}
-
-/// The health check. `quick`: the three steps that read every file of every mod (file conflicts,
-/// security, the build check; about 4 s of a 4.5 s check on 165 mods) are not run, and what the
-/// last full check found for the same mods stands in for them; the result says `partial`. A
-/// switch or a move answers at once that way, and the full check follows.
-/// What a full check depends on, read without opening a mod's files (each mod.info and Steam's
-/// records only): the game's build, when the game last wrote its log, and per active mod a stamp
-/// that changes when the mod does (Steam's install time for a Workshop mod, the newest change of
-/// its folder and media/lua for a local one). Mod Health keeps the one taken at its last check and
-/// compares, to say whether checking again would find anything new.
-#[derive(Debug, Clone, Serialize)]
-pub struct HealthInputs {
-    pub build: Option<String>,
-    pub log_written: Option<u64>,
-    pub mods: std::collections::BTreeMap<String, String>,
-}
-
-/// A local mod's newest change: its mod.info and every file of the folders the build loads
-/// (an edit inside 42/ or common/ changes no folder above it).
-fn local_mod_stamp(root: &Path, mod_info: Option<&str>, game: Option<u32>) -> u64 {
-    let secs = |m: std::fs::Metadata| m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-    let files = crate::load_order::mod_info::media_layers_for_build(root, game)
-        .into_iter()
-        .flat_map(|l| walkdir::WalkDir::new(l).into_iter().flatten())
-        .filter_map(|e| e.metadata().ok())
-        .map(secs)
-        .max()
-        .unwrap_or(0);
-    let info = mod_info.and_then(|p| std::fs::metadata(p).ok()).map(secs).unwrap_or(0);
-    files.max(info)
-}
-
-pub fn health_inputs(paths: &crate::vfs::StudioPaths, active: &[String]) -> HealthInputs {
-    let catalog = build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    let mtime = |p: &std::path::Path| -> Option<u64> {
-        std::fs::metadata(p).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
-    };
-    let mut mods = std::collections::BTreeMap::new();
-    for id in active {
-        let stamp = match catalog.resolve(id.trim()) {
-            None => "missing".to_string(),
-            Some(m) => match m.workshop_state.as_ref().and_then(|s| s.installed_time) {
-                Some(t) => format!("w{}|{}", t, m.root_dir),
-                None => format!("l{}|{}", local_mod_stamp(std::path::Path::new(&m.root_dir), m.mod_info_path.as_deref(), catalog.game_version_int()), m.root_dir),
-            },
-        };
-        mods.insert(id.trim().to_string(), stamp);
-    }
-    let log_written = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir)
-        .into_iter()
-        .next()
-        .and_then(|z| mtime(&z.join("console.txt")));
-    let judged = crate::game_builds::judged::for_folder(&paths.user_zomboid_dir).map(|j| j.build.key).unwrap_or_default();
-    let build = read_game_install(&paths.pz_install_dir).and_then(|g| g.build_id).map(|b| if judged.is_empty() { b } else { format!("{}|{}", b, judged) });
-    HealthInputs { build, log_written, mods }
-}
-
-pub fn mod_health_checked(paths: &crate::vfs::StudioPaths, active: &[String], quick: bool) -> ModHealth {
-    // The game's files are read from the build this folder plays (a frozen stable, say).
-    let judged = crate::game_builds::judged::for_folder(&paths.user_zomboid_dir);
-    let steam_install = read_game_install(&paths.pz_install_dir);
-    let judged_paths = crate::game_builds::judged::paths_for(paths, judged.as_ref());
-    let paths = &judged_paths;
-    let key = format!("{}|{}", judged.as_ref().map(|j| j.build.key.as_str()).unwrap_or(""), slow_key(paths, active));
-    // The last full check's findings: all of them for the same mods; after a switch, those about
-    // mods still on only (a finding about a mod switched off is gone; one about a mod just switched
-    // on comes with the full check).
-    let cached = if quick {
-        SLOW_FINDINGS.lock().ok().and_then(|g| {
-            g.as_ref().filter(|s| s.key.split('\n').next() == key.split('\n').next()).map(|s| {
-                if s.key == key {
-                    return (s.conflicts.clone(), s.security.clone(), s.api.clone());
-                }
-                let on: HashSet<&str> = active.iter().map(|a| a.trim()).collect();
-                let still = |list: &[HealthIssue]| -> Vec<HealthIssue> {
-                    list.iter()
-                        .filter(|i| !order_dependent(&i.code))
-                        .filter(|i| i.mod_id.as_deref().is_none_or(|m| on.contains(m)) && i.related.iter().all(|r| on.contains(r.as_str())))
-                        .cloned()
-                        .collect()
-                };
-                (still(&s.conflicts), still(&s.security), still(&s.api))
-            })
-        })
-    } else {
-        None
-    };
-    let mut found: (Vec<HealthIssue>, Vec<HealthIssue>, Vec<HealthIssue>) = Default::default();
-    // PZMS_HEALTH_TIMING=1: how long each step took, on stderr (finding what makes a refresh slow).
-    let timing = std::env::var_os("PZMS_HEALTH_TIMING").is_some();
-    let mut clock = std::time::Instant::now();
-    let mut lap = |what: &str| {
-        if timing {
-            eprintln!("health {:>6} ms  {}", clock.elapsed().as_millis(), what);
-        }
-        clock = std::time::Instant::now();
-    };
-    let catalog = build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    lap("catalog");
-    let mut report = health_report(&catalog, active);
-    lap("health rules");
-    report.install = steam_install.filter(|_| judged.as_ref().is_none_or(|j| j.build.kind == "steam"));
-    lap("rules + install");
-    add_user_rule_issues(&mut report, &catalog, active, &crate::rules::load_rules(&paths.user_zomboid_dir));
-    add_community_rule_issues(&mut report, &catalog, active, crate::rules::community::current());
-    {
-        let index = crate::rules::index::current(&paths.user_zomboid_dir);
-        let switches = crate::patch_generator::read_patch_switches(&paths.user_zomboid_dir);
-        let shim_on = |name: &str| switches.get(name).copied().unwrap_or(true);
-        // The Studio package this list loads (each profile has its own), not a fixed folder.
-        let package_root = crate::vfs::active_package_dir(&catalog, active).map(|(_, root)| root).unwrap_or_default();
-        let session = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir)
-            .into_iter()
-            .find_map(|d| std::fs::read(d.join("console.txt")).ok())
-            .map(|b| String::from_utf8_lossy(&b).into_owned());
-        add_index_issues(&mut report, &catalog, active, &index, &shim_on, &package_root, session.as_deref());
-        if let Some(zomboid) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
-            let learned = crate::rules::learned::current_issues(&zomboid, &catalog);
-            // When each began and what was different then, from the brain.
-            let facts = crate::rules::learned::load(&zomboid);
-            let now = crate::rules::brain::ModsNow::of(&catalog);
-            let onset = |i: &crate::rules::learned::LearnedIssue| crate::rules::brain::error_onset(&facts, &i.mod_id, &i.key, &now);
-            add_learned_issues(&mut report, &catalog, active, &index, &learned, &crate::rules::index::dismissed(&paths.user_zomboid_dir), &onset);
-        }
-        report.community = Some(crate::rules::community::summary(&paths.user_zomboid_dir));
-    }
-        lap("index + console read");
-    if quick {
-        report.issues.extend(cached.as_ref().map(|c| c.0.clone()).unwrap_or_default());
-    } else {
-        let before = report.issues.clone();
-        let conflicts = crate::vfs::file_conflict_states(paths, &catalog, active);
-        // The game's own log says which mod's copy it took, when its last session loaded this list.
-        let console = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir)
-            .into_iter()
-            .find_map(|d| std::fs::read(d.join("console.txt")).ok())
-            .map(|b| String::from_utf8_lossy(&b).into_owned());
-        let seen = console.as_deref().and_then(|text| logged_file_winners(text, &catalog, active));
-        add_file_conflict_issues(&mut report, &conflicts, seen.as_ref());
-        // Game functions one mod replaces after another changed them.
-        add_tiledef_issues(&mut report, &catalog, active);
-        let mut shared = crate::overrides::shared_functions(std::path::Path::new(&paths.pz_install_dir), &catalog, active);
-        // The Studio Link looks at them in the running game; what it last saw is said with them.
-        if let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
-            // Asked only for the list the game will load: a check of another list (an agent's,
-            // a profile not switched on) would leave the game asking about the wrong functions.
-            let plain = |list: &[String]| list.iter().map(|e| e.trim().trim_start_matches('\\').to_string()).collect::<HashSet<String>>();
-            let game_list = crate::load_order::ini_parser::read_mod_list_ini(&z.join("mods").join("default.txt").to_string_lossy()).map(|d| d.active_mods);
-            if game_list.as_ref().is_ok_and(|g| plain(g) == plain(active)) {
-                crate::overrides::write_probe(&z, &shared);
-            }
-            crate::overrides::attach_checks(&z, &catalog, &mut shared);
-        }
-        add_override_issues(&mut report, &catalog, &shared);
-        found.0 = added_since(&before, &report.issues);
-    }
-    lap("file conflicts (vfs)");
-    add_package_file_issues(&mut report, &catalog, active);
-    lap("package files");
-    if let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
-        if quick {
-            report.issues.extend(cached.as_ref().map(|c| c.1.clone()).unwrap_or_default());
-        } else {
-            let before = report.issues.clone();
-            add_security_issues(&mut report, &catalog, active, &z);
-            found.1 = added_since(&before, &report.issues);
-        }
-        lap("security");
-        // Where two active mods' Java (ZombieBuddy patches) changes the same class of the game.
-        let radar = crate::java_patches::radar(&z, &catalog, active);
-        report.issues.extend(crate::java_patches::overlap_issues(&radar));
-        lap("java patches");
-        // What a mod's Java uses of the game that this build no longer has.
-        let links = crate::java_links::read_mods(&z, std::path::Path::new(&paths.pz_install_dir), &catalog, active);
-        // What the player's sessions showed of it: fixed at load by another mod, failed, or quiet.
-        let seen = crate::java_seen::seen_for(&z, &catalog, &links);
-        report.issues.extend(crate::java_links::issues(&links, radar.zombiebuddy_in_list, &seen));
-        lap("java links");
-        // Files of the game's own folder that changed while it ran.
-        report.issues.extend(crate::integrity::issues(&z));
-        // Copies of Workshop mods in Zomboid/mods (by hand or by the Studio for a NoSteam server),
-        // and the servers whose lists keep a copy in use.
-        let servers = crate::server_manager::mod_sync::server_mod_lists(&z);
-        let copies = crate::server_manager::java_mods::mod_copies(&catalog, active);
-        report.issues.extend(crate::server_manager::java_mods::mod_copy_issues(&copies, &servers));
-        // The copy's own row says the Workshop one is set aside: no second row saying it again.
-        let copied: HashSet<&str> = copies.iter().map(|c| c.id.as_str()).collect();
-        report.issues.retain(|i| !(i.code == "shadowed_copy" && i.mod_id.as_deref().is_some_and(|id| copied.contains(id))));
-        guard_server_copies(&mut report, &servers);
-        lap("server copies");
-        report.errors = report.issues.iter().filter(|i| i.severity == Severity::Error).count();
-        report.warnings = report.issues.iter().filter(|i| i.severity == Severity::Warning).count();
-    }
-    let stats = crate::sandbox::error_stats_from_console(&paths.user_zomboid_dir);
-    add_console_flood_issues(&mut report, &catalog, active, &stats);
-    add_zb_exclusion_issues(&mut report, &catalog, active, &paths.user_zomboid_dir);
-    lap("console stats");
-    // What the active mods' Lua calls that this build does not have, when every mod's reading is
-    // at hand within the time a refresh may take (else the rest is read behind, for next time).
-    if quick {
-        report.issues.extend(cached.as_ref().map(|c| c.2.clone()).unwrap_or_default());
-    } else if let Some(reports) = crate::api_lint::reports_for_health(paths, &catalog, active, crate::api_lint::HEALTH_BUDGET) {
-        let before = report.issues.clone();
-        add_api_issues(&mut report, &catalog, &reports, &stats);
-        found.2 = added_since(&before, &report.issues);
-    } else if std::path::Path::new(&paths.pz_install_dir).join("projectzomboid.jar").is_file() {
-        // Read behind (a cold disk, a long list): said, so no findings does not read as none.
-        // (No game at all reads nothing, and is no part "coming".)
-        report.incomplete.push("api_lint".to_string());
-    }
-    // The API findings (cached ones in a quick check) count too.
-    report.errors = report.issues.iter().filter(|i| i.severity == Severity::Error).count();
-    report.warnings = report.issues.iter().filter(|i| i.severity == Severity::Warning).count();
-        lap("api lint");
-    // A package is a mod of its own, in every profile's list: it was built for one list, and this
-    // profile's may not be it.
-    if let Some((package_id, root)) = crate::vfs::active_package_dir(&catalog, active) {
-        if let Some(meta) = std::fs::read_to_string(root.join("patch_metadata.json")).ok().and_then(|t| serde_json::from_str::<crate::patch_generator::MasterPatchMetadata>(&t).ok()) {
-            let active_ids: Vec<String> = active
-                .iter()
-                .map(|e| resolve_entry(&catalog, e.trim()).map(|m| m.id.clone()).unwrap_or_else(|| e.trim().to_string()))
-                .collect();
-            if let Some(issue) = package_list_issue(&package_id, &meta.packaged_mod_ids, &active_ids) {
-                report.issues.push(issue);
-            }
-        }
-    }
-    mark_own_mods(&mut report, &catalog);
-    if let Some(j) = &judged {
-        preview_only(&mut report, j);
-    }
-    report.judged = judged;
-    lap("rest");
-    if !quick {
-        if let Ok(mut g) = SLOW_FINDINGS.lock() {
-            *g = Some(SlowFindings { key, conflicts: found.0, security: found.1, api: found.2 });
-        }
-    }
-    ModHealth { catalog, report, partial: quick }
 }
 
 /// Says which issues are about a mod the player is making (its folder is a link from elsewhere).
@@ -705,7 +403,7 @@ pub fn add_api_issues(report: &mut HealthReport, catalog: &ModCatalog, reports: 
         if r.has_java {
             message.push_str(" This mod ships Java, which can give Lua names this check cannot read: it may be nothing. Nothing to do unless you see this mod fail in the game.");
         } else if exceptions > 0 && at_these {
-            message.push_str(&format!(" The last session's log has {} errors from this mod: the Monitor shows them. What to do: switch the mod off, or keep it and wait for its author to update it; the Studio cannot mend it.", exceptions));
+            message.push_str(&format!(" The last session's log has {} errors from this mod: the Monitor shows them. Nothing to press: its author has to update the mod; the Studio cannot mend it, and the Monitor tells you if it fails while you play.", exceptions));
         } else if exceptions > 0 {
             message.push_str(&format!(" The last session's log has {} errors from this mod, none at these names or places: they are something else (the Monitor shows them). Nothing to do for this row unless something of this mod stops working.", exceptions));
         } else {
@@ -731,8 +429,7 @@ pub fn add_api_issues(report: &mut HealthReport, catalog: &ModCatalog, reports: 
             ("tailKey", if r.has_java { "api_tail_java" } else if exceptions > 0 && at_these { "api_tail_errors" } else if exceptions > 0 { "api_tail_other" } else { "api_tail_none" }),
         ]);
         if let Some(last) = list.0.last_mut() {
-            // Worth doing only with the log behind it; a by-name finding alone is worth knowing.
-            last.state = if worth_doing { IssueState::Recommended } else { IssueState::Info };
+            last.state = IssueState::Info;
         }
     }
     if list.0.is_empty() {
@@ -791,7 +488,7 @@ fn guard_server_copies(report: &mut HealthReport, servers: &BTreeMap<String, Vec
 
 /// Whether a server's `Mods=` lists this mod (its compatible copy is not to be removed then).
 pub fn listed_by_a_server(user_zomboid_dir: &str, mod_id: &str) -> Option<String> {
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next()?;
+    let z = crate::zomboid_folder::resolve(user_zomboid_dir).ok()?;
     crate::server_manager::mod_sync::server_mod_lists(&z).get(mod_id).map(|s| s.join(", "))
 }
 
@@ -821,7 +518,7 @@ fn zb_log_facts(path: &Path, modified: std::time::SystemTime) -> Option<(Vec<cra
 }
 
 pub fn add_zb_exclusion_issues(report: &mut HealthReport, catalog: &ModCatalog, active: &[String], user_zomboid_dir: &str) {
-    let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() else { return };
+    let Ok(z) = crate::zomboid_folder::resolve(user_zomboid_dir) else { return };
     let on: Vec<String> = active.iter().map(|e| e.trim().rsplit('/').next().unwrap_or_default().trim_start_matches('\\').to_string()).collect();
     // The newest log first: a mod a later session loaded is no longer left out, whatever an older
     // log says (the server's from before the author's fix, the game's since).
@@ -946,12 +643,25 @@ pub fn add_console_flood_issues(report: &mut HealthReport, catalog: &ModCatalog,
         let Some(m) = on.iter().find(|m| m.name == stat.mod_name).or_else(|| on.iter().find(|m| m.id == stat.mod_name)) else { continue };
         let share = if total > 0 { stat.lines * 100 / total } else { 0 };
         let (lines, share_s, exceptions, warnings) = (stat.lines.to_string(), share.to_string(), stat.exceptions.to_string(), stat.warnings.to_string());
+        let on_ids: Vec<String> = on.iter().map(|o| o.id.clone()).collect();
+        let required = on_dependents(catalog, &on_ids, &m.id).join(", ");
+        let (tail, fixes) = if !required.is_empty() {
+            (format!("{} require it, so the game loads it anyway: look at them in the Monitor and tell its author.", required), Vec::new())
+        } else if never_switched_off(&m.id) {
+            ("Look at them in the Monitor, or turn it off in this profile.".to_string(), Vec::new())
+        } else {
+            ("Look at them in the Monitor, or turn it off in this profile.".to_string(), vec![SuggestedFix::DisableMod { mod_id: m.id.clone() }])
+        };
         list.push(Severity::Warning, "floods_console", Some(&m.id),
-            format!("{} filled the console in the last session: {} lines of errors ({}% of all of them), from {} exceptions and {} warnings. Writing them slows the game, and other mods' errors are lost among them. Look at them in the Monitor, or turn it off in this profile.",
-                describe(m), lines, share_s, exceptions, warnings),
-            vec![SuggestedFix::DisableMod { mod_id: m.id.clone() }]);
+            format!("{} filled the console in the last session: {} lines of errors ({}% of all of them), from {} exceptions and {} warnings. Writing them slows the game, and other mods' errors are lost among them. {}",
+                describe(m), lines, share_s, exceptions, warnings, tail),
+            fixes);
         let name = describe(m);
-        list.with(&[("mod", &name), ("lines", &lines), ("share", &share_s), ("exceptions", &exceptions), ("warnings", &warnings)]);
+        let mut params = vec![("mod", name.as_str()), ("lines", lines.as_str()), ("share", share_s.as_str()), ("exceptions", exceptions.as_str()), ("warnings", warnings.as_str())];
+        if !required.is_empty() {
+            params.extend([("requiredBy", required.as_str()), ("variant", "required")]);
+        }
+        list.with(&params);
     }
     if list.0.is_empty() {
         return;
@@ -1084,7 +794,7 @@ pub fn issues_for_translation_conflicts(conflicts: &[crate::translations::Transl
         let rel = crate::translations::merged_file_path(&lang, &category);
         // Only a merge made from older copies asks for something; a plain difference is "good to
         // know" (the last mod wins, nothing breaks), and a button there would say otherwise.
-        let fixes = if state == "stale" || state == "merged" { vec![SuggestedFix::OpenInMerger { relative_path: rel }] } else { Vec::new() };
+        let fixes = if state == "stale" { vec![SuggestedFix::OpenInMerger { relative_path: rel }] } else { Vec::new() };
         let (severity, code) = match state.as_str() {
             "stale" => (Severity::Warning, "translation_stale"),
             "merged" => (Severity::Info, "translation_settled"),
@@ -1228,9 +938,19 @@ pub fn issues_for_script_conflicts_with_state(
             .unwrap_or_default();
 
         let each = if c.mod_ids.len() > 2 { "every one of them" } else { "both mods" };
-        let message = if keys.is_empty() {
-            // Nothing to compare property by property: the block's contents are nested blocks
-            // (an entity's skin, a recipe's ingredients), so only that they differ is known.
+        let skin = keys.is_empty() && crate::scripts::is_added_up(&c.kind);
+        let message = if skin {
+            format!(
+                "{} and {} all declare {}, in different files ({}), and write the same block in it \
+                 differently. Blocks with different names add up, so only that block is at stake, \
+                 and {} loads last.",
+                losers.join(", "),
+                winner,
+                what,
+                c.files.join(" / "),
+                winner,
+            )
+        } else if keys.is_empty() {
             format!(
                 "{} and {} all declare {}, in different files ({}), and their contents differ. \
                  What differs is inside nested blocks, which the Studio does not compare, so it \
@@ -1292,12 +1012,6 @@ pub fn issues_for_script_conflicts_with_state(
                 relative_path: crate::scripts::merged_file_path(first),
             });
         }
-        if c.mod_ids.len() == 2 && !settled {
-            fixes.push(SuggestedFix::MoveBefore {
-                mod_id: winner_id.clone(),
-                before: c.mod_ids[0].clone(),
-            });
-        }
         let severity = if stale { Severity::Warning } else { Severity::Info };
         // A plain difference is "good to know": the last mod wins and nothing breaks, so it offers
         // nothing to do. Only a merge made from older copies (stale) asks to merge again, and a
@@ -1320,7 +1034,7 @@ pub fn issues_for_script_conflicts_with_state(
         list.push(severity, code, Some(&winner_id), message, fixes);
         let many = c.mod_ids.len() > 2;
         list.with(&[
-            ("template", if keys.is_empty() { "definition_nested" } else { "definition" }),
+            ("template", if skin { "definition_skin" } else if keys.is_empty() { "definition_nested" } else { "definition" }),
             ("losers", &losers.join(", ")), ("winner", &winner), ("files", &c.files.join(" / ")), ("properties", &properties),
             ("what", if group.len() == 1 { named[0] } else { "" }), ("whatKey", if group.len() == 1 { "" } else { "things" }),
             ("n", &group.len().to_string()), ("named", &named.join(", ")), ("ellipsis", if group.len() > named.len() { ", ..." } else { "" }),
@@ -1385,6 +1099,12 @@ pub fn logged_file_winners(console: &str, catalog: &ModCatalog, active: &[String
 }
 
 pub fn add_file_conflict_issues(report: &mut HealthReport, conflicts: &[crate::vfs::FileConflictState], seen: Option<&HashMap<String, String>>) {
+    let apart: Vec<BTreeSet<String>> = report
+        .issues
+        .iter()
+        .filter(|i| i.code == "incompatible" || i.code == "community_incompatible")
+        .map(|i| i.mod_id.iter().chain(i.related.iter()).cloned().collect())
+        .collect();
     let mut list = IssueList(Vec::new());
     for c in conflicts.iter().filter(|c| c.state != "merged") {
         let winner = c.mods.last().cloned().unwrap_or_default();
@@ -1425,22 +1145,31 @@ pub fn add_file_conflict_issues(report: &mut HealthReport, conflicts: &[crate::v
             }
             continue;
         }
+        let held = c.state != "stale" && apart.iter().any(|pair| c.mod_ids.iter().filter(|m| pair.contains(*m)).count() >= 2);
+        let how = if held {
+            format!("They are marked as not going together, so no merge is offered: nothing crashes, and the game uses {}'s file.", winner)
+        } else if c.auto_mergeable {
+            "It can be merged automatically.".to_string()
+        } else {
+            "They change the same lines differently: choose in the Mod Merger.".to_string()
+        };
         let message = if c.state == "stale" {
             format!("{} was merged, but {} changed since. Merge it again so the package matches the current versions.", c.relative_path, c.mods.join(" / "))
         } else {
             format!(
                 "{} and {} both ship {}. Without a merge the game only uses {}'s copy, so {}'s version is ignored. {}",
-                others.join(", "), winner, c.relative_path, winner, others.join(", "),
-                if c.auto_mergeable { "It can be merged automatically." } else { "They change the same lines differently: choose in the Mod Merger." }
+                others.join(", "), winner, c.relative_path, winner, others.join(", "), how
             )
         };
         let mut fixes = Vec::new();
-        if c.auto_mergeable {
+        if c.auto_mergeable && !held {
             fixes.push(SuggestedFix::MergeFiles { relative_paths: vec![c.relative_path.clone()] });
         }
-        fixes.push(SuggestedFix::OpenInMerger { relative_path: c.relative_path.clone() });
+        if !held {
+            fixes.push(SuggestedFix::OpenInMerger { relative_path: c.relative_path.clone() });
+        }
         let code = if c.state == "stale" { "file_conflict_stale" } else { "file_conflict" };
-        list.push(Severity::Warning, code, c.mod_ids.last().map(String::as_str), message, fixes);
+        list.push(if held { Severity::Info } else { Severity::Warning }, code, c.mod_ids.last().map(String::as_str), message, fixes);
         // What the game's log says it took: the same mod's copy, or another's.
         let path_key = c.relative_path.replace('\\', "/").to_lowercase();
         let logged = seen.and_then(|m| m.get(&path_key).or_else(|| m.iter().find(|(k, _)| k.ends_with(&path_key) || path_key.ends_with(k.as_str())).map(|(_, v)| v)));
@@ -1461,7 +1190,7 @@ pub fn add_file_conflict_issues(report: &mut HealthReport, conflicts: &[crate::v
         }
         list.with(&[
             ("path", &c.relative_path), ("mods", &c.mods.join(" / ")), ("others", &others.join(", ")), ("winner", &winner),
-            ("howKey", if c.auto_mergeable { "fc_auto" } else { "fc_manual" }),
+            ("howKey", if held { "fc_incompatible" } else if c.auto_mergeable { "fc_auto" } else { "fc_manual" }),
             ("checkedKey", checked_key), ("seenWinner", &seen_name),
         ]);
         if let Some(last) = list.0.last_mut() {
@@ -1498,7 +1227,7 @@ pub fn add_override_issues(report: &mut HealthReport, catalog: &ModCatalog, shar
         let owner_name = fs[0].owner.as_deref().map(|o| name_of(o)).unwrap_or_default();
         let cut_names: Vec<String> = cut.iter().map(|id| name_of(id)).collect();
         let examples: Vec<&str> = fs.iter().take(3).map(|f| f.function.as_str()).collect();
-        let same_fix = fs.iter().all(|f| f.fixed_by_moving_before.is_some() && f.fixed_by_moving_before == fs[0].fixed_by_moving_before);
+        let same_fix = fs.iter().all(|f| f.fixed_by_moving_before.is_some() && f.fixed_by_moving_before == fs[0].fixed_by_moving_before && crate::overrides::cut_is_certain(f));
         let (fixes, how, how_key) = match fs[0].fixed_by_moving_before.as_ref().filter(|_| same_fix) {
             Some(before) => (
                 vec![SuggestedFix::MoveBefore { mod_id: winner.clone(), before: before.clone() }],
@@ -1567,7 +1296,8 @@ pub fn add_override_issues(report: &mut HealthReport, catalog: &ModCatalog, shar
         let place = at.map(|r| format!("{}:{}", r.file, r.line)).unwrap_or_default();
         let reset = at.is_some_and(|r| r.reset);
         let cut_names: Vec<String> = f.cut.iter().map(|id| name_of(id)).collect();
-        let (fixes, how, how_key) = match &f.fixed_by_moving_before {
+        let sure = crate::overrides::cut_is_certain(f) || seen.is_some_and(|c| c.agrees && c.mod_id.as_deref() == Some(winner));
+        let (fixes, how, how_key) = match f.fixed_by_moving_before.as_ref().filter(|_| sure) {
             Some(before) => (
                 vec![SuggestedFix::MoveBefore { mod_id: winner.to_string(), before: before.clone() }],
                 format!("Loading {} before {} should fix it: they would then build on its version.", name_of(winner), name_of(before)),
@@ -1744,10 +1474,7 @@ pub fn add_security_issues(report: &mut HealthReport, catalog: &ModCatalog, acti
     let active_ids: Vec<String> = active.iter().map(|e| e.trim().to_string()).collect();
     for scan in crate::security::scan_mods(user_zomboid_dir, catalog, &active_ids) {
         let Some(m) = catalog.get(&scan.mod_id) else { continue };
-        let fixes = match &m.source {
-            ModSource::Workshop { workshop_id } => vec![SuggestedFix::OpenWorkshopPage { workshop_id: workshop_id.clone() }],
-            _ => Vec::new(),
-        };
+        let fixes: Vec<SuggestedFix> = Vec::new();
         push_unreadable_jars(&mut list, &m.id, &m.name, &scan);
         let flagged: Vec<&crate::security::Finding> = scan.findings.iter().filter(|f| f.risk >= Risk::Medium).collect();
         if flagged.is_empty() {
@@ -1917,11 +1644,11 @@ pub fn issue_state(severity: Severity, code: &str) -> IssueState {
         | "server_item_missing" | "server_map_missing" | "server_java_denied" | "server_java_not_approved"
         | "server_mod_workshop_only" | "server_mod_workshop_linked" | "server_mod_not_for_build" => IssueState::Act,
         // Something the Studio did that works as it is.
-        "compatible_copy" | "kept_version_in_use" | "translation_settled" | "script_definition_settled" | "package_file_differs" | "package_file_orphan" | "workshop_copy_kept" => {
+        "compatible_copy" | "kept_version_in_use" | "translation_settled" | "script_definition_settled" | "package_file_differs" | "workshop_copy_kept" => {
             IssueState::Handled
         }
         // Asks for a rebuild or a switch-off though it is told as information.
-        "package_built_for_other_list" => IssueState::Recommended,
+        "package_built_for_other_list" | "package_file_orphan" => IssueState::Recommended,
         // Two mods' Java on one method: worth knowing, with nothing to do about it.
         "java_patch_overlap" => IssueState::Info,
         _ => match severity {
@@ -1966,6 +1693,7 @@ const SCOPE_INSTALL: &[&str] = &[
 /// Codes that belong to no one scope on purpose. A new code goes in one of these lists (the test
 /// `every_finding_code_is_classified` fails until it does), and its certainty is decided in
 /// `certainty_of` (by default a rule).
+#[cfg(test)]
 const SCOPE_NONE: &[&str] = &[
     "script_definition_stale", "kept_version_in_use", "tiledef_clash", "security_executable", "security_script",
     "security_java", "security_java_unreadable", "security_lua", "server_item_missing", "server_map_missing",
@@ -1995,6 +1723,7 @@ pub fn scope_of(code: &str) -> Option<&'static str> {
 }
 
 /// Whether a code is one this table has decided on (a scope, or none on purpose).
+#[cfg(test)]
 fn code_classified(code: &str) -> bool {
     scope_of(code).is_some() || SCOPE_NONE.contains(&code)
 }
@@ -2147,6 +1876,7 @@ impl IssueList {
                 related.push(other.clone());
             }
         }
+        let fixes: Vec<SuggestedFix> = fixes.into_iter().filter(|f| !matches!(f, SuggestedFix::DisableMod { mod_id } if never_switched_off(mod_id))).collect();
         self.0.push(HealthIssue { severity, state: issue_state(severity, code), code: code.to_string(), mod_id: mod_id.map(str::to_string), message, fixes, related, details: vec![], params: BTreeMap::new(), own_mod: false });
     }
 
@@ -2228,139 +1958,6 @@ pub fn add_user_rule_issues(report: &mut HealthReport, catalog: &ModCatalog, act
     }
 }
 
-#[cfg(test)]
-mod user_rule_tests {
-    use super::*;
-
-    /// A ficha's issues reach Mod Health only when the Studio saw them itself (5+ sessions,
-    /// measured, tested); what players report in the Workshop stays a signal.
-    #[test]
-    fn a_fichas_issue_is_a_finding_only_when_the_studio_saw_it_itself() {
-        let mut catalog = ModCatalog { game_version: Some("42.22".into()), mods: Vec::new(), ..Default::default() };
-        catalog.mods.push(CatalogMod {
-            id: "M".into(), name: "M".into(), source: ModSource::Local, root_dir: String::new(), mod_info_path: None, version_folders: Vec::new(),
-            has_common: false, has_root_mod_info: true, loadability: Loadability::Loadable, shadowed_by: None, origin: None, workshop_state: None,
-            in_development: false, info: GameModInfo::default(),
-        });
-        let index = crate::rules::index::parse(
-            r#"{"version":1,"mods":{"M":{"id":"M","ficha":{"schema":1,"issues":[
-                {"title":"seen often","prov":{"by":"seen_in_sessions","count":9,"build":"42.22"}},
-                {"title":"seen twice","prov":{"by":"seen_in_sessions","count":2}},
-                {"title":"players say","prov":{"by":"reported_by_users","count":12,"source":"https://steamcommunity.com/sharedfiles/filedetails/comments/1"}}],
-                "signals":[{"kind":"build_broken","build":"42.13","reporters":4,"prov":{"by":"reported_by_users","source":"https://steamcommunity.com/sharedfiles/filedetails/comments/1"}}]}}}}"#,
-        )
-        .unwrap();
-        let mut report = HealthReport { game_version: None, install: None, community: None, active_count: 1, errors: 0, warnings: 0, issues: vec![], incomplete: vec![], judged: None };
-        add_index_issues(&mut report, &catalog, &["M".to_string()], &index, &|_| false, std::path::Path::new("/nowhere"), None);
-        let titles: Vec<&str> = report.issues.iter().filter(|i| i.code == "community_known_issue").filter_map(|i| i.params.get("title").map(String::as_str)).collect();
-        assert_eq!(titles, vec!["seen often"]);
-    }
-
-    #[test]
-    fn a_package_built_for_another_list_is_an_info_and_a_matching_one_is_nothing() {
-        let packaged = vec!["A".to_string(), "B".to_string(), "Z_PZModStudio_Bridge".to_string()];
-        let active = vec!["A".to_string(), "C".to_string(), "Z_PZModStudio_MergedPatch".to_string()];
-        let issue = package_list_issue("Z_PZModStudio_MergedPatch", &packaged, &active).unwrap();
-        assert_eq!(issue.code, "package_built_for_other_list");
-        assert!(issue.message.contains("1 mod is on in this profile that it never saw (C)"), "{}", issue.message);
-        assert!(issue.message.contains("1 mod it merged is off here"), "{}", issue.message);
-        assert!(package_list_issue("P", &["A".to_string()], &["A".to_string(), "Z_PZModStudio_MergedPatch".to_string()]).is_none());
-        // Switching the profiler or the Link on does not make the package another list's.
-        let on: Vec<String> = ["PZModStudio_Profiler", "A", "Z_StudioLink", "Z_ClaudeAgent"].iter().map(|s| s.to_string()).collect();
-        assert!(package_list_issue("P", &["A".to_string()], &on).is_none());
-    }
-
-    #[test]
-    fn a_mod_the_game_now_does_is_said_unneeded_only_from_that_build() {
-        let u = crate::rules::index::Unneeded { since: "42.22".into(), by: None, note: Some("ladders".into()) };
-        let none = |_: &str| false;
-        let name = |s: &str| s.to_string();
-        assert!(unneeded_issue("L", "Ladders", &u, Some(42_021), &none, &name, &[]).is_none(), "42.21 still needs it");
-        let i = unneeded_issue("L", "Ladders", &u, Some(42_022), &none, &name, &[]).expect("from 42.22");
-        assert_eq!((i.code.as_str(), i.state), ("community_unneeded", IssueState::Recommended));
-        assert!(matches!(i.fixes.as_slice(), [SuggestedFix::DisableMod { .. }]));
-        // Unneeded because another mod does it: only while that mod is on.
-        let by = crate::rules::index::Unneeded { since: "42.0".into(), by: Some("Viewpoint".into()), note: None };
-        assert!(unneeded_issue("Fix", "Fix", &by, Some(42_022), &none, &name, &[]).is_none());
-        assert!(unneeded_issue("Fix", "Fix", &by, Some(42_022), &|m: &str| m == "Viewpoint", &name, &[]).is_some());
-        // Another mod on requires it: no switch-off offered.
-        let req = unneeded_issue("L", "Ladders", &u, Some(42_022), &none, &name, &["Tower".to_string()]).unwrap();
-        assert!(req.fixes.is_empty() && req.message.contains("Tower require it"));
-    }
-
-    /// FletcherViewpoint missing and FletcherViewpointUnofficial (another item) installed: only a
-    /// hint, no Replace. The same item is a rename.
-    #[test]
-    fn a_missing_mod_is_renamed_only_on_evidence_of_the_same_item() {
-        let mut catalog = ModCatalog { game_version: None, mods: Vec::new(), ..Default::default() };
-        catalog.mods.push(CatalogMod {
-            id: "FletcherViewpointUnofficial".into(), name: "Fletcher Viewpoint (Unofficial)".into(), source: ModSource::Workshop { workshop_id: "3840834637".into() },
-            root_dir: "W/3840834637/mods/FletcherViewpointUnofficial".into(), mod_info_path: None, version_folders: Vec::new(), has_common: false, has_root_mod_info: true,
-            loadability: Loadability::Loadable, shadowed_by: None, origin: None, workshop_state: None, in_development: false, info: GameModInfo::default(),
-        });
-        let missing = |c: &ModCatalog| health_report(c, &["FletcherViewpoint".to_string()]).issues.into_iter().find(|i| i.code == "missing_mod").unwrap();
-        let hint = missing(&catalog);
-        assert_eq!(hint.params.get("variant").map(String::as_str), Some("gone_near"));
-        assert!(!hint.fixes.iter().any(|f| matches!(f, SuggestedFix::ReplaceInList { .. })), "no Replace on a similar id alone");
-        catalog.known_workshop.insert("FletcherViewpoint".into(), "3840834637".into());
-        let same = missing(&catalog);
-        assert_eq!(same.params.get("variant").map(String::as_str), Some("renamed"));
-        assert!(matches!(&same.fixes[0], SuggestedFix::ReplaceInList { mod_id, .. } if mod_id == "FletcherViewpointUnofficial"));
-    }
-
-    #[test]
-    fn a_broken_rule_is_a_warning_with_the_move_that_mends_it() {
-        let mut catalog = ModCatalog { game_version: None, mods: Vec::new(), ..Default::default() };
-        for id in ["Overhaul", "Library"] {
-            catalog.mods.push(CatalogMod {
-                id: id.to_string(), name: id.to_string(), source: ModSource::Local, root_dir: String::new(),
-                mod_info_path: None, version_folders: Vec::new(), has_common: false, has_root_mod_info: true,
-                loadability: Loadability::Loadable, shadowed_by: None, origin: None, workshop_state: None, in_development: false,
-                info: GameModInfo::default(),
-            });
-        }
-        let rules = vec![crate::rules::UserRule { mod_id: "Overhaul".into(), after: "Library".into(), note: Some("recipes vanish".into()) }];
-        let active = vec!["Overhaul".to_string(), "Library".to_string()];
-        let mut report = HealthReport { game_version: None, install: None, community: None, active_count: 2, errors: 0, warnings: 0, issues: vec![], incomplete: vec![], judged: None };
-        add_user_rule_issues(&mut report, &catalog, &active, &rules);
-        assert_eq!(report.warnings, 1);
-        let issue = &report.issues[0];
-        assert_eq!(issue.code, "user_rule_order");
-        assert!(issue.message.contains("recipes vanish"), "{}", issue.message);
-        assert!(matches!(&issue.fixes[0], SuggestedFix::MoveBefore { mod_id, before } if mod_id == "Library" && before == "Overhaul"));
-
-        // In order: nothing to say. A mod that is off: nothing either.
-        let mut ok = HealthReport { game_version: None, install: None, community: None, active_count: 2, errors: 0, warnings: 0, issues: vec![], incomplete: vec![], judged: None };
-        add_user_rule_issues(&mut ok, &catalog, &["Library".to_string(), "Overhaul".to_string()], &rules);
-        assert!(ok.issues.is_empty());
-        add_user_rule_issues(&mut ok, &catalog, &["Overhaul".to_string()], &rules);
-        assert!(ok.issues.is_empty());
-    }
-
-    #[test]
-    fn a_require_the_author_fixed_in_an_update_is_not_reported() {
-        // ReactiveSE 1.3.0 added a 42.21 folder with the moved require; 42.15 kept the old one.
-        let root = std::env::temp_dir().join(format!("pzms-mended-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        let file = "media/lua/client/RSE/Markers.lua";
-        for (folder, req) in [("42.15", "ISUI/ISWorldMap"), ("42.21", "ISUI/Maps/ISWorldMap")] {
-            let path = root.join(folder).join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, format!("require \"{}\"\n", req)).unwrap();
-        }
-        let m = CatalogMod {
-            id: "RSE".into(), name: "RSE".into(), source: ModSource::Local, root_dir: root.to_string_lossy().into(),
-            mod_info_path: None, version_folders: Vec::new(), has_common: false, has_root_mod_info: false,
-            loadability: Loadability::Loadable, shadowed_by: None, origin: None, workshop_state: None, in_development: false,
-            info: GameModInfo::default(),
-        };
-        assert!(require_already_mended(&m, file, "ISUI/ISWorldMap", Some(42_021)), "42.21 reads the mended folder");
-        assert!(!require_already_mended(&m, file, "ISUI/ISWorldMap", Some(42_015)), "42.15 still reads the old require");
-        assert!(!require_already_mended(&m, "media/lua/client/RSE/Gone.lua", "ISUI/ISWorldMap", Some(42_021)), "no file: no proof");
-        let _ = fs::remove_dir_all(&root);
-    }
-}
-
 /// The community's rules against the active list: a broken load-after rule and an incompatible
 /// pair both on, each named as the Studio's with its note and source.
 pub fn add_community_rule_issues(report: &mut HealthReport, catalog: &ModCatalog, active: &[String], community: &crate::rules::community::CommunityRules) {
@@ -2389,22 +1986,24 @@ pub fn add_community_rule_issues(report: &mut HealthReport, catalog: &ModCatalog
     for rule in &community.load_after {
         let (Some(&at), Some(&after_at)) = (game_position.get(rule.mod_id.as_str()), game_position.get(rule.after.as_str())) else { continue };
         if at < after_at {
-            list.push(Severity::Warning, "community_rule_order", Some(&rule.mod_id),
-                format!("The Studio's rules have it that {} loads after {}{}, and it comes before it in the list",
-                    name(&rule.mod_id), name(&rule.after), why(&rule.note, &rule.source)),
-                mend_order(catalog, active, &rule.after, &rule.mod_id));
+            list.push(Severity::Info, "community_rule_order", Some(&rule.mod_id),
+                format!("The Studio's rules have it that {} loads after {}{}, and it comes before it in the list. {}",
+                    name(&rule.mod_id), name(&rule.after), why(&rule.note, &rule.source), ORDER_GUESS),
+                Vec::new());
             let (note, source) = why_params(&rule.note, &rule.source);
-            list.with(&[("variant", "rules"), ("mod", &name(&rule.mod_id)), ("after", &name(&rule.after)), ("note", &note), ("source", &source), ("sourceTextKey", if source.is_empty() { "" } else { "source" })]);
+            list.with(&[("variant", "rules_guess"), ("mod", &name(&rule.mod_id)), ("after", &name(&rule.after)), ("note", &note), ("source", &source), ("sourceTextKey", if source.is_empty() { "" } else { "source" })]);
+            list.relate_last(&rule.after);
         }
     }
     for pair in &community.incompatible {
         if position.contains_key(pair.a.as_str()) && position.contains_key(pair.b.as_str()) {
-            list.push(Severity::Warning, "community_incompatible", Some(&pair.a),
-                format!("The Studio's rules have it that {} and {} do not go together{}, and both are on",
-                    name(&pair.a), name(&pair.b), why(&pair.note, &pair.source)),
-                vec![SuggestedFix::DisableMod { mod_id: pair.b.clone() }, SuggestedFix::DisableMod { mod_id: pair.a.clone() }]);
+            list.push(Severity::Info, "community_incompatible", Some(&pair.a),
+                format!("The Studio's rules have it that {} and {} do not go together{}, and both are on. {}",
+                    name(&pair.a), name(&pair.b), why(&pair.note, &pair.source), CLASH_GUESS),
+                Vec::new());
             let (note, source) = why_params(&pair.note, &pair.source);
-            list.with(&[("variant", "rules"), ("mod", &name(&pair.a)), ("other", &name(&pair.b)), ("note", &note), ("source", &source), ("sourceTextKey", if source.is_empty() { "" } else { "source" })]);
+            list.with(&[("variant", "rules_guess"), ("mod", &name(&pair.a)), ("other", &name(&pair.b)), ("note", &note), ("source", &source), ("sourceTextKey", if source.is_empty() { "" } else { "source" })]);
+            list.relate_last(&pair.b);
         }
     }
     for issue in list.0 {
@@ -2507,16 +2106,26 @@ pub fn add_learned_issues(
         let evidence = issue.file.as_deref().map(|f| match issue.line { Some(l) => format!(" ({}:{})", f, l), None => format!(" ({})", f) }).unwrap_or_default();
         let last = chrono::DateTime::<chrono::Local>::from(std::time::UNIX_EPOCH + std::time::Duration::from_secs(issue.last_seen)).format("%Y-%m-%d").to_string();
         let (seen, on) = (issue.seen.to_string(), issue.on.to_string());
-        list.push(
-            Severity::Warning,
-            "learned_issue",
-            Some(&issue.mod_id),
-            format!(
-                "Learned on this PC: {} gave the same error in {} of {} of your sessions with this version (the last on {}): {}{}. If it gets in your way, switch it off until its author updates it; once it no longer happens, the button hides it",
-                name(&issue.mod_id), seen, on, last, issue.title, evidence
-            ),
-            vec![SuggestedFix::DisableMod { mod_id: issue.mod_id.clone() }, SuggestedFix::DismissKnownIssue { mod_id: issue.mod_id.clone(), title: issue.key.clone() }],
-        );
+        let required = on_dependents(catalog, &active_ids, &issue.mod_id).join(", ");
+        let dismiss = SuggestedFix::DismissKnownIssue { mod_id: issue.mod_id.clone(), title: issue.key.clone() };
+        let (message, fixes) = if required.is_empty() {
+            (
+                format!(
+                    "Learned on this PC: {} gave the same error in {} of {} of your sessions with this version (the last on {}): {}{}. If it gets in your way, switch it off until its author updates it; once it no longer happens, the button hides it",
+                    name(&issue.mod_id), seen, on, last, issue.title, evidence
+                ),
+                if never_switched_off(&issue.mod_id) { vec![dismiss] } else { vec![SuggestedFix::DisableMod { mod_id: issue.mod_id.clone() }, dismiss] },
+            )
+        } else {
+            (
+                format!(
+                    "Learned on this PC: {} gave the same error in {} of {} of your sessions with this version (the last on {}): {}{}. {} require it, so the game loads it anyway: wait for its author's update and report it",
+                    name(&issue.mod_id), seen, on, last, issue.title, evidence, required
+                ),
+                vec![dismiss],
+            )
+        };
+        list.push(Severity::Warning, "learned_issue", Some(&issue.mod_id), message, fixes);
         let card_params = serde_json::to_string(&issue.params).unwrap_or_default();
         // what changed when it began, with the names of the mods it names
         let onset_json = onset(issue)
@@ -2527,6 +2136,10 @@ pub fn add_learned_issues(
             .unwrap_or_default();
         list.with(&[("mod", &name(&issue.mod_id)), ("seen", &seen), ("on", &on), ("last", &last), ("what", &issue.title), ("evidence", &evidence),
             ("cardCode", &issue.code), ("cardParams", &card_params), ("version", &issue.version), ("sample", &issue.sample), ("onsetJson", &onset_json)]);
+        if let Some(last) = list.0.last_mut().filter(|_| !required.is_empty()) {
+            last.params.insert("requiredBy".into(), required.clone());
+            last.params.insert("variant".into(), "required".into());
+        }
     }
     for issue in list.0 {
         if issue.severity == Severity::Warning {
@@ -2535,6 +2148,24 @@ pub fn add_learned_issues(
         report.issues.push(issue);
     }
 }
+
+pub fn on_dependents<'a>(catalog: &ModCatalog, on: impl IntoIterator<Item = &'a String>, id: &str) -> Vec<String> {
+    on.into_iter()
+        .filter(|other| other.as_str() != id)
+        .filter_map(|other| catalog.get(other))
+        .filter(|m| m.info.require.iter().any(|r| r.trim().trim_start_matches('\\') == id))
+        .map(|m| m.name.clone())
+        .collect()
+}
+
+pub fn never_switched_off(id: &str) -> bool {
+    id == crate::studio_link::LINK_MOD_ID || id == crate::claude_agent::MOD_ID
+}
+
+const ORDER_GUESS: &str = "Nobody has checked it in the game, and nothing known breaks without it: nothing to do unless you see trouble.";
+const CLASH_GUESS: &str = "Nobody has checked it in the game: if you see trouble, keep only one of them on.";
+const ORDER_REPORTED: &str = "Others report it; nothing known breaks without it: nothing to do unless you see trouble.";
+const CLASH_REPORTED: &str = "Reported by others, not checked: if you see trouble, keep only one of them on.";
 
 pub fn add_index_issues(
     report: &mut HealthReport,
@@ -2585,23 +2216,33 @@ pub fn add_index_issues(
                 if other_listed && theirs < mine {
                     continue;
                 }
-                list.push(Severity::Warning, "community_incompatible", Some(id),
-                    format!("The Studio's mod index has it that {} and {} do not go together ({}{}), and both are on",
-                        name(id), name(&rel.id), rel.note.clone().map(|n| format!("{}; ", n)).unwrap_or_default(), seen_on(&rel.build, rel.status)),
-                    vec![SuggestedFix::DisableMod { mod_id: rel.id.clone() }, SuggestedFix::DisableMod { mod_id: id.clone() }]);
-                list.with(&[("variant", "index"), ("mod", &name(id)), ("other", &name(&rel.id)), ("note", &note_semi(&rel.note)),
+                let checked = rel.status == Status::Verified;
+                list.push(if checked { Severity::Warning } else { Severity::Info }, "community_incompatible", Some(id),
+                    format!("The Studio's mod index has it that {} and {} do not go together ({}{}), and both are on{}",
+                        name(id), name(&rel.id), rel.note.clone().map(|n| format!("{}; ", n)).unwrap_or_default(), seen_on(&rel.build, rel.status),
+                        if checked { String::new() } else { format!(". {}", CLASH_REPORTED) }),
+                    if checked { vec![SuggestedFix::DisableMod { mod_id: rel.id.clone() }, SuggestedFix::DisableMod { mod_id: id.clone() }] } else { Vec::new() });
+                list.with(&[("variant", if checked { "index" } else { "index_guess" }), ("mod", &name(id)), ("other", &name(&rel.id)), ("note", &note_semi(&rel.note)),
                     ("build", rel.build.as_deref().unwrap_or("")), ("seenKey", seen_key(&rel.build, rel.status))]);
+                if !checked {
+                    list.relate_last(&rel.id);
+                }
             }
         }
         for rel in &registry.load_after {
             if let (Some(&after_at), Some(&mine)) = (game_position.get(rel.id.as_str()), game_position.get(id.as_str())) {
                 if mine < after_at {
-                    list.push(Severity::Warning, "community_rule_order", Some(id),
-                        format!("The Studio's mod index has it that {} loads after {} ({}{}), and it comes before it in the list",
-                            name(id), name(&rel.id), rel.note.clone().map(|n| format!("{}; ", n)).unwrap_or_default(), seen_on(&rel.build, rel.status)),
-                        mend_order(catalog, active, &rel.id, id));
-                    list.with(&[("variant", "index"), ("mod", &name(id)), ("after", &name(&rel.id)), ("note", &note_semi(&rel.note)),
+                    let checked = rel.status == Status::Verified;
+                    list.push(if checked { Severity::Warning } else { Severity::Info }, "community_rule_order", Some(id),
+                        format!("The Studio's mod index has it that {} loads after {} ({}{}), and it comes before it in the list{}",
+                            name(id), name(&rel.id), rel.note.clone().map(|n| format!("{}; ", n)).unwrap_or_default(), seen_on(&rel.build, rel.status),
+                            if checked { String::new() } else { format!(". {}", ORDER_REPORTED) }),
+                        if checked { mend_order(catalog, active, &rel.id, id) } else { Vec::new() });
+                    list.with(&[("variant", if checked { "index" } else { "index_guess" }), ("mod", &name(id)), ("after", &name(&rel.id)), ("note", &note_semi(&rel.note)),
                         ("build", rel.build.as_deref().unwrap_or("")), ("seenKey", seen_key(&rel.build, rel.status))]);
+                    if !checked {
+                        list.relate_last(&rel.id);
+                    }
                 }
             }
         }
@@ -2643,33 +2284,42 @@ pub fn add_index_issues(
             }
             let evidence = issue.file.as_deref().map(|f| match issue.line { Some(l) => format!(" ({}:{})", f, l), None => format!(" ({})", f) }).unwrap_or_default();
             let note = issue.note.clone().map(|n| format!(": {}", n)).unwrap_or_default();
+            let mut required_by_text = String::new();
             let (severity, fixes, how, how_key) = match &issue.fix {
                 IssueFix::ShimPatch { name: patch } => (Severity::Warning, vec![SuggestedFix::EnableShimPatch { name: patch.clone() }], "; the shim's patch for it is off".to_string(), "shim_off"),
-                IssueFix::RequirePath { from, to } => (
+                IssueFix::RequirePath { from, to } if issue.status == Status::Verified => (
                     Severity::Warning,
                     vec![SuggestedFix::MakeCompatibleCopy { mod_id: id.clone() }],
                     format!("; it requires \"{}\", which Build 42 has at \"{}\" (a fixed copy rewrites it; Fix the path in the Monitor Center publishes the one file)", from, to),
                     "require_path",
                 ),
-                IssueFix::CompatibleCopy => (Severity::Warning, vec![SuggestedFix::MakeCompatibleCopy { mod_id: id.clone() }], "; a fixed copy fixes it".to_string(), "copy_fixes"),
-                IssueFix::DisableMod => (
-                    if issue.status == Status::Verified { Severity::Error } else { Severity::Warning },
-                    vec![SuggestedFix::DisableMod { mod_id: id.clone() }],
-                    "; switch it off until its author updates it".to_string(),
-                    "disable_fixes",
+                IssueFix::RequirePath { from, to } => (
+                    Severity::Warning,
+                    Vec::new(),
+                    format!("; it requires \"{}\", which Build 42 has at \"{}\" (reported, not checked: wait for its author's update)", from, to),
+                    "require_path_guess",
                 ),
+                IssueFix::CompatibleCopy if issue.status == Status::Verified => (Severity::Warning, vec![SuggestedFix::MakeCompatibleCopy { mod_id: id.clone() }], "; a fixed copy fixes it".to_string(), "copy_fixes"),
+                IssueFix::CompatibleCopy => (Severity::Warning, Vec::new(), "; reported, not checked: wait for its author's update".to_string(), "copy_fixes_guess"),
+                IssueFix::DisableMod => {
+                    let severity = if issue.status == Status::Verified { Severity::Error } else { Severity::Warning };
+                    let required = on_dependents(catalog, &active_ids, id);
+                    if !required.is_empty() {
+                        required_by_text = required.join(", ");
+                        (severity, Vec::new(), format!("; wait for its author's update: {} require it, so the game loads it anyway", required_by_text), "disable_wait")
+                    } else if never_switched_off(id) {
+                        (severity, Vec::new(), "; wait for its author's update".to_string(), "wait_author")
+                    } else {
+                        (severity, vec![SuggestedFix::DisableMod { mod_id: id.clone() }], "; switch it off until its author updates it".to_string(), "disable_fixes")
+                    }
+                }
                 IssueFix::ReplaceMod { with } => (
                     Severity::Warning,
                     vec![SuggestedFix::ReplaceInList { entry: id.clone(), mod_id: with.clone() }],
                     format!("; use {} in its place", name(with)),
                     "replace_fixes",
                 ),
-                IssueFix::None => (
-                    Severity::Info,
-                    vec![],
-                    ". Nothing to do unless you see it happen here; once it no longer does, the button hides it".to_string(),
-                    "none_known",
-                ),
+                IssueFix::None => (Severity::Info, vec![], ". Nothing to do unless you see it happen here".to_string(), "none_known_words"),
             };
             let (from, to) = match &issue.fix {
                 IssueFix::RequirePath { from, to } => (from.as_str(), to.as_str()),
@@ -2677,21 +2327,17 @@ pub fn add_index_issues(
                 _ => ("", ""),
             };
             let mut fixes = fixes;
-            fixes.push(SuggestedFix::DismissKnownIssue { mod_id: id.clone(), title: issue.title.clone() });
+            if severity != Severity::Info {
+                fixes.push(SuggestedFix::DismissKnownIssue { mod_id: id.clone(), title: issue.title.clone() });
+            }
             list.push(severity, "community_known_issue", Some(id),
                 format!("{} has a known issue, per the Studio's mod index: {}{}{}{} [{}]", name(id), issue.title, evidence, note, how, seen_on(&issue.build, issue.status)),
                 fixes);
             list.with(&[("mod", &name(id)), ("title", &issue.title), ("evidence", &evidence), ("note", &note), ("howKey", how_key), ("from", from), ("to", to),
-                ("build", issue.build.as_deref().unwrap_or("")), ("seenKey", seen_key(&issue.build, issue.status))]);
+                ("build", issue.build.as_deref().unwrap_or("")), ("seenKey", seen_key(&issue.build, issue.status)), ("requiredBy", &required_by_text)]);
         }
         if let Some(unneeded) = &registry.unneeded {
-            // Mods on that require it: switching it off would break them.
-            let required_by: Vec<String> = active_ids
-                .iter()
-                .filter_map(|other| catalog.get(other))
-                .filter(|m| m.info.require.iter().any(|r| r.trim().trim_start_matches('\\') == id))
-                .map(|m| m.name.clone())
-                .collect();
+            let required_by = on_dependents(catalog, &active_ids, id);
             if let Some(issue) = unneeded_issue(id, &name(id), unneeded, catalog.game_version_int(), &|m: &str| position.contains_key(m), &|m: &str| name(m), &required_by) {
                 list.0.push(issue);
             }
@@ -2699,10 +2345,9 @@ pub fn add_index_issues(
         if let Some(successor) = &registry.successor {
             let loadable = catalog.get(id).map(|m| matches!(m.loadability, Loadability::Loadable)).unwrap_or(true);
             if !loadable && !position.contains_key(successor.id.as_str()) {
-                let fixes = successor.workshop_id.clone().map(|w| vec![SuggestedFix::OpenWorkshopPage { workshop_id: w }]).unwrap_or_default();
                 list.push(Severity::Info, "community_successor", Some(id),
                     format!("{} has a version for this build, per the Studio's mod index: {}{}", name(id), name(&successor.id), successor.note.clone().map(|n| format!(" ({})", n)).unwrap_or_default()),
-                    fixes);
+                    Vec::new());
                 list.with(&[("mod", &name(id)), ("successor", &name(&successor.id)), ("note", &successor.note.clone().map(|n| format!(" ({})", n)).unwrap_or_default())]);
             }
         }
@@ -2756,23 +2401,6 @@ pub fn read_game_install(pz_install_dir: &str) -> Option<GameInstall> {
     let manifest = std::path::Path::new(pz_install_dir).parent()?.parent()?.join("appmanifest_108600.acf");
     let text = std::fs::read_to_string(manifest).ok()?;
     Some(game_install_from_manifest(&text))
-}
-
-#[cfg(test)]
-mod game_install_tests {
-    use super::game_install_from_manifest;
-
-    #[test]
-    fn the_branch_is_read_from_the_manifest_and_stable_when_none_is_named() {
-        let stable = "\"AppState\"\n{\n\t\"appid\"\t\t\"108600\"\n\t\"buildid\"\t\t\"25485521\"\n\t\"LastUpdated\"\t\t\"1790603391\"\n}\n";
-        let got = game_install_from_manifest(stable);
-        assert_eq!(got.branch, "stable");
-        assert_eq!(got.build_id.as_deref(), Some("25485521"));
-        assert_eq!(got.last_updated.as_deref(), Some("2026-09-28"));
-
-        let beta = "\"AppState\"\n{\n\t\"buildid\"\t\t\"1\"\n\t\"UserConfig\"\n\t{\n\t\t\"BetaKey\"\t\t\"unstable\"\n\t}\n}\n";
-        assert_eq!(game_install_from_manifest(beta).branch, "unstable");
-    }
 }
 
 /// A default.txt entry may be `ModId` or `<workshopId>/<ModId>` (newer B42 builds use the second
@@ -3107,7 +2735,7 @@ pub fn health_report(catalog: &ModCatalog, active: &[String]) -> HealthReport {
                     }
                 }
                 Some(similar) => {
-                    fixes.insert(0, SuggestedFix::EnableMod { mod_id: similar.id.clone() });
+                    fixes.push(SuggestedFix::ReplaceInList { entry: entry.to_string(), mod_id: similar.id.clone() });
                     (format!("{} is not installed. Mod ids are case-sensitive: did you mean {}?", id, similar.id),
                         issue_params(&[("variant", "similar"), ("mod", id), ("similar", &similar.id)]))
                 }
@@ -3286,10 +2914,10 @@ pub fn health_report(catalog: &ModCatalog, active: &[String]) -> HealthReport {
         }
         // Another mod manager that draws the game's Mods screen, on next to the Studio Link.
         if crate::studio_link::OTHER_MANAGERS.contains(&m.id.as_str()) && position.contains_key(crate::studio_link::LINK_MOD_ID) {
-            list.push(Severity::Warning, "two_mod_managers", Some(id),
-                format!("{} also draws the game's Mods screen. While it is on, the Studio leaves that screen to it (the save backups and the check before a save loads stay the Studio's). Turn it off in this profile to use the Studio's screen.", describe(m)),
-                vec![SuggestedFix::DisableMod { mod_id: m.id.clone() }]);
-            list.with(&[("mod", &name)]);
+            list.push(Severity::Info, "two_mod_managers", Some(id),
+                format!("{} also draws the game's Mods screen. Both can stay on: the game asks once which one draws that screen, and the save backups and the check before a save loads stay the Studio's. Nothing to do.", describe(m)),
+                Vec::new());
+            list.with(&[("mod", &name), ("variant", "both")]);
         }
         for other in &m.info.incompatible {
             // Both must really load: a mod the game leaves out (not for this build, a requirement
@@ -3306,13 +2934,13 @@ pub fn health_report(catalog: &ModCatalog, active: &[String]) -> HealthReport {
             }
         }
 
-        if let (ModSource::Workshop { workshop_id }, Some(state)) = (&m.source, &m.workshop_state) {
+        if let (ModSource::Workshop { .. }, Some(state)) = (&m.source, &m.workshop_state) {
             if state.update_pending {
                 let when = state.latest_time.and_then(|t| chrono::DateTime::from_timestamp(t as i64, 0)).map(|d| d.format("%Y-%m-%d").to_string());
-                list.push(Severity::Warning, "workshop_update_pending", Some(id),
+                list.push(Severity::Info, "workshop_update_pending", Some(id),
                     format!("Steam has a newer version of {}{} that is not downloaded yet. Nothing breaks meanwhile: the game runs the version you have. Steam usually downloads it once the game is closed; if it still waits after that, restart Steam. It matters on a server: servers reject players whose mod versions differ (\"Workshop item version is different than the server's\").",
                         describe(m), when.as_ref().map(|w| format!(" (published {})", w)).unwrap_or_default()),
-                    vec![SuggestedFix::KeepVersion { mod_id: m.id.clone() }, SuggestedFix::OpenWorkshopPage { workshop_id: workshop_id.clone() }]);
+                    Vec::new());
                 list.with(&[("mod", &name), ("date", when.as_deref().unwrap_or("")), ("publishedKey", if when.is_some() { "published" } else { "" })]);
             }
             if state.updated_since_last_play {
@@ -3652,6 +3280,7 @@ mod tests {
 
     #[test]
     fn catalog_follows_game_search_order_and_version_folders() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("order");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("111/mods/Lib/42"), "id=Lib\nname=Library\n");
@@ -3673,7 +3302,34 @@ mod tests {
     }
 
     #[test]
+    fn health_for_a_given_build_judges_that_build() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let f = fixture("forbuild");
+        let ws = f.root.join("workshop");
+        write_mod(&ws.join("1/mods/NewLib/42.23"), "id=NewLib\n");
+        write_mod(&ws.join("2/mods/UsesNew/42"), "id=UsesNew\nrequire=NewLib\n");
+        let (w, z) = paths(&f);
+        let studio = crate::vfs::StudioPaths {
+            pz_install_dir: f.root.join("game").to_string_lossy().into(),
+            workshop_dir: w,
+            user_zomboid_dir: z,
+            mod_list_ini_path: String::new(),
+            carrier_workshop_id: None,
+            is_valid: true,
+        };
+        let active: Vec<String> = vec!["NewLib".into(), "UsesNew".into()];
+        let blocked = |build: u32| {
+            let h = mod_health_for_build(&studio, &active, true, Some(build));
+            h.report.issues.iter().any(|i| i.code == "dependency_unavailable" && i.mod_id.as_deref() == Some("UsesNew"))
+        };
+        assert!(blocked(42_022), "NewLib has no folder for 42.22");
+        assert!(!blocked(42_023), "the newer build loads it");
+        assert!(blocked(42_022), "the cache of one build is not the other's");
+    }
+
+    #[test]
     fn health_report_finds_what_the_game_would_trip_on() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("health");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/Lib/42"), "id=Lib\n");
@@ -3734,6 +3390,7 @@ mod tests {
 
     #[test]
     fn an_id_changed_back_is_found_through_the_item_it_was_seen_in() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("renamed-back");
         let ws = f.root.join("workshop");
         let (w, z) = paths(&f);
@@ -3764,6 +3421,7 @@ name=Voices
 
     #[test]
     fn a_mod_that_fills_the_console_is_reported() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("flood");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/Noisy/42"), "id=Noisy
@@ -3790,6 +3448,7 @@ name=Off Noisy
 
     #[test]
     fn calls_the_build_does_not_have_are_one_row_per_mod_saying_what_is_known() {
+        let _home = crate::zomboid_folder::empty_test_home();
         use crate::api_lint::{ApiFinding, ModApiReport};
         let f = fixture("api");
         let ws = f.root.join("workshop");
@@ -3843,7 +3502,7 @@ name=Off Noisy
         let stat = |name: &str, sample: &str| crate::sandbox::ModErrorStat { mod_name: name.into(), exceptions: 20, lines: 80, samples: vec![sample.into()], ..Default::default() };
         let at_it = "Lua((MOD:TV Remote)).spawn(RemoteSpawn.lua:353)";
         let loud = rows(&[stat("TV Remote", at_it), stat("With Java", at_it)]);
-        assert_eq!((loud[0].severity, loud[0].state), (Severity::Warning, IssueState::Recommended));
+        assert_eq!((loud[0].severity, loud[0].state), (Severity::Warning, IssueState::Info), "no action to take: never Your call");
         assert_eq!((loud[0].params["exceptions"].as_str(), loud[0].params["tailKey"].as_str()), ("20", "api_tail_errors"));
         assert_eq!(loud[1].state, IssueState::Info);
         // Errors elsewhere in the mod do not back a by-name finding.
@@ -3868,6 +3527,7 @@ name=Off Noisy
     #[cfg(windows)]
     #[test]
     fn a_mod_linked_in_from_elsewhere_is_the_players_own() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("own");
         let repo = f.root.join("repo").join("Mine");
         write_mod(&repo.join("42"), "id=Mine\nname=My Mod\n");
@@ -3902,6 +3562,7 @@ name=Off Noisy
     /// build's folder: an old B41-only copy found first does not take the id from the B42 one.
     #[test]
     fn a_copy_the_game_does_not_list_does_not_take_the_id() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("unlisted_copy");
         write_mod(&f.root.join("workshop/1/mods/Foo"), "id=Foo\nname=Old Foo\n");
         write_mod(&f.root.join("workshop/2/mods/Foo/42"), "id=Foo\nname=Foo\n");
@@ -3938,6 +3599,7 @@ name=Off Noisy
     /// versionMin would only hide that); one past its versionMax keeps the copy.
     #[test]
     fn a_mod_for_a_newer_build_says_update_the_game() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("newer_build");
         write_mod(&f.root.join("workshop/1/mods/Future/42"), "id=Future\nversionMin=42.23\n");
         write_mod(&f.root.join("workshop/2/mods/Past/42"), "id=Past\nversionMax=42.15\n");
@@ -3955,6 +3617,7 @@ name=Off Noisy
 
     #[test]
     fn order_rules_follow_the_order_the_game_loads_in() {
+        let _home = crate::zomboid_folder::empty_test_home();
         // ZomboidFileSystem.loadMods: each mod after what it requires (loaded first even when it
         // is further down the list, or off), and a mod it cannot load left out.
         let f = fixture("game_order");
@@ -3996,6 +3659,7 @@ name=Off Noisy
     /// player's own rules are checked on the same order.
     #[test]
     fn an_order_fix_moves_the_entry_that_brings_the_mod_in() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("order_fix_puller");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/X/42"), "id=X\nrequire=\\A\n");
@@ -4020,6 +3684,7 @@ name=Off Noisy
 
     #[test]
     fn a_required_id_with_a_space_leaves_the_mod_out_of_the_game() {
+        let _home = crate::zomboid_folder::empty_test_home();
         // ZomboidFileSystem.loadModAndRequired looks " Core" up untrimmed: no such mod, so Spaced
         // is left out (Lib, loaded before the failing entry, stays), and so is what requires it.
         let f = fixture("spaced_require");
@@ -4051,6 +3716,7 @@ name=Off Noisy
 
     #[test]
     fn an_empty_required_entry_is_told_as_an_extra_comma() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("empty_require");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/Lib/42"), "id=Lib\n");
@@ -4065,6 +3731,7 @@ name=Off Noisy
 
     #[test]
     fn requirements_in_a_circle_stop_the_game_loading_mods() {
+        let _home = crate::zomboid_folder::empty_test_home();
         // ZomboidFileSystem.loadModAndRequired recurses into a requirement before adding the mod
         // and has no seen list: A -> B -> A (or A -> A) overflows the stack at "Loading Mods".
         let f = fixture("require_cycle");
@@ -4187,6 +3854,7 @@ name=Off Noisy
 
     #[test]
     fn a_compatible_copy_is_one_row_not_two() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("compat-row");
         write_mod(&f.root.join("workshop/1/mods/Old/42"), "id=Old\n");
         write_mod(&f.root.join("Zomboid/mods/Old/42"), "id=Old\n");
@@ -4235,6 +3903,7 @@ name=Off Noisy
 
     #[test]
     fn the_games_log_says_which_copy_it_took_only_for_the_same_list() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("logwin");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/A/42"), "id=A\n");
@@ -4253,6 +3922,7 @@ name=Off Noisy
 
     #[test]
     fn two_mods_with_one_tiledef_number_clash_unless_it_is_the_same_sheet() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("tiledef");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/Walls/42"), "id=Walls\ntiledef=walls_tiles 7811\n");
@@ -4277,6 +3947,7 @@ name=Off Noisy
 
     #[test]
     fn sort_moves_only_what_the_rules_require() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("sort");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/Lib/42"), "id=Lib\n");
@@ -4323,6 +3994,7 @@ name=Off Noisy
 
     #[test]
     fn sort_lifts_a_requirement_instead_of_moving_its_dependant_down() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("sortlift");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/A/42"), "id=A\nrequire=\\X\n");
@@ -4365,6 +4037,7 @@ name=Off Noisy
 
     #[test]
     fn sort_with_rules_follows_the_players_rules() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("sortrules");
         let ws = f.root.join("workshop");
         write_mod(&ws.join("1/mods/SortRuleLibrary/42"), "id=SortRuleLibrary\n");
@@ -4578,6 +4251,18 @@ mod script_conflict_issue_tests {
         assert_eq!(d[0].declares[0].state, "pending");
         assert_eq!(issues[1].details.len(), 2);
     }
+
+    #[test]
+    fn a_skin_block_two_mods_write_differently_is_not_called_uncompared() {
+        let skin = ScriptDefConflict { clashing: Vec::new(), ..conflict("xuiSkin Base.default", ["SkinA", "SkinB"]) };
+        let vehicle = ScriptDefConflict { clashing: Vec::new(), ..conflict("vehicle Base.Van", ["VanA", "VanB"]) };
+        let issues = issues_for_script_conflicts(&[skin, vehicle]);
+        assert_eq!(issues[0].params.get("template").map(String::as_str), Some("definition_skin"));
+        assert!(!issues[0].message.contains("does not compare"), "{}", issues[0].message);
+        assert!(issues[0].message.contains("same block"), "{}", issues[0].message);
+        assert_eq!(issues[1].params.get("template").map(String::as_str), Some("definition_nested"));
+        assert!(issues[1].message.contains("does not compare"), "{}", issues[1].message);
+    }
 }
 
 #[cfg(test)]
@@ -4730,5 +4415,438 @@ mod override_seen_tests {
         assert_eq!(i.params.get("variant").map(String::as_str), Some("own"));
         assert!(i.message.contains("defines its own ISFoo.bar again"), "{}", i.message);
         assert!(!i.message.contains("replaces A's"), "{}", i.message);
+    }
+}
+
+#[cfg(test)]
+mod button_tests {
+    use super::*;
+
+    fn lone(id: &str, require: &[&str], loadable: bool) -> CatalogMod {
+        CatalogMod {
+            id: id.into(), name: id.into(), source: ModSource::Local, root_dir: String::new(), mod_info_path: None, version_folders: Vec::new(),
+            has_common: false, has_root_mod_info: true,
+            loadability: if loadable { Loadability::Loadable } else { Loadability::NoFolderForBuild { available_folders: Vec::new() } },
+            shadowed_by: None, origin: None, workshop_state: None, in_development: false,
+            info: GameModInfo { require: require.iter().map(|s| s.to_string()).collect(), ..Default::default() },
+        }
+    }
+
+    fn catalog(mods: Vec<CatalogMod>) -> ModCatalog {
+        ModCatalog { game_version: Some("42.22".into()), mods, ..Default::default() }
+    }
+
+    fn empty_report() -> HealthReport {
+        HealthReport { game_version: None, install: None, community: None, active_count: 0, errors: 0, warnings: 0, issues: vec![], incomplete: vec![], judged: None }
+    }
+
+    fn ids(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn index_issues(cat: &ModCatalog, active: &[&str], index: &str) -> Vec<HealthIssue> {
+        let index = crate::rules::index::parse(index).unwrap();
+        let mut report = empty_report();
+        add_index_issues(&mut report, cat, &ids(active), &index, &|_| false, std::path::Path::new("/nowhere"), None);
+        report.issues
+    }
+
+    pub(super) fn assert_quiet_rows(issues: &[HealthIssue]) {
+        for i in issues {
+            match i.state {
+                IssueState::Info => assert!(i.fixes.is_empty(), "an info row offers {:?}: {} {:?}", i.fixes, i.code, i.mod_id),
+                IssueState::Handled => assert!(
+                    i.fixes.iter().all(|f| matches!(f, SuggestedFix::RemoveCompatibleCopy { .. } | SuggestedFix::RemoveFromPackage { .. })),
+                    "a handled row offers {:?}: {}", i.fixes, i.code
+                ),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn info_rows_from_the_index_offer_no_button() {
+        let cat = catalog(vec![lone("Known", &[], true), lone("Old", &[], false)]);
+        let issues = index_issues(&cat, &["Known", "Old"], r#"{"version":1,"mods":{
+            "Known":{"id":"Known","issues":[{"title":"a tooltip flickers","fix":{"kind":"none"}}]},
+            "Old":{"id":"Old","successor":{"id":"OldReborn","workshop_id":"123"}}}}"#);
+        let known = issues.iter().find(|i| i.code == "community_known_issue").expect("known issue");
+        assert!(known.fixes.is_empty(), "{:?}", known.fixes);
+        assert!(!known.message.contains("button"), "{}", known.message);
+        let successor = issues.iter().find(|i| i.code == "community_successor").expect("successor");
+        assert!(successor.fixes.is_empty(), "{:?}", successor.fixes);
+        assert_quiet_rows(&issues);
+    }
+
+    #[test]
+    fn two_mod_managers_both_stay_on_with_no_button() {
+        let cat = catalog(vec![lone("ModManager", &[], true), lone(crate::studio_link::LINK_MOD_ID, &[], true)]);
+        let report = health_report(&cat, &ids(&["ModManager", crate::studio_link::LINK_MOD_ID]));
+        let i = report.issues.iter().find(|i| i.code == "two_mod_managers").expect("two managers");
+        assert!(i.fixes.is_empty(), "{:?}", i.fixes);
+        assert_eq!(i.state, IssueState::Info);
+        assert!(i.message.contains("Both can stay on"), "{}", i.message);
+        assert_eq!(i.params.get("variant").map(String::as_str), Some("both"));
+        assert_quiet_rows(&report.issues);
+    }
+
+    #[test]
+    fn an_update_waiting_on_steam_is_good_to_know() {
+        let mut m = lone("Waiting", &[], true);
+        m.source = ModSource::Workshop { workshop_id: "42".into() };
+        m.workshop_state = Some(crate::workshop::InstalledItemState { installed_time: Some(1), latest_time: Some(2), size: None, update_pending: true, updated_since_last_play: false });
+        let report = health_report(&catalog(vec![m]), &ids(&["Waiting"]));
+        let i = report.issues.iter().find(|i| i.code == "workshop_update_pending").expect("update waiting");
+        assert_eq!((i.state, i.fixes.len()), (IssueState::Info, 0), "{:?}", i.fixes);
+        assert_quiet_rows(&report.issues);
+    }
+
+    #[test]
+    fn a_missing_id_spelt_like_an_installed_one_offers_remove_then_use_it() {
+        let report = health_report(&catalog(vec![lone("Bench", &[], true)]), &ids(&["bench"]));
+        let i = report.issues.iter().find(|i| i.code == "missing_mod" && i.mod_id.as_deref() == Some("bench")).expect("missing");
+        assert_eq!(i.fixes, vec![SuggestedFix::RemoveFromList { entry: "bench".into() }, SuggestedFix::ReplaceInList { entry: "bench".into(), mod_id: "Bench".into() }]);
+        assert!(!i.class().auto_fix);
+    }
+
+    #[test]
+    fn a_rule_others_report_is_words_and_a_verified_one_keeps_its_button() {
+        let cat = catalog(vec![lone("A", &[], true), lone("B", &[], true), lone("C", &[], true), lone("D", &[], true)]);
+        let rules = crate::rules::community::parse(r#"{"load_after":[{"mod_id":"A","after":"B"}],"incompatible":[{"a":"C","b":"D"}]}"#).unwrap();
+        let mut report = empty_report();
+        add_community_rule_issues(&mut report, &cat, &ids(&["A", "B", "C", "D"]), &rules);
+        for code in ["community_rule_order", "community_incompatible"] {
+            let i = report.issues.iter().find(|i| i.code == code).expect(code);
+            assert!(i.fixes.is_empty(), "{}: {:?}", code, i.fixes);
+            assert_eq!(i.state, IssueState::Info, "{}", code);
+            assert_eq!(i.params.get("variant").map(String::as_str), Some("rules_guess"));
+        }
+        let index = |status: &str| format!(r#"{{"version":1,"mods":{{"A":{{"id":"A","load_after":[{{"id":"B","status":"{s}"}}],"incompatible":[{{"id":"C","status":"{s}"}}]}}}}}}"#, s = status);
+        let reported = index_issues(&cat, &["A", "B", "C"], &index("reported"));
+        for code in ["community_rule_order", "community_incompatible"] {
+            let i = reported.iter().find(|i| i.code == code).expect(code);
+            assert!(i.fixes.is_empty() && i.state == IssueState::Info, "{}: {:?}", code, i.fixes);
+            assert_eq!(i.params.get("variant").map(String::as_str), Some("index_guess"));
+        }
+        let verified = index_issues(&cat, &["A", "B", "C"], &index("verified"));
+        assert!(matches!(verified.iter().find(|i| i.code == "community_rule_order").unwrap().fixes.as_slice(), [SuggestedFix::MoveBefore { .. }, ..]));
+        assert_eq!(verified.iter().find(|i| i.code == "community_incompatible").unwrap().fixes.len(), 2);
+        assert_quiet_rows(&report.issues);
+        assert_quiet_rows(&reported);
+    }
+
+    #[test]
+    fn a_reported_path_or_copy_fix_is_words_until_verified() {
+        let cat = catalog(vec![lone("P", &[], true), lone("Q", &[], true)]);
+        let index = |status: &str| format!(r#"{{"version":1,"mods":{{
+            "P":{{"id":"P","issues":[{{"title":"old require","fix":{{"kind":"require_path","from":"ISUI/Old","to":"ISUI/New"}},"status":"{s}"}}]}},
+            "Q":{{"id":"Q","issues":[{{"title":"old layout","fix":{{"kind":"compatible_copy"}},"status":"{s}"}}]}}}}}}"#, s = status);
+        let copies = |issues: &[HealthIssue]| issues.iter().filter(|i| i.fixes.iter().any(|f| matches!(f, SuggestedFix::MakeCompatibleCopy { .. }))).count();
+        let reported = index_issues(&cat, &["P", "Q"], &index("reported"));
+        assert_eq!(copies(&reported), 0, "{:#?}", reported);
+        let keys: Vec<&str> = reported.iter().filter_map(|i| i.params.get("howKey").map(String::as_str)).collect();
+        assert_eq!(keys, vec!["require_path_guess", "copy_fixes_guess"]);
+        assert_eq!(copies(&index_issues(&cat, &["P", "Q"], &index("verified"))), 2);
+    }
+
+    #[test]
+    fn a_function_cut_that_may_not_happen_offers_no_move() {
+        use crate::overrides::{verdict, Checked, Redefinition};
+        let r = |mod_id: &str, keeps: bool, conditional: bool| Redefinition {
+            mod_id: mod_id.into(), mod_name: mod_id.into(), file: "client/x.lua".into(), line: 1, keeps_original: keeps, deferred: false,
+            replaces_game_file: false, event: None, reset: false, conditional,
+        };
+        let issue = |f: crate::overrides::SharedFunction| {
+            let mut report = empty_report();
+            add_override_issues(&mut report, &ModCatalog::default(), &[f]);
+            report.issues.into_iter().find(|i| i.code == "function_overridden").expect("finding")
+        };
+        let sure = issue(verdict("ISFoo.bar".into(), vec![(0, r("A", true, false)), (1, r("B", false, false))]));
+        assert!(matches!(sure.fixes.as_slice(), [SuggestedFix::MoveBefore { .. }]), "{:?}", sure.fixes);
+        let maybe = verdict("ISFoo.bar".into(), vec![(0, r("A", true, false)), (1, r("B", false, true))]);
+        assert!(maybe.fixed_by_moving_before.is_some());
+        let guess = issue(maybe.clone());
+        assert!(guess.fixes.is_empty(), "{:?}", guess.fixes);
+        assert_eq!((guess.state, guess.params.get("howKey").map(String::as_str)), (IssueState::Info, Some("fo_choose")));
+        let mut seen = maybe;
+        seen.checked = Some(Checked { when: "game".into(), mod_id: Some("B".into()), file: "x.lua".into(), line: 1, agrees: true, at: 0 });
+        assert!(matches!(issue(seen).fixes.as_slice(), [SuggestedFix::MoveBefore { .. }]));
+    }
+
+    fn offers_off(i: &HealthIssue) -> bool {
+        i.fixes.iter().any(|f| matches!(f, SuggestedFix::DisableMod { .. }))
+    }
+
+    #[test]
+    fn a_guessed_switch_off_is_not_offered_on_a_library_a_switched_on_mod_requires() {
+        let cat = catalog(vec![lone("Lib", &[], true), lone("UsesLib", &["Lib"], true), lone(crate::claude_agent::MOD_ID, &[], true)]);
+        let index = r#"{"version":1,"mods":{
+            "Lib":{"id":"Lib","issues":[{"title":"breaks the radio","fix":{"kind":"disable_mod"},"status":"verified"}]},
+            "Z_ClaudeAgent":{"id":"Z_ClaudeAgent","issues":[{"title":"noisy","fix":{"kind":"disable_mod"},"status":"verified"}]}}}"#;
+        let known = |active: &[&str], id: &str| index_issues(&cat, active, index).into_iter().find(|i| i.code == "community_known_issue" && i.mod_id.as_deref() == Some(id)).unwrap();
+        let held = known(&["Lib", "UsesLib"], "Lib");
+        assert!(!offers_off(&held), "{:?}", held.fixes);
+        assert_eq!(held.params.get("howKey").map(String::as_str), Some("disable_wait"));
+        assert_eq!(held.params.get("requiredBy").map(String::as_str), Some("UsesLib"));
+        assert!(offers_off(&known(&["Lib"], "Lib")), "with its user off it may go off");
+        assert!(!offers_off(&known(&[crate::claude_agent::MOD_ID], crate::claude_agent::MOD_ID)));
+
+        let learned = |mod_id: &str| crate::rules::learned::LearnedIssue {
+            mod_id: mod_id.into(), version: String::new(), key: "k".into(), title: "attempted index of non-table".into(), code: "lua_error".into(),
+            params: BTreeMap::new(), file: None, line: None, sample: String::new(), build: "42.22".into(), seen: 3, on: 3, first_seen: 0, last_seen: 0,
+            closed: false, clean_after: 0, clean_needed: 0,
+        };
+        let learned_issue = |active: &[&str], mod_id: &str| {
+            let mut report = empty_report();
+            add_learned_issues(&mut report, &cat, &ids(active), &crate::rules::index::CommunityIndex::default(), &[learned(mod_id)], &[], &|_| None);
+            report.issues.into_iter().find(|i| i.code == "learned_issue").unwrap()
+        };
+        let held = learned_issue(&["Lib", "UsesLib"], "Lib");
+        assert!(!offers_off(&held) && held.fixes.iter().any(|f| matches!(f, SuggestedFix::DismissKnownIssue { .. })), "{:?}", held.fixes);
+        assert_eq!(held.params.get("variant").map(String::as_str), Some("required"));
+        let free = learned_issue(&["Lib"], "Lib");
+        assert!(offers_off(&free) && !free.params.contains_key("variant"));
+        assert!(!offers_off(&learned_issue(&[crate::claude_agent::MOD_ID], crate::claude_agent::MOD_ID)));
+
+        let flood = |active: &[&str], mod_id: &str| {
+            let mut report = empty_report();
+            let stat = crate::sandbox::ModErrorStat { mod_name: mod_id.into(), exceptions: 900, warnings: 0, lines: FLOOD_LINES + 1, ..Default::default() };
+            add_console_flood_issues(&mut report, &cat, &ids(active), &[stat]);
+            report.issues.into_iter().find(|i| i.code == "floods_console").unwrap()
+        };
+        let held = flood(&["Lib", "UsesLib"], "Lib");
+        assert!(!offers_off(&held) && held.message.contains("UsesLib require it"), "{}", held.message);
+        assert!(offers_off(&flood(&["Lib"], "Lib")));
+        assert!(!offers_off(&flood(&[crate::claude_agent::MOD_ID], crate::claude_agent::MOD_ID)));
+    }
+
+    #[test]
+    fn a_stale_definition_merge_is_merged_again_never_reordered() {
+        let c = crate::scripts::ScriptDefConflict {
+            definition: "item Base.Axe".into(), kind: "item".into(), module: "Base".into(), name: "Axe".into(),
+            mod_ids: ids(&["A", "B"]), mods: ids(&["A", "B"]), files: ids(&["a.txt", "b.txt"]), absolute_files: ids(&["a.txt", "b.txt"]),
+            bodies: vec![" Weight = 1, ".into(), " Weight = 2, ".into()],
+            clashing: vec![crate::scripts::ClashingProperty { key: "Weight".into(), values: vec![Some("1".into()), Some("2".into())] }],
+        };
+        let issues = issues_for_script_conflicts_with_state(&[c], &["stale".to_string()]);
+        assert_eq!(issues[0].code, "script_definition_stale");
+        assert!(!issues[0].fixes.is_empty() && issues[0].fixes.iter().all(|f| matches!(f, SuggestedFix::MergeFiles { .. } | SuggestedFix::OpenInMerger { .. })), "{:?}", issues[0].fixes);
+    }
+
+    #[test]
+    fn a_package_file_no_mod_ships_is_to_take_out_not_an_undo() {
+        assert_eq!(issue_state(Severity::Info, "package_file_orphan"), IssueState::Recommended);
+    }
+
+    #[test]
+    fn the_studio_link_and_the_claude_agent_mod_are_never_offered_off() {
+        let mut agent = lone(crate::claude_agent::MOD_ID, &[], true);
+        agent.info.incompatible = vec!["Other".into()];
+        let mut other = lone("Other", &[], true);
+        other.info.incompatible = vec![crate::claude_agent::MOD_ID.into()];
+        let report = health_report(&catalog(vec![agent, other]), &ids(&[crate::claude_agent::MOD_ID, "Other"]));
+        let i = report.issues.iter().find(|i| i.code == "incompatible").expect("incompatible");
+        assert_eq!(i.fixes, vec![SuggestedFix::DisableMod { mod_id: "Other".into() }]);
+        assert!(i.related.iter().any(|r| r == "Other" || r == crate::claude_agent::MOD_ID));
+    }
+
+    #[test]
+    fn a_file_two_mods_marked_apart_both_ship_is_not_offered_a_merge() {
+        let mut a = lone("A", &[], true);
+        a.info.incompatible = vec!["B".into()];
+        let cat = catalog(vec![a, lone("B", &[], true), lone("C", &[], true)]);
+        let state = |mods: [&str; 2]| crate::vfs::FileConflictState {
+            relative_path: format!("media/lua/client/{}{}.lua", mods[0], mods[1]), mods: ids(&mods), mod_ids: ids(&mods), state: "pending".into(),
+            auto_mergeable: true, strategy: String::new(), collisions: 0, on_purpose: false, package_folder: None,
+        };
+        let mut report = health_report(&cat, &ids(&["A", "B", "C"]));
+        add_file_conflict_issues(&mut report, &[state(["A", "B"]), state(["B", "C"])], None);
+        let apart = report.issues.iter().find(|i| i.code == "file_conflict" && i.message.contains("AB.lua")).expect("A and B");
+        assert!(apart.fixes.is_empty(), "{:?}", apart.fixes);
+        assert_eq!((apart.state, apart.params.get("howKey").map(String::as_str)), (IssueState::Info, Some("fc_incompatible")));
+        assert!(apart.message.contains("the game uses B's file"), "{}", apart.message);
+        let fine = report.issues.iter().find(|i| i.code == "file_conflict" && i.message.contains("BC.lua")).expect("B and C");
+        assert!(matches!(fine.fixes.first(), Some(SuggestedFix::MergeFiles { .. })));
+        assert_quiet_rows(&report.issues);
+    }
+
+    #[test]
+    fn a_settled_translation_offers_no_button() {
+        let root = std::env::temp_dir().join(format!("pzms-settled-tr-{}", std::process::id()));
+        let merged = root.join("42").join(crate::translations::merged_file_path("EN", "ItemName"));
+        fs::create_dir_all(merged.parent().unwrap()).unwrap();
+        fs::write(&merged, "{}").unwrap();
+        let c = crate::translations::TranslationConflict {
+            lang: "EN".into(), category: "ItemName".into(), key: "Axe".into(), mod_ids: ids(&["A", "B"]), mods: ids(&["A", "B"]),
+            absolute_files: vec![root.join("missing-a.json").to_string_lossy().into(), root.join("missing-b.json").to_string_lossy().into()],
+            written_keys: ids(&["ItemName_Axe", "ItemName_Axe"]), values: ids(&["Axe", "Hatchet"]),
+        };
+        let issues = issues_for_translation_conflicts(&[c], Some(&root));
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(issues[0].code, "translation_settled");
+        assert!(issues[0].fixes.is_empty(), "{:?}", issues[0].fixes);
+        assert_quiet_rows(&issues);
+    }
+
+    #[test]
+    fn a_program_in_a_mod_is_said_and_offers_no_page_button() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let root = std::env::temp_dir().join(format!("pzms-sec-button-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let dir = root.join("workshop").join("777").join("mods").join("Tool");
+        fs::create_dir_all(dir.join("42")).unwrap();
+        fs::write(dir.join("mod.info"), "id=Tool\nname=Tool\n").unwrap();
+        fs::write(dir.join("helper.exe"), b"x").unwrap();
+        let z = root.join("Zomboid");
+        fs::create_dir_all(z.join("mods")).unwrap();
+        let cat = build_catalog(&root.join("workshop").to_string_lossy(), &z.to_string_lossy(), Some(42_022));
+        let mut report = empty_report();
+        add_security_issues(&mut report, &cat, &ids(&["Tool"]), &z);
+        let _ = fs::remove_dir_all(&root);
+        let program = report.issues.iter().find(|i| i.code == "security_executable").expect("a program finding");
+        assert!(program.fixes.is_empty(), "{:?}", program.fixes);
+        assert!(program.message.contains("only if you trust its author"), "{}", program.message);
+        assert_quiet_rows(&report.issues);
+    }
+}
+
+#[cfg(test)]
+mod user_rule_tests {
+    use super::*;
+
+    #[test]
+    fn a_fichas_issue_is_a_finding_only_when_the_studio_saw_it_itself() {
+        let mut catalog = ModCatalog { game_version: Some("42.22".into()), mods: Vec::new(), ..Default::default() };
+        catalog.mods.push(CatalogMod {
+            id: "M".into(), name: "M".into(), source: ModSource::Local, root_dir: String::new(), mod_info_path: None, version_folders: Vec::new(),
+            has_common: false, has_root_mod_info: true, loadability: Loadability::Loadable, shadowed_by: None, origin: None, workshop_state: None,
+            in_development: false, info: GameModInfo::default(),
+        });
+        let index = crate::rules::index::parse(
+            r#"{"version":1,"mods":{"M":{"id":"M","ficha":{"schema":1,"issues":[
+                {"title":"seen often","prov":{"by":"seen_in_sessions","count":9,"build":"42.22"}},
+                {"title":"seen twice","prov":{"by":"seen_in_sessions","count":2}},
+                {"title":"players say","prov":{"by":"reported_by_users","count":12,"source":"https://steamcommunity.com/sharedfiles/filedetails/comments/1"}}],
+                "signals":[{"kind":"build_broken","build":"42.13","reporters":4,"prov":{"by":"reported_by_users","source":"https://steamcommunity.com/sharedfiles/filedetails/comments/1"}}]}}}}"#,
+        )
+        .unwrap();
+        let mut report = HealthReport { game_version: None, install: None, community: None, active_count: 1, errors: 0, warnings: 0, issues: vec![], incomplete: vec![], judged: None };
+        add_index_issues(&mut report, &catalog, &["M".to_string()], &index, &|_| false, std::path::Path::new("/nowhere"), None);
+        let titles: Vec<&str> = report.issues.iter().filter(|i| i.code == "community_known_issue").filter_map(|i| i.params.get("title").map(String::as_str)).collect();
+        assert_eq!(titles, vec!["seen often"]);
+    }
+
+    #[test]
+    fn a_package_built_for_another_list_is_an_info_and_a_matching_one_is_nothing() {
+        let packaged = vec!["A".to_string(), "B".to_string(), "Z_PZModStudio_Bridge".to_string()];
+        let active = vec!["A".to_string(), "C".to_string(), "Z_PZModStudio_MergedPatch".to_string()];
+        let issue = package_list_issue("Z_PZModStudio_MergedPatch", &packaged, &active).unwrap();
+        assert_eq!(issue.code, "package_built_for_other_list");
+        assert!(issue.message.contains("1 mod is on in this profile that it never saw (C)"), "{}", issue.message);
+        assert!(issue.message.contains("1 mod it merged is off here"), "{}", issue.message);
+        assert!(package_list_issue("P", &["A".to_string()], &["A".to_string(), "Z_PZModStudio_MergedPatch".to_string()]).is_none());
+        let on: Vec<String> = ["PZModStudio_Profiler", "A", "Z_StudioLink", "Z_ClaudeAgent"].iter().map(|s| s.to_string()).collect();
+        assert!(package_list_issue("P", &["A".to_string()], &on).is_none());
+    }
+
+    #[test]
+    fn a_mod_the_game_now_does_is_said_unneeded_only_from_that_build() {
+        let u = crate::rules::index::Unneeded { since: "42.22".into(), by: None, note: Some("ladders".into()) };
+        let none = |_: &str| false;
+        let name = |s: &str| s.to_string();
+        assert!(unneeded_issue("L", "Ladders", &u, Some(42_021), &none, &name, &[]).is_none(), "42.21 still needs it");
+        let i = unneeded_issue("L", "Ladders", &u, Some(42_022), &none, &name, &[]).expect("from 42.22");
+        assert_eq!((i.code.as_str(), i.state), ("community_unneeded", IssueState::Recommended));
+        assert!(matches!(i.fixes.as_slice(), [SuggestedFix::DisableMod { .. }]));
+        let by = crate::rules::index::Unneeded { since: "42.0".into(), by: Some("Viewpoint".into()), note: None };
+        assert!(unneeded_issue("Fix", "Fix", &by, Some(42_022), &none, &name, &[]).is_none());
+        assert!(unneeded_issue("Fix", "Fix", &by, Some(42_022), &|m: &str| m == "Viewpoint", &name, &[]).is_some());
+        let req = unneeded_issue("L", "Ladders", &u, Some(42_022), &none, &name, &["Tower".to_string()]).unwrap();
+        assert!(req.fixes.is_empty() && req.message.contains("Tower require it"));
+    }
+
+    #[test]
+    fn a_missing_mod_is_renamed_only_on_evidence_of_the_same_item() {
+        let mut catalog = ModCatalog { game_version: None, mods: Vec::new(), ..Default::default() };
+        catalog.mods.push(CatalogMod {
+            id: "FletcherViewpointUnofficial".into(), name: "Fletcher Viewpoint (Unofficial)".into(), source: ModSource::Workshop { workshop_id: "3840834637".into() },
+            root_dir: "W/3840834637/mods/FletcherViewpointUnofficial".into(), mod_info_path: None, version_folders: Vec::new(), has_common: false, has_root_mod_info: true,
+            loadability: Loadability::Loadable, shadowed_by: None, origin: None, workshop_state: None, in_development: false, info: GameModInfo::default(),
+        });
+        let missing = |c: &ModCatalog| health_report(c, &["FletcherViewpoint".to_string()]).issues.into_iter().find(|i| i.code == "missing_mod").unwrap();
+        let hint = missing(&catalog);
+        assert_eq!(hint.params.get("variant").map(String::as_str), Some("gone_near"));
+        assert!(!hint.fixes.iter().any(|f| matches!(f, SuggestedFix::ReplaceInList { .. })), "no Replace on a similar id alone");
+        catalog.known_workshop.insert("FletcherViewpoint".into(), "3840834637".into());
+        let same = missing(&catalog);
+        assert_eq!(same.params.get("variant").map(String::as_str), Some("renamed"));
+        assert!(matches!(&same.fixes[0], SuggestedFix::ReplaceInList { mod_id, .. } if mod_id == "FletcherViewpointUnofficial"));
+    }
+
+    #[test]
+    fn a_broken_rule_is_a_warning_with_the_move_that_mends_it() {
+        let mut catalog = ModCatalog { game_version: None, mods: Vec::new(), ..Default::default() };
+        for id in ["Overhaul", "Library"] {
+            catalog.mods.push(CatalogMod {
+                id: id.to_string(), name: id.to_string(), source: ModSource::Local, root_dir: String::new(),
+                mod_info_path: None, version_folders: Vec::new(), has_common: false, has_root_mod_info: true,
+                loadability: Loadability::Loadable, shadowed_by: None, origin: None, workshop_state: None, in_development: false,
+                info: GameModInfo::default(),
+            });
+        }
+        let rules = vec![crate::rules::UserRule { mod_id: "Overhaul".into(), after: "Library".into(), note: Some("recipes vanish".into()) }];
+        let active = vec!["Overhaul".to_string(), "Library".to_string()];
+        let mut report = HealthReport { game_version: None, install: None, community: None, active_count: 2, errors: 0, warnings: 0, issues: vec![], incomplete: vec![], judged: None };
+        add_user_rule_issues(&mut report, &catalog, &active, &rules);
+        assert_eq!(report.warnings, 1);
+        let issue = &report.issues[0];
+        assert_eq!(issue.code, "user_rule_order");
+        assert!(issue.message.contains("recipes vanish"), "{}", issue.message);
+        assert!(matches!(&issue.fixes[0], SuggestedFix::MoveBefore { mod_id, before } if mod_id == "Library" && before == "Overhaul"));
+
+        let mut ok = HealthReport { game_version: None, install: None, community: None, active_count: 2, errors: 0, warnings: 0, issues: vec![], incomplete: vec![], judged: None };
+        add_user_rule_issues(&mut ok, &catalog, &["Library".to_string(), "Overhaul".to_string()], &rules);
+        assert!(ok.issues.is_empty());
+        add_user_rule_issues(&mut ok, &catalog, &["Overhaul".to_string()], &rules);
+        assert!(ok.issues.is_empty());
+    }
+
+    #[test]
+    fn a_require_the_author_fixed_in_an_update_is_not_reported() {
+        let root = std::env::temp_dir().join(format!("pzms-mended-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let file = "media/lua/client/RSE/Markers.lua";
+        for (folder, req) in [("42.15", "ISUI/ISWorldMap"), ("42.21", "ISUI/Maps/ISWorldMap")] {
+            let path = root.join(folder).join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, format!("require \"{}\"\n", req)).unwrap();
+        }
+        let m = CatalogMod {
+            id: "RSE".into(), name: "RSE".into(), source: ModSource::Local, root_dir: root.to_string_lossy().into(),
+            mod_info_path: None, version_folders: Vec::new(), has_common: false, has_root_mod_info: false,
+            loadability: Loadability::Loadable, shadowed_by: None, origin: None, workshop_state: None, in_development: false,
+            info: GameModInfo::default(),
+        };
+        assert!(require_already_mended(&m, file, "ISUI/ISWorldMap", Some(42_021)), "42.21 reads the mended folder");
+        assert!(!require_already_mended(&m, file, "ISUI/ISWorldMap", Some(42_015)), "42.15 still reads the old require");
+        assert!(!require_already_mended(&m, "media/lua/client/RSE/Gone.lua", "ISUI/ISWorldMap", Some(42_021)), "no file: no proof");
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod game_install_tests {
+    use super::game_install_from_manifest;
+
+    #[test]
+    fn the_branch_is_read_from_the_manifest_and_stable_when_none_is_named() {
+        let stable = "\"AppState\"\n{\n\t\"appid\"\t\t\"108600\"\n\t\"buildid\"\t\t\"25485521\"\n\t\"LastUpdated\"\t\t\"1790603391\"\n}\n";
+        let got = game_install_from_manifest(stable);
+        assert_eq!(got.branch, "stable");
+        assert_eq!(got.build_id.as_deref(), Some("25485521"));
+        assert_eq!(got.last_updated.as_deref(), Some("2026-09-28"));
+
+        let beta = "\"AppState\"\n{\n\t\"buildid\"\t\t\"1\"\n\t\"UserConfig\"\n\t{\n\t\t\"BetaKey\"\t\t\"unstable\"\n\t}\n}\n";
+        assert_eq!(game_install_from_manifest(beta).branch, "unstable");
     }
 }

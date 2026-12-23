@@ -4,8 +4,11 @@ import Video from './Video.astro';
 import { useStrings, type Lang } from '../lib/i18n';
 import { LATEST, ITCH } from '../lib/links';
 
+import { download } from '../lib/download';
+
 interface Props { lang: Lang }
 const { lang } = Astro.props;
+const files = download().files;
 const t = useStrings(lang);
 ---
 <header class="hero">
@@ -17,7 +20,7 @@ const t = useStrings(lang);
       <div class="get">
         <DownloadButton lang={lang} />
         <div class="alt">
-          <span>{t('dl.altLinux')} <a data-dl="appimage" href={LATEST}>AppImage</a> · <a data-dl="deb" href={LATEST}>.deb</a></span>
+          <span>{t('dl.altLinux')} <a data-dl="appimage" href={files[1].url || LATEST}>AppImage</a> · <a data-dl="deb" href={files[2].url || LATEST}>.deb</a></span>
           <span>{t('dl.alsoOn')} <a href={ITCH}>itch.io</a></span>
         </div>
       </div>

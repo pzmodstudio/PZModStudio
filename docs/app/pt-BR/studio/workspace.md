@@ -50,7 +50,7 @@ Os detalhes de um mod, uma página da Oficina, uma coleção e um perfil podem a
 
 Teclas: **Ctrl+Tab** percorre as janelas abertas (a mais recente primeiro, com Shift para trás; solte o Ctrl para escolher uma), **Ctrl+W** fecha a da frente (**Esc** também, quando a própria janela está com o foco), **Ctrl+↑** maximiza, **Ctrl+↓** restaura e depois minimiza, **Ctrl+←** / **Ctrl+→** a colocam numa metade.
 
-A ajuda também é uma dessas janelas: "?" ou F1 a abre e fecha; ela pode ficar presa à direita, flutuar como janela ou ser minimizada.
+A wiki também é uma dessas janelas: [o botão do livro](ui:shell.wiki) no topo ou F1 a abre e fecha; ela flutua, se move e muda de tamanho como as outras e pode ser minimizada para a barra de tarefas. Voltar e avançar (ou Alt+Esquerda e Alt+Direita) guardam as páginas que você leu.
 
 ## Layouts de trabalho
 
@@ -65,7 +65,7 @@ Troque com o botão no começo da barra de tarefas ou com **Ctrl+Shift+L** (o pr
 
 ## Busca rápida
 
-**Ctrl+F**, ou [o campo de Busca](ui:shell.search) no topo, encontra mods, perfis, saves, servidores, as suas listas, telas, opções e ajuda numa caixa só. Digite um nome, um id ou uma palavra como "idioma" ou "texto grande"; erros de digitação e acentos faltando não têm problema. As setas movem, **Enter** abre (uma opção se acende onde está), **Tab** pula para o próximo grupo, **Esc** fecha. **/** vai para a caixa de busca da tela da frente. Mais no [índice da ajuda](help:index).
+**Ctrl+F**, ou [o campo de Busca](ui:shell.search) no topo, encontra mods, perfis, saves, servidores, as suas listas, telas, opções e ajuda numa caixa só. Digite um nome, um id ou uma palavra como "idioma" ou "texto grande"; erros de digitação e acentos faltando não têm problema. As setas movem, **Enter** abre (uma opção se acende onde está), **Tab** pula para o próximo grupo, **Esc** fecha. **/** vai para a caixa de busca da tela da frente. Com a caixa vazia ela mostra o que você abriu por último. Só o que é seguro roda na hora (Jogar, Verificar de novo); o que mudaria sua lista só abre a tela dele. Nos editores de código do Mesclador e do Desenvolvedor, Ctrl+F é a busca do próprio editor; no log do Monitor vai para a caixa de busca do log. Mais no [índice da ajuda](help:index).
 
 ## O menu do botão direito
 

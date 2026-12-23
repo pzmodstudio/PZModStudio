@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { colorChoices, GROUP_COLOR_KEYS, GROUP_COLORS, groupActions, groupMembers, groupMenuActions, groupMenuPlan, groupStillThere, groupTagClass, headerClick, headerKey, headingToUnfold, NO_SELECTION, selectGroup, selectMod } from './groupPanel';
+import { colorChoices, GROUP_COLOR_KEYS, groupActions, groupMembers, groupMenuActions, groupMenuPlan, groupStillThere, headerClick, headerKey, headingToUnfold } from './groupPanel';
 import { layoutRadial, ringCount } from '../components/common/radialRules';
 import { STUDIO_GROUP } from './studioMods';
 import { STUDIO_LINK_MOD_ID } from '../types';
 
 describe('the Mod List selection', () => {
-  it('is a mod or a group, never both', () => {
-    expect(selectGroup('Cars')).toEqual({ mod: null, group: 'Cars' });
-    expect(selectMod('A')).toEqual({ mod: 'A', group: null });
-    expect(NO_SELECTION).toEqual({ mod: null, group: null });
-  });
-
   it('lets go of a group that is gone', () => {
     expect(groupStillThere('Cars', [{ name: 'Cars' }])).toBe('Cars');
     expect(groupStillThere('Cars', [{ name: 'Guns' }])).toBeNull();
@@ -51,12 +45,6 @@ describe('the group panel', () => {
     expect(groupActions(studio, [{ mod_id: STUDIO_LINK_MOD_ID, enabled: true }, { mod_id: 'Z_ClaudeAgent', enabled: false }])).toEqual(['hide', 'allOn']);
     // Only the Link on: it stays on, so "All off" has nothing to do.
     expect(groupActions({ ...studio, hidden: true }, [{ mod_id: STUDIO_LINK_MOD_ID, enabled: true }])).toEqual(['show']);
-  });
-
-  it('colours a tag by the group colour, violet without one', () => {
-    expect(groupTagClass('sky')).toBe(GROUP_COLORS.sky.tag);
-    expect(groupTagClass(null)).toContain('violet');
-    expect(groupTagClass('nope')).toContain('violet');
   });
 });
 

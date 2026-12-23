@@ -2,7 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { Stamp } from '../../../theme/ui';
-import { Collection, SegmentKey, bytesText } from '../hubData';
+import { Collection, SegmentKey } from '../hubData';
+import { formatBytes } from '../../../utils/bytes';
 import { DiskTotals } from '../diskTotals';
 import { Go, GoTo } from './common';
 import { lastCopies } from '../../../services/studioCopies';
@@ -41,7 +42,7 @@ export const CollectionWidget: React.FC<Props> = ({ data, totals, measuredAt, bu
         {stat(data.onDisk, t('hub.collection.onDisk'), list)}
         {data.active !== null && stat(data.active, t('hub.collection.active'), list)}
         {data.modsBytes !== null ? (
-          stat(bytesText(data.modsBytes, lang), t('hub.collection.bytes'), disk)
+          stat(formatBytes(data.modsBytes), t('hub.collection.bytes'), disk)
         ) : (
           <span className="pz-quiet text-xs text-slate-400 flex items-center gap-1.5">
             {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
@@ -50,7 +51,7 @@ export const CollectionWidget: React.FC<Props> = ({ data, totals, measuredAt, bu
         )}
         {data.freeable && data.freeable.bytes > 0 && (
           <Go to={disk} title={t('hub.collection.freeTip', { count: data.freeable.count })}>
-            <Stamp>{t('hub.collection.free', { size: bytesText(data.freeable.bytes, lang) })}</Stamp>
+            <Stamp>{t('hub.collection.free', { size: formatBytes(data.freeable.bytes) })}</Stamp>
           </Go>
         )}
       </div>
@@ -65,7 +66,7 @@ export const CollectionWidget: React.FC<Props> = ({ data, totals, measuredAt, bu
             {data.segments.map((s) => (
               <span key={s.key} className="flex items-center gap-1.5" title={t(`hub.collection.seg.${s.key}Tip`)}>
                 <i className="inline-block w-2 h-2 rounded-sm" style={{ background: COLORS[s.key] }} />
-                {t(`hub.collection.seg.${s.key}`)} {bytesText(s.bytes, lang)}
+                {t(`hub.collection.seg.${s.key}`)} {formatBytes(s.bytes)}
               </span>
             ))}
           </div>
@@ -76,14 +77,14 @@ export const CollectionWidget: React.FC<Props> = ({ data, totals, measuredAt, bu
       {totals && (
         <div className="pz-body flex flex-col gap-0.5 text-[11px] text-slate-300">
           <div>
-            {t('hub.collection.where.mods', { workshop: bytesText(totals.workshopBytes, lang) || '0 B', local: bytesText(totals.localBytes, lang) || '0 B' })}
-            {totals.uploadBytes > 0 && ' · ' + t('hub.collection.where.uploads', { size: bytesText(totals.uploadBytes, lang) })}
+            {t('hub.collection.where.mods', { workshop: formatBytes(totals.workshopBytes), local: formatBytes(totals.localBytes) })}
+            {totals.uploadBytes > 0 && ' · ' + t('hub.collection.where.uploads', { size: formatBytes(totals.uploadBytes) })}
           </div>
           {totals.places.map((p) => (
             <div key={p.key} className="flex flex-wrap gap-x-2 text-slate-400" title={p.path}>
               <span className="text-slate-300">{t(`disk.folder.${p.key}`)}</span>
-              <span>{bytesText(p.bytes, lang)}</span>
-              <span className="text-slate-500">{p.free !== null ? t('hub.collection.where.free', { disk: p.disk, free: bytesText(p.free, lang) }) : t('hub.collection.where.freeUnknown', { disk: p.disk })}</span>
+              <span>{formatBytes(p.bytes)}</span>
+              <span className="text-slate-500">{p.free !== null ? t('hub.collection.where.free', { disk: p.disk, free: formatBytes(p.free) }) : t('hub.collection.where.freeUnknown', { disk: p.disk })}</span>
             </div>
           ))}
         </div>
@@ -91,7 +92,7 @@ export const CollectionWidget: React.FC<Props> = ({ data, totals, measuredAt, bu
       {disk && (
         <Go to={disk} className="self-start text-[11px] text-slate-300" title={t('hub.collection.copiesTip')}>
           {lastCopies
-            ? t('hub.collection.copies', { size: bytesText(copiesTotal(lastCopies.places.filter((p) => p.kind !== 'studio_bin')), lang) || '0 B', count: lastCopies.places.filter((p) => p.kind !== 'studio_bin').length })
+            ? t('hub.collection.copies', { size: formatBytes(copiesTotal(lastCopies.places.filter((p) => p.kind !== 'studio_bin'))), count: lastCopies.places.filter((p) => p.kind !== 'studio_bin').length })
             : t('hub.collection.copiesLink')}
         </Go>
       )}

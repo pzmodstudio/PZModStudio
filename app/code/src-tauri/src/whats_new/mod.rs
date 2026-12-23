@@ -141,8 +141,7 @@ pub fn mark_changelog_read(user_zomboid_dir: &Path, mod_id: &str) -> Result<(), 
 /// A mod folder's id, from its mod.info (the Build 42 one first).
 fn mod_id_of(root: &Path) -> Option<String> {
     let info = [root.join("42").join("mod.info"), root.join("mod.info")].into_iter().find(|p| p.is_file())?;
-    let text = std::fs::read_to_string(info).ok()?;
-    text.lines().find_map(|l| l.trim().strip_prefix("id=").map(|v| crate::load_order::mod_info::sanitize_mod_id(v.trim())))
+    crate::load_order::mod_info::read_identity_file(&info).map(|(id, _)| id)
 }
 
 /// The mods in `Zomboid/mods` (not the Studio's own): id, name, folder.
@@ -155,11 +154,8 @@ fn local_mod_roots(z: &Path) -> Vec<(String, String, std::path::PathBuf)> {
             continue;
         }
         let info = [root.join("42").join("mod.info"), root.join("mod.info")].into_iter().find(|p| p.is_file());
-        let Some(text) = info.and_then(|i| std::fs::read_to_string(i).ok()) else { continue };
-        let field = |k: &str| text.lines().find_map(|l| l.trim().strip_prefix(k).map(|v| v.trim().to_string()));
-        let Some(id) = field("id=") else { continue };
-        let name = field("name=").unwrap_or_else(|| id.clone());
-        out.push((crate::load_order::mod_info::sanitize_mod_id(&id), name, root));
+        let Some((id, name)) = info.and_then(|i| crate::load_order::mod_info::read_identity_file(&i)) else { continue };
+        out.push((id, name, root));
     }
     out
 }
@@ -312,14 +308,10 @@ fn item_mods(item_dir: &Path) -> Vec<(String, String, bool)> {
         let root = m.path();
         // B42 items may keep mod.info only in common/ (Viewpoint does): read it there too.
         let info = [root.join("42").join("mod.info"), root.join("common").join("mod.info"), root.join("mod.info")].into_iter().find(|p| p.is_file());
-        let Some(info) = info else { continue };
-        let Ok(text) = std::fs::read_to_string(&info) else { continue };
-        let field = |k: &str| text.lines().find_map(|l| l.trim().strip_prefix(k).map(|v| v.trim().to_string()));
-        let Some(id) = field("id=") else { continue };
-        let name = field("name=").unwrap_or_else(|| id.clone());
+        let Some((id, name)) = info.and_then(|i| crate::load_order::mod_info::read_identity_file(&i)) else { continue };
         let has_maps = |d: &Path| std::fs::read_dir(d.join("media").join("maps")).map(|mut r| r.next().is_some()).unwrap_or(false);
         let map = has_maps(&root.join("42")) || has_maps(&root.join("common")) || has_maps(&root);
-        out.push((crate::load_order::mod_info::sanitize_mod_id(&id), name, map));
+        out.push((id, name, map));
     }
     out
 }
@@ -603,6 +595,29 @@ mod tests {
         assert_eq!(last_played(&z, Some(150)), Some(150));
         assert_eq!(last_played(&z, None), Some(100));
         let _ = std::fs::remove_dir_all(&z);
+    }
+
+    #[test]
+    fn a_mods_identity_is_what_the_game_reads_from_its_mod_info() {
+        let item = std::env::temp_dir().join(format!("pzms-whatsnew-identity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&item);
+        let write = |folder: &str, text: &str| {
+            let dir = item.join("mods").join(folder).join("42");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("mod.info"), text).unwrap();
+        };
+        write("last", "id=First\nid=Last\nname=Old\nname=New\n");
+        write("spaced", " id=Hidden\nname=Hidden\n");
+        write("bom", "\u{feff}id=Hidden\n");
+        let mut found = item_mods(&item);
+        found.sort();
+        assert_eq!(found, vec![("Last".to_string(), "New".to_string(), false)]);
+        assert_eq!(mod_id_of(&item.join("mods").join("last")).as_deref(), Some("Last"));
+        assert_eq!(mod_id_of(&item.join("mods").join("spaced")), None);
+        assert_eq!(mod_id_of(&item.join("mods").join("bom")), None);
+        let local: Vec<(String, String)> = local_mod_roots(&item).into_iter().map(|(id, name, _)| (id, name)).collect();
+        assert_eq!(local, vec![("Last".to_string(), "New".to_string())]);
+        let _ = std::fs::remove_dir_all(&item);
     }
 }
 

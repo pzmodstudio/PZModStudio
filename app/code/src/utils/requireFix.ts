@@ -23,6 +23,34 @@ export function applyRequireFix(content: string, fix: RequireFix): { content: st
   return { content: out, line };
 }
 
+export const confirmCopyRewrites = async (files: string[], askFirst: (files: string[]) => Promise<boolean>): Promise<boolean> =>
+  files.length === 0 || (await askFirst(files));
+
+export interface AskingFile {
+  mod_id: string;
+  mod_name: string;
+  relative_path: string;
+}
+
+export interface RewriteSteps {
+  confirm: (files: AskingFile[]) => Promise<boolean>;
+  open: (file: AskingFile) => Promise<{ relative_path: string; content: string }>;
+  publish: (relativePath: string, content: string) => Promise<void>;
+}
+
+export async function rewriteRequires(asking: AskingFile[], fix: RequireFix, steps: RewriteSteps): Promise<{ file: AskingFile; line: number }[] | null> {
+  if (asking.length === 0 || !(await steps.confirm(asking))) return null;
+  const done: { file: AskingFile; line: number }[] = [];
+  for (const file of asking) {
+    const opened = await steps.open(file);
+    const fixed = applyRequireFix(opened.content, fix);
+    if (!fixed) continue;
+    await steps.publish(opened.relative_path, fixed.content);
+    done.push({ file, line: fixed.line });
+  }
+  return done;
+}
+
 /**
  * The package a patch goes into when nobody chose one: the one the game is reading, else the
  * first that is not the companion bridge, else the default name. With a profile active only its

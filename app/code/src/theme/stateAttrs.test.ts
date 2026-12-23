@@ -92,9 +92,9 @@ describe('a mod row says its state', () => {
   });
 
   it('the Mod List row and the other lists carry them', () => {
-    const list = src('components/load_order/LoadOrderModule.tsx');
+    const list = src('components/load_order/ModListRow.tsx');
     expect(list).toContain('{...kitAttrs}');
-    expect(list).toMatch(/modRowAttrs\(\{\s*id: mod\.mod_id,\s*on: mod\.enabled,/);
+    expect(list).toMatch(/modRowAttrs\(\{\s*id,\s*on: mod\.enabled,/);
     const item = src('components/mods/ModItem.tsx');
     expect(item).toContain('{...modRowAttrs({');
     // The list's own look moved to data-item-state; data-state is the kit's word now.
@@ -213,7 +213,9 @@ describe('a button says its tone (data-tone on .pz-btn)', () => {
     expect(btnTone({ danger: true })).toBe('danger');
     expect(btnTone({ className: 'pz-btn pz-btn-danger px-3' })).toBe('danger');
     expect(btnTone({ className: 'pz-btn px-3 bg-red-700 hover:bg-red-600' })).toBe('danger');
+    expect(btnTone({ className: 'pz-btn px-3 bg-bad-700 hover:bg-bad-600' })).toBe('danger');
     expect(btnTone({ className: 'pz-btn hover:bg-red-600 text-red-300' })).toBe('neutral');
+    expect(btnTone({ className: 'pz-btn hover:bg-bad-600 text-bad-300' })).toBe('neutral');
     expect(btnTone({ className: 'pz-btn', icon: Trash2 })).toBe('danger');
     expect(btnTone({ kind: 'primary', icon: Check })).toBe('good');
     expect(btnTone({ className: 'pz-btn', icon: Palette })).toBe('look');

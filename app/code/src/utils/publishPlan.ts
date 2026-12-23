@@ -25,6 +25,9 @@ export const isOnPurpose = (c: VfsConflict) => c.on_purpose === true;
 
 export const needsChoice = (c: VfsConflict) => !isOnPurpose(c) && c.status !== 'RESOLVED' && c.status !== 'AUTO_MERGED' && !c.is_identical_noise && !c.auto_mergeable;
 
+export const choiceSavesAtOnce = (c: VfsConflict, choiceKey: string) =>
+  c.file_type === 'SCRIPT_DEFINITION' && needsChoice(c) && c.competing_mods.length > 1 && choiceKey.startsWith('mod:');
+
 /**
  * `refresh` (Update patch, after mods changed): a merge that needs no decision is made again
  * from the mods as they are now, not the copy kept from the last publish; a decision whose file a

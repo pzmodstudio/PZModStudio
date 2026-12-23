@@ -1,7 +1,7 @@
 ---
 id: developer
 part: studio
-version: 1
+version: 2
 aliases: dev, make a mod, mod making, publish, lua
 help: developer.*
 related: what-is-a-mod, mod-kinds
@@ -16,12 +16,7 @@ The screen only appears in the sidebar when the **Dev** switch is on (Complete v
 
 ## Making a new mod
 
-1. Open the **New mod** tab.
-2. Fill in **Name**, **Id** (the folder and the list entry: letters, digits, `_` and `-`; it follows the name until you change it), **Author** and **Description**.
-3. Tick **Build 41 too** if the mod should also work on Build 41.
-4. Press **Make it**.
-
-The Studio creates the mod in `Zomboid/mods` the way Build 42 reads it: `42/mod.info`, the `42/media/lua/client`, `server` and `shared` folders, `42/media/scripts`, `common/media/lua`, a poster to replace and one Lua file that prints the mod's name when the game loads it. It refuses an id that is not a plain name or a folder that already exists. **Open the folder** opens it in Windows Explorer, and the new mod is picked as the one you are working on. Switch it on in the Mod List when it is ready.
+The **New mod** tab makes a new mod's folders and files in `Zomboid/mods` and picks it as the one you are working on. The steps and what it makes are in [Making a mod](wiki:make-a-mod).
 
 ## Picking the mod you work on
 
@@ -98,3 +93,9 @@ In the **Maps** tab, TileZed draws the tiles of each cell (buildings, rooms, fur
 - Reloading needs the game running with the bridge mod on; the other tools do not need the game.
 - Reloading in the game works without restarting; a constant you changed in a table keeps its old value until a full Reset Lua.
 - Every tool but **Workshop**, **Maps** and **New mod** needs a mod picked whose folder the Studio knows.
+
+## Continue
+
+- [Workshop · A paper label](help:field-lab)
+- [Verify the item and recipe in Lua](help:field-check)
+- [Update a mod safely](help:field-release)

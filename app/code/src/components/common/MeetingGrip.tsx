@@ -49,7 +49,6 @@ export const MeetingGrip: React.FC<Props> = ({ from, room, apply, onReset, label
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag]);
 
   const active = drag !== null;

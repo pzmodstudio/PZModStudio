@@ -99,6 +99,7 @@ pub struct FindingSpec {
     pub mod_id: Option<String>,
     pub severity: Option<String>,
     pub state: Option<String>,
+    pub actions: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -199,6 +200,7 @@ pub fn judge(sets: &[&str]) -> (Vec<Case>, Vec<Vec<Check>>) {
 
 #[test]
 fn brain_judge_scorecard() {
+    let _home = crate::zomboid_folder::empty_test_home();
     let only = std::env::var("BRAIN_JUDGE_SET").unwrap_or_default();
     let sets: Vec<&str> = if only.is_empty() { vec!["tune", "held"] } else { vec![only.as_str()] };
     let (cases, first) = judge(&sets);

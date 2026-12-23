@@ -1,21 +1,25 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, Check, LayoutTemplate, Settings2, X } from 'lucide-react';
 import type { StudioPathsUI } from '../../../types';
 import { useDownloads } from '../../../services/downloads';
 import { barOrigin } from '../../../utils/downloads';
 import { markNoticesRead, setModulesSlot, setPinsSlot, useTaskbar, useTrayNotices, useWindowsSlot } from '../../../services/taskbar';
-import { TaskbarLayouts } from './TaskbarLayouts';
+import { pickLayout, useLayoutId, useWorkLayouts } from '../../../services/workLayout';
+import { layoutIds, layoutName } from '../../../utils/workLayouts';
+import { withKeys } from '../../../utils/shortcuts';
+import { goTo } from '../../common/goTo';
 import { TRAY_NARROW_PX, TrayJob, trayBusy, traySlots } from '../../../utils/taskbar';
 import { type MenuItem, useContextMenu } from '../../common/ContextMenu';
 import { barMenuItems } from '../../../services/screenMenu';
-import { DownloadBatch, downloadMb, useDownloadDone } from '../SteamDownloadsBar';
+import { DownloadBatch, useDownloadDone } from '../SteamDownloadsBar';
+import { formatBytes } from '../../../utils/bytes';
 import { TaskbarTray } from './TaskbarTray';
 import { TaskbarWindows } from './TaskbarWindows';
 import { TrayNotices } from './TrayNotices';
 import { TraySound } from './TraySound';
-import { useBarTip } from './useBarTip';
+import { menuEventAt, useBarTip } from './useBarTip';
 import { useUiMode } from '../../../hooks/useUiMode';
 import { useTrayStatus } from './useTrayStatus';
 import './taskbar.css';
@@ -33,6 +37,40 @@ interface Props {
 }
 
 const gb = (mb: number) => (mb / 1024).toFixed(1);
+
+const TaskbarLayouts: React.FC<{ side: 'bottom' | 'top' }> = ({ side }) => {
+  const { t } = useTranslation();
+  const tip = useBarTip(side);
+  const showMenu = useContextMenu();
+  const s = useWorkLayouts();
+  const id = useLayoutId();
+  const name = layoutName(s, id, t);
+  const label = `${withKeys(t, t('layouts.title'), 'nextLayout')}: ${name}`;
+  const open = (e: React.MouseEvent<HTMLButtonElement>) => {
+    tip.hide();
+    const items: MenuItem[] = [
+      ...layoutIds(s).map((l) => ({ label: layoutName(s, l, t), icon: l === id ? Check : undefined, title: t(`layouts.blurb.${l.startsWith('own:') ? 'own' : l}`), onSelect: () => pickLayout(l) })),
+      { label: t('layouts.manage'), icon: Settings2, separatorBefore: true, onSelect: () => void goTo({ screen: 'SETTINGS', sub: 'LOOK', target: 'settings.look.layouts' }) },
+    ];
+    showMenu(menuEventAt(e, side, items.length), items);
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={open}
+        aria-haspopup="menu"
+        aria-label={label}
+        aria-keyshortcuts="Control+Shift+L"
+        {...tip.bind(label)}
+        className="pz-bar-btn shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800/70 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+      >
+        <LayoutTemplate className="w-4 h-4" aria-hidden="true" />
+      </button>
+      {tip.node}
+    </>
+  );
+};
 
 /** The bar at the window's edge as the work layout sets it; nothing when it is off or set elsewhere. */
 export const Taskbar: React.FC<Props & { where: 'bottom' | 'top' }> = ({ where, ...props }) => {
@@ -74,7 +112,7 @@ const TaskbarBody: React.FC<Props & { side: 'bottom' | 'top'; autoHide: boolean 
   const from = view ? barOrigin(view.rows, t) : null;
   const downloadText = [
     active ? `${t(`steamDownloads.phase.${active.phase}`)}: ${label(active.items)}${percent != null ? ` · ${Math.round(percent * 100)}%` : ''}` : null,
-    active?.phase === 'downloading' && active.total_bytes != null ? `${active.done_bytes != null ? `${downloadMb(active.done_bytes)} / ` : ''}${downloadMb(active.total_bytes)} MB${active.rate_mbps ? ` · ${active.rate_mbps.toFixed(0)} Mbps` : ''}` : null,
+    active?.phase === 'downloading' && active.total_bytes != null ? `${active.done_bytes != null ? `${formatBytes(active.done_bytes)} / ` : ''}${formatBytes(active.total_bytes)}${active.rate_mbps ? ` · ${active.rate_mbps.toFixed(0)} Mbps` : ''}` : null,
     !active && done ? (done.ok ? t('steamDownloads.done', { name: label(done.items) }) : t('steamDownloads.failed', { name: label(done.items), result: done.result })) : null,
     !active && !done && batches.length > 0 ? t('steamDownloads.batchWaiting') : null,
     active && from ? t('downloads.from', { origin: from }) : null,

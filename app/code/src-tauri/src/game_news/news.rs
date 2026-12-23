@@ -14,6 +14,10 @@ pub struct NewsItem {
     pub date: u64,
     pub author: String,
     pub excerpt: String,
+    #[serde(default)]
+    pub article: String,
+    #[serde(default)]
+    pub media: Vec<String>,
     /// Steam tagged it as patch notes.
     pub patch_notes: bool,
 }
@@ -60,6 +64,8 @@ pub fn parse_news(json: &str) -> Result<Vec<NewsItem>, String> {
         .map(|i| NewsItem {
             url: format!("https://store.steampowered.com/news/app/{}/view/{}", APP_ID, i.gid),
             excerpt: excerpt(&plain_text(&i.contents), 280),
+            media: article_media(&i.contents),
+            article: i.contents.lines().map(plain_text).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n\n"),
             patch_notes: i.tags.iter().any(|t| t == "patchnotes"),
             title: plain_text(&i.title),
             gid: i.gid,
@@ -101,6 +107,28 @@ pub fn plain_text(text: &str) -> String {
     }
     let decoded = out.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
     decoded.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn article_media(body: &str) -> Vec<String> {
+    let mut items = Vec::new();
+    for segment in body.split('[').skip(1) {
+        let Some((tag, value)) = segment.split_once(']') else { continue };
+        let link = if tag.eq_ignore_ascii_case("img") {
+            value.trim().replace("{STEAM_CLAN_IMAGE}", "https://clan.akamai.steamstatic.com/images")
+        } else if let Some(video) = tag.strip_prefix("previewyoutube=") {
+            let id = video.split(';').next().unwrap_or("");
+            if id.len() != 11 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') { continue; }
+            format!("https://www.youtube.com/watch?v={id}")
+        } else { continue };
+        if link.starts_with("https://") && link.len() <= 2048 && !items.contains(&link) { items.push(link); }
+        if items.len() >= 32 { break; }
+    }
+    items
+}
+
+#[test]
+fn article_media_skips_invalid_sources() {
+    assert_eq!(article_media("[img]file:///a[/img][img]{STEAM_CLAN_IMAGE}/123/hi.png[/img][previewyoutube=abc_456-789;full][/previewyoutube]"), vec!["https://clan.akamai.steamstatic.com/images/123/hi.png", "https://www.youtube.com/watch?v=abc_456-789"]);
 }
 
 fn looks_like_tag(inner: &str) -> bool {
@@ -174,6 +202,10 @@ mod tests {
 
     #[test]
     fn markup_goes_and_text_stays() {
+        let raw = serde_json::json!({"appnews":{"newsitems":[{"gid":"42","title":"Test","contents":format!("[b]Intro[/b]\\n{}", "x".repeat(600)).replace("\\n","\n")}]}}).to_string();
+        let row = parse_news(&raw).unwrap().remove(0);
+        assert!(row.article.starts_with("Intro\n\n"));
+        assert!(row.article.len() > row.excerpt.len());
         assert_eq!(plain_text("[p]Hi [b]there[/b][/p][p]a < b and [1] [/p]"), "Hi there a < b and [1]");
         assert_eq!(plain_text("[url=https://x.y/z]here[/url] &amp; <br/>more"), "here & more");
         assert_eq!(plain_text("[list][*]one[*]two[/list]"), "one two");

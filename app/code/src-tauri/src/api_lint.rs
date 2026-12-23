@@ -1592,12 +1592,13 @@ pub fn check(api: &GameApi, this: &ModLua, others: &Defs) -> ModApiReport {
 /// One mod against the installed build, with the other active mods' definitions counted as
 /// known (a mod may call what another gives it).
 pub fn check_mod(paths: &crate::vfs::StudioPaths, catalog: &crate::catalog::ModCatalog, mod_id: &str, root: &Path, active: &[String]) -> Result<ModApiReport, String> {
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("No Zomboid folder.")?;
+    let z = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
+    crate::jobs::note_for("api_check", "reading_game");
     let api = game_api(Path::new(&paths.pz_install_dir), &z)?;
+    crate::jobs::note_for("api_check", "checking");
     let game = catalog.game_version_int();
     let this = read_mod(&z, mod_id, root, game);
     let mut others = Defs::default();
-    // The mods the game really loads: a requirement that is off is loaded too, and gives names.
     for entry in &crate::catalog::game_load_order(catalog, active) {
         let Some(m) = catalog.resolve(entry.trim()) else { continue };
         if m.id == mod_id {
@@ -1614,7 +1615,7 @@ pub fn check_mod(paths: &crate::vfs::StudioPaths, catalog: &crate::catalog::ModC
 /// Several mods at once (the active list by default), each against the build with the others'
 /// definitions known.
 pub fn check_mods(paths: &crate::vfs::StudioPaths, catalog: &crate::catalog::ModCatalog, ids: &[String], active: &[String]) -> Result<Vec<ModApiReport>, String> {
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("No Zomboid folder.")?;
+    let z = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
     let api = game_api(Path::new(&paths.pz_install_dir), &z)?;
     let game = catalog.game_version_int();
     let loaded = crate::catalog::game_load_order(catalog, active);
@@ -1733,7 +1734,7 @@ pub fn reports_within(pz_install_dir: &Path, cache_root: &Path, catalog: &crate:
 
 /// `reports_within` for the Studio's saved folders.
 pub fn reports_for_health(paths: &crate::vfs::StudioPaths, catalog: &crate::catalog::ModCatalog, active: &[String], budget: std::time::Duration) -> Option<Vec<ModApiReport>> {
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next()?;
+    let z = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).ok()?;
     reports_within(Path::new(&paths.pz_install_dir), &z, catalog, active, budget)
 }
 
@@ -2178,7 +2179,7 @@ NoSuchThing()
     #[ignore]
     fn live_api_index() {
         let paths = crate::vfs::studio_paths();
-        let z = PathBuf::from(&paths.user_zomboid_dir);
+        let z = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).unwrap();
         let started = std::time::Instant::now();
         let api = game_api(Path::new(&paths.pz_install_dir), &z).unwrap();
         println!(
@@ -2260,7 +2261,7 @@ NoSuchThing()
     fn live_api_check() {
         let paths = crate::vfs::studio_paths();
         let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-        let z = PathBuf::from(&paths.user_zomboid_dir);
+        let z = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).unwrap();
         let active = crate::load_order::ini_parser::parse_default_txt(&z.join("mods").join("default.txt"));
         let started = std::time::Instant::now();
         let api = game_api(Path::new(&paths.pz_install_dir), &z).unwrap();

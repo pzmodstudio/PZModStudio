@@ -8,7 +8,6 @@ use crate::vfs::scan_conflicts;
 use serde_json::{json, Value};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
-use std::path::Path;
 
 pub fn get_available_resources() -> Vec<McpResource> {
     vec![
@@ -64,11 +63,11 @@ pub fn get_available_resources() -> Vec<McpResource> {
 }
 
 pub fn read_resource_by_uri(uri: &str) -> Result<ResourceReadResult, String> {
-    let paths = crate::vfs::studio_paths();
+    let paths = super::tools::resolve_paths(&serde_json::Value::Null);
 
     match uri {
         "pz://monitor/console-log" => {
-            let console_path = Path::new(&paths.user_zomboid_dir).join("console.txt");
+            let console_path = super::tools::zomboid_of(&paths)?.join("console.txt");
             if !console_path.exists() {
                 return Err(format!("console.txt not found at: {}", console_path.display()));
             }
@@ -111,6 +110,7 @@ pub fn read_resource_by_uri(uri: &str) -> Result<ResourceReadResult, String> {
             })
         }
         "pz://patches/status" => {
+            super::tools::zomboid_of(&paths)?;
             let status = get_master_patch_status(&paths.user_zomboid_dir, &paths.mod_list_ini_path, None);
             let json_str = serde_json::to_string_pretty(&status).map_err(|e| e.to_string())?;
             Ok(ResourceReadResult {
@@ -123,7 +123,7 @@ pub fn read_resource_by_uri(uri: &str) -> Result<ResourceReadResult, String> {
         }
         "pz://game/status" => {
             let pid = find_running_pz_pid();
-            let bridge_installed = Path::new(&paths.user_zomboid_dir).join("mods").join("Z_PZModStudio_Bridge").exists();
+            let bridge_installed = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).is_ok_and(|z| z.join("mods").join("Z_PZModStudio_Bridge").exists());
             let json_str = serde_json::to_string_pretty(&json!({
                 "is_running": pid.is_some(),
                 "pid": pid,
@@ -139,6 +139,7 @@ pub fn read_resource_by_uri(uri: &str) -> Result<ResourceReadResult, String> {
             })
         }
         "pz://profiles/list" => {
+            super::tools::zomboid_of(&paths)?;
             let profiles = list_instances(paths.user_zomboid_dir.clone()).unwrap_or_default();
             let json_str = serde_json::to_string_pretty(&json!({
                 "total_profiles": profiles.len(),
@@ -169,7 +170,7 @@ pub fn read_resource_by_uri(uri: &str) -> Result<ResourceReadResult, String> {
             })
         }
         "pz://diagnostics/latest-crash" => {
-            let console_path = Path::new(&paths.user_zomboid_dir).join("console.txt");
+            let console_path = super::tools::zomboid_of(&paths)?.join("console.txt");
             let mut error_cards: Vec<TranslatedErrorPayload> = Vec::new();
             if console_path.exists() {
                 if let Ok(file) = File::open(&console_path) {

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FolderOpen, KeyRound, MapPin } from 'lucide-react';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
-import { formatBytes } from '../browse/common';
+import { formatBytes } from '../../utils/bytes';
 import { MpSecondPlan } from '../../types';
 
 /** Places that are player 2's: shown only with the developer option. */
@@ -42,7 +42,7 @@ export const MpPlaces: React.FC<{ paths: StudioPathsUI; server: string; plan: Mp
             <div className="font-mono text-[10px] text-slate-500 truncate" title={p.path}>{p.path}</div>
           </div>
           <span className="shrink-0 font-mono text-slate-300">
-            {!p.exists ? t('servers.mpTest.places.notYet') : p.key === 'second_mods' ? t('servers.mpTest.places.modsLine', { size: formatBytes(p.bytes) || '0 B', copies: p.copies, links: p.links }) : formatBytes(p.bytes) || '0 B'}
+            {!p.exists ? t('servers.mpTest.places.notYet') : p.key === 'second_mods' ? t('servers.mpTest.places.modsLine', { size: formatBytes(p.bytes), copies: p.copies, links: p.links }) : formatBytes(p.bytes)}
           </span>
           {p.exists && (
             <button type="button" onClick={() => void TauriService.mpTestOpenPlace(paths, server, p.key)} title={t('disk.openFolder')} className="p-1 rounded text-slate-400 hover:text-slate-100 cursor-pointer">

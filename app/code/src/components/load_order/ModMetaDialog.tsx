@@ -94,20 +94,20 @@ export const ModMetaDialog: React.FC<ModMetaDialogProps> = ({ paths, open, meta,
 
   return (
     <div className="pz-dialog-backdrop fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={() => void close()}>
-      <div data-tone="neutral" className="pz-dialog bg-slate-900 border border-slate-700 shadow-2xl w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div data-tone="neutral" className="pz-dialog bg-surface-base border border-line-strong shadow-2xl w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="pz-dialog-title text-sm font-bold text-slate-100">{several ? t('dialogs.meta.severalTitle', { count: ids.length }) : mod.name}</h3>
-            <p className="pz-quiet text-[11px] text-slate-400 mt-0.5">{t('dialogs.meta.blurb')}</p>
+            <h3 className="pz-dialog-title text-sm font-bold text-ink-1">{several ? t('dialogs.meta.severalTitle', { count: ids.length }) : mod.name}</h3>
+            <p className="pz-quiet text-[11px] text-ink-4 mt-0.5">{t('dialogs.meta.blurb')}</p>
           </div>
-          <button onClick={() => void close()} aria-label={t('dialogs.meta.close')} className="text-slate-500 hover:text-slate-300 p-1 cursor-pointer">
+          <button onClick={() => void close()} aria-label={t('dialogs.meta.close')} className="text-ink-5 hover:text-ink-3 p-1 cursor-pointer">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800 w-fit">
+        <div className="flex gap-1 p-1 rounded-lg bg-surface-deep border border-line-soft w-fit">
           {(several ? (['groups'] as const) : (['note', 'groups'] as const)).map((k) => (
-            <button data-tone="neutral" key={k} onClick={() => setTab(k)} className={`pz-btn flex items-center gap-1.5 px-3 py-1 rounded-md text-xs cursor-pointer ${tab === k ? 'bg-emerald-700/40 text-emerald-100' : 'text-slate-400 hover:text-slate-200'}`}>
+            <button data-tone="neutral" key={k} onClick={() => setTab(k)} className={`pz-btn flex items-center gap-1.5 px-3 py-1 rounded-md text-xs cursor-pointer ${tab === k ? 'bg-good-700/40 text-good-100' : 'text-ink-4 hover:text-ink-2'}`}>
               {k === 'note' ? <StickyNote className="w-3.5 h-3.5" /> : <Tags className="w-3.5 h-3.5" />}
               {t(`dialogs.meta.tab_${k}`)}
             </button>
@@ -122,26 +122,26 @@ export const ModMetaDialog: React.FC<ModMetaDialogProps> = ({ paths, open, meta,
               rows={4}
               maxLength={500}
               placeholder={t('dialogs.meta.notePlaceholder')}
-              className="pz-input w-full px-2.5 py-2 bg-slate-950 border border-slate-700 text-xs text-slate-100 resize-none"
+              className="pz-input w-full px-2.5 py-2 bg-surface-deep border border-line-strong text-xs text-ink-1 resize-none"
             />
             <div className="flex justify-end gap-2">
               {meta.notes[mod.mod_id] && (
-                <button data-tone="danger" onClick={() => void run(() => TauriService.setModNote(paths, mod.mod_id, '')).then(() => setNote(''))} className="pz-btn flex items-center gap-1 px-3 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer">
+                <button data-tone="danger" onClick={() => void run(() => TauriService.setModNote(paths, mod.mod_id, '')).then(() => setNote(''))} className="pz-btn flex items-center gap-1 px-3 py-1.5 rounded-md border border-line-strong text-xs text-ink-3 hover:bg-surface-up cursor-pointer">
                   <Trash2 className="w-3.5 h-3.5" />{t('dialogs.meta.deleteNote')}
                 </button>
               )}
-              <button data-tone="good" onClick={() => void run(() => TauriService.setModNote(paths, mod.mod_id, note)).then(onClose)} className="pz-btn pz-btn-primary flex items-center gap-1 px-3 py-1.5 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer">
+              <button data-tone="good" onClick={() => void run(() => TauriService.setModNote(paths, mod.mod_id, note)).then(onClose)} className="pz-btn pz-btn-primary flex items-center gap-1 px-3 py-1.5 rounded-md bg-good-700 text-xs text-white hover:bg-good-600 cursor-pointer">
                 <Check className="w-3.5 h-3.5" />{t('dialogs.meta.saveNote')}
               </button>
             </div>
           </div>
         ) : (
           <div className="space-y-2">
-            {meta.groups.filter((g) => !isStudioGroup(g)).length === 0 && <p className="pz-quiet text-[11px] text-slate-500">{t('dialogs.meta.noGroups')}</p>}
+            {meta.groups.filter((g) => !isStudioGroup(g)).length === 0 && <p className="pz-quiet text-[11px] text-ink-5">{t('dialogs.meta.noGroups')}</p>}
             <div className="max-h-64 overflow-y-auto space-y-1">
               {/* The Studio's own group is the Studio's: nothing joins or leaves it by hand. */}
               {meta.groups.filter((g) => !isStudioGroup(g)).map((g) => (
-                <div key={g.name} className="pz-list-row flex items-center gap-2 rounded-md border border-slate-800 bg-slate-950/60 px-2.5 py-1.5">
+                <div key={g.name} className="pz-list-row flex items-center gap-2 rounded-md border border-line-soft bg-surface-deep/60 px-2.5 py-1.5">
                   {(() => {
                     const n = inGroupCount(g.name);
                     const all = n === ids.length;
@@ -161,36 +161,36 @@ export const ModMetaDialog: React.FC<ModMetaDialogProps> = ({ paths, open, meta,
                   })()}
                   {renaming?.from === g.name ? (
                     <form className="flex-1 flex gap-1" onSubmit={(e) => { e.preventDefault(); void confirmRename(); }}>
-                      <input autoFocus value={renaming.to} onChange={(e) => setRenaming({ from: g.name, to: e.target.value })} className="flex-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-xs text-slate-100" />
-                      <button type="submit" className="p-1 text-emerald-300 hover:bg-slate-800 rounded cursor-pointer" aria-label={t('dialogs.meta.rename')}><Check className="w-3.5 h-3.5" /></button>
+                      <input autoFocus value={renaming.to} onChange={(e) => setRenaming({ from: g.name, to: e.target.value })} className="flex-1 px-2 py-0.5 rounded bg-surface-base border border-line-strong text-xs text-ink-1" />
+                      <button type="submit" className="p-1 text-good-300 hover:bg-surface-up rounded cursor-pointer" aria-label={t('dialogs.meta.rename')}><Check className="w-3.5 h-3.5" /></button>
                     </form>
                   ) : (
-                    <span className="pz-body flex-1 text-xs text-slate-200">{g.name} <span className="text-slate-500">({g.mods.length})</span></span>
+                    <span className="pz-body flex-1 text-xs text-ink-2">{g.name} <span className="text-ink-5">({g.mods.length})</span></span>
                   )}
-                  <button onClick={() => setRenaming({ from: g.name, to: g.name })} title={t('dialogs.meta.rename')} className="p-1 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded cursor-pointer"><Pencil className="w-3.5 h-3.5" /></button>
-                  <button onClick={async () => { if ((await ask({ body: t('dialogs.meta.deleteGroupConfirm', { name: g.name }), danger: true }))) void run(() => TauriService.deleteModGroup(paths, g.name)); }} title={t('dialogs.meta.deleteGroup')} className="p-1 text-slate-400 hover:text-red-300 hover:bg-slate-800 rounded cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => setRenaming({ from: g.name, to: g.name })} title={t('dialogs.meta.rename')} className="p-1 text-ink-4 hover:text-ink-1 hover:bg-surface-up rounded cursor-pointer"><Pencil className="w-3.5 h-3.5" /></button>
+                  <button onClick={async () => { if ((await ask({ body: t('dialogs.meta.deleteGroupConfirm', { name: g.name }), danger: true }))) void run(() => TauriService.deleteModGroup(paths, g.name)); }} title={t('dialogs.meta.deleteGroup')} className="p-1 text-ink-4 hover:text-bad-300 hover:bg-surface-up rounded cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
                 </div>
               ))}
             </div>
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void addGroup(); }}>
-              <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} placeholder={t('dialogs.meta.newGroupPlaceholder')} maxLength={40} className="pz-input flex-1 px-2.5 py-1.5 bg-slate-950 border border-slate-700 text-xs text-slate-100" />
-              <button data-tone="good" type="submit" className="pz-btn pz-btn-primary flex items-center gap-1 px-3 py-1.5 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer"><Plus className="w-3.5 h-3.5" />{t('dialogs.meta.addGroup')}</button>
+              <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} placeholder={t('dialogs.meta.newGroupPlaceholder')} maxLength={40} className="pz-input flex-1 px-2.5 py-1.5 bg-surface-deep border border-line-strong text-xs text-ink-1" />
+              <button data-tone="good" type="submit" className="pz-btn pz-btn-primary flex items-center gap-1 px-3 py-1.5 rounded-md bg-good-700 text-xs text-white hover:bg-good-600 cursor-pointer"><Plus className="w-3.5 h-3.5" />{t('dialogs.meta.addGroup')}</button>
             </form>
-            <p className="pz-quiet text-[10px] text-slate-500">{t('dialogs.meta.groupsBlurb')}</p>
+            <p className="pz-quiet text-[10px] text-ink-5">{t('dialogs.meta.groupsBlurb')}</p>
             <div className="flex items-center justify-end gap-3">
               {saved && (
-                <span className="flex items-center gap-1 text-[11px] text-emerald-300" role="status">
+                <span className="flex items-center gap-1 text-[11px] text-good-300" role="status">
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   {t('dialogs.meta.saved')}
                 </span>
               )}
-              <button data-tone="good" onClick={() => void close()} className="pz-btn pz-btn-primary flex items-center gap-1 px-3 py-1.5 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer">
+              <button data-tone="good" onClick={() => void close()} className="pz-btn pz-btn-primary flex items-center gap-1 px-3 py-1.5 rounded-md bg-good-700 text-xs text-white hover:bg-good-600 cursor-pointer">
                 <Check className="w-3.5 h-3.5" />{t('dialogs.meta.done')}
               </button>
             </div>
           </div>
         )}
-        {error && <div className="text-[11px] text-red-300">{error}</div>}
+        {error && <div className="text-[11px] text-bad-300">{error}</div>}
       </div>
     </div>
   );

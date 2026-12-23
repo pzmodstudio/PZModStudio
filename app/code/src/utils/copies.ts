@@ -22,8 +22,6 @@ export interface CopyPlace {
 
 export type CopyKind = 'frozen' | 'versions' | 'compat' | 'prerelease' | 'second' | 'save_backups' | 'list_backups' | 'game_archive' | 'appearance';
 
-export const COPY_KINDS: CopyKind[] = ['frozen', 'versions', 'compat', 'prerelease', 'second', 'save_backups', 'list_backups', 'game_archive', 'appearance'];
-
 /** The room it really takes: a frozen build's files shared with Steam take none of their own. */
 export const ownBytes = (p: CopyPlace): number => Math.max(0, p.bytes - p.shared_bytes);
 

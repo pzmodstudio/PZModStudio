@@ -7,6 +7,9 @@ aliases:
 
 O Monitor mostra o log do jogo enquanto ele é escrito e transforma cada erro num cartão que diz qual mod o jogo culpou e o que você pode fazer. Ele acompanha o `console.txt` tanto se você iniciou o jogo pelo Studio quanto pela Steam.
 
+![O Centro de monitoramento com o visor do log à esquerda e os cartões de erro à direita](img:monitor)
+*O Centro de monitoramento: o log à esquerda e, à direita, cada erro como um cartão que nomeia o mod de onde veio.*
+
 ## O que você vê
 
 - À esquerda, o visualizador de logs, com uma aba por log.

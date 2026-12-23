@@ -1,3 +1,4 @@
+import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -78,9 +79,20 @@ Good to know
 
 Also for Linux (AppImage or .deb, beta): https://github.com/pzmodstudio/PZModStudio/releases/latest
 Website: https://pzmodstudio.github.io/PZModStudio/
+Source for this release (MPL 2.0): https://github.com/pzmodstudio/PZModStudio/tags
+See PRIVACY.md, THIRD_PARTY.md and NOTICES.txt for data use and credits.
 
 Needs Windows 10 or 11 (64-bit) with the WebView2 runtime (built into both).
 `;
+
+const devAbsent = path.join(rootDir, 'tools', 'devapp', 'absent.py');
+if (fs.existsSync(devAbsent)) {
+  const check = spawnSync('py', [devAbsent, '--exe', appExeDest, '--exe', mcpExeDest], { cwd: rootDir, stdio: 'inherit', timeout: 120000 });
+  if (check.status !== 0) {
+    console.error('[Packaging] Error: the hidden dev copy (tools/devapp) reached the build.');
+    process.exitCode = 1;
+  }
+}
 
 fs.writeFileSync(path.join(rootDir, 'app', 'release', 'README_PORTABLE.txt'), readmeContent, 'utf-8');
 const oldReadme = path.join(rootDir, 'LEEME_PORTABLE.txt');

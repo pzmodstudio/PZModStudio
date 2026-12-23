@@ -7,6 +7,9 @@ aliases: buscar mods, workshop, instalar, descargar
 
 Explorar mods es donde encontrás y conseguís mods nuevos: buscás en el Steam Workshop y en Nexus Mods, revisás lo que ya tenés, armás tus propias listas e instalás mods que descargaste por tu cuenta.
 
+![Explorar mods en la pestaña Steam Workshop, con la barra de búsqueda, los filtros y las tarjetas de mods](img:browse)
+*Explorar mods: arriba las pestañas de cada fuente y después la búsqueda, los filtros por categoría y las tarjetas de mods.*
+
 ## Qué ves
 
 - Cuatro [pestañas arriba](ui:browse.tabs): **Steam Workshop**, **Nexus Mods**, **Mis mods** (con cuántos tenés) y **Mis listas**. Cada pestaña conserva su página y sus filtros cuando cambiás de pestaña.

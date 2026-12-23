@@ -72,10 +72,6 @@ pub fn must_copy(rel: &str) -> bool {
         || matches!(ext, "class" | "ini")
 }
 
-fn is_link(path: &Path) -> bool {
-    crate::server_manager::mp_test::is_link(path)
-}
-
 /// Every file to copy from `source`, sorted; `dest` only for the volume and free space.
 pub fn make_plan(source: &Path, dest: &Path) -> Result<CopyPlan, String> {
     if !crate::platform::game_launcher(source).is_file() && !source.join("projectzomboid.jar").is_file() {
@@ -97,7 +93,7 @@ pub fn make_plan(source: &Path, dest: &Path) -> Result<CopyPlan, String> {
             }
             continue;
         }
-        if entry.path_is_symlink() || is_link(entry.path()) {
+        if entry.path_is_symlink() || crate::platform::is_reparse_point(entry.path()) {
             plan.skipped_links.push(rel);
             if entry.file_type().is_dir() {
                 walk.skip_current_dir();

@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import { useStrings, type Lang } from '../lib/i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useStrings(lang);
+---
+<Base lang={lang} path="privacy/" title={t('footer.privacy') + ' · PZ Mod Studio'}>
+  <main id="main" class="wrap narrow">
+    <article class="sheet" style="--c:var(--teal)">
+      <h1>{t('footer.privacy')}</h1>
+      {t<string[]>('privacy').map((p) => <p set:html={p} />)}
+    </article>
+  </main>
+</Base>

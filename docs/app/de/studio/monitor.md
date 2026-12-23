@@ -7,6 +7,9 @@ aliases:
 
 Der Monitor zeigt das Log des Spiels, während es geschrieben wird, und macht aus jedem Fehler eine Karte, die sagt, welcher Mod das Spiel die Schuld gab und was du dagegen tun kannst. Er verfolgt `console.txt`, egal ob du das Spiel aus dem Studio oder aus Steam gestartet hast.
 
+![Das Überwachungszentrum mit dem Log-Betrachter links und den Fehlerkarten rechts](img:monitor)
+*Das Überwachungszentrum: links das Log, rechts jeder Fehler als Karte, die die Mod nennt, aus der er stammt.*
+
 ## Was du siehst
 
 - Links die Log-Ansicht, mit einem Reiter pro Log.

@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 use crate::media;
 
+pub mod commands;
+
 const STEM: &str = "background";
 
 fn legacy() -> Option<PathBuf> {

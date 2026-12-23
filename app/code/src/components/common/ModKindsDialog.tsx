@@ -5,7 +5,7 @@ import { useDisk } from '../hub/useHubData';
 import { TauriService } from '../../services/tauri';
 import type { KeptVersionsSummary } from '../../types';
 import type { StudioPathsUI } from '../settings/SettingsModule';
-import { formatBytes } from '../browse/common';
+import { formatBytes } from '../../utils/bytes';
 import { ModKindRow, modKinds } from '../../utils/modKinds';
 import { MoreDetails } from './MoreDetails';
 import { openFolderMap } from './FolderMapDialog';
@@ -17,7 +17,7 @@ export const openModKinds = () => window.dispatchEvent(new CustomEvent(MOD_KINDS
 const WHAT_IF = ['renamed', 'zomboidMoves', 'unsubscribed', 'copyDeleted', 'keptRemoved'] as const;
 
 const sizeOf = (row: ModKindRow, measured: boolean, tm: (k: string, o?: Record<string, unknown>) => string) =>
-  measured || row.kind === 'kept' ? tm('modKinds.countSize', { count: row.count, size: formatBytes(row.bytes) || '0 B' }) : '…';
+  measured || row.kind === 'kept' ? tm('modKinds.countSize', { count: row.count, size: formatBytes(row.bytes) }) : '…';
 
 const Entries: React.FC<{ row: ModKindRow; tm: (k: string, o?: Record<string, unknown>) => string }> = ({ row, tm }) =>
   row.entries.length === 0 ? null : (

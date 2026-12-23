@@ -183,7 +183,7 @@ mod tests {
     fn a_page_alias_finds_it() {
         let hits = search("letra grande", "es", 3);
         assert_eq!(hits.first().map(|h| h.page.as_str()), Some("look"), "{:?}", hits.iter().map(|h| (&h.page, &h.heading)).collect::<Vec<_>>());
-        assert!(page("mod-kinds", "es").unwrap().starts_with("# Tipos de mods"));
+        assert!(page("mod-kinds", "es").unwrap().starts_with("# Dónde viven los mods"));
         assert!(page("save-mod-list", "en").is_some());
     }
 

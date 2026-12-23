@@ -134,6 +134,10 @@ Contributions are warmly welcomed! Please read [**`CONTRIBUTING.md`**](docs/CONT
 
 ---
 
+## Privacy and mod authors
+
+Read the [privacy notice](PRIVACY.md) and [author and dependency notices](THIRD_PARTY.md). To report an attribution or permission problem, open a [public issue](https://github.com/pzmodstudio/PZModStudio/issues/new) with the Workshop link, affected Studio version and the change requested. Do not attach private files, credentials or entire mods.
+
 ## 📄 License
 
 PZ Mod Studio is a community project, and it stays open. Its source code is licensed under the

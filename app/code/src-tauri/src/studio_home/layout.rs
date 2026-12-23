@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::moving::{self, StayItem};
-use super::{legacy_join, parts, zomboid_key, zomboid_rel, FALLBACK_FILE, FOLDER_RECORD, ZOMBOID_ITEMS};
+use super::{legacy_join, parts, s, zomboid_key, zomboid_rel, FALLBACK_FILE, FOLDER_RECORD, ZOMBOID_ITEMS};
 
 pub const STANDARD_JOURNAL: &str = "standard-journal.json";
 
@@ -35,10 +35,6 @@ pub struct Layout {
     pub webview: Option<(PathBuf, PathBuf)>,
     pub repoint: Vec<(PathBuf, PathBuf, Vec<PathBuf>)>,
     pub parts: Vec<PathBuf>,
-}
-
-fn s(p: &Path) -> String {
-    p.to_string_lossy().to_string()
 }
 
 fn entries(dir: &Path) -> Vec<PathBuf> {
@@ -133,7 +129,7 @@ fn part_units(part: &Path, z: &Path, rel: &str, l: &mut Layout) {
     }
 }
 
-fn has_data(dir: &Path) -> bool {
+pub(super) fn has_data(dir: &Path) -> bool {
     entries(dir).iter().any(|e| name(e) != FOLDER_RECORD && (!e.is_dir() || has_data(e)))
 }
 

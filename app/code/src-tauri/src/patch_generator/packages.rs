@@ -9,7 +9,8 @@ use super::*;
 /// profile's members, a bisect trial, the profiler) change only the game's list: preferring it
 /// asked about mods the game no longer loads.
 pub fn get_active_mod_ids_from_disk(user_zomboid_dir: &str, mod_list_ini_path: &str) -> std::collections::HashSet<String> {
-    active_ids_in(&crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir), mod_list_ini_path)
+    let chosen: Vec<PathBuf> = crate::zomboid_folder::resolve(user_zomboid_dir).into_iter().collect();
+    active_ids_in(&chosen, mod_list_ini_path)
 }
 
 fn active_ids_in(user_dirs: &[PathBuf], mod_list_ini_path: &str) -> std::collections::HashSet<String> {
@@ -73,38 +74,14 @@ pub fn list_merged_packages(user_zomboid_dir: &str, _mod_list_ini_path: &str) ->
     let mut seen_folders = std::collections::HashSet::new();
 
     let mut candidate_dirs = Vec::new();
-    let clean_user = user_zomboid_dir.trim();
-    if !clean_user.is_empty() {
-        let p = PathBuf::from(clean_user);
-        if p.exists() {
-            candidate_dirs.push(p.clone());
-            candidate_dirs.push(p.join("mods"));
-        }
-    }
-    for user_dir in crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir) {
-        if user_dir.exists() {
-            candidate_dirs.push(user_dir.clone());
-        }
-        let m_dir = user_dir.join("mods");
-        if m_dir.exists() {
-            candidate_dirs.push(m_dir);
-        }
+    if let Ok(user_dir) = crate::zomboid_folder::resolve(user_zomboid_dir) {
+        candidate_dirs.push(user_dir.clone());
+        candidate_dirs.push(user_dir.join("mods"));
     }
 
-    if let Some(home) = dirs_next::home_dir() {
-        let h1 = home.join("Zomboid").join("mods");
-        if h1.exists() { candidate_dirs.push(h1); }
-        let h2 = home.join("Documents").join("Zomboid").join("mods");
-        if h2.exists() { candidate_dirs.push(h2); }
-    }
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        let p1 = PathBuf::from(profile).join("Zomboid").join("mods");
-        if p1.exists() { candidate_dirs.push(p1); }
-    }
-
-    let detected_paths = crate::vfs::auto_detect_paths();
-    if !detected_paths.workshop_dir.is_empty() {
-        let ws_mods = Path::new(&detected_paths.workshop_dir).join("mods");
+    let workshop_dir = crate::vfs::studio_paths().workshop_dir;
+    if !workshop_dir.is_empty() {
+        let ws_mods = Path::new(&workshop_dir).join("mods");
         if ws_mods.exists() {
             candidate_dirs.push(ws_mods);
         }
@@ -207,6 +184,7 @@ pub fn list_merged_packages(user_zomboid_dir: &str, _mod_list_ini_path: &str) ->
                             version_check: None,
                             built_for_profile,
                             built_for_profile_id,
+                            list_error: None,
                         });
                     }
                 }
@@ -234,6 +212,7 @@ pub fn list_merged_packages(user_zomboid_dir: &str, _mod_list_ini_path: &str) ->
                 version_check: None,
                 built_for_profile: None,
                 built_for_profile_id: None,
+                list_error: None,
             });
         }
     }
@@ -262,11 +241,7 @@ pub fn create_merged_package(user_zomboid_dir: &str, mod_list_ini_path: &str, na
     let in_game_title = crate::studio_mods::package_title(&display_name);
     let final_desc = description.unwrap_or("Compatibility merge package synthesized by PZ Mod Studio.").trim();
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    if user_dirs.is_empty() {
-        return Err("Invalid Zomboid directory.".to_string());
-    }
-    let pkg_dir = user_dirs[0].join("mods").join(&folder_name);
+    let pkg_dir = crate::zomboid_folder::resolve(user_zomboid_dir)?.join("mods").join(&folder_name);
     // Making it again would reset its record and leave its published files untracked.
     if pkg_dir.exists() {
         return Err(format!("A package named '{}' already exists.", folder_name));
@@ -277,7 +252,10 @@ pub fn create_merged_package(user_zomboid_dir: &str, mod_list_ini_path: &str, na
         "name={}\r\nid={}\r\ndescription={}\r\nposter=poster.png\r\nicon=icon.png\r\nmodversion=1.0.0\r\npzversion=41,42\r\nversionMin=41.00\r\nauthor=PZ Mod Studio\r\n",
         in_game_title, folder_name, final_desc
     );
-    let _ = fs::write(pkg_dir.join("mod.info"), &mod_info_content);
+    if let Err(e) = fs::write(pkg_dir.join("mod.info"), &mod_info_content) {
+        let _ = fs::remove_dir_all(&pkg_dir);
+        return Err(format!("Could not write the package's mod.info ({}).", e));
+    }
     let png_256 = get_preview_png_bytes();
     let _ = fs::write(pkg_dir.join("poster.png"), &png_256);
     let _ = fs::write(pkg_dir.join("icon.png"), &png_256);
@@ -294,10 +272,11 @@ pub fn create_merged_package(user_zomboid_dir: &str, mod_list_ini_path: &str, na
         let _ = fs::write(pkg_dir.join("patch_metadata.json"), &meta_json);
     }
 
+    let mut list_error = None;
     if !mod_list_ini_path.is_empty() {
         if let Ok(mut mod_list) = read_mod_list_ini(mod_list_ini_path) {
             mod_list.active_mods.retain(|id| id != &folder_name);
-            let _ = crate::instance_manager::write_game_list(mod_list_ini_path, &mod_list.active_mods);
+            list_error = crate::instance_manager::write_game_list(mod_list_ini_path, &mod_list.active_mods).err();
         }
     }
 
@@ -316,6 +295,7 @@ pub fn create_merged_package(user_zomboid_dir: &str, mod_list_ini_path: &str, na
         version_check: None,
         built_for_profile: None,
         built_for_profile_id: None,
+        list_error,
     })
 }
 
@@ -349,10 +329,7 @@ pub fn rename_merged_package(
     let in_game_title = crate::studio_mods::package_title(&display_name);
     let final_desc = new_description.unwrap_or("Compatibility merge package synthesized by PZ Mod Studio.").trim();
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    if user_dirs.is_empty() {
-        return Err("Invalid Zomboid directory.".to_string());
-    }
+    let user_dirs = [crate::zomboid_folder::resolve(user_zomboid_dir)?];
 
     let mod_info_content = format!(
         "name={}\r\nid={}\r\ndescription={}\r\nposter=poster.png\r\nicon=icon.png\r\nmodversion=1.0.0\r\npzversion=41,42\r\nversionMin=41.00\r\nauthor=PZ Mod Studio\r\n",
@@ -395,6 +372,7 @@ pub fn rename_merged_package(
     }
 
     let mut is_active = false;
+    let mut list_error = None;
     if !mod_list_ini_path.is_empty() {
         if let Ok(mut mod_list) = read_mod_list_ini(mod_list_ini_path) {
             for id in &mut mod_list.active_mods {
@@ -403,7 +381,7 @@ pub fn rename_merged_package(
                     is_active = true;
                 }
             }
-            let _ = crate::instance_manager::write_game_list(mod_list_ini_path, &mod_list.active_mods);
+            list_error = crate::instance_manager::write_game_list(mod_list_ini_path, &mod_list.active_mods).err();
         }
     }
 
@@ -422,6 +400,7 @@ pub fn rename_merged_package(
         version_check: None,
         built_for_profile: None,
         built_for_profile_id: None,
+        list_error,
     })
 }
 
@@ -442,9 +421,8 @@ pub fn toggle_package_in_modlist(
         format!("Z_PZModStudio_{}", clean_sub.replace(' ', "_"))
     };
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
+    let user_dirs = [crate::zomboid_folder::resolve(user_zomboid_dir)?];
 
-    // 1. Write is_visible_in_modlist to patch_metadata.json
     for u_dir in &user_dirs {
         for cand in &[target_id.clone(), folder_name.to_string()] {
             let pkg_dir = u_dir.join("mods").join(cand);
@@ -506,7 +484,7 @@ pub(crate) fn force_remove_dir_all(path: &Path) -> std::io::Result<()> {
     let Ok(meta) = fs::symlink_metadata(path) else {
         return Ok(());
     };
-    if meta.file_type().is_symlink() || is_reparse_point(&meta) {
+    if crate::platform::is_reparse_meta(&meta) {
         // A directory link (junction or dir symlink) is removed with remove_dir on Windows.
         return fs::remove_dir(path).or_else(|_| fs::remove_file(path));
     }
@@ -527,18 +505,6 @@ pub(crate) fn force_remove_dir_all(path: &Path) -> std::io::Result<()> {
         let _ = fs::remove_file(path);
     }
     Ok(())
-}
-
-#[cfg(windows)]
-pub(crate) fn is_reparse_point(meta: &fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-    meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-}
-
-#[cfg(not(windows))]
-pub(crate) fn is_reparse_point(_meta: &fs::Metadata) -> bool {
-    false
 }
 
 /// The folder names a package may be stored under (older versions kept spaces in the name).
@@ -568,6 +534,7 @@ pub struct PackageDeleted {
     pub folder: String,
     /// Copies of it that were put away (Zomboid/mods, old Lua/mods, the Workshop carrier...).
     pub copies: usize,
+    pub list_error: Option<String>,
 }
 
 /// Every place a copy of the package may be, the player's own first (`Zomboid/mods`).
@@ -608,7 +575,7 @@ pub(crate) fn put_package_copies_away(zomboid: &Path, label: &str, places: &[Pat
     let mut copies = 0;
     for place in places {
         let Ok(meta) = fs::symlink_metadata(place) else { continue };
-        if meta.file_type().is_symlink() || is_reparse_point(&meta) {
+        if crate::platform::is_reparse_meta(&meta) {
             links.push(place);
             continue;
         }
@@ -642,7 +609,7 @@ pub(crate) fn put_package_copies_away(zomboid: &Path, label: &str, places: &[Pat
         let _ = fs::remove_dir(link).or_else(|_| fs::remove_file(link));
     }
     let (to, folder) = first.unwrap_or_else(|| ("gone".into(), String::new()));
-    Ok(PackageDeleted { to, folder, copies })
+    Ok(PackageDeleted { to, folder, copies, list_error: None })
 }
 
 /// Deletes a package from the mod list and from disk the safe way: every copy goes to the Studio's
@@ -651,27 +618,23 @@ pub(crate) fn put_package_copies_away(zomboid: &Path, label: &str, places: &[Pat
 pub fn delete_merged_package(user_zomboid_dir: &str, mod_list_ini_path: &str, folder_name: &str) -> Result<PackageDeleted, String> {
     let candidates = package_folder_candidates(folder_name)?;
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    // Also the dynamically detected installation and workshop folders.
-    let detected_paths = crate::vfs::auto_detect_paths();
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
+    let user_dirs = [zomboid.clone()];
+    let saved = crate::vfs::studio_paths();
     let mut extra_dirs = Vec::new();
-    if !detected_paths.pz_install_dir.is_empty() {
-        extra_dirs.push(Path::new(&detected_paths.pz_install_dir).join("mods"));
+    if !saved.pz_install_dir.is_empty() {
+        extra_dirs.push(Path::new(&saved.pz_install_dir).join("mods"));
     }
-    if !detected_paths.workshop_dir.is_empty() {
-        extra_dirs.push(Path::new(&detected_paths.workshop_dir).join("mods"));
+    if !saved.workshop_dir.is_empty() {
+        extra_dirs.push(Path::new(&saved.workshop_dir).join("mods"));
     }
     let places = package_copy_places(&user_dirs, &extra_dirs, &candidates);
-    let zomboid = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| PathBuf::from(user_zomboid_dir));
-    let outcome = put_package_copies_away(&zomboid, &candidates[0], &places)?;
+    let mut outcome = put_package_copies_away(&zomboid, &candidates[0], &places)?;
 
     if !mod_list_ini_path.is_empty() {
         if let Ok(mut mod_list) = read_mod_list_ini(mod_list_ini_path) {
             mod_list.active_mods.retain(|id| !candidates.contains(id));
-            let _ = crate::instance_manager::write_game_list(mod_list_ini_path, &mod_list.active_mods);
+            outcome.list_error = crate::instance_manager::write_game_list(mod_list_ini_path, &mod_list.active_mods).err();
         }
     }
 
@@ -682,14 +645,9 @@ pub fn delete_merged_package(user_zomboid_dir: &str, mod_list_ini_path: &str, fo
 /// so the Mod List agrees with `default.txt` instead of showing it as disabled. Not a package
 /// built for another profile than the active one.
 pub(crate) fn remember_package_in_saved_order(user_zomboid_dir: &str, package: &str, active_mods: &[String]) {
-    let Some(z_dir) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-    else {
+    let Ok(z_dir) = crate::zomboid_folder::resolve(user_zomboid_dir) else {
         return;
     };
-    // A package built for another profile is never switched on in this one: its merges settle
-    // that profile's mods, which would then load here.
     if let (Some(owner), Some((active_id, _))) = (
         package_owner(&z_dir.join("mods").join(package)),
         crate::instance_manager::active_profile(user_zomboid_dir),
@@ -859,7 +817,7 @@ fn list_package_on_disk(mods_dir: &Path, mod_list_ini_path: &str) -> Option<Stri
 /// `choose_package_for_profile` with what is on disk: the packages in `Zomboid/mods`, the game's
 /// list and the active profile.
 pub fn package_for_publish(user_zomboid_dir: &str, mod_list_ini_path: &str, requested: Option<&str>) -> PackageChoice {
-    let Some(z_dir) = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir).into_iter().next() else {
+    let Ok(z_dir) = crate::zomboid_folder::resolve(user_zomboid_dir) else {
         let folder = requested.unwrap_or(DEFAULT_PACKAGE).to_string();
         return PackageChoice { folder, instead_of: None };
     };
@@ -1028,5 +986,48 @@ mod package_delete_tests {
         assert_eq!(out.copies, 0);
         assert!(!z.join("PZModStudio_Bin").exists());
         let _ = fs::remove_dir_all(&z);
+    }
+}
+
+#[cfg(test)]
+mod refused_list_tests {
+    use super::*;
+
+    fn folder(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("pzms-refused-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("mods")).unwrap();
+        fs::write(dir.join("mods").join("default.txt"), "VERSION = 1,\n\nmods\n{\n    mod = A,\n}\n").unwrap();
+        dir
+    }
+
+    fn list_of(dir: &Path) -> String {
+        dir.join("mods").join("default.txt").to_string_lossy().to_string()
+    }
+
+    #[test]
+    fn making_renaming_and_deleting_a_package_say_a_list_the_studio_refused_to_write() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let mine = folder("mine");
+        let other = folder("other");
+        let z = mine.to_string_lossy().to_string();
+        let _chosen = crate::zomboid_folder::test_chosen(&z);
+
+        let made = create_merged_package(&z, &list_of(&other), "Mix", None).unwrap();
+        assert!(made.list_error.as_deref().unwrap_or("").contains("not in the chosen Zomboid folder"), "{:?}", made.list_error);
+        let renamed = rename_merged_package(&z, &list_of(&other), &made.folder_name, "Mix Two", None).unwrap();
+        assert!(renamed.list_error.is_some());
+        let deleted = delete_merged_package(&z, &list_of(&other), &renamed.folder_name).unwrap();
+        assert!(deleted.list_error.is_some());
+
+        let made = create_merged_package(&z, &list_of(&mine), "Mix", None).unwrap();
+        assert_eq!(made.list_error, None);
+        let renamed = rename_merged_package(&z, &list_of(&mine), &made.folder_name, "Mix Two", None).unwrap();
+        assert_eq!(renamed.list_error, None);
+        let deleted = delete_merged_package(&z, &list_of(&mine), &renamed.folder_name).unwrap();
+        assert_eq!(deleted.list_error, None);
+
+        let _ = fs::remove_dir_all(&mine);
+        let _ = fs::remove_dir_all(&other);
     }
 }

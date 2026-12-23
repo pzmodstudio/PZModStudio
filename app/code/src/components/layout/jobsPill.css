@@ -35,3 +35,65 @@
   animation: none !important;
   transition: none !important;
 }
+.pz-jp-panel {
+  border: 1px solid color-mix(in srgb, var(--color-sky-700) 60%, transparent);
+  background: color-mix(in srgb, var(--color-slate-900) 95%, transparent);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3);
+}
+.pz-jp-head,
+.pz-jp-all {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  text-align: left;
+  font-size: 11px;
+  cursor: pointer;
+}
+.pz-jp-head:hover,
+.pz-jp-all:hover {
+  background: color-mix(in srgb, var(--color-slate-800) 60%, transparent);
+}
+.pz-jp-head {
+  color: var(--color-slate-300);
+}
+.pz-jp-all {
+  border-top: 1px solid var(--color-slate-800);
+  color: var(--color-sky-200);
+  font-weight: 600;
+}
+.pz-jp-chip {
+  flex-shrink: 0;
+  padding: 0 0.375rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--color-sky-700) 60%, transparent);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-sky-200);
+}
+.pz-jp-list > li + li {
+  border-top: 1px solid var(--color-slate-800);
+}
+.pz-jp-title {
+  color: var(--color-slate-100);
+}
+.pz-jp-spinner {
+  color: var(--color-sky-300);
+}
+.pz-jp-pct {
+  color: var(--color-sky-200);
+}
+.pz-jp-step,
+.pz-jp-more {
+  color: var(--color-slate-400);
+}
+.pz-jp-track {
+  background: var(--color-slate-800);
+}
+.pz-jp-fill {
+  background: var(--color-sky-500);
+}
+.pz-jp-sweepfill {
+  background: color-mix(in srgb, var(--color-sky-500) 70%, transparent);
+}

@@ -82,7 +82,11 @@ fn describe(spec: &FindingSpec) -> String {
 }
 
 fn said(i: &HealthIssue) -> String {
-    format!("{} {} {}/{}", i.code, i.mod_id.as_deref().unwrap_or("-"), word(&i.severity), word(&i.state))
+    format!("{} {} {}/{} [{}]", i.code, i.mod_id.as_deref().unwrap_or("-"), word(&i.severity), word(&i.state), actions(i).join(", "))
+}
+
+fn actions(i: &HealthIssue) -> Vec<String> {
+    i.fixes.iter().filter_map(|f| serde_json::to_value(f).ok()?.get("action")?.as_str().map(str::to_string)).collect()
 }
 
 pub fn findings(case: &Case) -> Vec<HealthIssue> {
@@ -123,6 +127,12 @@ pub fn run(case: &Case) -> Vec<Check> {
         let want = format!("want {}{}{}", describe(spec), spec.severity.as_deref().map(|s| format!(" {}", s)).unwrap_or_default(), spec.state.as_deref().map(|s| format!("/{}", s)).unwrap_or_default());
         let got = if found.is_empty() { "missing".to_string() } else { found.iter().map(|i| said(i)).collect::<Vec<_>>().join(", ") };
         out.push(Check::new("finding", right.is_some(), format!("{}: {}", want, got)));
+        if let (Some(wanted), Some(issue)) = (&spec.actions, right) {
+            let offered = actions(issue);
+            out.push(Check::new("action", &offered == wanted, format!("{} offers [{}], want [{}]", describe(spec), offered.join(", "), wanted.join(", "))).alarm(offered.len() > wanted.len()));
+        } else if spec.actions.is_some() {
+            out.push(Check::new("action", false, format!("{}: no finding to offer anything", describe(spec))));
+        }
     }
     for spec in &case.expect.no_findings {
         let found = hits(&issues, spec);

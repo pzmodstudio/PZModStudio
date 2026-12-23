@@ -147,9 +147,6 @@ export const ringCount = <T extends Placeable>(items: T[]): number => {
   return n;
 };
 
-/** Escape, Backspace or the centre: a further ring goes back one, the first closes (null). */
-export const ringBack = (level: RingLevel): RingLevel | null => (level > 1 ? level - 1 : null);
-
 type Grouped<T> = { children?: T[]; separatorBefore?: boolean };
 
 /**

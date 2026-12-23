@@ -34,6 +34,8 @@ pub struct GameModInfo {
     /// are filed under. Two mods with one number put their tiles in the same place.
     #[serde(default)]
     pub tiledefs: Vec<(String, u32)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub packs: Vec<String>,
 }
 
 /// GameVersion.parse: `<major>.<minor><anything>`; anything else is an error.
@@ -123,8 +125,11 @@ pub fn parse_game_mod_info(text: &str) -> GameModInfo {
             info.url = Some(line.replace("url=", ""));
         } else if line.contains("pack=") {
             // The game rejects the whole mod.info for an empty pack= line.
-            if line.replace("pack=", "").trim().is_empty() && info.invalid_reason.is_none() {
-                info.invalid_reason = Some("a pack= line names no file; the game rejects this mod.info".to_string());
+            let pack = line.replace("pack=", "");
+            match pack.split_whitespace().next() {
+                Some(file) => info.packs.push(file.to_string()),
+                None if info.invalid_reason.is_none() => info.invalid_reason = Some("a pack= line names no file; the game rejects this mod.info".to_string()),
+                None => {}
             }
         } else if line.contains("tiledef=") {
             // Exactly a file name and a number from 100 to 8189, or the game rejects the mod.info.
@@ -191,6 +196,7 @@ mod tests {
             assert!(parse_game_mod_info(bad).invalid_reason.is_some(), "{}", bad);
         }
         assert!(parse_game_mod_info("id=T\npack=mytex\ntiledef=a 100\n").invalid_reason.is_none());
+        assert_eq!(parse_game_mod_info("id=T\npack=mytex type=ui\npack=more\n").packs, ["mytex", "more"]);
         assert_eq!(info.version_max, Some(42_020));
         assert!(info.invalid_reason.is_none());
         assert!(info.fits_version(42_015) && !info.fits_version(42_021));

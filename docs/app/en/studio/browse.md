@@ -4,11 +4,14 @@ part: studio
 version: 1
 aliases: workshop, nexus, find mods, install, download
 help: browse.*
-related: downloads, mod-kinds
+related: downloads, mod-kinds, steam
 ---
 # Browse Mods
 
 Browse Mods is where you find and get new mods: search the Steam Workshop and Nexus Mods, look through what you already have, keep your own lists, and install mods you downloaded yourself.
+
+![Browse Mods on the Steam Workshop tab, with the search bar, the filters and the mod cards](img:browse)
+*Browse Mods: the tabs for each source on top, then the search, the category filters and the mod cards.*
 
 ## What you see
 

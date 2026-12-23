@@ -1,3 +1,4 @@
+import { WIDGETS, hubCardTarget } from '../hub/hubWidgets';
 import { describe, expect, it } from 'vitest';
 
 const DOCS = import.meta.glob('../../../../../docs/app/*/*/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -18,6 +19,9 @@ const markedIds = (): Set<string> => {
       for (const s of src.slice(m.index!, end).matchAll(/'([a-z][\w.-]*)'/gi)) if (s[1].includes('.')) ids.add(s[1]);
     }
   }
+  if (Object.values(CODE).some((src) => src.includes('data-goto={hubCardTarget(id)}'))) {
+    for (const card of WIDGETS) ids.add(hubCardTarget(card.id));
+  }
   return ids;
 };
 
@@ -27,7 +31,7 @@ describe('help links that point at the screen', () => {
   const ids = markedIds();
 
   it('finds the markers', () => {
-    for (const id of ['settings.tab.paths', 'settings.mode.simple', 'shell.play', 'shell.help', 'health.part.mods', 'health.tab.problems']) expect(ids).toContain(id);
+    for (const id of ['settings.tab.paths', 'settings.mode.simple', 'shell.play', 'shell.wiki', 'health.part.mods', 'health.tab.problems']) expect(ids).toContain(id);
   });
 
   it('every ui: link in every language names a marker in the code', () => {

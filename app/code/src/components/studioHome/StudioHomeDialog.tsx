@@ -3,15 +3,54 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2, FolderOpen, FolderTree, HardDrive, Loader2, RotateCcw, X } from 'lucide-react';
 import { Button } from '../../theme/ui';
 import { TauriService } from '../../services/tauri';
-import { mediaSize } from '../../services/media';
+import { formatBytes } from '../../utils/bytes';
 import { useJobs } from '../../services/jobs';
 import { StudioHomeMeasure, StudioHomePlan, StudioHomeService, StudioHomeSuggestion, newerMeasure, problemOf, roomAfter } from '../../services/studioHome';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import { MeasureLine, MoveProgress } from './StudioHomeProgress';
 import { StudioHomeDetails } from './StudioHomeDetails';
-import { BridgeTick, Layout, LayoutChoice } from './LayoutChoice';
 import { BRIDGE_AFTER_MOVE } from '../../services/zomboidBridge';
 import { MoveDoneOpen } from './MoveDoneOpen';
+import { useModeText } from '../../hooks/useModeText';
+import { BridgeExplain } from './BridgeExplain';
+
+type Layout = 'standard' | 'one';
+
+const Option: React.FC<{ on: boolean; pick: () => void; title: string; text: string }> = ({ on, pick, title, text }) => (
+  <label className={`flex items-start gap-2 px-2 py-1.5 rounded border cursor-pointer ${on ? 'border-emerald-500 bg-emerald-500/10' : 'border-current/20 hover:bg-current/5'}`}>
+    <input type="radio" name="studio-layout" className="mt-0.5" checked={on} onChange={pick} />
+    <span>
+      <span className="font-semibold">{title}</span>
+      <span className="block pz-quiet opacity-80">{text}</span>
+    </span>
+  </label>
+);
+
+const LayoutChoice: React.FC<{ layout: Layout; setLayout: (l: Layout) => void }> = ({ layout, setLayout }) => {
+  const { tm } = useModeText();
+  return (
+    <section className="flex flex-col gap-1.5">
+      <Option on={layout === 'standard'} pick={() => setLayout('standard')} title={tm('layout.standard')} text={tm('layout.standardText')} />
+      <Option on={layout === 'one'} pick={() => setLayout('one')} title={tm('layout.oneFolder')} text={tm('layout.oneFolderText')} />
+    </section>
+  );
+};
+
+const BridgeTick: React.FC<{ on: boolean; set: (on: boolean) => void }> = ({ on, set }) => {
+  const { tm } = useModeText();
+  return (
+    <section className="flex flex-col gap-1.5 border-t border-current/10 pt-2">
+      <label className="flex items-start gap-2 cursor-pointer">
+        <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => set(e.target.checked)} />
+        <span>
+          <span className="font-semibold">{tm('bridge.tick')}</span>
+          <span className="block pz-quiet opacity-80">{tm('bridge.tickHint')}</span>
+        </span>
+      </label>
+      {on && <BridgeExplain open={false} />}
+    </section>
+  );
+};
 
 export type StudioHomeMode = 'welcome' | 'move';
 
@@ -151,7 +190,7 @@ export const StudioHomeDialog: React.FC<{ paths: StudioPathsUI; mode: StudioHome
                   <input type="radio" name="studio-home" checked={chosen === s.path} onChange={() => setChosen(s.path)} />
                   <HardDrive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="font-mono font-semibold truncate flex-1">{s.path}</span>
-                  <span className={`${quiet} shrink-0`}>{s.free_bytes != null ? t('studioHome.free', { size: mediaSize(s.free_bytes), drive: s.drive }) : s.drive}</span>
+                  <span className={`${quiet} shrink-0`}>{s.free_bytes != null ? t('studioHome.free', { size: formatBytes(s.free_bytes), drive: s.drive }) : s.drive}</span>
                   {s.recommended && <span className="font-semibold shrink-0">· {t('studioHome.recommended')}</span>}
                 </label>
               ))}
@@ -172,8 +211,8 @@ export const StudioHomeDialog: React.FC<{ paths: StudioPathsUI; mode: StudioHome
             {chosen && !plan && <MeasureLine measure={measure} />}
             {plan && (
               <section className="flex flex-col gap-0.5">
-                {plan.files > 0 && <p className="font-semibold">{t('studioHome.movesTitle', { size: mediaSize(plan.bytes) || '0 KB', count: plan.files })}</p>}
-                <p className={quiet}>{plan.free_bytes != null ? t('studioHome.room', { drive: plan.drive, free: mediaSize(plan.free_bytes), after: mediaSize(after ?? 0) }) : plan.drive}</p>
+                {plan.files > 0 && <p className="font-semibold">{t('studioHome.movesTitle', { size: formatBytes(plan.bytes), count: plan.files })}</p>}
+                <p className={quiet}>{plan.free_bytes != null ? t('studioHome.room', { drive: plan.drive, free: formatBytes(plan.free_bytes), after: formatBytes(after ?? 0) }) : plan.drive}</p>
               </section>
             )}
 

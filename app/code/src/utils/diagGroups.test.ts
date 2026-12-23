@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { HealthIssue, IssueState } from '../types';
-import { buildAllowed, diagGroups, groupCount, waitingForAuthor, withoutWaiting } from './diagGroups';
-import { nextStep, openCycle, topVerdict } from './diagNext';
+import { GROUP_ORDER, buildAllowed, diagGroups, foldForced, foldToggled, frozenToPlay, groupCount, groupFolded, todoCount, waitingForAuthor, withoutWaiting } from './diagGroups';
+import { modsVerdict, nextStep, openCycle, preReleaseCall, topVerdict } from './diagNext';
+import { playBlockers } from './playGate';
 import type { Cycle, CycleView } from '../components/whatsnew/cycle/cycleApi';
 
 const issue = (code: string, mod_id: string, state: IssueState, params: Record<string, string> = {}, fixes: HealthIssue['fixes'] = []): HealthIssue =>
@@ -17,6 +18,12 @@ describe('waiting for the author', () => {
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({ modId: 'Viewpoint', name: 'Viewpoint', min: '42.22', max: '42.22', build: '42.23' });
     expect(cards[0].dependents).toHaveLength(56);
+  });
+  it('the only thing it offers is a frozen build the mod allows, newest first, or nothing', () => {
+    const wait = waitingForAuthor([viewpoint, ...dependents])[0];
+    const frozen = [{ version: '42.21', frozen_at: 3 }, { version: '42.22', frozen_at: 1 }, { version: '42.22', frozen_at: 2 }];
+    expect(frozenToPlay(wait, frozen)).toEqual({ version: '42.22', frozen_at: 2 });
+    expect(frozenToPlay(wait, [{ version: '42.23', frozen_at: 5 }])).toBeUndefined();
   });
 
   it('is not a wait when the mod needs a newer game, nobody needs it, or the build fits', () => {
@@ -62,23 +69,76 @@ describe('the four groups', () => {
   });
 });
 
+describe('folding', () => {
+  it('Complete folds all but Do now; Dev opens every group', () => {
+    expect(GROUP_ORDER.map((g) => groupFolded({}, `home:${g}`, g))).toEqual([false, true, true, true]);
+    expect(GROUP_ORDER.map((g) => groupFolded({}, `home:${g}`, g, true))).toEqual([false, false, false, false]);
+  });
+  it('a fold the player chose wins over the mode', () => {
+    expect(groupFolded({ 'home:info': true }, 'home:info', 'goodToKnow', true)).toBe(true);
+    expect(groupFolded({ 'home:handled': false }, 'home:handled', 'handled')).toBe(false);
+  });
+  it('Simple keeps Your call open while its count was asked, and a click there stores nothing', () => {
+    expect(foldForced(true, true, 'yourCall')).toBe(true);
+    expect(foldForced(true, false, 'yourCall')).toBe(false);
+    expect(foldForced(false, true, 'yourCall')).toBe(false);
+    expect(foldForced(true, true, 'doNow')).toBe(false);
+    expect(foldToggled({ 'home:call': true }, 'home:call', 'yourCall', false, true)).toBeNull();
+    expect(foldToggled({ 'home:call': true }, 'home:call', 'yourCall', false, false)).toEqual({ 'home:call': false });
+    expect(foldToggled({}, 'home:info', 'goodToKnow', false, false)).toEqual({ 'home:info': false });
+  });
+});
+
+describe('the one count', () => {
+  it('is Do now plus Your call plus the waits, the same for the tab and the sidebar', () => {
+    const all = [viewpoint, ...dependents, issue('duplicate_entry', 'H', 'act'), issue('load_after_order', 'R', 'recommended'), issue('api_missing', 'J', 'info'), issue('compatible_copy', 'RV', 'handled')];
+    expect(todoCount(all)).toBe(3);
+    expect(todoCount([])).toBe(0);
+  });
+});
+
 describe('verdict and next step', () => {
   const cycle = { key: 'u1', kind: 'game_update', version: '42.23', at: 1, phase: 'after', current: 'doctor', done: false, steps: [{ id: 'update', state: 'done', reason: null }, { id: 'doctor', state: 'current', reason: null }, { id: 'clean', state: 'todo', reason: null }] } as Cycle;
   const view = { cycles: [cycle] } as unknown as CycleView;
   const doNow = [issue('duplicate_entry', 'A', 'act'), issue('duplicate_entry', 'B', 'act')];
   const key = (i: HealthIssue) => i.mod_id ?? '';
 
-  it('says you can play, or how many things are left', () => {
-    expect(topVerdict(0, null, true, false)).toEqual({ kind: 'play' });
-    expect(topVerdict(2, null, true, false)).toEqual({ kind: 'todo', count: 2 });
-    expect(topVerdict(0, null, false, true)).toEqual({ kind: 'checking' });
+  it('says how many things in the mods stop the game, else how many are left to do', () => {
+    expect(topVerdict({ stops: 0, todo: 0 }, null, false)).toEqual({ kind: 'clear', todo: 0 });
+    expect(topVerdict({ stops: 0, todo: 2 }, null, false)).toEqual({ kind: 'clear', todo: 2 });
+    expect(topVerdict({ stops: 3, todo: 2 }, null, false)).toEqual({ kind: 'stops', count: 3 });
+    expect(topVerdict(null, null, true)).toEqual({ kind: 'checking' });
+    expect(topVerdict(null, null, false)).toEqual({ kind: 'unknown' });
+  });
+
+  it('counts what stops the game with the function Play asks on, over the whole report', () => {
+    const suspicion = { ...issue('missing_dependency', 'S', 'act'), class: { state: 'act', scope: 'mod', certainty: 'suspicion', auto_fix: false } } as unknown as HealthIssue;
+    const all = [viewpoint, ...dependents, issue('dependency_not_enabled', 'BetterLockpicking', 'act'), issue('duplicate_entry', 'H', 'act'), issue('missing_dependency', 'M', 'act'), suspicion, issue('require_cycle', 'R', 'handled')];
+    const v = modsVerdict(all);
+    expect(v.stops).toBe(playBlockers(all).length);
+    expect(v.stops).toBe(57);
+    expect(diagGroups(all).groups.doNow.filter((i) => playBlockers(all).includes(i))).toHaveLength(1);
+    expect(v.todo).toBe(3);
   });
 
   it('lets an open update cycle lead while a step waits', () => {
     expect(openCycle(view)).toBe(cycle);
-    expect(topVerdict(2, cycle, true, false)).toMatchObject({ kind: 'cycle', left: 2 });
+    expect(topVerdict({ stops: 2, todo: 0 }, cycle, false)).toEqual({ kind: 'cycle', cycle, left: 2, stops: 2 });
+    expect(topVerdict(null, cycle, false)).toEqual({ kind: 'cycle', cycle, left: 2, stops: 0 });
     expect(nextStep(cycle, doNow, new Set(), key)).toMatchObject({ kind: 'cycle', stepId: 'doctor' });
     expect(openCycle({ cycles: [{ ...cycle, done: true }] } as unknown as CycleView)).toBeNull();
+  });
+
+  it('never lets a pre-release lead or be a step: it is a Your call card', () => {
+    const pre = { ...cycle, key: 'p1', kind: 'pre_release', version: '42.24', phase: 'prepare', current: 'freeze', steps: [{ id: 'freeze', state: 'current', reason: null }] } as Cycle;
+    const both = { cycles: [pre, cycle], readiness: { target: '42.24', checked_at: 1, total: 10, now: 6, before: null, before_at: null, newly: [], lost: [], ships: [] } } as unknown as CycleView;
+    expect(openCycle(both)).toBe(cycle);
+    expect(openCycle({ cycles: [pre] } as unknown as CycleView)).toBeNull();
+    expect(topVerdict({ stops: 0, todo: 0 }, pre, false)).toEqual({ kind: 'clear', todo: 0 });
+    expect(nextStep(pre, doNow, new Set(), key)).toMatchObject({ kind: 'issue' });
+    expect(preReleaseCall(both)).toEqual({ cycle: pre, notReady: 4 });
+    expect(preReleaseCall({ cycles: [pre], readiness: null } as unknown as CycleView)).toEqual({ cycle: pre, notReady: null });
+    expect(preReleaseCall({ cycles: [{ ...pre, done: true }, cycle] } as unknown as CycleView)).toBeNull();
   });
 
   it('skips what the player put off with Not now', () => {

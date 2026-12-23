@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, FolderOpen, Link2, Loader2, X } from 'luci
 import { Button } from '../../theme/ui';
 import { useModeText } from '../../hooks/useModeText';
 import { TauriService } from '../../services/tauri';
-import { mediaSize } from '../../services/media';
+import { formatBytes } from '../../utils/bytes';
 import { useJobs } from '../../services/jobs';
 import { problemOf } from '../../services/studioHome';
 import { BridgePlan, BridgeStatus, ZomboidBridgeService } from '../../services/zomboidBridge';
@@ -133,9 +133,9 @@ export const BridgeDialog: React.FC<{ paths: StudioPathsUI; base?: string | null
             )}
             {plan && (
               <section className="flex flex-col gap-1">
-                <p className="font-semibold">{tm('bridge.size', { size: mediaSize(plan.bytes) || '0 KB', count: plan.files })}</p>
+                <p className="font-semibold">{tm('bridge.size', { size: formatBytes(plan.bytes), count: plan.files })}</p>
                 <p>{tm(plan.same_drive ? 'bridge.sameDrive' : 'bridge.otherDrive')}</p>
-                {plan.free_bytes != null && <p className={quiet}>{tm('bridge.room', { free: mediaSize(plan.free_bytes), drive: plan.drive })}</p>}
+                {plan.free_bytes != null && <p className={quiet}>{tm('bridge.room', { free: formatBytes(plan.free_bytes), drive: plan.drive })}</p>}
                 {plan.links.length > 0 && <p className={quiet}>{tm('bridge.links', { count: plan.links.length })}</p>}
                 <MoreDetails label={tm('bridge.pathsTitle')}>
                   {`${plan.from}  →  ${plan.to}`}

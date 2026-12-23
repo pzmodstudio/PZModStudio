@@ -6,7 +6,8 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 use super::java_mods;
-use super::mp_test::{is_link, second_dir};
+use super::mp_test::second_dir;
+use crate::platform::is_reparse_point;
 use crate::catalog::{ModCatalog, ModSource};
 
 /// One place the test uses. `key`: `server_ini`, `server_log`, `second`, `second_mods`.
@@ -52,7 +53,7 @@ fn place(key: &str, path: &Path) -> MpPlace {
     let (mut copies, mut links) = (0, 0);
     if key == "second_mods" {
         for entry in std::fs::read_dir(path).into_iter().flatten().flatten() {
-            if is_link(&entry.path()) {
+            if is_reparse_point(&entry.path()) {
                 links += 1;
             } else if entry.path().is_dir() {
                 copies += 1;
@@ -88,12 +89,12 @@ pub fn plan_from(primary: &Path, server: &str, sources: &[(String, Option<PathBu
         let Some(folder) = source.file_name() else { continue };
         let dest = mods_dir.join(folder);
         let there = std::fs::symlink_metadata(&dest).is_ok();
-        if is_link(source) && !source.to_string_lossy().to_ascii_lowercase().contains("workshop") {
+        if is_reparse_point(source) && !source.to_string_lossy().to_ascii_lowercase().contains("workshop") {
             if there { plan.kept.push(id.clone()) } else { plan.to_link.push(id.clone()) }
             continue;
         }
         let real = std::fs::canonicalize(source).unwrap_or_else(|_| source.clone());
-        let stale = there && (java_mods::marker_is_stale(&dest, &real) == Some(true) || (!is_link(&dest) && java_mods::unmarked_differs(&dest, source)));
+        let stale = there && (java_mods::marker_is_stale(&dest, &real) == Some(true) || (!is_reparse_point(&dest) && java_mods::unmarked_differs(&dest, source)));
         if there && !stale {
             plan.kept.push(id.clone());
             continue;

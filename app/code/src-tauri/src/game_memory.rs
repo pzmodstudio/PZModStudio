@@ -66,14 +66,20 @@ pub fn parse_xmx(arg: &str) -> Option<u64> {
 
 /// What the Studio suggests: more for more mods (models, textures and Lua all live in Java's
 /// memory), more again when the game ran out, never past `max_mb`.
-pub fn recommend(active_mods: usize, current_mb: Option<u64>, ran_out: bool, max_mb: u64) -> u64 {
+pub fn recommend(active_mods: usize, current_mb: Option<u64>, ran_out: bool, windows_low: bool, max_mb: u64) -> u64 {
     let by_mods = match active_mods {
         0..=30 => 3072,
         31..=100 => 4096,
         101..=200 => 6144,
         _ => 8192,
     };
-    let wanted = if ran_out { by_mods.max(current_mb.unwrap_or(0) + 2048) } else { by_mods };
+    let wanted = if windows_low {
+        current_mb.map_or(by_mods, |c| c.min(by_mods))
+    } else if ran_out {
+        by_mods.max(current_mb.unwrap_or(0) + 2048)
+    } else {
+        by_mods
+    };
     wanted.min(max_mb).max(MIN_MB)
 }
 
@@ -116,10 +122,6 @@ fn launch_file(pz_install_dir: &str) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
-fn zomboid_dir(user_zomboid_dir: &str) -> Option<PathBuf> {
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next()
-}
-
 fn read_last_chosen(z_dir: &Path) -> Option<u64> {
     std::fs::read_to_string(z_dir.studio(CHOSEN_FILE)).ok()?.trim().parse().ok()
 }
@@ -155,8 +157,7 @@ fn out_of_memory_sessions(z_dir: &Path) -> Vec<String> {
 pub fn status(pz_install_dir: &str, user_zomboid_dir: &str) -> GameMemory {
     let file = launch_file(pz_install_dir);
     let current_mb = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| current_from(&t));
-    let z_dir = zomboid_dir(user_zomboid_dir);
-    let total_mb = total_memory_mb();
+    let z_dir = crate::zomboid_folder::resolve(user_zomboid_dir).ok();    let total_mb = total_memory_mb();
     let max_mb = total_mb.map(|t| (t / 2) / STEP_MB * STEP_MB).unwrap_or(8192).max(MIN_MB);
     let active_mods = z_dir
         .as_ref()
@@ -164,6 +165,7 @@ pub fn status(pz_install_dir: &str, user_zomboid_dir: &str) -> GameMemory {
         .unwrap_or(0);
     let out_of_memory = z_dir.as_ref().map(|z| out_of_memory_sessions(z)).unwrap_or_default();
     let active = z_dir.as_ref().and_then(|z| crate::instance_manager::active_memory(z));
+    let windows_low_memory = crate::sandbox::windows_memory::recent(14);
     GameMemory {
         file: file.map(|f| f.to_string_lossy().to_string()),
         current_mb,
@@ -172,10 +174,10 @@ pub fn status(pz_install_dir: &str, user_zomboid_dir: &str) -> GameMemory {
         profile: active.map(|(_, name)| name),
         total_mb,
         max_mb,
-        recommended_mb: recommend(active_mods, current_mb, !out_of_memory.is_empty(), max_mb),
+        recommended_mb: recommend(active_mods, current_mb, !out_of_memory.is_empty(), !windows_low_memory.is_empty(), max_mb),
         active_mods,
         out_of_memory,
-        windows_low_memory: crate::sandbox::windows_memory::recent(14),
+        windows_low_memory,
         game_running: crate::sandbox::find_running_pz_pid().is_some(),
     }
 }
@@ -194,7 +196,7 @@ fn write(file: &Path, z_dir: &Path, mb: u64) -> Result<(), String> {
 /// file open) and outside 2 GB .. half the PC's memory.
 pub fn set(pz_install_dir: &str, user_zomboid_dir: &str, mb: u64) -> Result<GameMemory, String> {
     let file = launch_file(pz_install_dir).ok_or("ProjectZomboid64.json was not found in the game folder.")?;
-    let z_dir = zomboid_dir(user_zomboid_dir).ok_or("The Zomboid folder was not found.")?;
+    let z_dir = crate::zomboid_folder::resolve(user_zomboid_dir)?;
     let max_mb = status(pz_install_dir, user_zomboid_dir).max_mb;
     if !(MIN_MB..=max_mb).contains(&mb) {
         return Err(format!("{} MB is outside what the Studio gives: {} to {} MB.", mb, MIN_MB, max_mb));
@@ -283,12 +285,18 @@ mod tests {
 
     #[test]
     fn the_suggestion_grows_with_the_mods_and_after_running_out_and_never_past_half_the_pc() {
-        assert_eq!(recommend(10, Some(3072), false, 16384), 3072);
-        assert_eq!(recommend(135, Some(6144), false, 16384), 6144);
-        assert_eq!(recommend(250, Some(6144), false, 16384), 8192);
-        // Ran out with 6 GB: at least 2 GB more.
-        assert_eq!(recommend(135, Some(6144), true, 16384), 8192);
-        // An 8 GB PC: 4 GB at most.
-        assert_eq!(recommend(250, Some(3072), true, 4096), 4096);
+        assert_eq!(recommend(10, Some(3072), false, false, 16384), 3072);
+        assert_eq!(recommend(135, Some(6144), false, false, 16384), 6144);
+        assert_eq!(recommend(250, Some(6144), false, false, 16384), 8192);
+        assert_eq!(recommend(135, Some(6144), true, false, 16384), 8192);
+        assert_eq!(recommend(250, Some(3072), true, false, 4096), 4096);
+    }
+
+    #[test]
+    fn after_windows_ran_out_the_suggestion_never_raises_the_game() {
+        assert_eq!(recommend(250, Some(6144), true, true, 16384), 6144);
+        assert_eq!(recommend(250, Some(4096), false, true, 16384), 4096);
+        assert_eq!(recommend(10, Some(8192), false, true, 16384), 3072);
+        assert_eq!(recommend(135, None, true, true, 16384), 6144);
     }
 }

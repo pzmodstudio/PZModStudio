@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
-import { crashAdvice, onsetAdvice } from './doctorAdvice';
-import { BrainJvmCrash, BrainOnset } from '../types';
+import { crashAdvice, onsetAdvice, suspectOffOffered } from './doctorAdvice';
+import { BrainJvmCrash, BrainOnset, ModInfo } from '../types';
+
+describe('switching off the mod the brain suspects', () => {
+  const mod = (mod_id: string, dependencies: string[] = [], enabled = true): ModInfo => ({ mod_id, name: mod_id, enabled, dependencies }) as unknown as ModInfo;
+  const mods = [mod('Lib'), mod('Uses', ['Lib']), mod('Night'), mod('Off', [], false)];
+  const at = (id: string) => mods.find((m) => m.mod_id === id);
+  it('is offered only when the brain is sure, the mod is not tied to another, is on, and nothing on needs it', () => {
+    expect(suspectOffOffered({ confidence: 'sure' }, at('Night'), mods)).toBe(true);
+    expect(suspectOffOffered({ confidence: 'likely' }, at('Night'), mods)).toBe(false);
+    expect(suspectOffOffered({ confidence: 'sure', together: ['Other'] }, at('Night'), mods)).toBe(false);
+    expect(suspectOffOffered({ confidence: 'sure', twins: ['Twin'] }, at('Night'), mods)).toBe(false);
+    expect(suspectOffOffered({ confidence: 'sure' }, at('Lib'), mods)).toBe(false);
+    expect(suspectOffOffered({ confidence: 'sure' }, at('Off'), mods)).toBe(false);
+  });
+});
 
 /** The key said, with its values: what the advice chose to say. */
 const t = ((key: string, v?: Record<string, unknown>) => `${key}${v ? ` ${JSON.stringify(v)}` : ''}`) as unknown as TFunction;

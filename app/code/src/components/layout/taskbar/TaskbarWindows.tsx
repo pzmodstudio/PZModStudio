@@ -63,7 +63,7 @@ export const TaskbarWindows: React.FC<{ side: 'bottom' | 'top'; withHelp?: boole
 
   const winMenu = (w: AppWin, count: number): MenuItem[] => [
     { label: t('windows.close'), icon: X, slot: 'S', danger: true, onSelect: () => void winClose(w.id) },
-    ...(w.kind !== 'help' && w.kind !== 'diagnosis' ? [pinMenuItem({ kind: w.kind, id: w.target, name: w.title, ...(webThumb(w) ? { img: webThumb(w)! } : {}) })] : []),
+    ...(w.kind !== 'help' && w.kind !== 'diagnosis' && w.kind !== 'news' ? [pinMenuItem({ kind: w.kind, id: w.target, name: w.title, ...(webThumb(w) ? { img: webThumb(w)! } : {}) })] : []),
     ...(count > 1 ? [{ label: t('windows.closeKind', { kind: kindName(w.kind), count }), icon: XSquare, danger: true, separatorBefore: true, onSelect: () => winCloseKind(w.kind) }] : []),
   ];
 

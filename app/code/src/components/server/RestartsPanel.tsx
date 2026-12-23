@@ -5,6 +5,7 @@ import { currentLanguageCode } from '../../i18n';
 import { AlertTriangle, Check, Clock, Loader2, Plus, RotateCw, X } from 'lucide-react';
 import { RestartSchedule, RestartView, StudioPathsUI } from '../../types';
 import { TauriService, explainError } from '../../services/tauri';
+import { calmNote } from '../../utils/saidOnce';
 
 const WARN_CHOICES = [60, 30, 15, 10, 5, 1];
 
@@ -29,7 +30,8 @@ export const RestartsPanel: React.FC<{ paths: StudioPathsUI; server: string }> =
       setView(v);
       setDraft((d) => d ?? v.schedule);
     } catch (err) {
-      setNote({ ok: false, text: explainError(err) });
+      const next = { ok: false, text: explainError(err) };
+      setNote((prev) => calmNote(prev, next));
     }
   }, [paths, server]);
 
@@ -44,7 +46,7 @@ export const RestartsPanel: React.FC<{ paths: StudioPathsUI; server: string }> =
     return () => window.clearInterval(id);
   }, [load]);
 
-  if (!view || !draft) return null;
+  if (!view || !draft) return note ? <p role="status" className="text-[11px] text-bad-300">{note.text}</p> : null;
 
   const changed = JSON.stringify(draft) !== JSON.stringify(view.schedule);
   const set = (patch: Partial<RestartSchedule>) => setDraft({ ...draft, ...patch });

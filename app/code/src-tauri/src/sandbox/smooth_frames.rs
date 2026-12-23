@@ -282,7 +282,7 @@ pub fn report(log_file: &str, windows: Vec<Window>) -> Option<SmoothFramesReport
 
 /// The current session's console (`console.txt`); None when Smooth Frames wrote nothing there.
 pub fn read(user_zomboid_dir: &str) -> Option<SmoothFramesReport> {
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next()?;
+    let z = crate::zomboid_folder::resolve(user_zomboid_dir).ok()?;
     let file = z.join("console.txt");
     read_file(&file)
 }

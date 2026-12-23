@@ -28,5 +28,3 @@ export const healthChanges = (then: HealthInputs, now: HealthInputs): HealthChan
     played: (now.log_written ?? 0) > (then.log_written ?? 0),
   };
 };
-
-export const anyChange = (c: HealthChanges | null): boolean => !!c && (c.list || c.updated.length > 0 || c.build || c.played);

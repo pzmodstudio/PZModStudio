@@ -113,6 +113,23 @@ pub(crate) fn loaded_ids<'a>(l: &'a Learned, s: &LearnedSession) -> Vec<&'a str>
     s.loaded.iter().filter_map(|i| l.ids.get(*i as usize).map(String::as_str)).filter(|m| !crate::security::is_studio_mod(m)).collect()
 }
 
+pub fn same_list_logs(l: &Learned, active: &[String], most: usize) -> Vec<String> {
+    let want: BTreeSet<&str> = active.iter().map(String::as_str).filter(|m| !crate::security::is_studio_mod(m)).collect();
+    if want.is_empty() {
+        return Vec::new();
+    }
+    let mut clients: Vec<&LearnedSession> = l.sessions.iter().filter(|s| s.kind == "client" && !s.file.is_empty()).collect();
+    clients.sort_by(|a, b| b.started.cmp(&a.started));
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    clients
+        .into_iter()
+        .filter(|s| seen.insert(s.file.as_str()))
+        .filter(|s| likeness(&want, &list_of(l, s)) >= SAME_LIST)
+        .take(most)
+        .map(|s| s.file.clone())
+        .collect()
+}
+
 fn list_of<'a>(l: &'a Learned, s: &LearnedSession) -> BTreeSet<&'a str> {
     loaded_ids(l, s).into_iter().collect()
 }
@@ -303,6 +320,7 @@ fn add_fix(all: &mut Vec<FixRecord>, fix: FixRecord) {
 }
 
 pub fn note_fix(zomboid: &Path, mod_id: &str, action: &str, code: &str, key: Option<&str>) -> Result<(), String> {
+    let _held = crate::file_lock::hold_store(zomboid, "brain_fixes.lock")?;
     let mut all = load_fixes(zomboid);
     add_fix(&mut all, FixRecord { at: now_secs(), mod_id: mod_id.to_string(), action: action.to_string(), code: code.to_string(), key: key.map(str::to_string) });
     if all.len() > 300 {
@@ -648,6 +666,9 @@ pub struct SessionBrief {
     pub went_wrong: bool,
     #[serde(default)]
     pub aborted: bool,
+    /// The log stops with no error and Windows' own log says it ran out of memory just then.
+    #[serde(default)]
+    pub windows_memory: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -896,6 +917,7 @@ fn brief(l: &Learned, s: &LearnedSession, t: u64) -> SessionBrief {
         quit_to_menu: l.diary_of(s).1,
         went_wrong: went_wrong(l, s, "any", t),
         aborted: s.aborted(),
+        windows_memory: !s.is_live(t) && !s.clean_exit && !s.oom && l.crash_of(s).is_none() && crate::rules::memory_events::windows_ran_out_near(s.last_line),
     }
 }
 
@@ -1022,7 +1044,7 @@ pub fn marks(zomboid: &Path, l: &Learned, max: usize, names: &BTreeMap<String, V
 }
 
 pub fn marks_for(paths: &crate::vfs::StudioPaths, max: usize) -> Vec<MarkReport> {
-    match crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
+    match crate::zomboid_folder::resolve(&paths.user_zomboid_dir).ok() {
         Some(z) => {
             let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
             marks(&z, &learned::load(&z), max, &ids_by_name(&catalog))
@@ -1055,7 +1077,7 @@ pub fn period_report_for(paths: &crate::vfs::StudioPaths, since: u64) -> PeriodR
 /// The Zomboid folder, the catalog and the active list (ids, the Studio's own mods left out) the
 /// brain reads with; `active` given, or default.txt's.
 pub fn context(paths: &crate::vfs::StudioPaths, active: Option<Vec<String>>) -> Option<(std::path::PathBuf, crate::catalog::ModCatalog, Vec<String>)> {
-    let zomboid = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next()?;
+    let zomboid = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).ok()?;
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
     let entries = active.unwrap_or_else(|| crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default());
     let ids = entries
@@ -1399,6 +1421,51 @@ mod tests {
         assert_eq!(marks(&z, &l, 5, &names)[0].cards[0].mod_id, "RC_Fork");
         // A name no installed mod has: no id is made up.
         assert_eq!(marks(&z, &l, 5, &BTreeMap::new())[0].cards[0].mod_id, "");
+        let _ = std::fs::remove_dir_all(&z);
+    }
+
+    #[test]
+    fn only_the_logs_of_this_list_are_looked_at_newest_first() {
+        let mut l = Learned::default();
+        let list = ["A", "B", "C", "D", "E", "F", "G"];
+        let other = ["X", "Y", "Z"];
+        let logged = |l: &mut Learned, started: u64, mods: &[&str], file: &str| {
+            session(l, started, mods, &[], "game");
+            l.sessions.last_mut().unwrap().file = file.into();
+        };
+        logged(&mut l, 100, &list, "Logs/one_DebugLog.txt");
+        logged(&mut l, 200, &other, "Logs/two_DebugLog.txt");
+        logged(&mut l, 300, &list, "Logs/three_DebugLog.txt");
+        logged(&mut l, 400, &list, "console.txt");
+        logged(&mut l, 500, &other, "console.txt");
+        session(&mut l, 600, &list, &[], "game");
+        let active: Vec<String> = list.iter().map(|m| m.to_string()).collect();
+        assert_eq!(same_list_logs(&l, &active, 5), vec!["Logs/three_DebugLog.txt", "Logs/one_DebugLog.txt"]);
+        assert_eq!(same_list_logs(&l, &active, 1), vec!["Logs/three_DebugLog.txt"]);
+        let others: Vec<String> = other.iter().map(|m| m.to_string()).collect();
+        assert_eq!(same_list_logs(&l, &others, 5), vec!["console.txt", "Logs/two_DebugLog.txt"]);
+        assert!(same_list_logs(&l, &[], 5).is_empty());
+    }
+
+    #[test]
+    fn fixes_noted_at_once_are_all_kept() {
+        let z = std::env::temp_dir().join(format!("pzms-brain-fixes-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&z);
+        std::fs::create_dir_all(&z).unwrap();
+        let writers: Vec<_> = (0..4)
+            .map(|w| {
+                let z = z.clone();
+                std::thread::spawn(move || {
+                    for i in 0..25 {
+                        note_fix(&z, &format!("Mod{}_{}", w, i), "switch_off", "lua_error", None).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for w in writers {
+            w.join().unwrap();
+        }
+        assert_eq!(load_fixes(&z).len(), 100);
         let _ = std::fs::remove_dir_all(&z);
     }
 }

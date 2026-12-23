@@ -1,0 +1,9 @@
+---
+import Home from '../../components/Home.astro';
+import { LOCALES, type Lang } from '../../lib/i18n';
+
+export function getStaticPaths() {
+  return (Object.keys(LOCALES) as Lang[]).filter((lang) => lang !== 'en').map((lang) => ({ params: { lang }, props: { lang } }));
+}
+---
+<Home lang={Astro.props.lang} />

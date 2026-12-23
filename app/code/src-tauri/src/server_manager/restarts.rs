@@ -293,6 +293,7 @@ pub fn save_schedule(z: &Path, server: &str, s: Schedule) -> Result<Schedule, St
         return Err("No server name.".into());
     }
     let s = s.cleaned();
+    let _held = crate::file_lock::hold_store(z, "server_schedule.lock")?;
     let mut all = schedules(z);
     all.insert(server.to_string(), s.clone());
     write_json(&z.studio(SCHEDULE_FILE), &all)?;
@@ -388,9 +389,8 @@ pub fn view(z: &Path, server: &str) -> RestartView {
 
 // ------------------------------------------------------------------ doing it
 
-fn zomboid_dir() -> Option<PathBuf> {
-    let chosen = crate::vfs::saved_user_zomboid_dir();
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(&chosen).into_iter().next()
+pub(crate) fn zomboid_dir() -> Option<PathBuf> {
+    crate::zomboid_folder::chosen().ok()
 }
 
 fn say(z: &Path, server: &str, text: &str) -> Result<(), String> {
@@ -451,7 +451,7 @@ pub fn watch() {
     if STARTED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         return;
     }
-    std::thread::spawn(|| {
+    crate::watcher::spawn_watcher("server restart watcher", || {
         let mut first = true;
         let mut st = RestartState::default();
         let mut last_saved = RestartState::default();
@@ -682,6 +682,19 @@ pub fn updated_since(items: &[crate::workshop::WorkshopItem], started_at: u64, s
 mod tests {
     use super::*;
 
+    #[test]
+    fn schedules_saved_at_once_are_all_kept() {
+        let z = std::env::temp_dir().join(format!("pzms-schedule-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&z);
+        std::fs::create_dir_all(&z).unwrap();
+        let dir = z.clone();
+        crate::file_lock::race::in_threads(4, 20, move |w, i| {
+            save_schedule(&dir, &format!("srv{}_{}", w, i), Schedule { enabled: true, times: vec!["5:30".into()], ..Default::default() }).unwrap();
+        });
+        assert_eq!(schedules(&z).len(), 80);
+        let _ = std::fs::remove_dir_all(&z);
+    }
+
     fn at(s: &str) -> NaiveDateTime {
         NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap()
     }
@@ -804,20 +817,20 @@ mod tests {
 
 // ------------------------------------------------------------------ the window's calls
 
-#[tauri::command(async)]
-pub fn server_restarts_view(paths: crate::vfs::StudioPaths, server: String) -> RestartView {
-    view(&super::primary_dir(&paths.user_zomboid_dir), &server)
+#[tauri::command]
+pub fn server_restarts_view(paths: crate::vfs::StudioPaths, server: String) -> Result<RestartView, String> {
+    Ok(view(&super::primary_dir(&paths.user_zomboid_dir)?, &server))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn server_schedule_save(paths: crate::vfs::StudioPaths, server: String, schedule: Schedule) -> Result<Schedule, String> {
-    save_schedule(&super::primary_dir(&paths.user_zomboid_dir), &server, schedule)
+    save_schedule(&super::primary_dir(&paths.user_zomboid_dir)?, &server, schedule)
 }
 
 /// "Restart now (warn players)": the watcher counts down `warn_minutes`, then restarts.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn server_restart_request(paths: crate::vfs::StudioPaths, warn_minutes: u32, cancel: Option<bool>) -> Result<(), String> {
-    let z = super::primary_dir(&paths.user_zomboid_dir);
+    let z = super::primary_dir(&paths.user_zomboid_dir)?;
     let kind = if cancel.unwrap_or(false) { "cancel" } else { "restart" };
     request(&z, &Request { kind: kind.into(), warn_minutes: warn_minutes.min(120), by: "app".into(), at: now_secs() })
 }

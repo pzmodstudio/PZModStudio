@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use super::moving::{self, Sources};
-use super::{env, folder_key_text, resolve, zomboid_part, Source};
+use super::{env, folder_key_text, resolve, s, zomboid_part, Source};
 use crate::vfs::StudioPaths;
 
 /// Nothing of the Studio was anywhere when this run started: a first start.
@@ -14,10 +14,6 @@ static FRESH: AtomicBool = AtomicBool::new(false);
 /// The pointer was switched in this run: the app starts again to use it everywhere.
 static SWITCHED: AtomicBool = AtomicBool::new(false);
 static PLAN_TICKET: AtomicU64 = AtomicU64::new(0);
-
-fn s(p: &Path) -> String {
-    p.to_string_lossy().to_string()
-}
 
 /// The Zomboid folders the Studio keeps things in: the chosen one, player 2's, the pre-release's
 /// and the game-alone folder beside it (as written and where it really is), when they hold any.
@@ -31,7 +27,7 @@ pub fn zomboid_dirs(paths: &StudioPaths) -> Vec<PathBuf> {
             out.push(p);
         }
     };
-    let Some(main) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else { return out };
+    let Ok(main) = crate::zomboid_folder::resolve(&paths.user_zomboid_dir) else { return out };
     push(main.clone(), &mut out);
     let name = main.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Zomboid".into());
     let real = crate::snapshots::place::normalized(&main);
@@ -59,7 +55,7 @@ pub fn at_start() {
     let r = resolve(&e);
     let answer = super::answer(&e);
     if r.home.is_none() && !answer.moving_to.is_empty() {
-        match super::renaming::put_back(Path::new(&answer.moving_to)) {
+        match moving::put_back(Path::new(&answer.moving_to)) {
             Ok(0) => {}
             Ok(n) => crate::diagnostics::log("INFO", &format!("Studio folder: a move cut short; {} renamed items put back", n)),
             Err(err) => crate::diagnostics::log("WARN", &format!("Studio folder: {}", err)),
@@ -68,7 +64,7 @@ pub fn at_start() {
     super::adopt::at_start(&zomboid_dirs(&crate::vfs::studio_paths()));
     let fresh = r.home.is_none() && !answer.declined && answer.moving_to.is_empty() && !moving::legacy_data(&sources(&crate::vfs::studio_paths()));
     FRESH.store(fresh, Ordering::SeqCst);
-    super::back_app::at_start();
+    super::move_back::at_start();
     let Some(home) = r.home else { return };
     if let Some(dir) = moving::prepare_webview(&e, &home) {
         #[cfg(windows)]
@@ -220,9 +216,9 @@ pub fn plan(paths: &StudioPaths, chosen: &str) -> moving::Plan {
     p
 }
 
-pub fn plan_watched(paths: &StudioPaths, chosen: &str, sink: impl Fn(super::measure::Tick) + 'static) -> moving::Plan {
+pub fn plan_watched(paths: &StudioPaths, chosen: &str, sink: impl Fn(moving::Tick) + 'static) -> moving::Plan {
     let ticket = PLAN_TICKET.fetch_add(1, Ordering::SeqCst) + 1;
-    let _w = super::measure::watch(ticket, sink, move || PLAN_TICKET.load(Ordering::SeqCst) != ticket);
+    let _w = moving::watch(ticket, sink, move || PLAN_TICKET.load(Ordering::SeqCst) != ticket);
     plan(paths, chosen)
 }
 

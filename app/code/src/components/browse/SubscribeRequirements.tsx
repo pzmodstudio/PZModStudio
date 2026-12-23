@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { CheckCircle2, PackagePlus, RefreshCw, TriangleAlert, X } from 'lucide-react';
 import i18next from 'i18next';
 import { RequiredChain } from '../../types';
-import { formatBytes } from './common';
+import { formatBytes } from '../../utils/bytes';
 
 interface SubscribeRequirementsProps {
   /** Titles of what the player asked to subscribe to. */

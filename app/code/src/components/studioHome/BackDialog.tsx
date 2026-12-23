@@ -4,12 +4,51 @@ import { Button } from '../../theme/ui';
 import { useModeText } from '../../hooks/useModeText';
 import { TauriService } from '../../services/tauri';
 import { useJobs } from '../../services/jobs';
-import { StudioHomeService } from '../../services/studioHome';
+import { StudioHomePlan, StudioHomeService, planGroups } from '../../services/studioHome';
+import { formatBytes } from '../../utils/bytes';
 import { BACK_JOB_KINDS, BACK_PROBLEMS, BackKind, BackPlan, StudioBackService } from '../../services/studioBack';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import { MoveProgress } from './StudioHomeProgress';
-import { BackPlanView } from './BackPlanView';
 import { BackProblem, BackShell } from './BackShell';
+import { MoreDetails } from '../common/MoreDetails';
+
+const quiet = 'pz-quiet opacity-80';
+
+const BackPlanView: React.FC<{ plan: BackPlan }> = ({ plan }) => {
+  const { tm, t } = useModeText();
+  const groups = planGroups({ items: plan.items } as StudioHomePlan);
+  const paths = [`${plan.from_home}  →  ${plan.to}`, ...plan.items.map((i) => `${t(`studioHome.group_${i.group}`, { defaultValue: i.group })}: ${i.from.join(', ')}  →  ${i.to}`)].join('\n');
+  return (
+    <section className="flex flex-col gap-1">
+      <p className="font-semibold">{tm('studioBack.size', { size: formatBytes(plan.bytes), count: plan.files })}</p>
+      <p>{tm(plan.copy_bytes > 0 ? 'studioBack.otherDrive' : 'studioBack.sameDrive', { size: formatBytes(plan.copy_bytes) })}</p>
+      {plan.free_bytes != null && <p className={quiet}>{tm('studioBack.room', { free: formatBytes(plan.free_bytes), drive: plan.drive })}</p>}
+      <ul className="flex flex-wrap gap-x-3 gap-y-0.5">
+        {groups.map((g) => (
+          <li key={g.group} className={quiet}>
+            {t(`studioHome.group_${g.group}`, { defaultValue: g.group })} · {formatBytes(g.bytes)}
+            {g.later ? ` · ${tm('studioBack.later')}` : ''}
+          </li>
+        ))}
+      </ul>
+      <MoreDetails label={tm('studioBack.pathsTitle')}>{paths}</MoreDetails>
+      {plan.left_behind.length > 0 && (
+        <div className="mt-1">
+          <p className="font-semibold">{tm('studioBack.leftTitle', { count: plan.left_behind.length })}</p>
+          <p className={quiet}>{tm('studioBack.leftBody')}</p>
+          <MoreDetails label={tm('studioBack.pathsTitle')}>{plan.left_behind.map((l) => `${l.path}  (${l.zomboid ?? '?'}, ${formatBytes(l.bytes)}, ${tm(`studioBack.why_${l.why}`)})`).join('\n')}</MoreDetails>
+        </div>
+      )}
+      {plan.stays.length > 0 && (
+        <div className="mt-1">
+          <p className="font-semibold">{tm('studioBack.staysTitle')}</p>
+          <p className={quiet}>{tm('studioBack.staysBody')}</p>
+          <MoreDetails label={tm('studioBack.pathsTitle')}>{plan.stays.map((s) => s.path).join('\n')}</MoreDetails>
+        </div>
+      )}
+    </section>
+  );
+};
 
 export const BackDialog: React.FC<{ paths: StudioPathsUI; kind: BackKind; onClose: () => void }> = ({ paths, kind, onClose }) => {
   const { tm } = useModeText();

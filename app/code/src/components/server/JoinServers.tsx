@@ -10,6 +10,7 @@ import { TauriService, explainError } from '../../services/tauri';
 import { ModItemList } from '../mods/ModItem';
 import { AppInstance, ModInfo, PublicServer, SavedServer, ServerRules } from '../../types';
 import { ask } from '../common/ask';
+import { keepListener } from '../../utils/keepListener';
 import { useFolds } from '../common/FoldGroup';
 
 interface JoinServersProps {
@@ -84,13 +85,12 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
   }, [paths, changeRev]);
 
   useEffect(() => {
-    let off: (() => void) | undefined;
-    void TauriService.listenPublicServers((batch) => setList((prev) => {
+    const stopListening = keepListener(TauriService.listenPublicServers((batch) => setList((prev) => {
       const seen = new Set(prev.map((s) => s.address));
       return [...prev, ...batch.filter((s) => !seen.has(s.address))];
-    })).then((u) => { off = u; });
+    })));
     return () => {
-      off?.();
+      stopListening();
       void TauriService.stopServerSearch();
     };
   }, []);
@@ -166,8 +166,25 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
     };
     try {
       setSaved(await TauriService.saveServer(paths, server, pw));
+      setNotice(null);
+      return true;
     } catch (err) {
-      setNotice(explainError(err));
+      setNotice(t('rights.serverSaveError') + ' ' + explainError(err));
+      return false;
+    }
+  };
+
+  const forget = async (address: string) => {
+    try {
+      setSaved(await TauriService.forgetServer(paths, address));
+      setNotice(null);
+      if (picked?.address === address) {
+        setPassword('');
+        setRemember(false);
+        setChangingPw(false);
+      }
+    } catch (err) {
+      setNotice(t('rights.serverSaveError') + ' ' + explainError(err));
     }
   };
 
@@ -177,7 +194,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
     const typed = picked?.address === target.address ? password : '';
     const account = picked?.address === target.address ? username.trim() : '';
     try {
-      if (remember && typed) await keep(target, savedOf(target.address)?.starred ?? true, typed);
+      if (remember && typed && !(await keep(target, savedOf(target.address)?.starred ?? true, typed))) return;
       await TauriService.joinServer(paths, target.address, target.name, typed || null, account || null);
       setNotice(t('join.started', { name: target.name }));
       void loadSaved();
@@ -228,7 +245,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
       { label: kept && kept.mods.length > 0 ? t('join.makeProfile', { count: kept.mods.length }) : t('join.menuProfileAnnounced'), icon: UserPlus, onSelect: () => void makeProfileFor(p), separatorBefore: true },
     ];
     items.push(pinMenuItem({ kind: 'join', id: p.address, name: p.name || p.address }));
-    if (kept) items.push({ label: t('join.forget'), icon: Trash2, danger: true, slot: 'SE', separatorBefore: true, onSelect: () => void TauriService.forgetServer(paths, p.address).then(setSaved) });
+    if (kept) items.push({ label: t('join.forget'), icon: Trash2, danger: true, slot: 'SE', separatorBefore: true, onSelect: () => void forget(p.address) });
     return items;
   };
 
@@ -411,7 +428,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
 
         {source === 'mine' && (
           <div className="space-y-3">
-            <form onSubmit={(e) => { e.preventDefault(); if (!direct.address.trim()) return; const p = { name: direct.name.trim() || direct.address.trim(), address: direct.address.trim(), queryAddress: direct.address.trim() }; void keep(p, true, direct.password || null).then(() => { setDirect({ name: '', address: '', password: '' }); void pick(p); }); }} className="pz-panel pz-surface-glass p-3 space-y-2">
+            <form onSubmit={(e) => { e.preventDefault(); if (!direct.address.trim()) return; const p = { name: direct.name.trim() || direct.address.trim(), address: direct.address.trim(), queryAddress: direct.address.trim() }; void keep(p, true, direct.password || null).then(ok => { if (!ok) return; setDirect({ name: '', address: '', password: '' }); void pick(p); }); }} className="pz-panel pz-surface-glass p-3 space-y-2">
               <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5"><UserPlus className="w-3.5 h-3.5" />{t('join.addTitle')}</div>
               <div className="flex flex-wrap gap-2">
                 <input value={direct.address} onChange={(e) => setDirect({ ...direct, address: e.target.value })} placeholder={t('join.addressPlaceholder')} className="pz-input pz-field px-2 py-1 text-xs text-slate-100 w-52 font-mono" />
@@ -429,6 +446,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
       </div>
 
       <div className="flex-[2] min-w-[300px] w-full lg:sticky lg:top-0">
+        {!picked && notice && <div role="status" className="pz-body text-xs mb-2">{notice}</div>}
         {!picked ? (
           <div className="pz-quiet pz-card border border-dashed border-slate-800 p-6 text-center text-[11px] text-slate-500">{t('join.pickOne')}</div>
         ) : (
@@ -440,7 +458,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
                   <Star className={`w-4 h-4 ${pickedSaved?.starred ? 'text-amber-300 fill-amber-300' : 'text-slate-400'}`} />
                 </button>
                 {pickedSaved && (
-                  <button onClick={() => void TauriService.forgetServer(paths, picked.address).then(setSaved)} title={t('join.forget')} className="p-1 rounded hover:bg-slate-800 cursor-pointer"><Trash2 className="w-4 h-4 text-slate-400" /></button>
+                  <button onClick={() => void forget(picked.address)} title={t('join.forget')} className="p-1 rounded hover:bg-slate-800 cursor-pointer"><Trash2 className="w-4 h-4 text-slate-400" /></button>
                 )}
               </div>
               <div className="text-[11px] text-slate-400 font-mono">{picked.address}</div>

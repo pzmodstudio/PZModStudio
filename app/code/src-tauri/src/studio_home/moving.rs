@@ -20,14 +20,15 @@
 //! (pre-release, vanilla) and frozen builds on Steam's drive.
 
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
-use super::measure;
-use super::{zfile_in, zomboid_rel, Env, Pointer, ZOMBOID_ITEMS};
+use super::{resolve, s, zfile_in, zomboid_rel, Env, Pointer, ZOMBOID_ITEMS};
 use crate::jobs;
-use super::copying::{self, is_webview_cache};
-use crate::snapshots::place::{hash_file, inside, is_drive_root, is_empty_dir, normalized, same_path};
+use crate::snapshots::place::{copy_hashed, copy_hashed_with, hash_file, inside, is_drive_root, is_empty_dir, normalized, same_path};
 
 pub const JOURNAL: &str = "move-journal.json";
 pub(super) const STOPPED: &str = "stopped: The move was stopped; nothing was removed. It can be finished or undone from Settings.";
@@ -124,7 +125,7 @@ pub struct Journal {
     #[serde(default)]
     pub store_moves: Vec<(String, String)>,
     #[serde(default)]
-    pub renames: Vec<super::renaming::JRename>,
+    pub renames: Vec<JRename>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -141,10 +142,6 @@ pub struct Journal {
 
 pub fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
-fn s(p: &Path) -> String {
-    p.to_string_lossy().to_string()
 }
 
 /// The first parts of the names that move out of a Zomboid folder.
@@ -172,18 +169,18 @@ fn files_under(root: &Path) -> Vec<(PathBuf, u64)> {
     let mut out = Vec::new();
     if root.is_file() {
         if let Ok(m) = fs::metadata(root) {
-            measure::found(m.len());
+            found(m.len());
             out.push((root.to_path_buf(), m.len()));
         }
         return out;
     }
     for e in walkdir::WalkDir::new(root).follow_links(false).into_iter().flatten() {
         if e.file_type().is_file() {
-            if measure::stopped() {
+            if stopped() {
                 break;
             }
             let size = e.metadata().map(|m| m.len()).unwrap_or(0);
-            measure::found(size);
+            found(size);
             out.push((e.path().to_path_buf(), size));
         }
     }
@@ -290,11 +287,11 @@ fn webview_size(web: &Path) -> (u64, u64) {
     let mut files = 0;
     for e in walkdir::WalkDir::new(web).follow_links(false).into_iter().filter_entry(|e| !is_webview_cache(e.path(), web)).flatten() {
         if e.file_type().is_file() {
-            if measure::stopped() {
+            if stopped() {
                 break;
             }
             let size = e.metadata().map(|m| m.len()).unwrap_or(0);
-            measure::found(size);
+            found(size);
             bytes += size;
             files += 1;
         }
@@ -382,7 +379,7 @@ fn plan_listed(src: &Sources, chosen: &Path, forbidden: &[(PathBuf, String)], ga
     };
     plan.problem = check(&home, forbidden, game_running, server_running).err().or_else(|| {
         let needed: u64 = plan.bytes.saturating_add(MARGIN);
-        free.filter(|f| *f < needed).map(|f| format!("no_room: {} has {} MB free; the Studio's things take {} MB.", plan.drive, f >> 20, plan.bytes >> 20))
+        free.filter(|f| *f < needed).map(|f| format!("no_room: {} has {} free; the Studio's things take {}.", plan.drive, crate::disk_usage::size_text(f), crate::disk_usage::size_text(plan.bytes)))
     });
     (plan, pairs, roots)
 }
@@ -464,7 +461,7 @@ pub fn copy_and_switch(
     let home = target_for(chosen);
     jobs::note("measuring");
     let (plan, mut pairs, roots) = {
-        let _w = measure::watch(0, |t| jobs::totals(t.bytes, t.files), jobs::stop_asked);
+        let _w = watch(0, |t| jobs::totals(t.bytes, t.files), jobs::stop_asked);
         plan_listed(src, chosen, forbidden, game_running, server_running, space)
     };
     if let Some(p) = plan.problem {
@@ -504,10 +501,10 @@ pub fn copy_and_switch(
     }
     let _unmark = Unmark(marks);
 
-    let mut guard = super::renaming::Guard::new(env, &home);
+    let mut guard = Guard::new(env, &home);
     jobs::note("renaming");
-    super::renaming::rename_all(src, &home, &mut journal, stop)?;
-    let (renamed_bytes, renamed_files) = super::renaming::drop_renamed(&mut pairs, &mut journal);
+    rename_all(src, &home, &mut journal, stop)?;
+    let (renamed_bytes, renamed_files) = drop_renamed(&mut pairs, &mut journal);
     tick(renamed_bytes, renamed_files);
 
     let mut out = Outcome { home: s(&home), ..Default::default() };
@@ -532,7 +529,7 @@ pub fn copy_and_switch(
             jobs::note("copying");
         }
         let save = |j: &Journal| write_journal(&home, j);
-        let copied = match copying::copy_pass(&mut journal, &save, tick, stop, pass == 0) {
+        let copied = match copy_pass(&mut journal, &save, tick, stop, pass == 0) {
             Ok(n) => n,
             Err(e) => {
                 write_journal(&home, &journal)?;
@@ -561,7 +558,7 @@ pub fn copy_and_switch(
     journal.store_moves.clear();
     for z in &src.zomboid_dirs {
         let old = z.join("PZModStudio_Versions");
-        if old.is_dir() || super::renaming::store_renamed(&journal, &old) {
+        if old.is_dir() || store_renamed(&journal, &old) {
             let new = zfile_in(Some(&home), z, "PZModStudio_Versions");
             journal.store_moves.push((s(&old), s(&new)));
             let origins = zfile_in(Some(&home), z, "PZModStudio_Origins.json");
@@ -649,7 +646,7 @@ pub fn tidy(home: &Path) -> Result<Tidied, String> {
     if j.phase != "switched" {
         return Ok(Tidied { removed: 0, left: j.left });
     }
-    let out = copying::tidy_journal(&mut j);
+    let out = tidy_journal(&mut j);
     write_journal(home, &j)?;
     Ok(out)
 }
@@ -658,10 +655,6 @@ pub fn tidy(home: &Path) -> Result<Tidied, String> {
 /// the time, never worth keeping an old place for.
 pub(super) fn transient(from: &Path) -> bool {
     from.components().any(|c| c.as_os_str() == "PZModStudio_Logs") || from.file_name().is_some_and(|n| n == "jobs.json" || n == "window.json")
-}
-
-fn remove_empty(dir: &Path) {
-    copying::remove_empty(dir)
 }
 
 /// Undoes a move cut short before it switched: removes the copies it made (the originals were
@@ -678,7 +671,7 @@ pub fn cancel(env: &Env) -> Result<u64, String> {
         if j.phase != "copying" {
             return Err("That move already switched; it cannot be undone this way.".into());
         }
-        super::renaming::put_back(&home)?;
+        put_back(&home)?;
         for f in &j.files {
             if Path::new(&f.from).is_file() && fs::remove_file(&f.to).is_ok() {
                 removed += 1;
@@ -710,11 +703,647 @@ pub fn prepare_webview(env: &Env, home: &Path) -> Option<PathBuf> {
         let _ = fs::create_dir_all(&dir);
         return Some(dir);
     };
-    copying::copy_webview(&old, &dest).then_some(dir)
+    copy_webview(&old, &dest).then_some(dir)
 }
 
 /// Whether there is anything of the Studio in the usual places (a player who already used it).
 pub fn legacy_data(src: &Sources) -> bool {
     let settings = src.config_dir.as_ref().is_some_and(|c| super::SETTINGS_ITEMS.iter().any(|n| c.join(n).exists()) || c.join("media").is_dir());
     settings || src.zomboid_dirs.iter().any(|z| moving_roots().iter().any(|n| z.join(n).exists()))
+}
+
+pub type Save<'a> = &'a dyn Fn(&Journal) -> Result<(), String>;
+
+pub fn add_pairs(j: &mut Journal, pairs: &Pairs) {
+    let mut known: HashSet<String> = j.files.iter().map(|f| f.from.clone()).collect();
+    for (from, to, size) in pairs {
+        if known.insert(s(from)) {
+            j.files.push(JFile { from: s(from), to: s(to), hash: String::new(), dest_hash: String::new(), size: *size });
+        }
+    }
+}
+
+pub fn copy_pass(j: &mut Journal, save: Save, tick: &dyn Fn(u64, u64), stop: &dyn Fn() -> bool, first: bool) -> Result<u64, String> {
+    let mut copied = 0u64;
+    for f in j.files.iter_mut() {
+        if stop() {
+            return Err(STOPPED.into());
+        }
+        let from = Path::new(&f.from);
+        if !from.is_file() {
+            continue;
+        }
+        let now_hash = hash_file(from).map_err(|e| format!("Cannot read {}: {}", from.display(), e))?;
+        let dest = Path::new(&f.to);
+        let up_to_date = !f.hash.is_empty() && f.hash == now_hash && dest.is_file() && hash_file(dest).is_ok_and(|h| h == f.dest_hash || h == now_hash);
+        if up_to_date {
+            if first {
+                tick(f.size, 1);
+            }
+            continue;
+        }
+        if dest.is_file() {
+            writable(dest);
+        }
+        let h = copy_hashed_with(from, dest, f.size >= 4 << 20).map_err(|e| format!("Copying {} failed: {}. Nothing was removed.", from.display(), e))?;
+        let back = hash_file(dest).map_err(|e| format!("Cannot read the copy {}: {}", dest.display(), e))?;
+        if back != h {
+            return Err(format!("The copy of {} does not match the original. Nothing was removed.", from.display()));
+        }
+        f.hash = h.clone();
+        f.dest_hash = h;
+        f.size = fs::metadata(from).map(|m| m.len()).unwrap_or(f.size);
+        copied += 1;
+        if first {
+            tick(f.size, 1);
+        }
+    }
+    save(j)?;
+    Ok(copied)
+}
+
+pub fn writable(path: &Path) {
+    let Ok(m) = fs::symlink_metadata(path) else { return };
+    let mut p = m.permissions();
+    if p.readonly() && !crate::platform::is_link(path) {
+        #[allow(clippy::permissions_set_readonly_false)]
+        p.set_readonly(false);
+        let _ = fs::set_permissions(path, p);
+    }
+}
+
+pub fn remove_file(path: &Path) -> bool {
+    if fs::remove_file(path).is_ok() {
+        return true;
+    }
+    writable(path);
+    fs::remove_file(path).is_ok()
+}
+
+pub fn tidy_journal(j: &mut Journal) -> Tidied {
+    let mut out = Tidied { left: back_again(j), ..Default::default() };
+    for f in j.files.iter().chain(j.already.iter()) {
+        let from = Path::new(&f.from);
+        if !from.is_file() {
+            continue;
+        }
+        let to = Path::new(&f.to);
+        let same = !f.hash.is_empty() && hash_file(from).is_ok_and(|h| h == f.hash);
+        let copy_ok = to.is_file() && hash_file(to).is_ok_and(|h| h == f.dest_hash || h == f.hash);
+        if ((same && copy_ok) || (transient(from) && to.is_file())) && remove_file(from) {
+            out.removed += 1;
+        } else {
+            out.left.push(f.from.clone());
+        }
+    }
+    for root in &j.roots {
+        remove_empty(Path::new(root));
+    }
+    for part in &j.parts {
+        let part = Path::new(part);
+        let _ = fs::remove_file(part.join(super::FOLDER_RECORD));
+        remove_empty(part);
+    }
+    if !j.from_home.is_empty() {
+        let old = Path::new(&j.from_home);
+        if read_journal(old).is_some_and(|o| o.phase == "done") {
+            let _ = fs::remove_file(journal_path(old));
+        }
+        for sub in ["settings", "zomboid", "media"] {
+            remove_empty(&old.join(sub));
+        }
+        let _ = fs::remove_dir(old);
+    }
+    j.left = out.left.clone();
+    j.phase = "done".into();
+    j.finished_at = now();
+    out
+}
+
+pub fn remove_empty(dir: &Path) {
+    if !dir.is_dir() {
+        return;
+    }
+    let mut dirs: Vec<PathBuf> = walkdir::WalkDir::new(dir).follow_links(false).into_iter().flatten().filter(|e| e.file_type().is_dir()).map(|e| e.path().to_path_buf()).collect();
+    dirs.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
+    for d in dirs {
+        let _ = fs::remove_dir(&d);
+    }
+}
+
+pub const WEBVIEW_CACHES: &[&str] = &["Cache", "Code Cache", "GPUCache", "GrShaderCache", "ShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "Crashpad", "component_crx_cache"];
+
+pub fn is_webview_cache(path: &Path, root: &Path) -> bool {
+    path != root && path.file_name().is_some_and(|n| WEBVIEW_CACHES.iter().any(|c| n.to_string_lossy().eq_ignore_ascii_case(c)))
+}
+
+pub fn copy_webview(old: &Path, dest: &Path) -> bool {
+    let Some(parent) = dest.parent() else { return false };
+    let part = parent.join("EBWebView.part");
+    let _ = fs::remove_dir_all(&part);
+    for e in walkdir::WalkDir::new(old).follow_links(false).into_iter().filter_entry(|e| !is_webview_cache(e.path(), old)).flatten() {
+        if !e.file_type().is_file() {
+            continue;
+        }
+        let Ok(rel) = e.path().strip_prefix(old) else { continue };
+        let to = part.join(rel);
+        match copy_hashed(e.path(), &to) {
+            Ok(h) if hash_file(&to).is_ok_and(|b| b == h) => {}
+            _ => {
+                let _ = fs::remove_dir_all(&part);
+                return false;
+            }
+        }
+    }
+    if fs::create_dir_all(&part).is_err() || fs::rename(&part, dest).is_err() {
+        let _ = fs::remove_dir_all(&part);
+        return false;
+    }
+    let _ = fs::remove_dir_all(old);
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct JRename {
+    pub from: String,
+    pub to: String,
+    #[serde(default)]
+    pub done: bool,
+}
+
+#[cfg(test)]
+thread_local! {
+    static COPY_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+pub fn copy_only(on: bool) {
+    COPY_ONLY.with(|c| c.set(on));
+}
+
+fn renames_allowed() -> bool {
+    #[cfg(test)]
+    {
+        !COPY_ONLY.with(|c| c.get())
+    }
+    #[cfg(not(test))]
+    {
+        true
+    }
+}
+
+pub fn same_volume(a: &Path, b: &Path) -> bool {
+    let name = |p: &Path| crate::disk_usage::disk_name(&normalized(p));
+    renames_allowed() && name(a).eq_ignore_ascii_case(&name(b))
+}
+
+pub fn units(src: &Sources, home: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let mut out = Vec::new();
+    if let Some(config) = &src.config_dir {
+        for name in super::SETTINGS_ITEMS {
+            let from = config.join(name);
+            if from.exists() {
+                out.push((from, home.join("settings").join(name)));
+            }
+        }
+        if config.join("media").is_dir() && media_is_default(config) {
+            out.push((config.join("media"), home.join("media")));
+        }
+    }
+    for z in &src.zomboid_dirs {
+        for first in moving_roots() {
+            zomboid_units(z, home, first, &mut out);
+        }
+    }
+    out.retain(|(from, _)| !transient(from));
+    out
+}
+
+fn zomboid_units(z: &Path, home: &Path, rel: &str, out: &mut Vec<(PathBuf, PathBuf)>) {
+    if skipped(rel) || super::zomboid_rel(rel).is_none() {
+        return;
+    }
+    let from = rel.split('/').fold(z.to_path_buf(), |p, c| p.join(c));
+    if !from.exists() {
+        return;
+    }
+    let prefix = format!("{}/", rel);
+    if from.is_file() || !super::ZOMBOID_ITEMS.iter().any(|(l, _)| l.starts_with(&prefix)) {
+        out.push((from, super::zfile_in(Some(home), z, rel)));
+        return;
+    }
+    for e in fs::read_dir(&from).into_iter().flatten().flatten() {
+        zomboid_units(z, home, &format!("{}{}", prefix, e.file_name().to_string_lossy()), out);
+    }
+}
+
+pub(super) fn settle(j: &mut Journal) {
+    for r in j.renames.iter_mut().filter(|r| !r.done) {
+        r.done = !Path::new(&r.from).exists() && Path::new(&r.to).exists();
+    }
+    j.renames.retain(|r| r.done);
+}
+
+pub fn rename_all(src: &Sources, home: &Path, j: &mut Journal, stop: &dyn Fn() -> bool) -> Result<(), String> {
+    settle(j);
+    for (from, to) in units(src, home) {
+        let f = s(&from);
+        if j.renames.iter().any(|r| r.from == f) || to.exists() || !same_volume(&from, home) {
+            continue;
+        }
+        if stop() {
+            write_journal(home, j)?;
+            return Err(STOPPED.into());
+        }
+        j.renames.push(JRename { from: f, to: s(&to), done: false });
+        write_journal(home, j)?;
+        if rename_one(&from, &to) {
+            if let Some(r) = j.renames.last_mut() {
+                r.done = true;
+            }
+        } else {
+            j.renames.pop();
+        }
+        write_journal(home, j)?;
+    }
+    Ok(())
+}
+
+pub(super) fn rename_one(from: &Path, to: &Path) -> bool {
+    let store = from.file_name().is_some_and(|n| n == crate::snapshots::store::STORE_DIR || n == "versions") && from.is_dir();
+    let lock = match store.then(|| crate::snapshots::store::Store::in_dir(from).lock(0)) {
+        Some(Err(_)) => return false,
+        other => other.and_then(Result::ok),
+    };
+    let ok = move_path(from, to).is_ok();
+    if ok && lock.is_some() {
+        let _ = fs::remove_file(to.join(crate::snapshots::store::LOCK_FILE));
+    }
+    drop(lock);
+    ok
+}
+
+fn move_path(from: &Path, to: &Path) -> std::io::Result<()> {
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::rename(normalized(from), normalized(to))
+}
+
+pub fn drop_renamed(pairs: &mut Pairs, j: &mut Journal) -> (u64, u64) {
+    let done: Vec<PathBuf> = j.renames.iter().filter(|r| r.done).map(|r| PathBuf::from(&r.from)).collect();
+    let under = |p: &Path| done.iter().any(|d| p.starts_with(d));
+    let (mut bytes, mut files) = (0, 0);
+    pairs.retain(|(from, _, size)| {
+        let renamed = under(from);
+        if renamed {
+            bytes += size;
+            files += 1;
+        }
+        !renamed
+    });
+    j.files.retain(|f| !under(Path::new(&f.from)));
+    (bytes, files)
+}
+
+pub fn store_renamed(j: &Journal, old: &Path) -> bool {
+    j.renames.iter().any(|r| r.done && Path::new(&r.from) == old)
+}
+
+pub fn put_back(home: &Path) -> Result<u64, String> {
+    let Some(mut j) = read_journal(home) else { return Ok(0) };
+    if j.phase == "done" || j.renames.is_empty() {
+        return Ok(0);
+    }
+    let out = put_back_journal(&mut j);
+    write_journal(home, &j)?;
+    out
+}
+
+pub fn put_back_journal(j: &mut Journal) -> Result<u64, String> {
+    settle(j);
+    let mut back = 0;
+    let mut failed: Vec<String> = Vec::new();
+    for r in j.renames.iter_mut().rev() {
+        let (from, to) = (Path::new(&r.from), Path::new(&r.to));
+        if !to.exists() {
+            r.done = false;
+        } else if from.exists() {
+            failed.push(format!("{} (something new is in its old place)", r.to));
+        } else {
+            match move_path(to, from) {
+                Ok(()) => {
+                    r.done = false;
+                    back += 1;
+                }
+                Err(e) => failed.push(format!("{} ({})", r.to, e)),
+            }
+        }
+    }
+    j.renames.retain(|r| r.done);
+    for (old, new) in std::mem::take(&mut j.store_moves) {
+        if let Some(z) = Path::new(&old).parent() {
+            let origins = z.join("PZModStudio_Origins.json");
+            if origins.is_file() {
+                let _ = repoint_file(&origins, Path::new(&new), Path::new(&old));
+            }
+        }
+    }
+    j.phase = "copying".into();
+    if failed.is_empty() {
+        Ok(back)
+    } else {
+        Err(format!("These could not be put back in their old place: {}", failed.join(", ")))
+    }
+}
+
+pub fn back_again(j: &Journal) -> Vec<String> {
+    j.renames.iter().filter(|r| r.done && Path::new(&r.from).exists()).map(|r| r.from.clone()).collect()
+}
+
+pub struct Guard {
+    env: Env,
+    home: PathBuf,
+    pub armed: bool,
+}
+
+impl Guard {
+    pub fn new(env: &Env, home: &Path) -> Guard {
+        Guard { env: env.clone(), home: home.to_path_buf(), armed: true }
+    }
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        if self.armed && !resolve(&self.env).home.is_some_and(|h| same_path(&h, &self.home)) {
+            if let Err(e) = put_back(&self.home) {
+                crate::diagnostics::log("WARN", &format!("Studio folder: {}", e));
+            }
+        }
+    }
+}
+
+pub const MEASURE_EVENT: &str = "studio-home-measure";
+const EVERY: Duration = Duration::from_millis(150);
+
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+pub struct Tick {
+    pub ticket: u64,
+    pub files: u64,
+    pub bytes: u64,
+    pub done: bool,
+}
+
+type Sink = Box<dyn Fn(Tick)>;
+type Stop = Box<dyn Fn() -> bool>;
+
+struct Watch {
+    sink: Sink,
+    stop: Stop,
+    tick: Tick,
+    last: Option<Instant>,
+}
+
+thread_local! {
+    static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
+}
+
+pub struct Watching;
+
+impl Drop for Watching {
+    fn drop(&mut self) {
+        let Some(mut w) = WATCH.with(|c| c.borrow_mut().take()) else { return };
+        if !(w.stop)() {
+            w.tick.done = true;
+            (w.sink)(w.tick.clone());
+        }
+    }
+}
+
+pub fn watch(ticket: u64, sink: impl Fn(Tick) + 'static, stop: impl Fn() -> bool + 'static) -> Watching {
+    let tick = Tick { ticket, ..Default::default() };
+    WATCH.with(|c| *c.borrow_mut() = Some(Watch { sink: Box::new(sink), stop: Box::new(stop), tick, last: None }));
+    Watching
+}
+
+pub fn found(bytes: u64) {
+    WATCH.with(|c| {
+        let mut slot = c.borrow_mut();
+        let Some(w) = slot.as_mut() else { return };
+        w.tick.files += 1;
+        w.tick.bytes += bytes;
+        if w.last.is_none_or(|t| t.elapsed() >= EVERY) {
+            w.last = Some(Instant::now());
+            (w.sink)(w.tick.clone());
+        }
+    });
+}
+
+pub fn stopped() -> bool {
+    WATCH.with(|c| c.borrow().as_ref().is_some_and(|w| (w.stop)()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::studio_home::tests::{legacy_pc, no_space, put, tmp, Tmp};
+    use crate::studio_home::{answer, write_answer};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    #[test]
+    fn counts_are_throttled_and_the_last_one_is_whole() {
+        let seen: Rc<RefCell<Vec<Tick>>> = Rc::default();
+        {
+            let out = seen.clone();
+            let _w = watch(3, move |t| out.borrow_mut().push(t), || false);
+            for _ in 0..1000 {
+                found(10);
+            }
+            assert!(!stopped());
+        }
+        let seen = seen.borrow();
+        assert!(seen.len() < 20);
+        assert_eq!(seen.last().unwrap(), &Tick { ticket: 3, files: 1000, bytes: 10_000, done: true });
+    }
+
+    #[test]
+    fn a_stopped_measure_sends_no_last_count() {
+        let seen: Rc<RefCell<Vec<Tick>>> = Rc::default();
+        {
+            let out = seen.clone();
+            let _w = watch(1, move |t| out.borrow_mut().push(t), || true);
+            assert!(stopped());
+        }
+        assert!(seen.borrow().iter().all(|t| !t.done));
+        found(5);
+        assert!(!stopped(), "nothing is counted outside a watch");
+    }
+
+    fn renaming_pc(t: &Tmp) -> (Env, Sources, PathBuf) {
+        let (env, src, z) = legacy_pc(t);
+        copy_only(false);
+        fs::create_dir_all(env.exe_dir.as_ref().unwrap()).unwrap();
+        for i in 0..50 {
+            put(&z.join(format!("PZModStudio_Versions/blobs/ab/{}.bin", i)), &format!("blob {}", i));
+        }
+        (env, src, z)
+    }
+
+    fn move_into(env: &Env, src: &Sources, chosen: &Path, stop: &dyn Fn() -> bool) -> Result<Outcome, String> {
+        copy_and_switch(env, src, chosen, &[], false, false, no_space, &|_, _| {}, stop)
+    }
+
+    fn originals_in_place(t: &Tmp, z: &Path) {
+        for f in ["PZModStudio_Instances/inst_1.json", "PZModStudio_Learned.json", "PZModStudio_Cache/api/x.json", "PZModStudio_Versions/blobs/ab/7.bin", "PZModStudio_Backups/default.txt.1.bak"] {
+            assert!(z.join(f).is_file(), "{} is back", f);
+        }
+        assert!(t.0.join("appdata/PZModStudio/paths.json").is_file());
+        assert!(t.0.join("appdata/PZModStudio/media/pictures/groups/abc.png").is_file());
+    }
+
+    fn moved_into(chosen: &Path, z: &Path) {
+        let inst = zfile_in(Some(chosen), z, "PZModStudio_Instances").join("inst_1.json");
+        assert_eq!(fs::read_to_string(inst).unwrap(), r#"{"id":"inst_1"}"#);
+        assert!(zfile_in(Some(chosen), z, "PZModStudio_Versions").join("blobs/ab/7.bin").is_file());
+        assert!(zfile_in(Some(chosen), z, "PZModStudio_Backups").join("default.txt.1.bak").is_file());
+        assert!(chosen.join("settings/paths.json").is_file());
+        assert!(chosen.join("media/pictures/groups/abc.png").is_file());
+    }
+
+    #[test]
+    fn on_one_volume_whole_items_are_renamed_and_nothing_is_left_to_tidy() {
+        let t = tmp("ren-move");
+        let (env, src, z) = renaming_pc(&t);
+        let chosen = t.0.join("Studio");
+        let out = move_into(&env, &src, &chosen, &|| false).unwrap();
+        assert!(out.renamed >= 8, "{:?}", out);
+        assert!(out.files <= 2, "only what is rewritten all the time is copied: {:?}", out);
+        assert_eq!(resolve(&env).home, Some(chosen.clone()));
+        moved_into(&chosen, &z);
+        for gone in ["PZModStudio_Instances", "PZModStudio_Versions", "PZModStudio_Cache", "PZModStudio_Learned.json", "PZModStudio_Backups/default.txt.1.bak", "PZModStudio_VersionsMoving.lock"] {
+            assert!(!z.join(gone).exists(), "{}", gone);
+        }
+        assert!(!t.0.join("appdata/PZModStudio/paths.json").exists());
+        for keep in ["PZModStudio_Backups/mods/Foo-1/mod.info", "mods/default.txt", "Saves/Sandbox/w/map.bin"] {
+            assert!(z.join(keep).is_file(), "{}", keep);
+        }
+        let origins = fs::read_to_string(zfile_in(Some(&chosen), &z, "PZModStudio_Origins.json")).unwrap();
+        assert!(origins.contains(&*zfile_in(Some(&chosen), &z, "PZModStudio_Versions").to_string_lossy().replace('\\', "\\\\")), "{}", origins);
+        assert!(read_journal(&chosen).unwrap().renames.iter().all(|r| r.done));
+        let tidied = tidy(&chosen).unwrap();
+        assert!(tidied.left.is_empty(), "{:?}", tidied.left);
+        moved_into(&chosen, &z);
+    }
+
+    #[test]
+    fn a_stop_midway_puts_back_what_was_renamed_and_the_move_resumes() {
+        let t = tmp("ren-stop");
+        let (env, src, z) = renaming_pc(&t);
+        let chosen = t.0.join("Studio");
+        let calls = Cell::new(0);
+        let stop = || {
+            calls.set(calls.get() + 1);
+            calls.get() > 3
+        };
+        let e = move_into(&env, &src, &chosen, &stop).unwrap_err();
+        assert!(e.starts_with("stopped"), "{}", e);
+        assert_eq!(resolve(&env).home, None);
+        assert_eq!(answer(&env).moving_to, chosen.to_string_lossy());
+        originals_in_place(&t, &z);
+        let j = read_journal(&chosen).unwrap();
+        assert!(j.renames.is_empty() && j.phase == "copying", "{:?}", j.renames);
+        let out = move_into(&env, &src, &chosen, &|| false).unwrap();
+        assert!(out.renamed >= 8, "{:?}", out);
+        moved_into(&chosen, &z);
+        assert!(!z.join("PZModStudio_Instances").exists());
+    }
+
+    #[test]
+    fn a_crash_after_renaming_is_undone_by_renaming_back() {
+        let t = tmp("ren-undo");
+        let (env, src, z) = renaming_pc(&t);
+        let chosen = t.0.join("Studio");
+        write_answer(&env, &Pointer { moving_to: chosen.to_string_lossy().to_string(), ..Default::default() }).unwrap();
+        let mut j = Journal { version: 1, home: chosen.to_string_lossy().to_string(), phase: "copying".into(), ..Default::default() };
+        rename_all(&src, &chosen, &mut j, &|| false).unwrap();
+        assert!(!z.join("PZModStudio_Instances").exists());
+        j.renames.last_mut().unwrap().done = false;
+        write_journal(&chosen, &j).unwrap();
+        cancel(&env).unwrap();
+        originals_in_place(&t, &z);
+        assert!(answer(&env).moving_to.is_empty());
+        assert!(!chosen.exists(), "nothing is left in the folder that was not used");
+
+        write_answer(&env, &Pointer { moving_to: chosen.to_string_lossy().to_string(), ..Default::default() }).unwrap();
+        let mut j = Journal { version: 1, home: chosen.to_string_lossy().to_string(), phase: "copying".into(), ..Default::default() };
+        rename_all(&src, &chosen, &mut j, &|| false).unwrap();
+        assert!(put_back(&chosen).unwrap() >= 8);
+        originals_in_place(&t, &z);
+        move_into(&env, &src, &chosen, &|| false).unwrap();
+        moved_into(&chosen, &z);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_item_that_cannot_be_renamed_is_copied_and_checked() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let t = tmp("ren-held");
+        let (env, src, z) = renaming_pc(&t);
+        let chosen = t.0.join("Studio");
+        let held = z.join("PZModStudio_Cache/api/x.json");
+        let handle = fs::OpenOptions::new().read(true).share_mode(1).open(&held).unwrap();
+        let out = move_into(&env, &src, &chosen, &|| false).unwrap();
+        let j = read_journal(&chosen).unwrap();
+        assert!(!j.renames.iter().any(|r| r.from.contains("PZModStudio_Cache")), "{:?}", j.renames);
+        assert!(out.renamed >= 7 && out.files >= 1, "{:?}", out);
+        assert_eq!(fs::read_to_string(zfile_in(Some(&chosen), &z, "PZModStudio_Cache/api/x.json")).unwrap(), "cached");
+        assert!(held.is_file(), "the original stays until the next start");
+        moved_into(&chosen, &z);
+        drop(handle);
+        assert!(tidy(&chosen).unwrap().left.is_empty());
+        assert!(!held.exists());
+    }
+
+    #[test]
+    fn across_volumes_everything_is_still_copied() {
+        let t = tmp("ren-cross");
+        let (env, src, z) = renaming_pc(&t);
+        copy_only(true);
+        let chosen = t.0.join("Studio");
+        let out = move_into(&env, &src, &chosen, &|| false).unwrap();
+        assert_eq!(out.renamed, 0);
+        assert!(out.files >= 55, "{:?}", out);
+        moved_into(&chosen, &z);
+        originals_in_place(&t, &z);
+        assert!(tidy(&chosen).unwrap().left.is_empty());
+        assert!(!z.join("PZModStudio_Instances").exists());
+        copy_only(false);
+        if cfg!(windows) {
+            assert!(same_volume(Path::new("C:\\a"), Path::new("C:\\b")));
+            assert!(!same_volume(Path::new("C:\\a"), Path::new("Q:\\b")));
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_zomboid_folder_behind_a_junction_is_renamed_on_its_real_volume() {
+        let t = tmp("ren-junction");
+        let (env, mut src, z) = renaming_pc(&t);
+        let real = t.0.join("RealZomboid");
+        fs::rename(&z, &real).unwrap();
+        let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&z).arg(&real).output().unwrap();
+        assert!(made.status.success(), "{:?}", made);
+        src.zomboid_dirs = vec![z.clone()];
+        let chosen = t.0.join("Studio");
+        let out = move_into(&env, &src, &chosen, &|| false).unwrap();
+        assert!(out.renamed >= 8, "{:?}", out);
+        moved_into(&chosen, &z);
+        assert!(!real.join("PZModStudio_Instances").exists());
+        assert!(!real.join("PZModStudio_Versions").exists());
+        assert!(real.join("mods/default.txt").is_file() && z.join("mods/default.txt").is_file());
+        assert!(tidy(&chosen).unwrap().left.is_empty());
+        fs::remove_dir(&z).unwrap();
+        assert!(real.join("Saves/Sandbox/w/map.bin").is_file(), "removing the junction leaves the real folder");
+    }
 }

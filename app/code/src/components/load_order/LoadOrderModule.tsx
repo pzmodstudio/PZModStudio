@@ -1,13 +1,14 @@
 import { openRequiredItem } from '../../utils/workshopRequirement';
 import { freshProfile } from '../../utils/profiles';
-import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { ModInfo, HealthIssue, CatalogModSummary, AppInstance, ModErrorStat, profileMembers, STUDIO_LINK_MOD_ID, ModMeta, ModGroup, SortResult } from '../../types';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
+import { ModInfo, HealthIssue, CatalogModSummary, AppInstance, ModErrorStat, profileMembers, STUDIO_LINK_MOD_ID, ModMeta, ModGroup } from '../../types';
 import { ModMetaDialog } from './ModMetaDialog';
 import { dependentsOf, enableWithRequirements } from '../../utils/planner';
 import { sourceOf } from '../common/SourceBadge';
-import { findGoTo, goTo } from '../common/goTo';
+import { findGoTo, goTo, onGoToUndrawn } from '../common/goTo';
+import { useRowWindow } from './useRowWindow';
 import { flashTarget } from '../common/goToFlash';
-import { MenuEvent, MenuItem, menuGroup, useContextMenu } from '../common/ContextMenu';
+import { MenuEvent, MenuItem, useContextMenu } from '../common/ContextMenu';
 import { filterRowProps, searchSubject } from '../common/subjectMenus';
 import { pinMenuItem } from '../../services/pins';
 import { focusKind, isToggleKey } from '../../utils/shortcuts';
@@ -18,14 +19,15 @@ import { ModPresets } from './ModPresets';
 import { ModListHistory } from './ModListHistory';
 import { ModInspector } from './ModInspector';
 import { GroupPanel, GroupThumb, deleteGroupConfirmed, pickGroupImage } from './GroupPanel';
-import { GROUP_COLORS, GroupMenuAction, GroupMenuEntry, colorChoices, groupMembers, groupMenuActions, groupMenuPlan, groupStillThere, headerClick, headerKey, headingToUnfold } from '../../utils/groupPanel';
+import { GROUP_COLORS, groupMembers, groupStillThere, headerClick, headerKey, headingToUnfold } from '../../utils/groupPanel';
 import { openModWindow } from '../windows/open';
 import { sharedModMenu } from '../mods/ModItem';
 import { useModItemIndex } from '../mods/modItemEnv';
 import { shapeModItem } from '../../utils/modItem';
-import { ModRowBody } from './ModRow';
-import { busyAttr, firstGroupColor, groupHeadAttrs, kitSourceOf, modRowAttrs, rowStateOf } from '../../theme/stateAttrs';
-import { MOD_FILTERS, MOD_SOURCES, ModFilterId, SIMPLE_MOD_FILTERS, issuesByModOf, modTagsOf, tagLabel } from './modFacets';
+import { ModListRow, RowActions, RowShared } from './ModListRow';
+import { useStableActions } from '../../hooks/useStableActions';
+import { busyAttr, firstGroupColor, groupHeadAttrs, kitSourceOf, rowStateOf } from '../../theme/stateAttrs';
+import { MOD_FILTERS, MOD_SOURCES, ModFilterId, SIMPLE_MOD_FILTERS, issuesByModOf, modTagsOf } from './modFacets';
 import { FilterChip, MAIN_TABS, ModListControl, folded, hiddenFilterChips } from '../../utils/modListControls';
 import { ControlsChecklist, FilterChips, MoreFiltersButton, useModListControls } from './ModListFold';
 import { useUiMode } from '../../hooks/useUiMode';
@@ -40,17 +42,10 @@ import { useTranslation } from 'react-i18next';
 import { useChangeRevision, noteChange } from '../../services/changes';
 import {
   AlertTriangle,
-  Archive,
   ArrowDownCircle,
   ArrowUpCircle,
-  BookOpen,
-  Check,
   CheckSquare,
-  ChevronsDown,
-  ChevronsUp,
-  Copy,
   EyeOff,
-  FolderOpen,
   Filter,
   FolderX,
   ListOrdered,
@@ -69,14 +64,19 @@ import {
   X,
   Undo2,
   Redo2,
-  UserMinus,
-  Trash2, AppWindow, Stethoscope, Puzzle, ArrowUpDown, ListPlus, Eye, PanelRight, FoldVertical, UnfoldVertical, Palette, ImagePlus, ImageOff, Pencil, ToggleRight, CircleSlash, Star, StarOff, Users } from 'lucide-react';
+  Puzzle, Eye } from 'lucide-react';
 import { openModDiagnosis } from '../../services/modFocus';
 import { tHtml } from '../../i18n/html';
 import { Button, Panel } from '../../theme/ui';
-import { alwaysInScope, hiddenModIds, hiddenWithGroups, isStudioGroup, isStudioMod, keptOutOfSwitchAllOn, studioNoteKey } from '../../utils/studioMods';
+import { alwaysInScope, hiddenModIds, isStudioGroup, isStudioMod, keptOutOfSwitchAllOn, studioNoteKey } from '../../utils/studioMods';
 import { ask } from '../common/ask';
 import { openModKinds } from '../common/ModKindsDialog';
+import { useOrderHistory } from './useOrderHistory';
+import { useRowPicking } from './useRowPicking';
+import { useListFilters } from './useListFilters';
+import { useAutoSort } from './useAutoSort';
+import { GroupHeadingActions, ModMenuActions, ModMenuState, detailMenu, groupHeadingMenu, modRowMenu, pickedMenu } from './modListMenus';
+import type { SortBy } from './listFilters';
 
 /** A colour's swatch as a menu icon (the ring and the list draw icons as components). */
 const swatchIcons = new Map<string, React.FC<{ className?: string; style?: React.CSSProperties }>>();
@@ -137,8 +137,8 @@ interface LoadOrderModuleProps {
 
 const PACKAGE_COLOR_PALETTES = [
   { border: 'border-l-cyan-400', bgMatch: 'bg-cyan-950/25 hover:bg-cyan-950/40 border-cyan-900/40', badge: 'bg-cyan-950/90 text-cyan-300 border-cyan-700/60' },
-  { border: 'border-l-emerald-400', bgMatch: 'bg-emerald-950/25 hover:bg-emerald-950/40 border-emerald-900/40', badge: 'bg-emerald-950/90 text-emerald-300 border-emerald-700/60' },
-  { border: 'border-l-amber-400', bgMatch: 'bg-amber-950/25 hover:bg-amber-950/40 border-amber-900/40', badge: 'bg-amber-950/90 text-amber-300 border-amber-700/60' },
+  { border: 'border-l-emerald-400', bgMatch: 'bg-good-950/25 hover:bg-good-950/40 border-good-900/40', badge: 'bg-good-950/90 text-good-300 border-good-700/60' },
+  { border: 'border-l-amber-400', bgMatch: 'bg-warn-950/25 hover:bg-warn-950/40 border-warn-900/40', badge: 'bg-warn-950/90 text-warn-300 border-warn-700/60' },
   { border: 'border-l-purple-400', bgMatch: 'bg-purple-950/25 hover:bg-purple-950/40 border-purple-900/40', badge: 'bg-purple-950/90 text-purple-300 border-purple-700/60' },
   { border: 'border-l-pink-400', bgMatch: 'bg-pink-950/25 hover:bg-pink-950/40 border-pink-900/40', badge: 'bg-pink-950/90 text-pink-300 border-pink-700/60' },
   { border: 'border-l-indigo-400', bgMatch: 'bg-indigo-950/25 hover:bg-indigo-950/40 border-indigo-900/40', badge: 'bg-indigo-950/90 text-indigo-300 border-indigo-700/60' },
@@ -161,37 +161,37 @@ function rowFrame(row: {
   enabled: boolean;
 }): string {
   const border = row.worstIssue === 'error'
-    ? 'border-red-500/80'
+    ? 'border-bad-500/80'
     : row.isConflictPartner || row.worstIssue === 'warning' || row.isOpenedPackage
-    ? 'border-amber-500/70'
+    ? 'border-warn-500/70'
     : row.isSelected
-    ? 'border-emerald-500/60'
-    : 'border-slate-800';
+    ? 'border-good-500/60'
+    : 'border-line-soft';
   const left = row.packageColor ? row.packageColor.border : '';
   const background = row.isSelected
-    ? 'bg-slate-800/90 ring-1 ring-emerald-500/40 shadow-lg'
+    ? 'bg-surface-up/90 ring-1 ring-good-500/40 shadow-lg'
     : row.isConflictPartner
-    ? 'bg-amber-950/80 ring-2 ring-amber-400/50 animate-pulse'
+    ? 'bg-warn-950/80 ring-2 ring-warn/50 animate-pulse'
     : row.worstIssue === 'error'
-    ? 'bg-red-950/40 hover:bg-red-950/55'
+    ? 'bg-bad-950/40 hover:bg-bad-950/55'
     : row.worstIssue === 'warning'
-    ? 'bg-amber-950/30 hover:bg-amber-950/45'
+    ? 'bg-warn-950/30 hover:bg-warn-950/45'
     : row.packageColor
     ? row.packageColor.bgMatch.split(' ').filter((c) => !c.startsWith('border-')).join(' ')
     : row.isOpenedPackage
-    ? 'bg-amber-950/20 hover:bg-amber-950/30'
+    ? 'bg-warn-950/20 hover:bg-warn-950/30'
     : row.enabled
-    ? 'bg-slate-900/90 hover:bg-slate-800/80'
-    : 'bg-slate-950/40 opacity-80 hover:opacity-100';
+    ? 'bg-surface-base/90 hover:bg-surface-up/80'
+    : 'bg-surface-deep/40 opacity-80 hover:opacity-100';
   return `${border} ${left} ${background}`;
 }
 
 /** How the list is shown (only the view: the load order stays as it is). */
+const NO_ISSUES: HealthIssue[] = [];
+const NO_MODS: ModInfo[] = [];
+
 /** Findings about the order: stale from the moment the order changes until the check is back. */
 const ORDER_CODES = new Set(['dependency_after', 'load_after_order', 'load_before_order']);
-
-type SortBy = 'order' | 'name' | 'newest' | 'oldest';
-const SORTS: SortBy[] = ['order', 'name', 'newest', 'oldest'];
 
 export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
   paths,
@@ -231,7 +231,6 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
   useEffect(() => {
     if (selectedModId) setSelectedGroup(null);
   }, [selectedModId]);
-  const [searchQuery, setSearchQuery] = useState<string>('');
   const { t } = useTranslation();
   /**
    * Simple: switch mods on and off, put them in order (by hand or Auto-Sort), search, and the
@@ -243,10 +242,6 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
   const [assigningModId, setAssigningModId] = useState<string | null>(null);
   const [targetPosInput, setTargetPosInput] = useState<string>('');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  /** Auto-sort is asking the backend (data-busy on its button). */
-  const [sorting, setSorting] = useState(false);
-  const [showAutoSortNotice, setShowAutoSortNotice] = useState<boolean>(false);
-  const [dontShowNoticeChecked, setDontShowNoticeChecked] = useState<boolean>(false);
 
 
   /** The mod whose kept versions are open in the dialog. */
@@ -254,71 +249,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
   /** The mod whose load-order rules are open in the dialog. */
   const [rulesOf, setRulesOf] = useState<ModInfo | null>(null);
 
-  /**
-   * Undo / redo: what the list was (order and switches) before each change made here. Restored
-   * onto the mods as they are now, so a mod installed since is kept, at the end.
-   */
-  type Snap = { id: string; on: boolean }[];
-  const history = useRef<Snap[]>([]);
-  const future = useRef<Snap[]>([]);
-  const [, setHistoryTick] = useState(0);
-  const snapOf = (list: ModInfo[]): Snap => list.map((m) => ({ id: m.mod_id, on: m.enabled }));
-  const sameSnap = (a: Snap, b: Snap) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.on === b[i].on);
-  const remember = () => {
-    const now = snapOf(mods);
-    const last = history.current[history.current.length - 1];
-    if (!last || !sameSnap(last, now)) {
-      history.current.push(now);
-      if (history.current.length > 50) history.current.shift();
-    }
-    future.current = [];
-    saveHistory();
-    setHistoryTick((n) => n + 1);
-  };
-  const restore = (snap: Snap) => {
-    const byId = new Map(mods.map((m) => [m.mod_id, m]));
-    const out = snap.filter((x) => byId.has(x.id)).map((x) => ({ ...byId.get(x.id)!, enabled: x.on }));
-    const kept = new Set(snap.map((x) => x.id));
-    for (const m of mods) if (!kept.has(m.mod_id)) out.push(m);
-    onReorder(out);
-  };
-  /** One step back (or forward): a step that changed nothing (a toggle cancelled) is skipped. */
-  const step = (from: React.MutableRefObject<Snap[]>, to: React.MutableRefObject<Snap[]>) => {
-    const now = snapOf(mods);
-    let target: Snap | undefined;
-    while ((target = from.current.pop()) && sameSnap(target, now)) {
-      // the same as now: try the one before
-    }
-    if (target) {
-      to.current.push(now);
-      restore(target);
-    }
-    saveHistory();
-    setHistoryTick((n) => n + 1);
-  };
-  const undo = () => step(history, future);
-  const redo = () => step(future, history);
-  // Each profile keeps its own history, across restarts (kept in this browser's storage; the
-  // previous lists on disk are in "Previous lists").
-  const historyKey = `pzms_list_history_${activeProfileId ?? 'none'}`;
-  useEffect(() => {
-    try {
-      const kept = JSON.parse(localStorage.getItem(historyKey) ?? 'null') as { past: Snap[]; future: Snap[] } | null;
-      history.current = kept?.past ?? [];
-      future.current = kept?.future ?? [];
-    } catch {
-      history.current = [];
-      future.current = [];
-    }
-    setHistoryTick((n) => n + 1);
-  }, [historyKey]);
-  const saveHistory = () => {
-    try {
-      localStorage.setItem(historyKey, JSON.stringify({ past: history.current, future: future.current }));
-    } catch {
-      // A convenience: without storage it lasts this session.
-    }
-  };
+  const { history, future, remember, undo, redo } = useOrderHistory(mods, onReorder, activeProfileId);
 
   /**
    * The order of the mods that are on changed and Mod Health has not answered yet (it takes a few
@@ -515,9 +446,6 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     );
   };
 
-  const [sourceFilter, setSourceFilter] = useState<string>('all');
-  /** What you are looking for in a list of a hundred mods. See MOD_FILTERS. */
-  const [stateFilter, setStateFilter] = useState<ModFilterId>('all');
   const [controls] = useModListControls();
   /**
    * With a profile active the list is about that profile, so the rest of the library is out of
@@ -525,39 +453,12 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
    * which is how you add one to the profile you are in.
    */
   const [showEveryMod, setShowEveryMod] = useState<boolean>(false);
-  // Simple has no buttons for the other filters: whatever Complete left set goes back to "all".
-  useEffect(() => {
-    if (!simple) return;
-    setSourceFilter('all');
-    setTagFilter('all');
-    setGroupFilter('all');
-    setStateFilter((f) => (SIMPLE_MOD_FILTERS.includes(f) ? f : 'all'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [simple]);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? null;
   const keep = useKeepActions(paths, profiles, onProfilesChanged, showToast);
   // A star on a mod: its Workshop item, else the mod itself (a local mod has no real item).
-  const starTarget = (m: ModInfo) => ({ ...starItemOf(m), installedModIds: [m.mod_id] });
+  const starTarget = useCallback((m: ModInfo) => ({ ...starItemOf(m), installedModIds: [m.mod_id] }), []);
   const itemIndex = useModItemIndex();
-  /**
-   * A right-click on the selected mod's detail: the mod's own actions as every list offers them
-   * (its window, its star, its page, folder, diagnosis, pin), the Mod List's own row menu keeping
-   * the rest. The Studio's own mods are not starred, as on their row.
-   */
-  const detailMenu = (mod: ModInfo): MenuItem[] => [
-    ...sharedModMenu(t, shapeModItem({ id: mod.mod_id, mod }), itemIndex, {
-      isFav: () => keep.isFavorite(starTarget(mod)),
-      toggleFav: () => keep.toggleFavorite(starTarget(mod)),
-      onToggle: mod.mod_id === STUDIO_LINK_MOD_ID && !!activeProfile && mod.enabled ? null : handleToggleSingleMod,
-      toggleReason: t('modList.menu.linkAlwaysOn'),
-      inModList: true,
-      noFavorite: isStudioMod(mod.mod_id),
-    }),
-    ...menuGroup({ label: t('modList.menu.groups'), icon: Tags, separatorBefore: true }, rowKeep.groupItems([mod])),
-    ...menuGroup({ label: t('modList.rowMenu.lists'), icon: ListPlus, separatorBefore: true }, rowKeep.listItems([mod], false)),
-    ...menuGroup({ label: t('modList.rowMenu.profiles'), icon: Users, separatorBefore: true }, rowKeep.profileItems([mod])),
-  ];
   const starMembers = useMemo(() => (activeProfile ? profileMembers(activeProfile) : null), [activeProfile]);
   const starred = useStarredEntries(paths.user_zomboid_dir, mods, starMembers);
   const inActiveProfile = useMemo(
@@ -650,73 +551,10 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
       // Already shown by TauriService.
     }
   };
-  /**
-   * Whether a mod belongs in each filter. The answers come from what the game and the health
-   * check already told us, so a filter never claims more than the Studio knows.
-   */
-  const matchesFilter = (m: ModInfo, id: ModFilterId): boolean => {
-    const catalog = catalogById?.get(m.mod_id);
-    switch (id) {
-      case 'all':
-        return true;
-      case 'enabled':
-        return m.enabled;
-      case 'favourites':
-        return keep.isFavorite(starTarget(m));
-      case 'disabled':
-        return !m.enabled;
-      case 'problems':
-        return Boolean(
-          m.not_installed ||
-            missingActiveDependenciesMap[m.mod_id] ||
-            missingUninstalledDependenciesMap[m.mod_id] ||
-            loadOrderViolationsMap[m.mod_id] ||
-            activeConflictsMap[m.mod_id]
-        );
-      case 'maps':
-        return Boolean(m.is_map_mod);
-      case 'libraries':
-        return Boolean(m.is_library);
-      case 'unloadable':
-        return (
-          m.loadable_on_installed_build === false ||
-          (catalog ? catalog.loadability.status !== 'loadable' : false)
-        );
-      case 'updated':
-        return Boolean(
-          catalog?.workshop_state?.updated_since_last_play || catalog?.workshop_state?.update_pending
-        );
-    }
-  };
-
-  /** How many mods each filter would show, so an empty filter is visibly empty before you click. */
-  const filterCounts = useMemo(() => {
-    const counts = {} as Record<ModFilterId, number>;
-    for (const id of MOD_FILTERS) counts[id] = 0;
-    for (const m of scopeMods) {
-      for (const id of MOD_FILTERS) if (matchesFilter(m, id)) counts[id] += 1;
-    }
-    return counts;
-  }, [
-    scopeMods,
-    catalogById,
-    missingActiveDependenciesMap,
-    missingUninstalledDependenciesMap,
-    loadOrderViolationsMap,
-    activeConflictsMap,
-    keep,
-  ]);
-
-  /**
-   * The tags each row shows (what the last session said, its loading time, the health check's
-   * chips), so the list can be narrowed to one of them. A tag is the same word as the chip.
-   */
-  const [tagFilter, setTagFilter] = useState<string>('all');
   // The player's notes and groups (kept by the app; the game's Link shows them).
   const [meta, setMeta] = useState<ModMeta>({ notes: {}, groups: [] });
   /** Whether the notes and groups have been read once: until then "Groups: mine" says so instead of putting every mod in no group. */
   const [metaReady, setMetaReady] = useState(false);
-  const [groupFilter, setGroupFilter] = useState<string>('all');
   // Grouped like the game's Mods screen: none, author, category, the player's own groups.
   const [groupBy, setGroupByState] = useState<'none' | 'author' | 'category' | 'mine'>(() => {
     try {
@@ -823,17 +661,6 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     const key = studioNoteKey(id);
     return key ? t(key) : meta.studio_notes?.[id];
   };
-  /** "Hide from the list" / "Show in the list" for one mod (a mod hidden with its group shows with the group). */
-  const hideItem = (mod: ModInfo): MenuItem => {
-    const own = (meta.hidden_mods ?? []).includes(mod.mod_id);
-    const byGroups = hiddenWithGroups(meta, mod.mod_id);
-    if (!own && byGroups.length > 0) {
-      return { label: t('modList.hide.show'), icon: Eye, separatorBefore: true, disabled: true, disabledReason: t('modList.hide.withGroup', { name: byGroups.join(', ') }), onSelect: () => undefined };
-    }
-    return own
-      ? { label: t('modList.hide.show'), icon: Eye, separatorBefore: true, title: t('modList.hide.showTitle'), onSelect: () => setModsHidden([mod], false) }
-      : { label: t('modList.hide.hide'), icon: EyeOff, separatorBefore: true, title: t('modList.hide.hideTitle'), onSelect: () => setModsHidden([mod], true) };
-  };
   /** Turns every mod of a group on (with what they require) or off. */
   const setGroupOn = (name: string, on: boolean) => {
     const group = meta.groups.find((g) => g.name === name);
@@ -847,93 +674,13 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     () => modTagsOf(mods, errorStats, loadTimes, catalogById, issuesByMod, gameShares),
     [mods, errorStats, loadTimes, catalogById, issuesByMod, gameShares],
   );
-  /** The origins and groups the list's mods have, with how many (as the game's pickers count). */
-  const sourceCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const m of scopeMods) {
-      if (m.not_installed) continue;
-      const kind = sourceOf(m.mod_id, catalogById?.get(m.mod_id)).kind;
-      counts.set(kind, (counts.get(kind) ?? 0) + 1);
-    }
-    return counts;
-  }, [scopeMods, catalogById]);
-  const groupCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const m of scopeMods) for (const g of groupsByMod.get(m.mod_id) ?? []) counts.set(g, (counts.get(g) ?? 0) + 1);
-    return counts;
-  }, [scopeMods, groupsByMod]);
-  const tagOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const m of scopeMods) for (const tag of modTags.get(m.mod_id) ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    return [...counts.entries()].map(([id, count]) => ({ id, count, label: tagLabel(id, simple ? 'simple' : 'advanced') })).sort((a, b) => a.label.localeCompare(b.label));
-  }, [modTags, scopeMods, t, simple]);
-
-  const [savedSortBy, setSortByState] = useState<SortBy>(() => {
-    try {
-      const saved = localStorage.getItem('pzms_sort_by') as SortBy | null;
-      return saved && SORTS.includes(saved) ? saved : 'order';
-    } catch {
-      return 'order';
-    }
+  const {
+    searchQuery, setSearchQuery, sourceFilter, setSourceFilter, stateFilter, setStateFilter, tagFilter, setTagFilter, groupFilter, setGroupFilter,
+    sortBy, setSortBy, filterCounts, sourceCounts, groupCounts, tagOptions, filteredMods, listedCount,
+  } = useListFilters({
+    t, simple, scopeMods, orphanMods, onlyOrphans, showHidden, hiddenIds, modTags, groupsByMod, meta, catalogById, keep, starTarget,
+    missingActiveDependenciesMap, missingUninstalledDependenciesMap, loadOrderViolationsMap, activeConflictsMap, activeProfile, showEveryMod, inActiveProfile,
   });
-  // Simple always shows the load order: "top loads first" is what its list says.
-  const sortBy: SortBy = simple ? 'order' : savedSortBy;
-  const setSortBy = (v: SortBy) => {
-    setSortByState(v);
-    try { localStorage.setItem('pzms_sort_by', v); } catch { /* per-viewer convenience */ }
-  };
-  const filteredMods = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    // "Show them" lists the mods no profile has straight from the installed ones: it does not
-    // switch the "profile's mods / every installed mod" button, which stays as the player left it.
-    const shown = (onlyOrphans ? orphanMods : scopeMods).filter((m) => {
-      if (!showHidden && hiddenIds.has(m.mod_id)) return false;
-      if (sourceFilter !== 'all' && (m.not_installed || sourceOf(m.mod_id, catalogById?.get(m.mod_id)).kind !== sourceFilter)) return false;
-      if (!matchesFilter(m, stateFilter)) return false;
-      if (tagFilter !== 'all' && !(modTags.get(m.mod_id) ?? []).includes(tagFilter)) return false;
-      if (groupFilter !== 'all' && !(groupsByMod.get(m.mod_id) ?? []).includes(groupFilter)) return false;
-      if (!query) return true;
-      return (
-        m.name.toLowerCase().includes(query) ||
-        m.mod_id.toLowerCase().includes(query) ||
-        (m.workshop_id && m.workshop_id.toLowerCase().includes(query)) ||
-        (meta.notes[m.mod_id] ?? '').toLowerCase().includes(query)
-      );
-    });
-    const byName = (x: ModInfo, y: ModInfo) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' });
-    if (sortBy === 'name') return [...shown].sort(byName);
-    if (sortBy === 'newest' || sortBy === 'oldest') {
-      // Mods with no date (not installed) go last either way.
-      const sign = sortBy === 'newest' ? -1 : 1;
-      return [...shown].sort((x, y) => {
-        const a = x.installed_at ?? null;
-        const b = y.installed_at ?? null;
-        if (a === null || b === null) return a === b ? byName(x, y) : a === null ? 1 : -1;
-        return a === b ? byName(x, y) : sign * (a - b);
-      });
-    }
-    return shown;
-  }, [
-    sortBy,
-    showHidden,
-    hiddenIds,
-    groupFilter,
-    groupsByMod,
-    meta,
-    onlyOrphans,
-    orphanMods,
-    scopeMods,
-    searchQuery,
-    sourceFilter,
-    stateFilter,
-    tagFilter,
-    modTags,
-    catalogById,
-    activeProfile,
-    showEveryMod,
-    inActiveProfile,
-    filterCounts,
-  ]);
 
   /**
    * Dragging a mod to where it should load. The position is read from the full list, not the
@@ -1019,172 +766,6 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     }
   };
 
-  /**
-   * A mod's row menu. On the ring it fits in two: the first holds the fixed directions (N its
-   * page, S on/off, E its folder, W "Order…", NE its window, NW Help (every menu's), SE
-   * unsubscribe, SW More; diagnosis first in the free directions); "Order…", "Groups…", "Lists…" and "Profiles…" open rings of their own, so More holds the rest
-   * on one ring. In the list menu the groups' items stand in their place.
-   */
-  const modRowMenu = (mod: ModInfo, index: number): MenuItem[] => {
-    // The Studio's own mods are only switched on and off (the Link stays on), hidden, or looked at.
-    const studio = isStudioMod(mod.mod_id);
-    const linkStaysOn = mod.mod_id === STUDIO_LINK_MOD_ID && !!activeProfile && mod.enabled;
-    return [
-    {
-      label: mod.enabled ? t('modList.menu.switchOff') : t('modList.menu.switchOn'),
-      icon: mod.enabled ? EyeOff : Check,
-      tone: 'good',
-      slot: 'S',
-      onSelect: () => triggerToggleMod(mod.mod_id),
-      ...(linkStaysOn ? { disabled: true, disabledReason: t('modList.menu.linkAlwaysOn') } : {}),
-    },
-    { label: t('windows.openInWindow'), icon: AppWindow, slot: 'NE', onSelect: () => openModWindow(mod.mod_id, mod.name) },
-    // A mod that is not installed has no Workshop item to open: look for it by name instead.
-    !mod.workshop_id && mod.not_installed
-      ? {
-          label: t('modList.menu.searchBrowser'),
-          icon: Search,
-          slot: 'N',
-          separatorBefore: true,
-          onSelect: () => onSearchInBrowser?.(mod.name || mod.mod_id),
-          disabled: !onSearchInBrowser,
-          disabledReason: t('modList.menu.notWorkshop'),
-        }
-      : {
-          label: t('modList.menu.openBrowser'),
-          icon: BookOpen,
-          slot: 'N',
-          separatorBefore: true,
-          onSelect: () => mod.workshop_id && onOpenInBrowser?.(mod.workshop_id),
-          disabled: !mod.workshop_id || !onOpenInBrowser,
-          disabledReason: t('modList.menu.notWorkshop'),
-        },
-    // Its diagnosis takes the first free direction (NW is every menu's Help); E stays "go to" (the folder).
-    { label: t('modDiagnosis.menu'), icon: Stethoscope, title: t('modDiagnosis.menuTitle'), onSelect: () => openModDiagnosis({ kind: 'mod', id: mod.mod_id }, mod.name || mod.mod_id) },
-    {
-      label: t('modList.menu.openFolder'),
-      icon: FolderOpen,
-      slot: 'E',
-      onSelect: () => TauriService.openModFolder(paths, catalogById?.get(mod.mod_id)?.root_dir ?? ''),
-      disabled: !catalogById?.get(mod.mod_id)?.root_dir,
-      disabledReason: t('modList.menu.noFolder'),
-    },
-    ...(studio ? [] : [(() => {
-      const fav = keep.isFavorite(starTarget(mod));
-      return {
-        label: fav ? t('dialogs.keep.unfavorite') : t('dialogs.keep.favorite'),
-        icon: fav ? StarOff : Star,
-        tone: 'fav',
-        separatorBefore: true,
-        title: fav ? t('dialogs.keep.unfavoriteTitle') : t('dialogs.keep.favoriteTitle'),
-        onSelect: () => void keep.toggleFavorite(starTarget(mod)),
-      } as MenuItem;
-    })()]),
-    // Organise (W): its place in the list, and in Complete the load-order rules. Its own ring: up is the top, down the bottom.
-    ...menuGroup({ label: t('modList.menu.order'), icon: ArrowUpDown, slot: 'W', separatorBefore: true }, [
-      { label: t('modList.menu.toTop'), icon: ChevronsUp, slot: 'N', onSelect: () => moveToTop(index), disabled: index === 0,
-        disabledReason: t('modList.menu.alreadyFirst') },
-      { label: t('modList.menu.toBottom'), icon: ChevronsDown, slot: 'S', onSelect: () => moveToBottom(index),
-        disabled: index === mods.length - 1, disabledReason: t('modList.menu.alreadyLast') },
-      ...(simple ? [] : [{ label: t('modList.menu.rules'), icon: ListOrdered, slot: 'E', onSelect: () => setRulesOf(mod) } as MenuItem]),
-    ]),
-    ...(studio ? [] : menuGroup({ label: t('modList.menu.groups'), icon: Tags, separatorBefore: true }, rowKeep.groupItems([mod]))),
-    ...(studio ? [] : menuGroup({ label: t('modList.rowMenu.lists'), icon: ListPlus, separatorBefore: true }, rowKeep.listItems([mod], false))),
-    ...(studio ? [] : menuGroup({ label: t('modList.rowMenu.profiles'), icon: Users, separatorBefore: true }, [
-      ...(activeProfile
-        ? [{
-            label: inActiveProfile.has(mod.mod_id)
-              ? t('modList.menu.removeFromProfile', { name: activeProfile.name })
-              : t('modList.menu.addToProfile', { name: activeProfile.name }),
-            icon: inActiveProfile.has(mod.mod_id) ? FolderX : Check,
-            onSelect: () => void setInProfile(mod, !inActiveProfile.has(mod.mod_id)),
-            disabled: mod.mod_id === STUDIO_LINK_MOD_ID,
-            disabledReason: t('modList.menu.linkAlwaysOn'),
-          } as MenuItem]
-        : []),
-      ...rowKeep.profileItems([mod]),
-    ])),
-    hideItem(mod),
-    ...(studio ? [] : [{
-      label: meta.notes[mod.mod_id] ? t('modList.menu.editNote') : t('modList.menu.addNote'),
-      icon: StickyNote,
-      onSelect: () => setMetaOf({ mods: [mod], tab: 'note' }),
-    } as MenuItem]),
-    ...(simple || studio ? [] : ([
-    {
-      label: t('modList.menu.keepVersion'),
-      icon: Archive,
-      separatorBefore: true,
-      onSelect: () => {
-        void TauriService.keepModVersion(paths, mod.mod_id).then((kept) =>
-          showToast(t('modList.menu.kept', { name: kept.mod_name, when: kept.kept_at }))
-        );
-      },
-      disabled: !catalogById?.get(mod.mod_id)?.root_dir,
-      disabledReason: t('modList.menu.noFolder'),
-    },
-    ] as MenuItem[])),
-    // Going back after an update is for everyone: Simple has it too (the Studio updates its own).
-    ...(studio ? [] : [{
-      label: t('modList.menu.keptVersions'),
-      icon: Archive,
-      separatorBefore: simple,
-      onSelect: () => setKeptVersionsOf(mod),
-    } as MenuItem]),
-    pinMenuItem({ kind: 'mod', id: mod.mod_id, name: mod.name || mod.mod_id }),
-    {
-      label: t('modList.menu.copyId'),
-      icon: Copy,
-      separatorBefore: true,
-      onSelect: () => navigator.clipboard.writeText(mod.mod_id),
-    },
-    ...unsubscribeItem(mod),
-    ];
-  };
-
-  /**
-   * "Unsubscribe" for one mod: the Workshop item it came from, with the other mods that item
-   * holds named (they go with it). Not for the Studio's own mods (Link, Agent, Profiler, Bridge,
-   * packages): the Studio installs, updates and removes them itself.
-   */
-  const unsubscribeItem = (mod: ModInfo): MenuItem[] => {
-    if (isStudioMod(mod.mod_id)) return [];
-    const item = mod.workshop_id && mod.workshop_id !== '9999999999' && mod.workshop_id !== '0' ? mod.workshop_id : null;
-    const siblings = item ? mods.filter((m) => m.workshop_id === item && m.mod_id !== mod.mod_id) : [];
-    // A folder in Zomboid/mods with no Workshop item behind it: nothing to unsubscribe from, so
-    // the way out is taking the folder away (to the backups folder).
-    if (!item && !mod.not_installed) {
-      return [
-        {
-          label: t('modList.menu.removeLocal'),
-          icon: Trash2,
-          slot: 'SE',
-          danger: true,
-          separatorBefore: true,
-          disabled: mod.enabled,
-          disabledReason: t('modList.menu.removeLocalOn'),
-          title: t('modList.menu.removeLocalTitle'),
-          onSelect: () => void removeLocal(mod),
-        },
-      ];
-    }
-    return [
-      {
-        label: t('modList.menu.unsubscribe'),
-        icon: Trash2,
-        slot: 'SE',
-        danger: true,
-        separatorBefore: true,
-        disabled: !item,
-        disabledReason: t('modList.menu.notWorkshop'),
-        title: siblings.length > 0
-          ? t('modList.menu.unsubscribeWithTitle', { count: siblings.length, mods: siblings.map((m) => m.name).join(', ') })
-          : t('modList.menu.unsubscribeTitle'),
-        onSelect: () => item && void unsubscribe(mods.filter((m) => m.workshop_id === item), [item]),
-      },
-    ];
-  };
-
   /** Its place among the mods that are on (1-based), the Studio's own included (they are rows too). */
   const activeRanks = useMemo(() => {
     const out = new Map<string, number>();
@@ -1247,33 +828,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     }
   };
 
-  /**
-   * Several mods at once: Ctrl+click adds or takes one, Shift+click takes the rows from the last
-   * one clicked; right-click on them acts on all. Esc lets them go.
-   */
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const anchor = useRef<string | null>(null);
-  const pickRow = (e: React.MouseEvent, id: string) => {
-    if (e.ctrlKey || e.metaKey) {
-      setPicked((prev) => {
-        const next = new Set(prev.size > 0 ? prev : selectedModId ? [selectedModId] : []);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      });
-      anchor.current = id;
-    } else if (e.shiftKey && anchor.current) {
-      const ids = filteredMods.map((m) => m.mod_id);
-      const a = ids.indexOf(anchor.current);
-      const b = ids.indexOf(id);
-      if (a >= 0 && b >= 0) setPicked(new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1)));
-    } else {
-      setPicked(new Set());
-      anchor.current = id;
-    }
-    setSelectedModId(id);
-  };
-  useEffect(() => setPicked(new Set()), [activeProfileId]);
+  const { picked, setPicked, pickRow } = useRowPicking(filteredMods, selectedModId, setSelectedModId, activeProfileId);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable);
@@ -1298,72 +853,6 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  /** Right-click on several picked mods: what can be done to all of them. */
-  const pickedMenu = (list: ModInfo[]): MenuItem[] => {
-    const ids = new Set(list.map((m) => m.mod_id));
-    const off = list.filter((m) => !m.enabled);
-    const on = list.filter((m) => m.enabled && !(activeProfile && m.mod_id === STUDIO_LINK_MOD_ID));
-    // The Studio's own mods are never unsubscribed from here.
-    const items = [...new Set(list.filter((m) => !isStudioMod(m.mod_id)).map((m) => m.workshop_id).filter((w): w is string => !!w && w !== '9999999999' && w !== '0'))];
-    const out: MenuItem[] = [
-      {
-        label: t('modList.picked.switchOn', { count: off.length }),
-        icon: Check,
-        slot: 'N',
-        disabled: off.length === 0,
-        disabledReason: t('modList.picked.allOn'),
-        onSelect: () => triggerReorder(enableWithRequirements(mods, off.map((m) => m.mod_id))),
-      },
-      {
-        label: t('modList.picked.switchOff', { count: on.length }),
-        icon: EyeOff,
-        slot: 'S',
-        disabled: on.length === 0,
-        disabledReason: t('modList.picked.allOff'),
-        onSelect: () => triggerReorder(mods.map((m) => (ids.has(m.mod_id) && !(activeProfile && m.mod_id === STUDIO_LINK_MOD_ID) ? { ...m, enabled: false } : m))),
-      },
-    ];
-    const toHide = list.filter((m) => !hiddenIds.has(m.mod_id));
-    const toShow = list.filter((m) => (meta.hidden_mods ?? []).includes(m.mod_id));
-    if (toHide.length > 0) out.push({ label: t('modList.hide.hideMany', { count: toHide.length }), icon: EyeOff, separatorBefore: true, onSelect: () => setModsHidden(toHide, true) });
-    if (toShow.length > 0) out.push({ label: t('modList.hide.showMany', { count: toShow.length }), icon: Eye, separatorBefore: toHide.length === 0, onSelect: () => setModsHidden(toShow, false) });
-    const profileHere: MenuItem[] = [];
-    if (activeProfile) {
-      const outside = list.filter((m) => !inActiveProfile.has(m.mod_id) && m.mod_id !== STUDIO_LINK_MOD_ID);
-      const inside = list.filter((m) => inActiveProfile.has(m.mod_id) && m.mod_id !== STUDIO_LINK_MOD_ID);
-      if (outside.length > 0) {
-        profileHere.push({
-          label: t('modList.picked.addToProfile', { count: outside.length, name: activeProfile.name }),
-          icon: PackagePlus,
-          onSelect: () => void putInProfile(outside),
-        });
-      }
-      if (inside.length > 0) {
-        profileHere.push({
-          label: t('modList.picked.removeFromProfile', { count: inside.length, name: activeProfile.name }),
-          icon: UserMinus,
-          onSelect: () => void takeOutOfProfile(inside),
-        });
-      }
-    }
-    out.push(
-      ...menuGroup({ label: t('modList.menu.groups'), icon: Tags, slot: 'W', separatorBefore: true }, rowKeep.groupItems(list)),
-      ...menuGroup({ label: t('modList.rowMenu.lists'), icon: ListPlus, separatorBefore: true }, rowKeep.listItems(list, true)),
-      ...menuGroup({ label: t('modList.rowMenu.profiles'), icon: Users, separatorBefore: true }, [...profileHere, ...rowKeep.profileItems(list)]),
-    );
-    out.push({
-      label: t('modList.picked.unsubscribe', { count: items.length }),
-      icon: Trash2,
-      slot: 'SE',
-      danger: true,
-      separatorBefore: true,
-      disabled: items.length === 0,
-      disabledReason: t('modList.picked.noneFromWorkshop'),
-      onSelect: () => void unsubscribe(list, items),
-    });
-    out.push({ label: t('modList.picked.clear'), icon: X, separatorBefore: true, onSelect: () => setPicked(new Set()) });
-    return out;
-  };
   /** Adds the picked mods to the active profile, switched off, at the end of its order. */
   const putInProfile = async (list: ModInfo[]) => {
     if (!activeProfile) return;
@@ -1457,47 +946,10 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     triggerReorder(updated);
   };
 
-  // Game-exact sort in Rust: moves only what require / loadModAfter / loadModBefore force and keeps
-  // the user's order everywhere else (Studio packages last). The previous order can be restored.
-  const [orderBeforeSort, setOrderBeforeSort] = useState<ModInfo[] | null>(null);
-  const [lastSortMoved, setLastSortMoved] = useState<number>(0);
-  const [lastSortReasons, setLastSortReasons] = useState<NonNullable<SortResult['reasons']>>([]);
-  const handleAutoSortDependencies = async () => {
-    let result;
-    setSorting(true);
-    try {
-      result = await TauriService.sortLoadOrder(paths, mods.map((m) => m.mod_id));
-    } catch {
-      return; // already shown by TauriService
-    } finally {
-      setSorting(false);
-    }
-    const byId = new Map(mods.map((m) => [m.mod_id, m]));
-    const sorted = result.order.map((id) => byId.get(id)).filter((m): m is ModInfo => !!m);
-    if (sorted.length !== mods.length) return; // list changed meanwhile; do nothing
-    // Simple speaks of the mods that are on: a switched-off mod moving to make room changes
-    // nothing in the game, and a beginner with 20 mods on should not read of 200 moved.
-    const on = new Set(mods.filter((m) => m.enabled).map((m) => m.mod_id));
-    const onOrder = (ids: string[]) => ids.filter((id) => on.has(id)).join(' ');
-    const onMoved = onOrder(mods.map((m) => m.mod_id)) === onOrder(result.order) ? 0 : result.moved.filter((id) => on.has(id)).length;
-    setLastSortMoved(simple ? onMoved : result.moved.length);
-    setLastSortReasons(simple ? (result.reasons ?? []).filter((r) => on.has(r.mod_id) && on.has(r.other)) : result.reasons ?? []);
-    if (result.moved.length > 0) {
-      setOrderBeforeSort(mods);
-      triggerReorder(sorted);
-    }
-    const isSilenced = localStorage.getItem('pz_hide_autosort_notice') === 'true';
-    if (!isSilenced) {
-      setShowAutoSortNotice(true);
-    }
-  };
-
-  const handleUndoSort = () => {
-    if (orderBeforeSort) {
-      triggerReorder(orderBeforeSort);
-      setOrderBeforeSort(null);
-    }
-  };
+  const {
+    sorting, showAutoSortNotice, setShowAutoSortNotice, dontShowNoticeChecked, setDontShowNoticeChecked,
+    orderBeforeSort, lastSortMoved, lastSortReasons, handleAutoSortDependencies, handleUndoSort,
+  } = useAutoSort({ paths, mods, simple, triggerReorder });
 
   const findInstalledDependency = (reqRaw: string): ModInfo | undefined => {
     return findInstalledDependencyInMods(reqRaw, mods);
@@ -1552,56 +1004,6 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     handleJumpToMod(targetMod.mod_id);
   };
 
-  // State 1: Invalid paths guard
-  if (!paths.is_valid || !paths.mod_list_ini_path) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 bg-slate-950 text-slate-200 font-sans">
-        <div className="pz-card max-w-md w-full bg-slate-900/80 border border-amber-500/40 rounded-2xl p-6 text-center space-y-4 shadow-xl">
-          <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto">
-            <FolderX className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="pz-section-title text-base font-bold text-slate-100">{t('modList.empty.noPathsTitle')}</h3>
-            <p className="pz-quiet text-xs text-slate-400 mt-1 leading-relaxed">{t('modList.empty.noPathsBody')}</p>
-          </div>
-          <button data-tone="go"
-            onClick={onGoToSettings}
-            className="pz-btn pz-btn-primary w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium text-xs py-2.5 shadow transition cursor-pointer"
-          >
-            {t('modList.empty.noPathsButton')}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // State 2: Valid paths, but 0 active mods in ModListData.ini
-  if (mods.length === 0) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 bg-slate-950 text-slate-200 font-sans">
-        <div className="pz-card max-w-lg w-full bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-8 text-center space-y-5 shadow-xl font-sans">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto shadow-inner">
-            <ShieldCheck className="w-8 h-8" />
-          </div>
-          <div>
-            <h3 className="pz-section-title text-lg font-bold text-slate-100">{t('modList.empty.noModsTitle')}</h3>
-            <p className="pz-quiet text-xs text-slate-400 mt-1.5 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('modList.empty.noModsBody') }} />
-          </div>
-
-          <div className="pt-2 flex justify-center">
-            <button data-tone="neutral"
-              onClick={handleRefresh}
-              className="pz-btn flex items-center justify-center gap-2 bg-emerald-950 hover:bg-emerald-900 text-emerald-300 text-xs font-medium px-5 py-2.5 border border-emerald-800 transition cursor-pointer shadow"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isRefreshing ? 'animate-spin' : ''}`} />
-              {t('modList.empty.refresh')}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const anyFilter = onlyOrphans || stateFilter !== 'all' || sourceFilter !== 'all' || tagFilter !== 'all' || groupFilter !== 'all' || searchQuery !== '';
   const clearFilters = () => {
     setOnlyOrphans(false);
@@ -1618,8 +1020,8 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
         onClick={onClick}
         className={`pz-btn flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10.5px] font-bold transition cursor-pointer ${
           tone === 'red'
-            ? 'text-red-300 bg-red-500/10 hover:bg-red-500/20 border-red-500/40'
-            : 'text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/40'
+            ? 'text-bad-300 bg-bad-500/10 hover:bg-bad-500/20 border-bad-500/40'
+            : 'text-warn-300 bg-warn-500/10 hover:bg-warn-500/20 border-warn-500/40'
         }`}
         title={title}
       >
@@ -1631,8 +1033,8 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
       </button>
     );
   const selectClass = (active: boolean) =>
-    `bg-slate-950 border rounded-md px-2 py-1 text-xs cursor-pointer outline-none focus:border-cyan-500/80 ${
-      active ? 'border-cyan-600/70 text-cyan-200' : 'border-slate-800 text-slate-300'
+    `bg-surface-deep border rounded-md px-2 py-1 text-xs cursor-pointer outline-none focus:border-cyan-500/80 ${
+      active ? 'border-cyan-600/70 text-cyan-200' : 'border-line-soft text-ink-3'
     }`;
 
   // Which controls stay in sight and which wait under "More filters" (Complete; Simple keeps its few).
@@ -1667,7 +1069,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
   const ctl: Record<Exclude<ModListControl, 'stateTabs' | 'moreTabs'>, () => React.ReactNode> & { tabs: (ids: ModFilterId[]) => React.ReactNode } = {
     search: () => (
       <div className="relative flex items-center" data-help="modlist.search">
-        <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 pointer-events-none" />
+        <Search className="w-3.5 h-3.5 text-ink-5 absolute left-2.5 pointer-events-none" />
         <input
           type="text"
           placeholder={t('modList.searchPlaceholder')}
@@ -1679,7 +1081,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
           className="pz-input pz-field w-52 focus:border-cyan-500/80 pl-8 pr-7 py-1 text-xs placeholder-slate-500 transition outline-none"
         />
         {searchQuery && (
-          <button onClick={() => setSearchQuery('')} className="absolute right-1.5 text-slate-500 hover:text-slate-300 p-0.5 cursor-pointer" title={t('modList.clearSearch')}>
+          <button onClick={() => setSearchQuery('')} className="absolute right-1.5 text-ink-5 hover:text-ink-3 p-0.5 cursor-pointer" title={t('modList.clearSearch')}>
             <X className="w-3 h-3" />
           </button>
         )}
@@ -1687,10 +1089,10 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     ),
     tabs: (ids) =>
       ids.length > 0 && (
-        <div role="group" data-part="states" data-menu-subject="filter" data-help="modlist.filters" aria-label={t('modList.filterLabel')} title={t('modList.filterTitle')} className="flex flex-wrap items-center rounded-md border border-slate-800 bg-slate-950 overflow-hidden text-xs">
+        <div role="group" data-part="states" data-menu-subject="filter" data-help="modlist.filters" aria-label={t('modList.filterLabel')} title={t('modList.filterTitle')} className="flex flex-wrap items-center rounded-md border border-line-soft bg-surface-deep overflow-hidden text-xs">
           {ids.map((id, i) => (
             <React.Fragment key={id}>
-              {i > 0 && <span className="w-px self-stretch bg-slate-800" />}
+              {i > 0 && <span className="w-px self-stretch bg-surface-up" />}
               <button
                 type="button"
                 onClick={() => setStateFilter(id)}
@@ -1698,10 +1100,10 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
                 data-menu-label={t(`modList.filterButtons.${id}`)}
                 data-menu-default={id === 'all' ? '' : undefined}
                 title={t(`modList.filters.${id}.hint`)}
-                className={`px-2 py-1 transition cursor-pointer ${stateFilter === id ? 'bg-emerald-900/60 text-emerald-200' : id !== 'all' && (filterCounts[id] ?? 0) === 0 ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-300 hover:bg-slate-800'}`}
+                className={`px-2 py-1 transition cursor-pointer ${stateFilter === id ? 'bg-good-900/60 text-good-200' : id !== 'all' && (filterCounts[id] ?? 0) === 0 ? 'text-ink-4 hover:bg-surface-up' : 'text-ink-3 hover:bg-surface-up'}`}
               >
                 {t(`modList.filterButtons.${id}`)}
-                {id !== 'all' && <span className="pz-quiet ml-1 text-[10px] text-slate-500">{filterCounts[id] ?? 0}</span>}
+                {id !== 'all' && <span className="pz-quiet ml-1 text-[10px] text-ink-5">{filterCounts[id] ?? 0}</span>}
               </button>
             </React.Fragment>
           ))}
@@ -1747,8 +1149,8 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
           </select>
           {groupFilter !== 'all' && (
             <>
-              <button onClick={() => setGroupOn(groupFilter, true)} className="text-[11px] px-2 py-0.5 rounded border border-emerald-700/60 text-emerald-300 hover:bg-emerald-950/50 cursor-pointer">{t('modList.groups.turnOn')}</button>
-              <button onClick={() => setGroupOn(groupFilter, false)} className="text-[11px] px-2 py-0.5 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">{t('modList.groups.turnOff')}</button>
+              <button onClick={() => setGroupOn(groupFilter, true)} className="text-[11px] px-2 py-0.5 rounded border border-good-700/60 text-good-300 hover:bg-good-950/50 cursor-pointer">{t('modList.groups.turnOn')}</button>
+              <button onClick={() => setGroupOn(groupFilter, false)} className="text-[11px] px-2 py-0.5 rounded border border-line-strong text-ink-3 hover:bg-surface-up cursor-pointer">{t('modList.groups.turnOff')}</button>
             </>
           )}
         </>
@@ -1781,7 +1183,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
           onClick={() => setShowEveryMod((v) => !v)}
           aria-pressed={showEveryMod}
           title={showEveryMod ? t('modList.onlyProfileTitle', { name: activeProfile.name }) : t('modList.everythingTitle')}
-          className={`pz-btn px-2 py-1 rounded-md text-xs font-medium border cursor-pointer transition ${showEveryMod ? 'bg-slate-800 text-slate-200 border-slate-700' : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/70'}`}
+          className={`pz-btn px-2 py-1 rounded-md text-xs font-medium border cursor-pointer transition ${showEveryMod ? 'bg-surface-up text-ink-2 border-line-strong' : 'bg-good-950/60 text-good-300 border-good-800/70'}`}
         >
           {showEveryMod ? t('modList.showingEverything') : t('modList.onlyProfile', { name: activeProfile.name })}
         </button>
@@ -1801,36 +1203,157 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
       </Button>
     ),
     undo: () => (
-      <div className="flex items-center rounded-md border border-slate-800 bg-slate-950 overflow-hidden text-xs">
-        <button data-help="modlist.undo" onClick={undo} disabled={history.current.length === 0} title={t('modList.undoTitle')} aria-label={t('modList.undoTitle')} className="px-2 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer">
+      <div className="flex items-center rounded-md border border-line-soft bg-surface-deep overflow-hidden text-xs">
+        <button data-help="modlist.undo" onClick={undo} disabled={history.current.length === 0} title={t('modList.undoTitle')} aria-label={t('modList.undoTitle')} className="px-2 py-1 text-ink-3 hover:bg-surface-up disabled:opacity-30 cursor-pointer">
           <Undo2 className="w-3.5 h-3.5" />
         </button>
-        <span className="w-px self-stretch bg-slate-800" />
-        <button data-help="modlist.redo" onClick={redo} disabled={future.current.length === 0} title={t('modList.redoTitle')} aria-label={t('modList.redoTitle')} className="px-2 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer">
+        <span className="w-px self-stretch bg-surface-up" />
+        <button data-help="modlist.redo" onClick={redo} disabled={future.current.length === 0} title={t('modList.redoTitle')} aria-label={t('modList.redoTitle')} className="px-2 py-1 text-ink-3 hover:bg-surface-up disabled:opacity-30 cursor-pointer">
           <Redo2 className="w-3.5 h-3.5" />
         </button>
       </div>
     ),
     enableAll: () => (
-      <div className="flex items-center rounded-md border border-slate-800 bg-slate-950 overflow-hidden text-xs">
-        <button data-help="modlist.enableAll" onClick={() => handleEnableAllWithoutDiscrimination(true)} className="flex items-center gap-1 px-2 py-1 hover:bg-slate-800 text-emerald-400 font-medium transition cursor-pointer" title={t('modList.enableAllTitle')}>
+      <div className="flex items-center rounded-md border border-line-soft bg-surface-deep overflow-hidden text-xs">
+        <button data-help="modlist.enableAll" onClick={() => handleEnableAllWithoutDiscrimination(true)} className="flex items-center gap-1 px-2 py-1 hover:bg-surface-up text-good font-medium transition cursor-pointer" title={t('modList.enableAllTitle')}>
           <CheckSquare className="w-3.5 h-3.5" />
           <span className="hidden 2xl:inline">{t('modList.enableAll')}</span>
         </button>
-        <span className="w-px self-stretch bg-slate-800" />
-        <button data-help="modlist.disableAll" onClick={() => handleEnableAllWithoutDiscrimination(false)} className="flex items-center gap-1 px-2 py-1 hover:bg-slate-800 text-slate-400 font-medium transition cursor-pointer" title={t('modList.disableAllTitle')}>
-          <Square className="w-3.5 h-3.5 text-slate-500" />
+        <span className="w-px self-stretch bg-surface-up" />
+        <button data-help="modlist.disableAll" onClick={() => handleEnableAllWithoutDiscrimination(false)} className="flex items-center gap-1 px-2 py-1 hover:bg-surface-up text-ink-4 font-medium transition cursor-pointer" title={t('modList.disableAllTitle')}>
+          <Square className="w-3.5 h-3.5 text-ink-5" />
           <span className="hidden 2xl:inline">{t('modList.disableAll')}</span>
         </button>
       </div>
     ),
   };
 
+  const menuState: ModMenuState = {
+    mods,
+    meta,
+    hiddenIds,
+    activeProfile,
+    inActiveProfile,
+    simple,
+    canBrowse: !!onOpenInBrowser,
+    canSearch: !!onSearchInBrowser,
+    rootOf: (id) => catalogById?.get(id)?.root_dir,
+    isFavorite: (mod) => keep.isFavorite(starTarget(mod)),
+    keep: rowKeep,
+    pin: (mod) => pinMenuItem({ kind: 'mod', id: mod.mod_id, name: mod.name || mod.mod_id }),
+    shared: (mod, o) => sharedModMenu(t, shapeModItem({ id: mod.mod_id, mod }), itemIndex, {
+      isFav: () => keep.isFavorite(starTarget(mod)),
+      toggleFav: () => keep.toggleFavorite(starTarget(mod)),
+      onToggle: o.toggleBlocked ? null : handleToggleSingleMod,
+      toggleReason: t('modList.menu.linkAlwaysOn'),
+      inModList: true,
+      noFavorite: o.noFavorite,
+    }),
+  };
+  const menuActions: ModMenuActions = {
+    toggle: triggerToggleMod,
+    openWindow: openModWindow,
+    searchBrowser: (text) => onSearchInBrowser?.(text),
+    openBrowser: (id) => onOpenInBrowser?.(id),
+    diagnose: (mod) => openModDiagnosis({ kind: 'mod', id: mod.mod_id }, mod.name || mod.mod_id),
+    openFolder: (mod) => TauriService.openModFolder(paths, catalogById?.get(mod.mod_id)?.root_dir ?? ''),
+    toggleFavorite: (mod) => void keep.toggleFavorite(starTarget(mod)),
+    toTop: moveToTop,
+    toBottom: moveToBottom,
+    rules: setRulesOf,
+    setInProfile: (mod, inside) => void setInProfile(mod, inside),
+    setHidden: setModsHidden,
+    editNote: (mod) => setMetaOf({ mods: [mod], tab: 'note' }),
+    keepVersion: (mod) => {
+      void TauriService.keepModVersion(paths, mod.mod_id).then((kept) =>
+        showToast(t('modList.menu.kept', { name: kept.mod_name, when: kept.kept_at }))
+      );
+    },
+    keptVersions: setKeptVersionsOf,
+    copyId: (id) => navigator.clipboard.writeText(id),
+    removeLocal: (mod) => void removeLocal(mod),
+    unsubscribe: (list, items) => void unsubscribe(list, items),
+    switchOn: (list) => triggerReorder(enableWithRequirements(mods, list.map((m) => m.mod_id))),
+    switchOff: (ids) => triggerReorder(mods.map((m) => (ids.has(m.mod_id) && !(activeProfile && m.mod_id === STUDIO_LINK_MOD_ID) ? { ...m, enabled: false } : m))),
+    putInProfile: (list) => void putInProfile(list),
+    takeOutOfProfile: (list) => void takeOutOfProfile(list),
+    clearPicked: () => setPicked(new Set()),
+  };
+
+  const rowActions = useStableActions<RowActions>({
+    pick: pickRow,
+    openWindow: openModWindow,
+    dragStart: (id) => setDragModId(id),
+    dragEnd: () => {
+      setDragModId(null);
+      setDropTarget(null);
+    },
+    dragOver: (e, id) => {
+      if (!dragModId || dragModId === id) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const box = e.currentTarget.getBoundingClientRect();
+      const after = e.clientY > box.top + box.height / 2;
+      if (dropTarget?.modId !== id || dropTarget.after !== after) setDropTarget({ modId: id, after });
+    },
+    drop: (e, id) => {
+      e.preventDefault();
+      const box = e.currentTarget.getBoundingClientRect();
+      handleDropOnMod(id, e.clientY > box.top + box.height / 2);
+    },
+    contextMenu: (e, mod, originalIndex) => {
+      if (picked.size > 1 && picked.has(mod.mod_id)) {
+        showContextMenu(e, pickedMenu(t, menuState, menuActions, mods.filter((m) => picked.has(m.mod_id))), { label: t('bootTime.modsCount', { count: picked.size }), icon: Puzzle });
+        return;
+      }
+      setPicked(new Set());
+      setSelectedModId(mod.mod_id);
+      showContextMenu(e, modRowMenu(t, menuState, menuActions, mod, originalIndex), { label: mod.name || mod.mod_id, icon: Puzzle });
+    },
+    toggleFavorite: (mod) => void keep.toggleFavorite(starTarget(mod)),
+    toggleMod: handleToggleSingleMod,
+    setAssigning: setAssigningModId,
+    setTargetPos: setTargetPosInput,
+    showToast,
+    reorder: triggerReorder,
+    jump: handleJumpToMod,
+    openMerger: (path) => onOpenMerger?.(path),
+    goToHealth: (issue) => onGoToHealth?.(issue),
+    openInBrowser: (id) => onOpenInBrowser?.(id),
+    searchInBrowser: (text) => onSearchInBrowser?.(text),
+    moveToTop,
+    moveUp,
+    moveDown,
+    moveToBottom,
+    assign: handleAssignPosition,
+  });
+  const hasMerger = !!onOpenMerger;
+  const hasHealth = !!onGoToHealth;
+  const hasBrowser = !!onOpenInBrowser;
+  const hasSearch = !!onSearchInBrowser;
+  const rowShared = useMemo<RowShared>(
+    () => ({ paths, showEveryMod, activeProfile, profilesByMod, inActiveProfile, catalogById, errorStats, loadTimes, gameShares, groupColors, hasMerger, hasHealth, hasBrowser, hasSearch }),
+    [paths, showEveryMod, activeProfile, profilesByMod, inActiveProfile, catalogById, errorStats, loadTimes, gameShares, groupColors, hasMerger, hasHealth, hasBrowser, hasSearch],
+  );
+
+  const flatList = groupBy === 'none' || simple;
+  const rowSlice = useRowWindow(
+    flatList ? filteredMods.length : 0,
+    [dragModId, assigningModId].map((id) => (id ? filteredMods.findIndex((m) => m.mod_id === id) : -1)),
+  );
+  const undrawn = useStableActions({
+    draw: (id: string) => {
+      const at = filteredMods.findIndex((m) => m.mod_id === id);
+      if (at >= 0) rowSlice.scrollToIndex(at);
+    },
+  });
+  useEffect(() => onGoToUndrawn('mod:', undrawn.draw), [undrawn]);
+
   /** One row of the list (the same in the flat list and inside a group; `inGroup`: the group
    *  heading it sits under, whose name the row does not repeat). */
   const renderRow = (mod: ModInfo, inGroup?: string) => {
                 // The row's colour follows the worst thing the health check found for it.
-                const rowIssues = issuesByMod.get(mod.mod_id) ?? [];
+                const rowIssues = issuesByMod.get(mod.mod_id) ?? NO_ISSUES;
                 // In Simple a row is coloured only for what its chips show (what needs acting on).
                 const framed = simple ? simpleRowIssues(rowIssues) : rowIssues;
                 const worstIssue = framed.some((i) => i.severity === 'error') ? 'error' : framed.some((i) => i.severity === 'warning') ? 'warning' : null;
@@ -1852,128 +1375,52 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
                 const isOpenedPackage = Boolean(isSyntheticFusion && !isBridge && mod.is_packaged === false);
                 const isClosedPackage = Boolean(isSyntheticFusion && !isBridge && mod.is_packaged === true);
 
-                const isDragging = dragModId === mod.mod_id;
                 const isFavorite = keep.isFavorite(starTarget(mod));
-                // What a kit reads off the row (theme/stateAttrs): from what the row already has.
-                const kitAttrs = modRowAttrs({
-                  id: mod.mod_id,
-                  on: mod.enabled,
-                  state: rowStateOf(healthIssues == null ? null : rowIssues, !mod.not_installed),
-                  selected: isSelected || picked.has(mod.mod_id),
-                  hidden: hiddenIds.has(mod.mod_id),
-                  source: kitSourceOf(sourceOf(mod.mod_id, catalogById?.get(mod.mod_id)).kind),
-                  favorite: isFavorite,
-                  groupColor: firstGroupColor(groupsByMod.get(mod.mod_id), groupColors),
-                  loadMs: loadTimes?.get(mod.mod_id),
-                  errors: errorStats?.get(mod.name)?.exceptions,
-                });
+                const isHidden = hiddenIds.has(mod.mod_id);
+                const isPicked = picked.has(mod.mod_id);
                 const dropEdge = dropTarget?.modId === mod.mod_id ? dropTarget.after : null;
 
                 return (
-                  <div
+                  <ModListRow
                     key={mod.mod_id}
-                    {...kitAttrs}
-                    data-goto={`mod:${mod.mod_id}`}
-                    draggable={!isAssigningThis}
-                    onDragStart={(e) => {
-                      setDragModId(mod.mod_id);
-                      e.dataTransfer.effectAllowed = 'move';
-                      // Firefox refuses to start a drag without data on it.
-                      e.dataTransfer.setData('text/plain', mod.mod_id);
-                    }}
-                    onDragEnd={() => {
-                      setDragModId(null);
-                      setDropTarget(null);
-                    }}
-                    onDragOver={(e) => {
-                      if (!dragModId || dragModId === mod.mod_id) return;
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = 'move';
-                      const box = e.currentTarget.getBoundingClientRect();
-                      const after = e.clientY > box.top + box.height / 2;
-                      if (dropTarget?.modId !== mod.mod_id || dropTarget.after !== after) {
-                        setDropTarget({ modId: mod.mod_id, after });
-                      }
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const box = e.currentTarget.getBoundingClientRect();
-                      handleDropOnMod(mod.mod_id, e.clientY > box.top + box.height / 2);
-                    }}
-                    onMouseDown={(e) => {
-                      // Shift+click picks rows, not text.
-                      if (e.shiftKey) e.preventDefault();
-                    }}
-                    onClick={(e) => pickRow(e, mod.mod_id)}
-                    onDoubleClick={(e) => !(e.target as Element).closest('button, input, a') && openModWindow(mod.mod_id, mod.name)}
-                    title={hiddenIds.has(mod.mod_id) ? t('modList.hide.rowTitle') : undefined}
-                    onContextMenu={(e) => {
-                      if (picked.size > 1 && picked.has(mod.mod_id)) {
-                        showContextMenu(e, pickedMenu(mods.filter((m) => picked.has(m.mod_id))), { label: t('bootTime.modsCount', { count: picked.size }), icon: Puzzle });
-                        return;
-                      }
-                      setPicked(new Set());
-                      setSelectedModId(mod.mod_id);
-                      showContextMenu(e, modRowMenu(mod, originalIndex), { label: mod.name || mod.mod_id, icon: Puzzle });
-                    }}
-                    className={`pz-row group flex gap-2 px-2 py-1.5 min-h-[50px] items-center text-xs cursor-pointer transition border border-l-4 ${picked.has(mod.mod_id) ? 'ring-1 ring-emerald-400/70 bg-emerald-950/40' : ''} ${rowFrame({
-                      isSelected: isSelected || picked.has(mod.mod_id),
+                    mod={mod}
+                    inGroup={inGroup}
+                    originalIndex={originalIndex}
+                    activeRank={activeRanks.get(mod.mod_id)}
+                    modCount={mods.length}
+                    mods={rowIssues.length > 0 ? mods : NO_MODS}
+                    rowIssues={rowIssues}
+                    frameClass={rowFrame({
+                      isSelected: isSelected || isPicked,
                       isConflictPartner: Boolean(isConflictPartner),
                       isOpenedPackage,
                       worstIssue,
                       packageColor: isMultiPackage ? packageColor : null,
                       enabled: mod.enabled,
-                    })} ${isDragging ? 'opacity-40' : hiddenIds.has(mod.mod_id) ? 'opacity-50 border-dashed' : ''} ${
-                      dropEdge === false
-                        ? 'shadow-[inset_0_2px_0_0_#34d399]'
-                        : dropEdge === true
-                        ? 'shadow-[inset_0_-2px_0_0_#34d399]'
-                        : ''
-                    }`}
-                  >
-                    <ModRowBody
-                      paths={paths}
-                      mod={mod}
-                      originalIndex={originalIndex}
-                      activeRank={activeRanks.get(mod.mod_id)}
-                      mods={mods}
-                      isOpenedPackage={isOpenedPackage}
-                      isClosedPackage={isClosedPackage}
-                      isBridge={isBridge}
-                      catalogById={catalogById}
-                      errorStats={errorStats}
-                      loadTimes={loadTimes}
-                      gameShares={gameShares}
-                      isFavorite={isFavorite}
-                      onToggleFavorite={isStudioMod(mod.mod_id) ? undefined : () => void keep.toggleFavorite(starTarget(mod))}
-                      note={meta.notes[mod.mod_id]}
-                      studioNote={studioNoteOf(mod.mod_id)}
-                      groups={(groupsByMod.get(mod.mod_id) ?? []).filter((g) => g !== inGroup)}
-                      groupColors={groupColors}
-                      showEveryMod={showEveryMod}
-                      activeProfile={activeProfile}
-                      profilesByMod={profilesByMod}
-                      inActiveProfile={inActiveProfile}
-                      rowIssues={rowIssues}
-                      isAssigningThis={isAssigningThis}
-                      targetPosInput={targetPosInput}
-                      setTargetPosInput={setTargetPosInput}
-                      setAssigningModId={setAssigningModId}
-                      handleToggleSingleMod={handleToggleSingleMod}
-                      showToast={showToast}
-                      triggerReorder={triggerReorder}
-                      handleJumpToMod={handleJumpToMod}
-                      onOpenMerger={onOpenMerger}
-                      onGoToHealth={onGoToHealth}
-                      onOpenInBrowser={onOpenInBrowser}
-                      onSearchInBrowser={onSearchInBrowser}
-                      moveToTop={moveToTop}
-                      moveUp={moveUp}
-                      moveDown={moveDown}
-                      moveToBottom={moveToBottom}
-                      handleAssignPosition={handleAssignPosition}
-                    />
-                  </div>
+                    })}
+                    rowState={rowStateOf(healthIssues == null ? null : rowIssues, !mod.not_installed)}
+                    kitSource={kitSourceOf(sourceOf(mod.mod_id, catalogById?.get(mod.mod_id)).kind)}
+                    groupColor={firstGroupColor(groupsByMod.get(mod.mod_id), groupColors)}
+                    loadMs={loadTimes?.get(mod.mod_id)}
+                    errorCount={errorStats?.get(mod.name)?.exceptions}
+                    selected={isSelected}
+                    picked={isPicked}
+                    hidden={isHidden}
+                    dragging={dragModId === mod.mod_id}
+                    dropEdge={dropEdge}
+                    assigning={isAssigningThis}
+                    assignInput={isAssigningThis ? targetPosInput : ''}
+                    favorite={isFavorite}
+                    canFavorite={!isStudioMod(mod.mod_id)}
+                    isOpenedPackage={isOpenedPackage}
+                    isClosedPackage={isClosedPackage}
+                    isBridge={isBridge}
+                    note={meta.notes[mod.mod_id]}
+                    studioNote={studioNoteOf(mod.mod_id)}
+                    groups={groupsByMod.get(mod.mod_id)}
+                    shared={rowShared}
+                    actions={rowActions}
+                  />
                 );
   };
 
@@ -2019,43 +1466,25 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
    * offer the same), placed as a mod row's are (open N, on/off S, delete SE). The list menu shows
    * the groups' items in their place.
    */
-  const groupHeaderMenu = (group: ModGroup, key: string, open: boolean): MenuItem[] => {
-    const members = groupMembers(group, mods);
-    const item = (a: GroupMenuAction): Omit<MenuItem, 'slot' | 'separatorBefore' | 'danger'> => {
-      switch (a) {
-        // Already in the panel: greyed out with why (N stays "open", so the direction can be learnt).
-        case 'open': return { label: t('modList.groupMenu.open'), icon: PanelRight, onSelect: () => openGroup(group.name), ...(selectedGroup === group.name ? { disabled: true, disabledReason: t('modList.groupMenu.alreadyOpen') } : {}) };
-        case 'fold': return { label: t('modList.groupMenu.fold'), icon: FoldVertical, onSelect: () => toggleCollapsed(key) };
-        case 'unfold': return { label: t('modList.groupMenu.unfold'), icon: UnfoldVertical, onSelect: () => toggleCollapsed(key) };
-        case 'allOn': return { label: t('modList.groupBy.allOn'), icon: Check, onSelect: () => setManyOn(members, true) };
-        case 'allOff': return { label: t('modList.groupBy.allOff'), icon: EyeOff, tone: 'good', onSelect: () => setManyOn(members, false) };
-        case 'rename': return { label: t('modList.groupPanel.rename'), icon: Pencil, onSelect: () => { openGroup(group.name); setRenameReq({ name: group.name, n: ++renameCount.current }); } };
-        case 'editNote': return { label: t('modList.groupBy.editNote'), icon: StickyNote, onSelect: () => setGroupNoteOf({ name: group.name, note: group.note ?? '' }) };
-        case 'addImage': return { label: t('modList.groupPanel.addImage'), icon: ImagePlus, title: t('modList.groupPanel.imageTitle'), onSelect: () => void pickGroupImage(paths, group, changeMeta, t) };
-        case 'changeImage': return { label: t('modList.groupPanel.changeImage'), icon: ImagePlus, title: t('modList.groupPanel.imageTitle'), onSelect: () => void pickGroupImage(paths, group, changeMeta, t) };
-        case 'removeImage': return { label: t('modList.groupPanel.removeImage'), icon: ImageOff, onSelect: () => void changeMeta(() => TauriService.clearModGroupImage(paths, group.name)) };
-        case 'hide': return { label: t('modList.hide.hideGroup'), icon: EyeOff, title: t('modList.hide.hideGroupTitle'), onSelect: () => setGroupHidden(group.name, true) };
-        case 'show': return { label: t('modList.hide.showGroup'), icon: Eye, onSelect: () => setGroupHidden(group.name, false) };
-        case 'delete': return { label: t('modList.groupPanel.delete'), icon: Trash2, title: t('modList.groupPanel.deleteTitle'), onSelect: () => deleteGroupConfirmed(paths, group, changeMeta, t) };
-        case 'color': return { label: t('modList.groupMenu.color'), icon: Palette, onSelect: () => undefined };
-      }
-    };
-    const colorItems = (): MenuItem[] =>
-      colorChoices(group.color).map((c) => ({
-        label: c ? t(`modList.groupPanel.color_${c}`) : t('modList.groupPanel.noColor'),
-        icon: c ? swatchIcon(c) : CircleSlash,
-        onSelect: () => void changeMeta(() => TauriService.setModGroupColor(paths, group.name, c)),
-      }));
-    const entry = (e: GroupMenuEntry): MenuItem[] => {
-      const place = { ...(e.slot ? { slot: e.slot } : {}), ...(e.separatorBefore ? { separatorBefore: true } : {}), ...(e.danger ? { danger: true } : {}) };
-      if (e.action === 'onOff') return menuGroup({ label: t('modList.groupMenu.onOff'), icon: ToggleRight, ...place }, (e.children ?? []).map((c, n) => ({ ...item(c), slot: n === 0 ? 'N' : 'S' }) as MenuItem));
-      if (e.action === 'color') return menuGroup({ ...item('color'), ...place }, colorItems());
-      return [{ ...item(e.action), ...place } as MenuItem];
-    };
-    return groupMenuPlan(groupMenuActions(group, members, open)).flatMap(entry);
+  const groupHeadingActions: GroupHeadingActions = {
+    open: openGroup,
+    toggleCollapsed,
+    setManyOn,
+    rename: (group) => {
+      openGroup(group.name);
+      setRenameReq({ name: group.name, n: ++renameCount.current });
+    },
+    editNote: (group) => setGroupNoteOf({ name: group.name, note: group.note ?? '' }),
+    pickImage: (group) => void pickGroupImage(paths, group, changeMeta, t),
+    removeImage: (group) => void changeMeta(() => TauriService.clearModGroupImage(paths, group.name)),
+    setHidden: setGroupHidden,
+    remove: (group) => deleteGroupConfirmed(paths, group, changeMeta, t),
+    setColor: (group, c) => void changeMeta(() => TauriService.setModGroupColor(paths, group.name, c)),
   };
+  const groupHeaderMenu = (group: ModGroup, key: string, open: boolean): MenuItem[] =>
+    groupHeadingMenu(t, { mods, selectedGroup, swatch: swatchIcon }, groupHeadingActions, group, key, open);
   const renderGrouped = () => {
-    if (groupBy === 'mine' && !metaReady) return <p className="pz-quiet px-3 py-6 text-xs text-slate-400">{t('modList.groupBy.reading')}</p>;
+    if (groupBy === 'mine' && !metaReady) return <p className="pz-quiet px-3 py-6 text-xs text-ink-4">{t('modList.groupBy.reading')}</p>;
     const groups = new Map<string, ModInfo[]>();
     for (const mod of filteredMods) for (const key of groupKeys(mod)) groups.set(key, [...(groups.get(key) ?? []), mod]);
     const last = new Set([t('modList.groupBy.noAuthor'), t('modList.groupBy.noCategory'), t('modList.groupBy.noGroup')]);
@@ -2124,36 +1553,36 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
             }}
             onKeyDown={runKey}
             {...groupHeadAttrs({ open, selected: !!mine && selectedGroup === mine.name, locked: studioGroup, hidden: mine?.hidden, onCount, total: list.length, color: mine?.color })}
-            className={`pz-group-head flex items-center gap-2 px-2 py-1.5 border cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${mine && selectedGroup === mine.name ? 'bg-emerald-950 border-emerald-500/70 ring-1 ring-emerald-400/50' : `bg-slate-950 ${mine?.hidden ? 'border-dashed border-slate-700' : 'border-slate-800'}`} ${mine?.color && GROUP_COLORS[mine.color] ? `border-l-4 ${GROUP_COLORS[mine.color].edge}` : ''} sticky -top-2 z-10`}
+            className={`pz-group-head flex items-center gap-2 px-2 py-1.5 border cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-info ${mine && selectedGroup === mine.name ? 'bg-good-950 border-good-500/70 ring-1 ring-good/50' : `bg-surface-deep ${mine?.hidden ? 'border-dashed border-line-strong' : 'border-line-soft'}`} ${mine?.color && GROUP_COLORS[mine.color] ? `border-l-4 ${GROUP_COLORS[mine.color].edge}` : ''} sticky -top-2 z-10`}
           >
-            <button onClick={() => toggleCollapsed(key)} tabIndex={-1} aria-expanded={open} aria-label={open ? t('modList.groupMenu.fold') : t('modList.groupMenu.unfold')} className="shrink-0 p-0.5 -m-0.5 rounded hover:bg-slate-800 cursor-pointer">
-              {open ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
+            <button onClick={() => toggleCollapsed(key)} tabIndex={-1} aria-expanded={open} aria-label={open ? t('modList.groupMenu.fold') : t('modList.groupMenu.unfold')} className="shrink-0 p-0.5 -m-0.5 rounded hover:bg-surface-up cursor-pointer">
+              {open ? <ChevronDown className="w-3.5 h-3.5 text-ink-4" /> : <ChevronRight className="w-3.5 h-3.5 text-ink-4" />}
             </button>
             {/* The name shows whole (cut only when longer than the row); the note gets what is left. */}
             <div className="flex items-center gap-1.5 min-w-0 flex-1 text-left">
               {mine && <GroupThumb paths={paths} group={mine} />}
-              <span className="text-xs font-semibold text-emerald-300 truncate min-w-0" title={key}>{key}</span>
-              <span className="pz-quiet text-[10px] text-slate-500 shrink-0">{t('modList.groupBy.count', { on: onCount, count: list.length })}</span>
-              {mine?.hidden && <span className="pz-quiet text-[10px] text-slate-400 shrink-0 flex items-center gap-0.5"><EyeOff className="w-3 h-3" />{t('modList.hide.hiddenMark')}</span>}
-              {groupNote && <span className={`text-[10px] truncate min-w-0 flex-1 basis-0 ${studioGroup ? 'text-violet-300' : 'text-sky-300'}`} title={groupNote}>· {groupNote}</span>}
+              <span className="text-xs font-semibold text-good-300 truncate min-w-0" title={key}>{key}</span>
+              <span className="pz-quiet text-[10px] text-ink-5 shrink-0">{t('modList.groupBy.count', { on: onCount, count: list.length })}</span>
+              {mine?.hidden && <span className="pz-quiet text-[10px] text-ink-4 shrink-0 flex items-center gap-0.5"><EyeOff className="w-3 h-3" />{t('modList.hide.hiddenMark')}</span>}
+              {groupNote && <span className={`text-[10px] truncate min-w-0 flex-1 basis-0 ${studioGroup ? 'text-violet-300' : 'text-info-300'}`} title={groupNote}>· {groupNote}</span>}
             </div>
             {mine && (
               <button
                 onClick={() => setGroupHidden(mine.name, !mine.hidden)}
                 title={mine.hidden ? t('modList.hide.showGroup') : t('modList.hide.hideGroupTitle')}
                 aria-label={mine.hidden ? t('modList.hide.showGroup') : t('modList.hide.hideGroup')}
-                className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer"
+                className="p-1 rounded text-ink-4 hover:text-ink-1 hover:bg-surface-up cursor-pointer"
               >
                 {mine.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
               </button>
             )}
             {mine && !studioGroup && (
-              <button onClick={() => setGroupNoteOf({ name: mine.name, note: mine.note ?? '' })} title={t('modList.groupBy.editNote')} className="p-1 rounded text-slate-400 hover:text-sky-300 hover:bg-slate-800 cursor-pointer">
+              <button onClick={() => setGroupNoteOf({ name: mine.name, note: mine.note ?? '' })} title={t('modList.groupBy.editNote')} className="p-1 rounded text-ink-4 hover:text-info-300 hover:bg-surface-up cursor-pointer">
                 <StickyNote className="w-3.5 h-3.5" />
               </button>
             )}
-            <button onClick={() => setManyOn(list, true)} className="text-[10px] px-1.5 py-0.5 rounded border border-emerald-800/70 text-emerald-300 hover:bg-emerald-950/50 cursor-pointer">{t('modList.groupBy.allOn')}</button>
-            <button onClick={() => setManyOn(list, false)} className="text-[10px] px-1.5 py-0.5 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">{t('modList.groupBy.allOff')}</button>
+            <button onClick={() => setManyOn(list, true)} className="text-[10px] px-1.5 py-0.5 rounded border border-good-800/70 text-good-300 hover:bg-good-950/50 cursor-pointer">{t('modList.groupBy.allOn')}</button>
+            <button onClick={() => setManyOn(list, false)} className="text-[10px] px-1.5 py-0.5 rounded border border-line-strong text-ink-3 hover:bg-surface-up cursor-pointer">{t('modList.groupBy.allOff')}</button>
           </div>
           {open && list.map((m) => renderRow(m, groupBy === 'mine' ? key : undefined))}
         </div>
@@ -2161,19 +1590,67 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     });
   };
 
+  if (!paths.is_valid || !paths.mod_list_ini_path) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-6 bg-surface-deep text-ink-2 font-sans">
+        <div className="pz-card max-w-md w-full bg-surface-base/80 border border-warn-500/40 rounded-2xl p-6 text-center space-y-4 shadow-xl">
+          <div className="w-12 h-12 rounded-xl bg-warn-500/10 text-warn border border-warn-500/30 flex items-center justify-center mx-auto">
+            <FolderX className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="pz-section-title text-base font-bold text-ink-1">{t('modList.empty.noPathsTitle')}</h3>
+            <p className="pz-quiet text-xs text-ink-4 mt-1 leading-relaxed">{t('modList.empty.noPathsBody')}</p>
+          </div>
+          <button data-tone="go"
+            onClick={onGoToSettings}
+            className="pz-btn pz-btn-primary w-full flex items-center justify-center gap-2 bg-gradient-to-r from-good-600 to-teal-600 hover:from-good-500 hover:to-teal-500 text-white font-medium text-xs py-2.5 shadow transition cursor-pointer"
+          >
+            {t('modList.empty.noPathsButton')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (mods.length === 0) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-6 bg-surface-deep text-ink-2 font-sans">
+        <div className="pz-card max-w-lg w-full bg-surface-base/80 border border-good-500/30 rounded-2xl p-8 text-center space-y-5 shadow-xl font-sans">
+          <div className="w-16 h-16 rounded-2xl bg-good-500/10 text-good border border-good-500/30 flex items-center justify-center mx-auto shadow-inner">
+            <ShieldCheck className="w-8 h-8" />
+          </div>
+          <div>
+            <h3 className="pz-section-title text-lg font-bold text-ink-1">{t('modList.empty.noModsTitle')}</h3>
+            <p className="pz-quiet text-xs text-ink-4 mt-1.5 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('modList.empty.noModsBody') }} />
+          </div>
+
+          <div className="pt-2 flex justify-center">
+            <button data-tone="neutral"
+              onClick={handleRefresh}
+              className="pz-btn flex items-center justify-center gap-2 bg-good-950 hover:bg-good-900 text-good-300 text-xs font-medium px-5 py-2.5 border border-good-800 transition cursor-pointer shadow"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-good ${isRefreshing ? 'animate-spin' : ''}`} />
+              {t('modList.empty.refresh')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-1 flex flex-col bg-slate-950 text-slate-100 overflow-hidden p-6 font-sans">
+    <div className="flex-1 flex flex-col bg-surface-deep text-ink-1 overflow-hidden p-6 font-sans">
       {/* Module Header: what the list is and its numbers on the left, what you do with the whole list on the right. */}
       <div className="flex items-start justify-between gap-4 mb-3">
         <div className="min-w-0">
-          <h2 className="pz-page-title text-lg font-bold text-slate-100 flex items-center gap-2 min-w-0">
-            <ListOrdered className="w-5 h-5 text-emerald-400 shrink-0" />
+          <h2 className="pz-page-title text-lg font-bold text-ink-1 flex items-center gap-2 min-w-0">
+            <ListOrdered className="w-5 h-5 text-good shrink-0" />
             <span className="truncate">{simple ? t('simple.modList.title') : t('modList.title')}</span>
-            {!simple && <code className="text-[11px] font-mono font-normal normal-case tracking-normal text-slate-500 truncate">Zomboid/mods/default.txt</code>}
-            <button type="button" onClick={openModKinds} className="pz-quiet text-[11px] font-normal normal-case tracking-normal text-sky-300 hover:text-sky-200 shrink-0">{t('modKinds.open')}</button>
+            {!simple && <code className="text-[11px] font-mono font-normal normal-case tracking-normal text-ink-5 truncate">Zomboid/mods/default.txt</code>}
+            <button type="button" onClick={openModKinds} className="pz-quiet text-[11px] font-normal normal-case tracking-normal text-info-300 hover:text-info-200 shrink-0">{t('modKinds.open')}</button>
           </h2>
-          {simple && <p className="pz-quiet mt-0.5 text-[11px] text-slate-400 max-w-2xl">{t('simple.modList.blurb')}</p>}
-          <div className="pz-quiet flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-slate-400">
+          {simple && <p className="pz-quiet mt-0.5 text-[11px] text-ink-4 max-w-2xl">{t('simple.modList.blurb')}</p>}
+          <div className="pz-quiet flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-ink-4">
             {/* Simple: how many mods and how many are on; the Workshop item counts are Complete's. */}
             {simple ? null : headerStats.workshop !== libraryWorkshopItems ? (
               <span title={t('modList.workshopInProfileTitle', { shown: headerStats.workshop, total: libraryWorkshopItems, name: activeProfile?.name ?? '' })}>
@@ -2184,18 +1661,18 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
                 <b className="text-cyan-400">{headerStats.workshop}</b> {t('modList.statWorkshop')}
               </span>
             )}
-            {!simple && <span className="text-slate-700">|</span>}
+            {!simple && <span className="text-ink-7">|</span>}
             <span>
-              <b className="text-slate-200">{headerStats.total}</b> {t('modList.statMods')}
+              <b className="text-ink-2">{headerStats.total}</b> {t('modList.statMods')}
             </span>
-            <span className="text-slate-700">|</span>
+            <span className="text-ink-7">|</span>
             <span>
-              <b className="text-emerald-400">{headerStats.active}</b> {t('modList.statActive')}
+              <b className="text-good">{headerStats.active}</b> {t('modList.statActive')}
             </span>
             {!simple && <>
-            <span className="text-slate-700">|</span>
+            <span className="text-ink-7">|</span>
             <span className="flex items-center gap-1" title={t('modList.mapTitle')}>
-              <MapPin className="w-3 h-3 text-amber-400" /> <b className="text-amber-400">{headerStats.mapCount}</b> {t('modList.map')}
+              <MapPin className="w-3 h-3 text-warn" /> <b className="text-warn">{headerStats.mapCount}</b> {t('modList.map')}
             </span>
             <span className="flex items-center gap-1" title={t('modList.libraryTitle')}>
               <Package className="w-3 h-3 text-purple-400" /> <b className="text-purple-400">{headerStats.libCount}</b> {t('modList.library')}
@@ -2224,12 +1701,12 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
           <ModMetaDialog paths={paths} open={metaOf} meta={meta} onChange={setMeta} onClose={() => setMetaOf(null)} />
           {groupNoteOf && (
             <div className="pz-dialog-backdrop fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={() => setGroupNoteOf(null)}>
-              <div data-tone="neutral" className="pz-dialog bg-slate-900 border border-slate-700 shadow-2xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
-                <h3 className="pz-dialog-title text-sm font-bold text-slate-100">{t('modList.groupBy.noteTitle', { name: groupNoteOf.name })}</h3>
-                <textarea autoFocus value={groupNoteOf.note} onChange={(e) => setGroupNoteOf({ ...groupNoteOf, note: e.target.value })} rows={4} maxLength={500} className="pz-input w-full px-2.5 py-2 bg-slate-950 border border-slate-700 text-xs text-slate-100 resize-none" />
+              <div data-tone="neutral" className="pz-dialog bg-surface-base border border-line-strong shadow-2xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+                <h3 className="pz-dialog-title text-sm font-bold text-ink-1">{t('modList.groupBy.noteTitle', { name: groupNoteOf.name })}</h3>
+                <textarea autoFocus value={groupNoteOf.note} onChange={(e) => setGroupNoteOf({ ...groupNoteOf, note: e.target.value })} rows={4} maxLength={500} className="pz-input w-full px-2.5 py-2 bg-surface-deep border border-line-strong text-xs text-ink-1 resize-none" />
                 <div className="flex justify-end gap-2">
-                  <button data-tone="neutral" onClick={() => setGroupNoteOf(null)} className="pz-btn px-3 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer">{t('dialogs.meta.close')}</button>
-                  <button data-tone="go" onClick={() => void TauriService.setModGroupNote(paths, groupNoteOf.name, groupNoteOf.note).then((m) => { setMeta(m); setGroupNoteOf(null); })} className="pz-btn pz-btn-primary px-3 py-1.5 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer">{t('dialogs.meta.saveNote')}</button>
+                  <button data-tone="neutral" onClick={() => setGroupNoteOf(null)} className="pz-btn px-3 py-1.5 rounded-md border border-line-strong text-xs text-ink-3 hover:bg-surface-up cursor-pointer">{t('dialogs.meta.close')}</button>
+                  <button data-tone="go" onClick={() => void TauriService.setModGroupNote(paths, groupNoteOf.name, groupNoteOf.note).then((m) => { setMeta(m); setGroupNoteOf(null); })} className="pz-btn pz-btn-primary px-3 py-1.5 rounded-md bg-good-700 text-xs text-white hover:bg-good-600 cursor-pointer">{t('dialogs.meta.saveNote')}</button>
                 </div>
               </div>
             </div>
@@ -2240,7 +1717,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
       {/* Toolbar: what is always used in sight; the rest under "More filters", in the order the checklist lists them. */}
       <Panel data-object="mod-filters" data-part="main" className="flex flex-wrap items-center gap-2 mb-2 px-2 py-1.5" {...filterRowProps(anyFilter, clearFilters)}>
         {inMain('search') && ctl.search()}
-        {tabsIn('main').length > 0 && <Filter className="w-3.5 h-3.5 text-slate-500 ml-1" aria-hidden="true" />}
+        {tabsIn('main').length > 0 && <Filter className="w-3.5 h-3.5 text-ink-5 ml-1" aria-hidden="true" />}
         {tabsIn('main').length > 0 && ctl.tabs(tabsIn('main'))}
         {anyFilter && (
           <button onClick={clearFilters} className="text-[11px] text-cyan-400 hover:text-cyan-300 underline cursor-pointer" title={t('modList.clearFiltersTitle')}>
@@ -2259,16 +1736,16 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
             onClick={() => setShowHidden((v) => !v)}
             aria-pressed={showHidden}
             title={showHidden ? t('modList.hide.toggleHideTitle') : t('modList.hide.toggleShowTitle')}
-            className={`pz-btn flex items-center gap-1 px-2 py-1 rounded-md text-xs border cursor-pointer transition ${showHidden ? 'bg-slate-800 text-slate-100 border-slate-600' : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'}`}
+            className={`pz-btn flex items-center gap-1 px-2 py-1 rounded-md text-xs border cursor-pointer transition ${showHidden ? 'bg-surface-up text-ink-1 border-line-hi' : 'bg-surface-deep text-ink-3 border-line-soft hover:bg-surface-up'}`}
           >
             {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             {t('modList.hide.toggle', { count: hiddenInScope })}
           </button>
         )}
         {picked.size > 1 && (
-          <span className="flex items-center gap-1.5 text-[11px] text-emerald-300">
+          <span className="flex items-center gap-1.5 text-[11px] text-good-300">
             {t('modList.picked.count', { count: picked.size })}
-            <button onClick={() => setPicked(new Set())} title={t('modList.picked.clear')} className="p-0.5 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer"><X className="w-3 h-3" /></button>
+            <button onClick={() => setPicked(new Set())} title={t('modList.picked.clear')} className="p-0.5 rounded text-ink-4 hover:text-ink-1 hover:bg-surface-up cursor-pointer"><X className="w-3 h-3" /></button>
           </span>
         )}
         {inMain('undo') && ctl.undo()}
@@ -2289,14 +1766,14 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
       <div className="flex-1 grid grid-cols-12 gap-6 min-h-0">
         {/* Left Column (7 cols): Reorderable Mod List */}
         <div data-room="shelving" className="pz-panel pz-surface-solid col-span-12 lg:col-span-8 flex flex-col overflow-hidden shadow">
-          <div className="pz-label flex gap-2 pl-5 pr-4 py-2 bg-slate-900 text-slate-500 font-bold text-[10.5px] uppercase tracking-wider border-b border-slate-800 items-center">
+          <div className="pz-label flex gap-2 pl-5 pr-4 py-2 bg-surface-base text-ink-5 font-bold text-[10.5px] uppercase tracking-wider border-b border-line-soft items-center">
             <div className="w-9 shrink-0 text-right">#</div>
             <div className="w-8 shrink-0 text-center">{t('modList.colActive')}</div>
             <div className="flex-1 min-w-0 pl-8">
               {simple ? t('simple.modList.colName') : t('modList.colName')}
-              {filteredMods.length !== scopeMods.length && (
+              {filteredMods.length !== listedCount && (
                 <span className="ml-2 normal-case tracking-normal font-normal text-cyan-400">
-                  {t('modList.showingCount', { shown: filteredMods.length, total: scopeMods.length })}
+                  {t('modList.showingCount', { shown: filteredMods.length, total: listedCount })}
                 </span>
               )}
             </div>
@@ -2304,8 +1781,8 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
           </div>
 
           {activeProfile && orphanMods.length > 0 && dismissedOrphans !== orphanKey && (
-            <div className="bg-sky-950/40 border-b border-sky-800/50 px-4 py-2 flex items-center gap-2 text-xs text-sky-200">
-              <PackagePlus className="w-4 h-4 shrink-0 text-sky-400" />
+            <div className="bg-info-950/40 border-b border-info-800/50 px-4 py-2 flex items-center gap-2 text-xs text-info-200">
+              <PackagePlus className="w-4 h-4 shrink-0 text-info" />
               <span
                 className="flex-1 min-w-0"
                 title={orphanMods.map((m) => m.name).join('\n')}
@@ -2314,14 +1791,14 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
               </span>
               <button
                 onClick={() => void addOrphansToProfile()}
-                className="px-2 py-1 rounded bg-sky-700/60 hover:bg-sky-600/70 text-sky-50 font-medium cursor-pointer"
+                className="px-2 py-1 rounded bg-info-700/60 hover:bg-info-600/70 text-info-50 font-medium cursor-pointer"
               >
                 {t('modList.orphans.add', { count: orphanMods.length })}
               </button>
               {onlyOrphans ? (
                 <button
                   onClick={() => setOnlyOrphans(false)}
-                  className="px-2 py-1 rounded hover:bg-sky-900/60 text-sky-300 cursor-pointer"
+                  className="px-2 py-1 rounded hover:bg-info-900/60 text-info-300 cursor-pointer"
                 >
                   {t('modList.orphans.showAll')}
                 </button>
@@ -2336,14 +1813,14 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
                     setSearchQuery('');
                     setOnlyOrphans(true);
                   }}
-                  className="px-2 py-1 rounded hover:bg-sky-900/60 text-sky-300 cursor-pointer"
+                  className="px-2 py-1 rounded hover:bg-info-900/60 text-info-300 cursor-pointer"
                 >
                   {t('modList.orphans.show')}
                 </button>
               )}
               <button
                 onClick={() => setDismissedOrphans(orphanKey)}
-                className="p-1 rounded hover:bg-sky-900/60 text-sky-400 cursor-pointer"
+                className="p-1 rounded hover:bg-info-900/60 text-info cursor-pointer"
                 title={t('modList.orphans.dismiss')}
                 aria-label={t('modList.orphans.dismiss')}
               >
@@ -2354,52 +1831,56 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
 
           <StarredList variant="strip" entries={starred} onOpen={handleJumpToMod} onOpenAll={onOpenFavorites} />
 
-          <div data-help="modlist.loadsFirst" className="bg-emerald-950/40 border-b border-emerald-800/40 px-4 py-1.5 flex items-center justify-between text-[11px] font-mono text-emerald-400">
+          <div data-help="modlist.loadsFirst" className="bg-good-950/40 border-b border-good-800/40 px-4 py-1.5 flex items-center justify-between text-[11px] font-mono text-good">
             <span className="flex items-center gap-1.5 font-bold">
               <ArrowUpCircle className="w-3.5 h-3.5" />
               {simple ? t('simple.modList.loadsFirst') : t('modList.loadsFirst')}
             </span>
-            <span className="text-[10px] text-emerald-500/80">{t('modList.position', { n: 1 })}</span>
+            <span className="text-[10px] text-good-500/80">{t('modList.position', { n: 1 })}</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+          <div ref={rowSlice.setScroller} className="flex-1 overflow-y-auto p-2 space-y-1">
             {filteredMods.length === 0 ? (
-              <div className="pz-quiet p-8 text-center text-slate-500 text-xs">
+              <div className="pz-quiet p-8 text-center text-ink-5 text-xs">
                 {activeProfile && !showEveryMod && scopeMods.length === 0 ? (
                   <>
                     {t('modList.emptyProfile', { name: activeProfile.name })}
                     <button
                       onClick={() => setShowEveryMod(true)}
-                      className="ml-2 underline text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                      className="ml-2 underline text-good hover:text-good-300 cursor-pointer"
                     >
                       {t('modList.emptyProfileShowAll')}
                     </button>
                   </>
                 ) : searchQuery ? (
-                  <>{t('modList.noMatch')} "<b className="text-slate-400">{searchQuery}</b>"</>
+                  <>{t('modList.noMatch')} "<b className="text-ink-4">{searchQuery}</b>"</>
                 ) : (
                   <>{t('modList.noneFiltered')}</>
                 )}
                 {anyFilter && (
                   <button
                     onClick={clearFilters}
-                    className="ml-2 underline text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                    className="ml-2 underline text-good hover:text-good-300 cursor-pointer"
                   >
                     {t('modList.clearFilters')}
                   </button>
                 )}
               </div>
             ) : (
-              groupBy === 'none' || simple ? filteredMods.map((m) => renderRow(m)) : renderGrouped()
+              !flatList ? renderGrouped() : rowSlice.windowed ? (
+                <div ref={rowSlice.listRef} className="space-y-1" style={{ paddingTop: rowSlice.paddingTop, paddingBottom: rowSlice.paddingBottom }}>
+                  {filteredMods.slice(rowSlice.start, rowSlice.end).map((m) => renderRow(m))}
+                </div>
+              ) : filteredMods.map((m) => renderRow(m))
             )}
           </div>
 
-          <div data-help="modlist.loadsLast" className="bg-amber-950/40 border-t border-amber-800/40 px-4 py-1.5 flex items-center justify-between text-[11px] font-mono text-amber-400">
+          <div data-help="modlist.loadsLast" className="bg-warn-950/40 border-t border-warn-800/40 px-4 py-1.5 flex items-center justify-between text-[11px] font-mono text-warn">
             <span className="flex items-center gap-1.5 font-bold">
               <ArrowDownCircle className="w-3.5 h-3.5" />
               {simple ? t('simple.modList.loadsLast') : t('modList.loadsLast')}
             </span>
-            <span className="text-[10px] text-amber-500/80">{t('modList.position', { n: Math.max(activeRanks.size, 1) })}</span>
+            <span className="text-[10px] text-warn-500/80">{t('modList.position', { n: Math.max(activeRanks.size, 1) })}</span>
           </div>
         </div>
 
@@ -2474,29 +1955,29 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
           onEditGroups={selectedMod && isStudioMod(selectedMod.mod_id) ? undefined : (m) => setMetaOf({ mods: [m], tab: 'groups' })}
           star={selectedMod && !isStudioMod(selectedMod.mod_id) ? <StarButton keep={keep} target={starTarget(selectedMod)} /> : null}
           onPopOut={selectedMod ? () => openModWindow(selectedMod.mod_id, selectedMod.name) : undefined}
-          menuItems={selectedMod ? () => detailMenu(selectedMod) : undefined}
+          menuItems={selectedMod ? () => detailMenu(t, menuState, selectedMod) : undefined}
         />}
       </div>
 
       {/* In-App Auto-Sort Notice Modal */}
       {showAutoSortNotice && (
-        <div className="pz-dialog-backdrop fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-slate-900 border border-emerald-500/50 p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+        <div className="pz-dialog-backdrop fixed inset-0 bg-surface-deep/80 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-surface-base border border-good-500/50 p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center gap-3 border-b border-line-soft pb-3">
+              <div className="w-10 h-10 rounded-xl bg-good-500/10 border border-good-500/30 flex items-center justify-center text-good shrink-0">
                 <Wand2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="pz-dialog-title text-base font-bold text-slate-100">{t('modList.sortDone')}</h3>
-                <p className="pz-quiet text-xs text-slate-400">
+                <h3 className="pz-dialog-title text-base font-bold text-ink-1">{t('modList.sortDone')}</h3>
+                <p className="pz-quiet text-xs text-ink-4">
                   {lastSortMoved === 0 ? t('modList.sortNothing') : t('modList.sortMoved', { count: lastSortMoved })}
                 </p>
               </div>
             </div>
 
             {lastSortReasons.length > 0 && (
-              <div className="pz-card-flat text-xs text-slate-300 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-                <div className="font-bold text-slate-200 mb-1.5">{t('modList.sortWhy')}</div>
+              <div className="pz-card-flat text-xs text-ink-3 bg-surface-deep/60 p-3 rounded-xl border border-line-soft">
+                <div className="font-bold text-ink-2 mb-1.5">{t('modList.sortWhy')}</div>
                 <ul className="space-y-1 max-h-48 overflow-y-auto pr-1">
                   {lastSortReasons.slice(0, 40).map((r, n) => {
                     const name = (id: string) => mods.find((m) => m.mod_id === id)?.name || id;
@@ -2506,29 +1987,29 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
                       </li>
                     );
                   })}
-                  {lastSortReasons.length > 40 && <li className="text-slate-500">{t('modList.sortWhyMore', { count: lastSortReasons.length - 40 })}</li>}
+                  {lastSortReasons.length > 40 && <li className="text-ink-5">{t('modList.sortWhyMore', { count: lastSortReasons.length - 40 })}</li>}
                 </ul>
-                {lastSortMoved > lastSortReasons.length && <div className="pz-quiet text-[11px] text-slate-500 mt-1.5">{t('modList.sortRoom')}</div>}
+                {lastSortMoved > lastSortReasons.length && <div className="pz-quiet text-[11px] text-ink-5 mt-1.5">{t('modList.sortRoom')}</div>}
               </div>
             )}
 
             {simple ? (
-              <p className="pz-card-flat text-xs text-slate-300 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 leading-relaxed">{t('simple.modList.sortRule')}</p>
+              <p className="pz-card-flat text-xs text-ink-3 bg-surface-deep/60 p-3.5 rounded-xl border border-line-soft leading-relaxed">{t('simple.modList.sortRule')}</p>
             ) : (
-              <ul className="pz-card-flat text-xs text-slate-300 space-y-2 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 font-sans leading-relaxed">
+              <ul className="pz-card-flat text-xs text-ink-3 space-y-2 bg-surface-deep/60 p-3.5 rounded-xl border border-line-soft font-sans leading-relaxed">
                 <li dangerouslySetInnerHTML={{ __html: tHtml('modList.sortRule1') }} />
                 <li>{t('modList.sortRule2')}</li>
-                <li className="text-amber-300">{t('modList.sortRule3')}</li>
+                <li className="text-warn-300">{t('modList.sortRule3')}</li>
               </ul>
             )}
 
-            <div className="flex items-center justify-between pt-2 border-t border-slate-800 gap-4">
-              <label className="pz-quiet flex items-center gap-2 text-xs text-slate-400 hover:text-slate-200 cursor-pointer select-none">
+            <div className="flex items-center justify-between pt-2 border-t border-line-soft gap-4">
+              <label className="pz-quiet flex items-center gap-2 text-xs text-ink-4 hover:text-ink-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={dontShowNoticeChecked}
                   onChange={(e) => setDontShowNoticeChecked(e.target.checked)}
-                  className="rounded bg-slate-950 border-slate-700 text-emerald-500 focus-visible:outline-2 focus-visible:outline-emerald-400 focus-visible:outline-offset-2 w-4 h-4 cursor-pointer"
+                  className="rounded bg-surface-deep border-line-strong text-good-500 focus-visible:outline-2 focus-visible:outline-emerald-400 focus-visible:outline-offset-2 w-4 h-4 cursor-pointer"
                 />
                 <span>{t('modList.dontShowAgain')}</span>
               </label>
@@ -2539,7 +2020,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
                     handleUndoSort();
                     setShowAutoSortNotice(false);
                   }}
-                  className="pz-btn px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer shrink-0"
+                  className="pz-btn px-4 py-2 bg-surface-up hover:bg-surface-hi text-ink-2 text-xs font-bold transition cursor-pointer shrink-0"
                 >
                   {t('modList.undo')}
                 </button>
@@ -2551,7 +2032,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
                   }
                   setShowAutoSortNotice(false);
                 }}
-                className="pz-btn pz-btn-primary px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition cursor-pointer shrink-0"
+                className="pz-btn pz-btn-primary px-4 py-2 bg-good-600 hover:bg-good-500 text-white text-xs font-bold shadow transition cursor-pointer shrink-0"
               >
                 {t('modList.understood')}
               </button>

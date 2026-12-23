@@ -78,6 +78,7 @@ pub fn mod_list() -> Vec<String> {
 /// Makes the folder ready (or again): the marker, the player's options as they are now, a list
 /// with only the Link, the Link's files. Nothing is written in `primary`.
 pub fn prepare(primary: &Path, dir: &Path) -> Result<(), String> {
+    crate::jobs::note_for("performance_measure", "getting_ready");
     let mods = dir.join("mods");
     std::fs::create_dir_all(&mods).map_err(|e| format!("Cannot make {}: {}", mods.display(), e))?;
     let _ = std::fs::create_dir_all(dir.join("Lua"));
@@ -107,12 +108,12 @@ pub fn launch_args(dir: &Path, already: &[String]) -> Vec<String> {
 /// Starts the game alone, only when the player asks. Refused while a game runs. Once the game is
 /// open the Java agents (ZombieBuddy) are left for when it closes: the watcher then puts back the
 /// ones the player's own list needs (`studio_link`'s pending agents).
-#[tauri::command(async)]
+#[tauri::command]
 pub fn performance_vanilla_start_cmd<R: tauri::Runtime>(app_handle: tauri::AppHandle<R>, paths: crate::vfs::StudioPaths) -> Result<u32, String> {
     if crate::sandbox::find_running_pz_pid().is_some() {
         return Err("game_running: The game is already running. Close it first, then measure the game alone.".into());
     }
-    let primary = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("no_zomboid: The Zomboid folder was not found.")?;
+    let primary = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
     if paths.pz_install_dir.trim().is_empty() {
         return Err("no_game: The game's folder is not known; set it in Settings.".into());
     }
@@ -120,29 +121,31 @@ pub fn performance_vanilla_start_cmd<R: tauri::Runtime>(app_handle: tauri::AppHa
     if let Some(p) = problem(&d, &primary, Path::new(&paths.pz_install_dir)) {
         return Err(p);
     }
-    prepare(&primary, &d)?;
-    let data = d.to_string_lossy().to_string();
-    let config = crate::sandbox::SandboxLaunchConfig {
-        pz_install_dir: paths.pz_install_dir.clone(),
-        user_zomboid_dir: data.clone(),
-        test_mode: "NORMAL".into(),
-        extra_args: launch_args(&d, &crate::compat::launch_args(&data)),
-    };
-    let pid = crate::sandbox::launch_sandbox_and_watch(app_handle, config)?;
-    // The launch set the Java agents for the empty list; the player's come back once it closes.
-    let _ = crate::load_order::ini_parser::atomic_write(primary.studio(crate::studio_link::AGENTS_PENDING_FILE), "The game alone was measured; the list's Java agents come back when it closes.\n");
-    Ok(pid)
+    crate::jobs::run(crate::jobs::Spec::new("performance_measure", "").quiet(), |_| {
+        prepare(&primary, &d)?;
+        let data = d.to_string_lossy().to_string();
+        let config = crate::sandbox::SandboxLaunchConfig {
+            pz_install_dir: paths.pz_install_dir.clone(),
+            user_zomboid_dir: data.clone(),
+            test_mode: "NORMAL".into(),
+            extra_args: launch_args(&d, &crate::compat::launch_args(&data)),
+        };
+        crate::jobs::note_for("performance_measure", "launching");
+        let pid = crate::sandbox::launch_sandbox_and_watch(app_handle, config)?;
+        let _ = crate::load_order::ini_parser::atomic_write(primary.studio(crate::studio_link::AGENTS_PENDING_FILE), "The game alone was measured; the list's Java agents come back when it closes.\n");
+        Ok(pid)
+    })
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn performance_vanilla_plan_cmd(paths: crate::vfs::StudioPaths) -> Result<VanillaPlan, String> {
-    let primary = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("no_zomboid: The Zomboid folder was not found.")?;
+    let primary = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
     let mut p = plan(&primary, Path::new(&paths.pz_install_dir));
     p.game_running = crate::sandbox::find_running_pz_pid().is_some();
     Ok(p)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn performance_view_cmd(paths: crate::vfs::StudioPaths) -> super::PerformanceView {
     super::view_for(&paths)
 }

@@ -8,7 +8,7 @@
 
 use crate::studio_home::StudioJoin;
 use crate::catalog::modinfo::parse_game_mod_info;
-use crate::load_order::mod_info::{get_existing_user_zomboid_dirs, select_mod_info_for_build, version_dir_int};
+use crate::load_order::mod_info::{select_mod_info_for_build, version_dir_int};
 pub mod from_url;
 
 use serde::{Deserialize, Serialize};
@@ -145,7 +145,7 @@ pub(crate) fn copy_tree(src: &Path, dst: &Path) -> io::Result<()> {
         let entry = entry?;
         let meta = fs::symlink_metadata(entry.path())?;
         let target = dst.join(entry.file_name());
-        if meta.file_type().is_symlink() {
+        if crate::platform::is_link(&entry.path()) {
             continue; // never follow links out of the mod
         } else if meta.is_dir() {
             copy_tree(&entry.path(), &target)?;
@@ -256,10 +256,7 @@ pub fn install_mods(
     origin: Option<crate::origins::ModOrigin>,
 ) -> Result<InstallResult, String> {
     let source_path = Path::new(source);
-    let zomboid = get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
     let mods_dir = zomboid.join("mods");
 
     let fallback_name = source_path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Mod".into());
@@ -386,6 +383,23 @@ mod tests {
         t
     }
 
+    #[test]
+    fn copying_a_mod_never_follows_a_link_out_of_it() {
+        let t = Tmp(unique_temp_dir("copy-links"));
+        let outside = t.0.join("outside");
+        let src = t.0.join("src");
+        fs::create_dir_all(&outside).unwrap();
+        fs::create_dir_all(src.join("media")).unwrap();
+        fs::write(outside.join("secret.txt"), "x").unwrap();
+        fs::write(src.join("mod.info"), "id=A\n").unwrap();
+        crate::platform::link_dir(&src.join("linked"), &outside).unwrap();
+        let dst = t.0.join("dst");
+        copy_tree(&src, &dst).unwrap();
+        assert!(dst.join("mod.info").is_file() && dst.join("media").is_dir());
+        assert!(!dst.join("linked").exists());
+        let _ = fs::remove_dir(src.join("linked"));
+    }
+
     fn make_zip(path: &Path, files: &[(&str, &str)]) {
         let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
         let opts = zip::write::SimpleFileOptions::default();
@@ -398,6 +412,7 @@ mod tests {
 
     #[test]
     fn installs_nested_b42_mod_from_zip_and_refuses_silent_overwrite() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = zomboid("zip");
         let z = t.0.join("Zomboid").to_string_lossy().to_string();
         let archive = t.0.join("download.zip");
@@ -424,6 +439,7 @@ mod tests {
 
     #[test]
     fn loose_files_use_the_mod_id_and_b41_mods_get_a_warning() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = zomboid("loose");
         let z = t.0.join("Zomboid").to_string_lossy().to_string();
         let archive = t.0.join("old.zip");
@@ -436,6 +452,7 @@ mod tests {
 
     #[test]
     fn records_where_the_mod_came_from() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = zomboid("origin");
         let z = t.0.join("Zomboid").to_string_lossy().to_string();
         let archive = t.0.join("grmt.zip");
@@ -448,6 +465,7 @@ mod tests {
 
     #[test]
     fn refuses_zip_slip_and_unsupported_archives() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = zomboid("slip");
         let z = t.0.join("Zomboid").to_string_lossy().to_string();
         let evil = t.0.join("evil.zip");
@@ -468,6 +486,7 @@ mod tests {
     /// A 7z gets the same treatment as a zip: the mod inside is found and installed.
     #[test]
     fn installs_from_a_7z_archive() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = zomboid("sevenz");
         let z = t.0.join("Zomboid").to_string_lossy().to_string();
         let src = t.0.join("src/SevenMod");
@@ -486,6 +505,7 @@ id=SevenMod
 
     #[test]
     fn installs_from_an_extracted_folder_with_several_mods() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = zomboid("folder");
         let z = t.0.join("Zomboid").to_string_lossy().to_string();
         let src = t.0.join("extracted");

@@ -7,6 +7,7 @@ import i18next from 'i18next';
 import { Archive, Check, ExternalLink, Loader2, Newspaper, RefreshCw } from 'lucide-react';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
+import { sharedBrainOverview } from '../../services/brainShared';
 import { AuthorLink, BrainInsight, KeptVersion, UpdatedItem, WhatsNew } from '../../types';
 import { useUpdateCycle } from './cycle/useUpdateCycle';
 import { CycleLines } from './cycle/CycleLines';
@@ -47,7 +48,7 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
   const [insights, setInsights] = useState<BrainInsight[]>([]);
   const readSide = useCallback(() => {
     void TauriService.listKeptVersions(paths).then(setKeptVersions);
-    void TauriService.brainOverview(paths).then((o) => setInsights(o?.insights ?? []));
+    void sharedBrainOverview(paths).then((o) => setInsights(o?.insights ?? []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths.user_zomboid_dir, paths.workshop_dir]);
   useEffect(() => readSide(), [readSide, changeRev]);
@@ -106,6 +107,7 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
   const isSeen = (i: UpdatedItem) => seen.has(updateKey(i));
   // Seen ones go after the new ones, but only as the page loads: re-sorting on each mark moved the
   // next card under the pointer, and a second click marked it too.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const seenAtLoad = useMemo(() => readSeen(), [data]);
   /** Workshop id -> its picture, for the cards. */
   const [pictures, setPictures] = useState<Map<string, string>>(new Map());

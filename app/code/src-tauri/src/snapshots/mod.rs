@@ -13,6 +13,7 @@
 //! launches the game with `-modfolders mods,workshop,steam` so the copy wins over the Workshop
 //! original. "Back to the Workshop version" moves that copy to the backups.
 
+pub mod commands;
 pub mod place;
 pub mod store;
 
@@ -23,7 +24,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::catalog::{ModCatalog, ModSource};
-use crate::load_order::mod_info::get_existing_user_zomboid_dirs;
 use crate::origins::{self, ModOrigin};
 use store::{CapContext, KeepInfo, Store, StoreSettings, StoreStatus, VersionMod};
 
@@ -65,10 +65,7 @@ pub struct KeptVersion {
 }
 
 fn zomboid_dir(user_zomboid_dir: &str) -> Result<PathBuf, String> {
-    get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?)
 }
 
 fn date_of(unix: u64) -> Option<String> {
@@ -107,9 +104,9 @@ pub fn keep_mod(catalog: &ModCatalog, user_zomboid_dir: &str, workshop_dir: &str
     if let Some(g) = drive_guard(&store, u64::MAX, 0, 0) {
         if g.free_bytes <= g.reserve_bytes {
             return Err(format!(
-                "{} has {} MB free and the Studio leaves {}% of a drive free: nothing more is kept there. Free some space or move the kept versions to another drive (Settings, App).",
+                "{} has {} free and the Studio leaves {}% of a drive free: nothing more is kept there. Free some space or move the kept versions to another drive (Settings, App).",
                 g.disk,
-                g.free_bytes >> 20,
+                crate::disk_usage::size_text(g.free_bytes),
                 store::DRIVE_RESERVE_PERCENT
             ));
         }
@@ -719,7 +716,7 @@ fn round_key(paths: &crate::vfs::StudioPaths) -> Vec<(u64, u64)> {
 /// whenever Steam's record, a profile, the game's list or the settings changed (checked every
 /// five minutes). Never while the game runs.
 pub fn watch_in_background() {
-    std::thread::spawn(|| {
+    crate::watcher::spawn_watcher("kept versions watcher", || {
         std::thread::sleep(std::time::Duration::from_secs(90));
         let mut last: Option<Vec<(u64, u64)>> = None;
         loop {
@@ -793,6 +790,7 @@ mod tests {
 
     #[test]
     fn nothing_is_kept_before_the_player_decides() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, _src, z) = setup("decide");
         let zp = Path::new(&z);
         assert!(!decided(zp), "a new PC has not decided");
@@ -805,6 +803,7 @@ mod tests {
 
     #[test]
     fn a_plain_copy_from_before_the_store_is_listed_put_back_and_deleted() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (t, src, z) = setup("legacy");
         let path = legacy_copy(&z, &src);
         let listed = list_kept_versions(&z, "");
@@ -834,6 +833,7 @@ mod tests {
 
     #[test]
     fn a_stored_version_is_put_back_as_a_local_copy_and_taken_out_again() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (t, src, z) = setup("store");
         let zomboid = t.0.join("Zomboid");
         let store = Store::at(&zomboid);
@@ -883,6 +883,7 @@ mod tests {
 
     #[test]
     fn the_switch_keeps_the_default_cap_and_a_new_cap_is_the_players() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, _src, z) = setup("settings");
         let ten = store::DEFAULT_CAP_BYTES;
         // Switching off with the cap shown leaves it the default's.
@@ -898,6 +899,7 @@ mod tests {
 
     #[test]
     fn only_the_studios_own_kept_versions_are_touched() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (t, _src, z) = setup("outside");
         let elsewhere = t.0.join("elsewhere");
         fs::create_dir_all(&elsewhere).unwrap();

@@ -5,7 +5,7 @@ import { cycleLine } from './cycle';
 import type { Cycle } from './cycleApi';
 
 const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}:${JSON.stringify(o)}` : k);
-const job = (over: Partial<StudioJob>): StudioJob => ({ id: 'd', kind: 'doctor_update', title: '42.23.0', from: '', to: '', bytes_done: 0, bytes_total: 0, files_done: 0, files_total: 0, steps_done: 0, steps_total: 6, state: 'running', cancellable: true, cancel_note: 'doctor', no_cancel: null, cancel_asked: false, error: null, started: 100, ended: null, current: 'keep', ...over });
+const job = (over: Partial<StudioJob>): StudioJob => ({ id: 'd', kind: 'doctor_update', title: '42.23.0', from: '', to: '', bytes_done: 0, bytes_total: 0, files_done: 0, files_total: 0, steps_done: 0, steps_total: 6, state: 'running', cancellable: true, cancel_note: 'doctor', no_cancel: null, cancel_asked: false, error: null, started: 100, ended: null, current: 'keep', quiet: false, ...over });
 
 describe("the Doctor's run as a job", () => {
   it('has the six phases the backend runs', () => {

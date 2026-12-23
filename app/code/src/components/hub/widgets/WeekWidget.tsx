@@ -4,12 +4,12 @@ import { WeekCycle, hoursText } from '../hubData';
 import { Go, GoTo, Muted } from './common';
 
 /** The last seven days of the cycle: played, seen, learned, fixed, and whether the fixes worked. */
-export const WeekWidget: React.FC<{ week: WeekCycle | null; compact: boolean; go: GoTo | null }> = ({ week, compact, go }) => {
+export const WeekWidget: React.FC<{ week: WeekCycle | null; simple: boolean; compact: boolean; go: GoTo | null }> = ({ week, simple, compact, go }) => {
   const { t, tm } = useModeText();
   if (!week) return <Muted>{t('hub.week.reading')}</Muted>;
   if (week.sessions + week.servers === 0) return <Muted>{t('hub.week.none')}</Muted>;
   const doctor = go ? () => go('HEALTH', 'home') : undefined;
-  const monitor = go ? () => go('MONITOR') : undefined;
+  const monitor = go && !simple ? () => go('MONITOR') : undefined;
 
   if (compact) {
     return (

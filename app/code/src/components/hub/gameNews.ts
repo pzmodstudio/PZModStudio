@@ -7,6 +7,8 @@ export interface NewsItem {
   date: number;
   author: string;
   excerpt: string;
+  article?: string;
+  media?: string[];
   patch_notes: boolean;
 }
 

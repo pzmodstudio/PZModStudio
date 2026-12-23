@@ -5,24 +5,22 @@ use super::*;
 use crate::vfs::StudioPaths;
 
 #[tauri::command]
-pub async fn preview_saves_cmd(paths: StudioPaths, dir: String, save: Option<String>) -> Result<Vec<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let primary = primary_dir(&paths)?;
-        let target = prerelease_dir(&load_config(), &primary);
-        if target != PathBuf::from(dir) || !data_dir::is_prepared(&target) {
-            return Err("Prepare the pre-release folder first.".into());
+pub fn preview_saves_cmd(paths: StudioPaths, dir: String, save: Option<String>) -> Result<Vec<String>, String> {
+    let primary = primary_dir(&paths)?;
+    let target = prerelease_dir(&load_config(), &primary);
+    if target != PathBuf::from(dir) || !data_dir::is_prepared(&target) {
+        return Err("Prepare the pre-release folder first.".into());
+    }
+    if let Some(problem) = data_dir::problem(&target, &primary, &game_dir(&paths)) {
+        return Err(problem);
+    }
+    if let Some(id) = save {
+        if crate::sandbox::find_running_pz_pid().is_some() {
+            return Err("game_running: Close the game first.".into());
         }
-        if let Some(problem) = data_dir::problem(&target, &primary, &game_dir(&paths)) {
-            return Err(problem);
-        }
-        if let Some(id) = save {
-            if crate::sandbox::find_running_pz_pid().is_some() {
-                return Err("game_running: Close the game first.".into());
-            }
-            return crate::save_backup::copy_world(&primary, &target, &id, true).map(|name| vec![name]);
-        }
-        Ok(crate::save_backup::list_saves(&primary).into_iter().filter(|id| crate::save_backup::preview_candidate(&primary, id)).collect())
-    }).await.map_err(|e| e.to_string())?
+        return crate::save_backup::copy_world(&primary, &target, &id, true).map(|name| vec![name]);
+    }
+    Ok(crate::save_backup::list_saves(&primary).into_iter().filter(|id| crate::save_backup::preview_candidate(&primary, id)).collect())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -84,18 +82,18 @@ fn plan_for(paths: &StudioPaths, dest: Option<String>) -> Result<(FreezePlanView
     Ok((view, p))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_view_cmd(paths: StudioPaths) -> Result<GameBuildsView, String> {
     view(&paths)
 }
 
 /// Where a frozen copy would go, what it takes (all, and with hardlinks) and the free space.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_freeze_plan_cmd(paths: StudioPaths, dest: Option<String>) -> Result<FreezePlanView, String> {
     plan_for(&paths, dest).map(|(v, _)| v)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_freeze_start_cmd(paths: StudioPaths, dest: String, hardlinks: bool) -> Result<freeze::FreezeProgress, String> {
     // Taken before anything is checked or spawned; let go when the copy ends (or on refusal here).
     let slot = freeze::claim()?;
@@ -128,12 +126,12 @@ pub fn game_builds_freeze_start_cmd(paths: StudioPaths, dest: String, hardlinks:
     Ok(freeze::FreezeProgress { running: true, phase: "copying".into(), dest: v.dest, ..Default::default() })
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_freeze_progress_cmd() -> Option<freeze::FreezeProgress> {
     freeze::progress()
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_freeze_cancel_cmd() -> bool {
     freeze::cancel()
 }
@@ -146,7 +144,7 @@ fn frozen_dir_known(dir: &str) -> Result<PathBuf, String> {
 
 /// Files of a frozen build that changed since freezing (only hardlinked ones can), after hashing
 /// the suspects: an empty list means it is as it was frozen.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_check_cmd(dir: String) -> Result<Vec<String>, String> {
     let d = frozen_dir_known(&dir)?;
     let mut rec = freeze::read_record(&d).ok_or("not_frozen: The copy's record is missing.")?;
@@ -158,7 +156,7 @@ pub fn game_builds_check_cmd(dir: String) -> Result<Vec<String>, String> {
 /// a game runs from it or a copy is being made into it, then to the Recycle Bin, or the Studio's
 /// bin when the Recycle Bin cannot take it. Never deleted for good. Returns where it went
 /// (`recycle`, `studio_bin`; `gone` when the folder was not there any more).
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_remove_cmd(paths: StudioPaths, dir: String) -> Result<String, String> {
     if crate::sandbox::find_running_pz_pid().is_some() {
         return Err("game_running: Close the game first.".into());
@@ -208,13 +206,13 @@ fn data_plan(paths: &StudioPaths, dir: Option<String>) -> Result<(data_dir::Data
 }
 
 /// Where the pre-release's data folder goes, its list and the local mods it carries.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_data_plan_cmd(paths: StudioPaths, dir: Option<String>) -> Result<data_dir::DataDirPlan, String> {
     data_plan(&paths, dir).map(|(p, _, _)| p)
 }
 
 /// Makes the folder the plan showed (or brings it up to date) and keeps it as the pre-release's.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_data_create_cmd(paths: StudioPaths, dir: String) -> Result<data_dir::DataDirPlan, String> {
     if crate::sandbox::find_running_pz_pid().is_some() {
         return Err("game_running: Close the game first.".into());
@@ -246,13 +244,13 @@ pub fn readiness_for(paths: &StudioPaths, target: Option<String>) -> Result<read
     Ok(readiness::report(&paths.workshop_dir, &paths.user_zomboid_dir, &active, from, to))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_readiness_cmd(paths: StudioPaths, target: Option<String>) -> Result<readiness::Readiness, String> {
     readiness_for(&paths, target)
 }
 
 /// Starts one build with its own data folder, after checking it can.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_launch_cmd<R: tauri::Runtime>(app_handle: tauri::AppHandle<R>, paths: StudioPaths, key: String, mode: String) -> Result<u32, String> {
     if crate::sandbox::find_running_pz_pid().is_some() {
         return Err("game_running: The game is already running: one build at a time.".into());
@@ -284,20 +282,20 @@ pub fn game_builds_launch_cmd<R: tauri::Runtime>(app_handle: tauri::AppHandle<R>
     Ok(pid)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_launch_check_cmd() -> Option<launch::LaunchCheck> {
     launch::last_check()
 }
 
 /// Opens Steam's own window (steam.exe, no link), for the player to change the branch there.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_open_steam_cmd() -> Result<(), String> {
     let exe = steam_exe().ok_or("no_steam: Steam's program was not found: open Steam yourself.")?;
     std::process::Command::new(exe).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Opens SteamCMD in its own window, set to install the game into `dir` (advanced).
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_steamcmd_open_cmd(paths: StudioPaths, dir: String) -> Result<Vec<String>, String> {
     if crate::sandbox::find_running_pz_pid().is_some() {
         return Err("game_running: Close the game first: SteamCMD signed in with your account can stop it.".into());
@@ -319,36 +317,41 @@ pub fn game_builds_steamcmd_open_cmd(paths: StudioPaths, dir: String) -> Result<
 }
 
 /// SteamCMD from Valve (~3 MB, signature checked) into the Studio's folder: only after the player said yes.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_steamcmd_download_cmd() -> Result<String, String> {
     let into = crate::server_manager::dedicated::studio_steamcmd_dir();
     crate::server_manager::dedicated::download_steamcmd(&into, &mut |_, _| {}).map(|p| p.to_string_lossy().to_string())
 }
 
 /// Steam's branch names for the game (its own cache, else SteamCMD's last record).
-#[tauri::command(async)]
+#[tauri::command]
 pub fn steam_branches_cmd(paths: StudioPaths) -> Vec<Branch> {
     primary_dir(&paths).map(|z| known_branches(&z).0).unwrap_or_default()
 }
 
 /// The build Diagnostics judges the Zomboid folder for, with what it can be switched to.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_judged_cmd(paths: StudioPaths) -> Option<judged::JudgedBuild> {
     judged::for_folder(&paths.user_zomboid_dir)
 }
 
 /// The player's switch for the Zomboid folder ("" = the build it played last, automatically).
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_set_judged_cmd(key: String) -> Result<(), String> {
     judged::set_normal(&key)
 }
 
 /// The pre-release's data folder and its console.txt, when the folder was made.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn game_builds_prerelease_log_cmd(paths: StudioPaths) -> Option<String> {
     let primary = primary_dir(&paths).ok()?;
     let dir = prerelease_dir(&load_config(), &primary);
     data_dir::is_prepared(&dir).then(|| dir.join("console.txt").to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn game_news_cmd(paths: StudioPaths, refresh: bool) -> Result<crate::game_news::GameNews, String> {
+    crate::game_news::status(&paths, refresh)
 }
 
 #[cfg(test)]

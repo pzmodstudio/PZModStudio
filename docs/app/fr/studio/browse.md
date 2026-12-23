@@ -7,6 +7,9 @@ aliases:
 
 Parcourir les mods, c'est là que vous trouvez et obtenez de nouveaux mods : cherchez dans le Workshop de Steam et sur Nexus Mods, passez en revue ce que vous avez déjà, tenez vos propres listes et installez des mods que vous avez téléchargés vous-même.
 
+![Parcourir les mods sur l'onglet Steam Workshop, avec la barre de recherche, les filtres et les cartes de mods](img:browse)
+*Parcourir les mods : en haut les onglets de chaque source, puis la recherche, les filtres par catégorie et les cartes de mods.*
+
 ## Ce que vous voyez
 
 - Quatre [onglets en haut](ui:browse.tabs) : **Steam Workshop**, **Nexus Mods**, **Mes mods** (avec le nombre que vous en avez) et **Mes listes**. Chaque onglet garde sa page et ses filtres quand vous en changez.

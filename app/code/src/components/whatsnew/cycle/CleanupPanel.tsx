@@ -4,7 +4,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { Button } from '../../../theme/ui';
 import type { StudioPathsUI } from '../../settings/SettingsModule';
 import { BuildsApi, errText } from '../../builds/buildsApi';
-import { problemText, size } from '../../builds/gameBuilds';
+import { problemText } from '../../builds/gameBuilds';
+import { formatBytes } from '../../../utils/bytes';
 import { CleanupItem, CycleApi } from './cycleApi';
 import { ask } from '../../common/ask';
 
@@ -34,7 +35,7 @@ export const CleanupPanel: React.FC<{ paths: StudioPathsUI; cycleKey: string; do
 
   const label = (i: CleanupItem) =>
     i.kind === 'frozen' ? t('whatsNew.cycle.clean.frozen', { label: i.label }) : i.kind === 'data_folder' ? t('whatsNew.cycle.clean.data', { saves: i.saves }) : t('whatsNew.cycle.clean.kept', { label: i.label });
-  const bytes = (i: CleanupItem) => (i.shared ? t('whatsNew.cycle.clean.upTo', { size: size(i.bytes) }) : size(i.bytes));
+  const bytes = (i: CleanupItem) => (i.shared ? t('whatsNew.cycle.clean.upTo', { size: formatBytes(i.bytes) }) : formatBytes(i.bytes));
 
   const remove = async (i: CleanupItem) => {
     const key = i.kind === 'frozen' ? 'frozenConfirm' : i.kind === 'data_folder' ? 'dataConfirm' : 'keptConfirm';

@@ -1,15 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
-import { page, useStrings } from '../lib/i18n';
+import { page, useStrings, LOCALES, type Lang } from '../lib/i18n';
 const t = useStrings('en');
-const es = useStrings('es');
 ---
-<Base lang="en" path="404/" title={t('404.metaTitle')} description={t('404.lede')} langs={['en']} noindex>
-  <main id="main">
-    <div class="pagehead"><div class="wrap">
-      <span class="kicker rust">404</span><h1>{t('404.title')}</h1>
-      <p>{t('404.lede')} <a href={page('en')}>{t('404.home')}</a> · <a href={page('en', 'download/')}>{t('nav.download')}</a>.</p>
-      <p lang="es" class="dim">{es('404.lede')} <a href={page('es')} hreflang="es">{es('404.home')}</a>.</p>
-    </div></div>
+<Base lang="en" title={t('404.metaTitle')} description={t('404.lede')} noindex>
+  <main id="main" class="wrap">
+    <h1>404</h1>
+    {(Object.keys(LOCALES) as Lang[]).map((lang) => (
+      <p lang={lang}>{useStrings(lang)('404.lede')} <a href={page(lang)}>{useStrings(lang)('404.home')}</a> · <a href={page(lang, 'download/')}>{useStrings(lang)('nav.download')}</a></p>
+    ))}
   </main>
 </Base>

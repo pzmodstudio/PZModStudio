@@ -1,3 +1,4 @@
+use crate::platform::is_reparse_point;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,27 +17,13 @@ pub struct Link {
     pub target: String,
 }
 
-pub fn is_link(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|m| {
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            m.file_type().is_symlink() || m.file_attributes() & 0x400 != 0
-        }
-        #[cfg(not(windows))]
-        {
-            m.file_type().is_symlink()
-        }
-    })
-}
-
 fn plain(text: &str) -> PathBuf {
     let t = text.trim_start_matches(r"\\?\").trim_start_matches(r"\??\");
     PathBuf::from(t.strip_prefix("UNC\\").map(|u| format!(r"\\{}", u)).unwrap_or_else(|| t.to_string()))
 }
 
 pub fn link_target(path: &Path) -> Option<PathBuf> {
-    if !is_link(path) {
+    if !is_reparse_point(path) {
         return None;
     }
     let t = plain(&fs::read_link(path).ok()?.to_string_lossy());
@@ -44,7 +31,7 @@ pub fn link_target(path: &Path) -> Option<PathBuf> {
 }
 
 pub fn remove_link(path: &Path) -> Result<(), String> {
-    if !is_link(path) {
+    if !is_reparse_point(path) {
         return Err(format!("{} is not a link.", path.display()));
     }
     fs::remove_dir(path).or_else(|_| fs::remove_file(path)).map_err(|e| format!("Cannot remove the link {}: {}", path.display(), e))
@@ -63,10 +50,10 @@ pub fn make_link(link: &Path, target: &Path) -> Result<(), String> {
 }
 
 fn writable(path: &Path) {
-    let Ok(m) = fs::symlink_metadata(path) else { return };
-    if m.file_type().is_symlink() {
+    if crate::platform::is_link(path) {
         return;
     }
+    let Ok(m) = fs::symlink_metadata(path) else { return };
     let mut p = m.permissions();
     if p.readonly() {
         #[allow(clippy::permissions_set_readonly_false)]
@@ -89,7 +76,7 @@ pub fn measure(root: &Path) -> Size {
 
 fn walk_size(dir: &Path, size: &mut Size) {
     for p in entries(dir).unwrap_or_default() {
-        if is_link(&p) {
+        if is_reparse_point(&p) {
             let target = link_target(&p).map(|t| t.to_string_lossy().to_string()).unwrap_or_default();
             size.links.push(Link { path: p.to_string_lossy().to_string(), target });
         } else if p.is_dir() {
@@ -129,7 +116,7 @@ fn copy_file(from: &Path, to: &Path) -> Result<u64, String> {
 fn copy_link(c: &Copy, link: &Path, to: &Path) -> Result<(), String> {
     let target = link_target(link).ok_or_else(|| format!("Cannot read the link {}.", link.display()))?;
     let target = relink_target(&target, c.from_root, c.link_root);
-    if is_link(to) {
+    if is_reparse_point(to) {
         if link_target(to).as_deref() == Some(target.as_path()) {
             return Ok(());
         }
@@ -146,7 +133,7 @@ pub fn copy_tree(c: &Copy, from: &Path, to: &Path) -> Result<(), String> {
         }
         let Some(name) = p.file_name() else { continue };
         let d = to.join(name);
-        if is_link(&p) {
+        if is_reparse_point(&p) {
             copy_link(c, &p, &d)?;
         } else if p.is_dir() {
             copy_tree(c, &p, &d)?;
@@ -166,12 +153,12 @@ pub fn differences(from: &Path, to: &Path, since: SystemTime, out: &mut Vec<Path
     for p in entries(from).unwrap_or_default() {
         let Some(name) = p.file_name() else { continue };
         let d = to.join(name);
-        if is_link(&p) {
-            if !is_link(&d) {
+        if is_reparse_point(&p) {
+            if !is_reparse_point(&d) {
                 out.push(p);
             }
         } else if p.is_dir() {
-            if d.is_dir() && !is_link(&d) {
+            if d.is_dir() && !is_reparse_point(&d) {
                 differences(&p, &d, since, out);
             } else {
                 out.push(p);
@@ -198,7 +185,7 @@ pub fn copy_verified(c: &Copy) -> Result<(), String> {
         for p in diff {
             let Some(rest) = inside(&p, c.from_root) else { continue };
             let d = c.to_root.join(rest);
-            if is_link(&p) {
+            if is_reparse_point(&p) {
                 copy_link(c, &p, &d)?;
             } else if p.is_dir() {
                 copy_tree(c, &p, &d)?;
@@ -211,14 +198,14 @@ pub fn copy_verified(c: &Copy) -> Result<(), String> {
 }
 
 pub fn remove_tree(root: &Path) -> Result<(), String> {
-    if is_link(root) {
+    if is_reparse_point(root) {
         return remove_link(root);
     }
     if !root.exists() {
         return Ok(());
     }
     for p in entries(root)? {
-        if is_link(&p) {
+        if is_reparse_point(&p) {
             remove_link(&p)?;
         } else if p.is_dir() {
             remove_tree(&p)?;

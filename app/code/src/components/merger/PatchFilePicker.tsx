@@ -5,6 +5,7 @@ import { TauriService, explainError } from '../../services/tauri';
 import { Wrench, X } from 'lucide-react';
 import i18next from 'i18next';
 import { tell } from '../common/ask';
+import { formatBytes } from '../../utils/bytes';
 
 interface PatchFilePickerProps {
   open: boolean;
@@ -148,7 +149,7 @@ export const PatchFilePicker: React.FC<PatchFilePickerProps> = ({ open, initialM
                     >
                       <span className="font-mono truncate">{f.relative_path}</span>
                       <span className="font-mono text-[10px] text-slate-500 shrink-0">
-                        {(f.bytes / 1024).toFixed(1)} KB
+                        {formatBytes(f.bytes)}
                       </span>
                     </button>
                   ))

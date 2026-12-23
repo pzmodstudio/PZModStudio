@@ -86,16 +86,16 @@ export const LoadRules: React.FC<LoadRulesProps> = ({ paths, mod, mods, onClose,
   };
 
   const Row = ({ rule, text }: { rule: UserRule; text: React.ReactNode }) => (
-    <div className="p-2.5 flex items-start justify-between gap-3 hover:bg-slate-950/60 transition">
+    <div className="p-2.5 flex items-start justify-between gap-3 hover:bg-surface-deep/60 transition">
       <div className="min-w-0">
-        <div className="pz-body text-xs text-slate-200">{text}</div>
-        {rule.note && <div className="pz-quiet text-[10px] text-slate-500 mt-0.5">{rule.note}</div>}
+        <div className="pz-body text-xs text-ink-2">{text}</div>
+        {rule.note && <div className="pz-quiet text-[10px] text-ink-5 mt-0.5">{rule.note}</div>}
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         <button data-tone="danger"
           onClick={() => void remove(rule)}
           disabled={busy}
-          className="pz-btn px-2 py-1 text-[11px] text-slate-400 hover:text-red-300 border border-slate-800 hover:border-red-900 cursor-pointer transition disabled:opacity-50"
+          className="pz-btn px-2 py-1 text-[11px] text-ink-4 hover:text-bad-300 border border-line-soft hover:border-bad-900 cursor-pointer transition disabled:opacity-50"
           title={t('dialogs.rules.removeTitle')}
         >
           {t('dialogs.rules.remove')}
@@ -106,43 +106,43 @@ export const LoadRules: React.FC<LoadRulesProps> = ({ paths, mod, mods, onClose,
 
   return (
     <div className="pz-dialog-backdrop fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={onClose}>
-      <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-slate-900 border border-slate-700 shadow-2xl w-full max-w-xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-surface-base border border-line-strong shadow-2xl w-full max-w-xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="pz-dialog-title text-sm font-bold text-slate-100 flex items-center gap-2">
+            <h3 className="pz-dialog-title text-sm font-bold text-ink-1 flex items-center gap-2">
               <ListOrdered className="w-4 h-4 text-cyan-400" />
               <span>{t('dialogs.rules.title', { name: mod.name })}</span>
             </h3>
-            <p className="pz-quiet text-[11px] text-slate-400 mt-0.5">
+            <p className="pz-quiet text-[11px] text-ink-4 mt-0.5">
               {t('dialogs.rules.blurb')}
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-300 p-1 cursor-pointer">
+          <button onClick={onClose} className="text-ink-5 hover:text-ink-3 p-1 cursor-pointer">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="space-y-2">
-          <div className="pz-label text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('dialogs.rules.mustLoadAfter', { name: mod.name })}</div>
+          <div className="pz-label text-[10px] font-bold uppercase tracking-wider text-ink-5">{t('dialogs.rules.mustLoadAfter', { name: mod.name })}</div>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('dialogs.rules.whichMod')}
-            className="pz-input w-full bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+            className="pz-input w-full bg-surface-deep border border-line-soft px-3 py-1.5 text-xs text-ink-2 focus:outline-none focus:border-good-500"
           />
           {candidates.length > 0 && (
-            <div className="rounded-xl border border-slate-800 divide-y divide-slate-900 max-h-48 overflow-y-auto">
+            <div className="rounded-xl border border-line-soft divide-y divide-slate-900 max-h-48 overflow-y-auto">
               {candidates.map((m) => (
                 <button
                   key={m.mod_id}
                   type="button"
                   disabled={busy}
                   onClick={() => void add(m)}
-                  className="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-slate-950/70 cursor-pointer flex items-center justify-between gap-2 disabled:opacity-50"
+                  className="w-full text-left px-3 py-2 text-xs text-ink-3 hover:bg-surface-deep/70 cursor-pointer flex items-center justify-between gap-2 disabled:opacity-50"
                 >
                   <span className="truncate">{m.name}</span>
-                  <span className="font-mono text-[10px] text-slate-500 shrink-0">{m.mod_id}</span>
+                  <span className="font-mono text-[10px] text-ink-5 shrink-0">{m.mod_id}</span>
                 </button>
               ))}
             </div>
@@ -152,16 +152,16 @@ export const LoadRules: React.FC<LoadRulesProps> = ({ paths, mod, mods, onClose,
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={t('dialogs.rules.notePlaceholder')}
-            className="pz-input w-full bg-slate-950 border border-slate-800 px-3 py-1.5 text-[11px] text-slate-300 focus:outline-none focus:border-emerald-500"
+            className="pz-input w-full bg-surface-deep border border-line-soft px-3 py-1.5 text-[11px] text-ink-3 focus:outline-none focus:border-good-500"
           />
         </div>
 
         {rules === null ? (
-          <p className="pz-quiet text-xs text-slate-400 py-2 text-center">{t('dialogs.rules.reading')}</p>
+          <p className="pz-quiet text-xs text-ink-4 py-2 text-center">{t('dialogs.rules.reading')}</p>
         ) : mine.length === 0 && theirs.length === 0 ? (
-          <p className="pz-quiet text-xs text-slate-400 py-2 text-center">{t('dialogs.rules.none')}</p>
+          <p className="pz-quiet text-xs text-ink-4 py-2 text-center">{t('dialogs.rules.none')}</p>
         ) : (
-          <div className="rounded-xl border border-slate-800 divide-y divide-slate-800 max-h-64 overflow-y-auto">
+          <div className="rounded-xl border border-line-soft divide-y divide-slate-800 max-h-64 overflow-y-auto">
             {mine.map((r) => (
               <Row key={`${r.mod_id}>${r.after}`} rule={r} text={<>{t('dialogs.rules.loadsAfter')} <b>{nameOf(r.after)}</b></>} />
             ))}

@@ -12,7 +12,7 @@ import { MenuTone, toneOf } from './menuTone';
 import { playUi } from '../../services/uiSound';
 import { FieldActions, FoundSubject, SubjectKind, SubjectNode, findSubject, isTextField, menuAtSubject, namedSubject, subjectItems, subjectLabel, withSubjectOffers } from './menuSubject';
 import { goTo } from './goTo';
-import { HELP_SLOT, HelpNode, HelpQuery, helpKeysFrom, openHelpFor } from './menuHelp';
+import { HELP_SLOT, HelpNode, HelpQuery, helpKeysFrom, helpOnlyZone, opensMenu, openHelpFor } from './menuHelp';
 import { LOOK_OPEN_EVENT, LookScope, lookOwnerFor, lookOwnerKeys, withLookAndHelp } from './menuLook';
 import { screenMenu } from '../../services/screenMenu';
 import './menuFx.css';
@@ -155,6 +155,8 @@ export const menuPanelClosed = (back: boolean) => bringBack?.(back);
 
 /** `showContextMenu(event, items, subject?)` — call it from an element's `onContextMenu`. */
 export const useContextMenu = () => useContext(ContextMenuContext);
+
+const helpOnlyMarks = new WeakSet<Event>();
 
 let menuIds = 0;
 /** The menus' closing fade, in ms (none under reduced motion). */
@@ -371,6 +373,7 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // field keeps the browser's own menu (cut, copy, paste) even inside something with a menu.
   const showMenu = useCallback<ShowMenu>((event, given, givenSubject) => {
     const native = nativeOf(event);
+    const helpOnly = !!native && helpOnlyMarks.has(native);
     const offer = native ? offers.get(native) : undefined;
     if (native) offers.delete(native);
     let items = offer ? withOffered(offer.items, given) : given;
@@ -404,7 +407,7 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (at.centre === 'named') subject = subject ? { ...subject, label: namedSubject(tt, kind, subject.label) } : foundSubject();
       else if (at.centre === 'found' || !subject) subject = foundSubject();
     } else if (ownOffer.length > 0) items = withOffered(ownOffer, items);
-    if (items.length === 0) return;
+    if (!opensMenu(items.length, helpOnly)) return;
     // Look… (NE) and Help (NW), always last in the list: the clicked thing's look, or its owner's
     // (menuLook), and the help of the clicked thing (menuHelp).
     {
@@ -415,6 +418,7 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
         kind: found?.kind ?? null,
         label: found ? subjectLabel(found) : null,
         inHelp: !!(event.target as Element | null)?.closest?.('[data-help-panel]'),
+        from: (event.target as Element | null) ?? null,
       };
       const help: MenuItem = { label: tt('contextMenu.help'), title: tt('contextMenu.helpTitle'), icon: HelpCircle, tone: 'go', slot: HELP_SLOT, pinned: true, separatorBefore: true, hint: 'F1', onSelect: () => openHelpFor(query) };
       items = withLookAndHelp(items, look, help, (children) => ({
@@ -501,7 +505,8 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
       e.preventDefault();
       // Items a thing offered and nothing around it opened a menu for: they show alone; so does
       // what a thing is (a button, a picture) where nothing around it has a menu.
-      if (offers.has(e) || subjectOffers.has(e) || (!blocked && subjectAt(e.target, null))) showMenu(e as unknown as MenuEvent, []);
+      if (!blocked && helpOnlyZone(e.target as Element | null)) helpOnlyMarks.add(e);
+      if (offers.has(e) || subjectOffers.has(e) || helpOnlyMarks.has(e) || (!blocked && subjectAt(e.target, null))) showMenu(e as unknown as MenuEvent, []);
     };
     const onNative = (e: MouseEvent) => {
       if (!swallow || !e.isTrusted) return;
@@ -538,7 +543,7 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
       window.removeEventListener('contextmenu', onNative, true);
       window.removeEventListener('pointerdown', onDown, true);
     };
-  }, []);
+  }, [showMenu]);
 
   // Anything else that happens closes it: a click, Escape, a scroll, a resize.
   useEffect(() => {
@@ -599,8 +604,8 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const ringNow = menu?.ring ? menu.id : null;
     if (ringNow !== null && ringNow !== ringWas.current) {
       chose.current = false;
-      playUi('open');
-    } else if (ringNow === null && ringWas.current !== null && !chose.current) playUi('close');
+      playUi('open', true);
+    } else if (ringNow === null && ringWas.current !== null && !chose.current) playUi('close', true);
     ringWas.current = ringNow;
     const listNow = menu && !menu.ring ? menu.id : null;
     if (listNow !== null && listNow !== listWas.current) playUi('menu-open');
@@ -659,7 +664,7 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
           role="menu"
           aria-hidden={!menu || undefined}
           data-leaving={menu ? undefined : 'true'}
-          className={`pz-menu pz-ctx-menu pz-float fixed z-[100] min-w-[200px] py-1 border border-slate-700 bg-slate-900 shadow-2xl text-xs${menu ? '' : ' is-closing'}`}
+          className={`pz-menu pz-ctx-menu pz-float fixed z-[100] min-w-[200px] py-1 border border-slate-700 bg-slate-900 shadow-2xl${menu ? '' : ' is-closing'}`}
           style={{ left: shown.x, top: shown.y }}
           onClick={(e) => e.stopPropagation()}
           onContextMenu={(e) => e.preventDefault()}

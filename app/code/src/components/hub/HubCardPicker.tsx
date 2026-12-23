@@ -2,7 +2,8 @@ import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Lock, X } from 'lucide-react';
 import { Button } from '../../theme/ui';
-import { CARD_SIZES, CardSize } from './hubWidgets';
+import { widthLabel } from './hubReflow';
+import { CardSize } from './hubWidgets';
 import type { Ghost, PickerCard } from './hubPicker';
 
 interface PickerProps {
@@ -67,6 +68,7 @@ export const HubCardPicker: React.FC<PickerProps> = ({ cards, preview, onPick, o
 
 interface GhostProps {
   ghost: Ghost;
+  widths: CardSize[];
   title: string;
   onSize: (size: CardSize) => void;
   onAdd: () => void;
@@ -74,7 +76,7 @@ interface GhostProps {
   children: React.ReactNode;
 }
 
-export const HubGhost: React.FC<GhostProps> = ({ ghost, title, onSize, onAdd, onCancel, children }) => {
+export const HubGhost: React.FC<GhostProps> = ({ ghost, widths, title, onSize, onAdd, onCancel, children }) => {
   const { t } = useTranslation();
   const ref = React.useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -87,13 +89,13 @@ export const HubGhost: React.FC<GhostProps> = ({ ghost, title, onSize, onAdd, on
     <div ref={ref} className={`hub-slot hub-ghost hub-size-${ghost.size}`} role="group" aria-label={t('hub.picker.landsHere', { card: title })}>
       <div className="hub-ghost-bar flex flex-wrap items-center gap-2">
         <span className="text-[12px] font-bold">{t('hub.picker.landsHere', { card: title })}</span>
-        <span className="flex items-center gap-1" role="radiogroup" aria-label={t('hub.menu.size')}>
-          {CARD_SIZES.map((s) => (
+        {widths.length > 1 && <span className="flex items-center gap-1" role="radiogroup" aria-label={t('hub.menu.size')}>
+          {widths.map((s) => (
             <Button key={s} size="sm" role="radio" aria-checked={ghost.size === s} className={ghost.size === s ? 'is-on' : ''} onClick={() => onSize(s)}>
-              {t(`hub.size.${s}`)}
+              {t(`hub.size.${s}`)} · {widthLabel(s)}
             </Button>
           ))}
-        </span>
+        </span>}
         <span className="ml-auto flex items-center gap-1.5">
           <Button size="sm" kind="primary" onClick={onAdd} autoFocus>
             <Check className="w-3.5 h-3.5" aria-hidden="true" /> {t('hub.picker.add')}

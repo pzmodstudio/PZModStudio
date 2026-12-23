@@ -290,6 +290,7 @@ mod tests {
 
     #[test]
     fn the_folder_gets_its_own_list_and_the_players_local_mods() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = std::env::temp_dir().join(format!("pzms_datadir_{}", std::process::id()));
         let _ = fs::remove_dir_all(&t);
         let primary = t.join("Zomboid");

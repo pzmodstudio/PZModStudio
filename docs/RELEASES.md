@@ -1,11 +1,12 @@
 # Releases: how they are made, and how to check one
 
-PZ Mod Studio is distributed as a **portable zip** only, in [GitHub Releases](https://github.com/pzmodstudio/PZModStudio/releases) (and on itch.io). There is no installer. Releases are made on the maintainer's PC with the scripts in `app/code/scripts/`: no CI runs in this repository.
+PZ Mod Studio offers a portable ZIP for Windows and can include Linux packages in [GitHub Releases](https://github.com/pzmodstudio/PZModStudio/releases). The maintainer builds releases locally with the scripts in `app/code/scripts/`.
 
 ## What a release holds
 
-- `PZ-Mod-Studio-Portable-v<version>.zip`: `Project-Zomboid-Mod-Studio.exe`, `pz-mcp-server.exe`, `README_PORTABLE.txt` and `LICENSE`.
-- `SHA256SUMS.txt`: the SHA-256 of the zip.
+- The Windows ZIP includes Studio, the MCP server, the portable readme, the license, privacy information and third-party notices.
+- Linux releases include an x86-64 AppImage, an amd64 Debian package and a standalone MCP server.
+- `SHA256SUMS.txt` lists SHA-256 hashes of the distributed binaries and archives.
 - `SHA256SUMS.txt.sig`: the project's ed25519 signature of that list (base64). The public key is `app/release/keys/release-signing.pub.pem`, and the same key is built into the app.
 
 ## How one is made (maintainer)

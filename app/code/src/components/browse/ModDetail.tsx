@@ -11,7 +11,8 @@ import i18next from 'i18next';
 import { CommunityIndexSection } from './CommunityIndexSection';
 import { KeepActions, StarButton } from '../common/keep';
 import { registriesForItem, useCommunityIndex } from '../../services/communityIndex';
-import { BuildChips, Chip, InstalledChip, UpdateChips, formatBytes, formatCount, formatIsoDate, formatUnixDate, workshopItemMenu } from './common';
+import { BuildChips, Chip, InstalledChip, UpdateChips, formatCount, formatIsoDate, formatUnixDate, workshopItemMenu } from './common';
+import { formatBytes } from '../../utils/bytes';
 import { ModItemList } from '../mods/ModItem';
 import { bareId } from '../../utils/modItem';
 import { tHtml } from '../../i18n/html';
@@ -466,6 +467,14 @@ const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } &
             <>
               <Gallery images={images} videos={data?.videos} />
               <Description source={data?.description} fallback={item?.summary} title={item?.title} onTitle={setTranslatedTitle} />
+              {data?.is_guide && <section className="space-y-3">
+                <h3 className="font-bold">{i18next.t('steamReader.guide')}</h3>
+                {!data.guide_sections?.length && <p>{i18next.t('steamReader.missing')}</p>}
+                {data.guide_sections?.map(([title, body], index) => <details key={index} open={index === 0}>
+                  <summary className="cursor-pointer font-semibold">{title || index + 1}</summary>
+                  <p className="my-3 whitespace-pre-wrap select-text break-words leading-6">{body}</p>
+                </details>)}
+              </section>}
             </>
           ) : (
             <Comments id={target.id} />
@@ -475,12 +484,12 @@ const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } &
       side={
         <>
           <div className="flex flex-col gap-2">
-            {!(installed.length > 0 && installed.every(isStudioMod)) && <SubscribeButton ids={[target.id]} installed={installed.length > 0} steamReady={steamReady} onSubscribe={onSubscribe} />}
+            {!data?.is_guide && !(installed.length > 0 && installed.every(isStudioMod)) && <SubscribeButton ids={[target.id]} installed={installed.length > 0} steamReady={steamReady} onSubscribe={onSubscribe} />}
             <DownloadBadge workshopId={target.id} />
             <ActionButton onClick={() => TauriService.openExternalUrl(item?.page_url ?? `https://steamcommunity.com/sharedfiles/filedetails/?id=${target.id}`)}
               className="pz-pill-s bg-sky-700 hover:bg-sky-600 text-white"
               title={i18next.t('browse.detail.openWorkshopTitle')}>
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {steamReady || installed.length > 0 ? i18next.t('browse.detail.openWorkshop') : i18next.t('browse.detail.openToSubscribe')}
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> {data?.is_guide ? i18next.t('rights.openOutside') : steamReady || installed.length > 0 ? i18next.t('browse.detail.openWorkshop') : i18next.t('browse.detail.openToSubscribe')}
             </ActionButton>
             {installed.length > 0 && <ShowInListButton modId={installed[0]} onShow={onShowInModList} />}
             {installed.length > 0 && <div className="text-[10px] font-mono text-emerald-400/80 break-all">{i18next.t('browse.detail.installedAs', { ids: installed.join(', ') })}</div>}
@@ -489,7 +498,7 @@ const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } &
             <Section title={i18next.t('browse.detail.info')}>
               <InfoRow label={i18next.t('browse.detail.subscribers')} value={<span className="inline-flex items-center gap-1"><Users className="w-3 h-3" />{formatCount(item.subscriptions)}</span>} />
               <InfoRow label={i18next.t('browse.detail.favorites')} value={<span className="inline-flex items-center gap-1"><Heart className="w-3 h-3" />{formatCount(item.favorited)}</span>} />
-              <InfoRow label={i18next.t('browse.detail.size')} value={formatBytes(item.file_size)} />
+              <InfoRow label={i18next.t('browse.detail.size')} value={item.file_size > 0 ? formatBytes(item.file_size) : ''} />
               <InfoRow label={i18next.t('browse.detail.created')} value={formatUnixDate(data?.time_created)} />
               <InfoRow label={i18next.t('browse.detail.updated')} value={formatUnixDate(item.time_updated)} />
               <InfoRow label={i18next.t('browse.detail.workshopId')} value={<span className="font-mono">{target.id}</span>} />
@@ -614,7 +623,7 @@ const NexusDetail: React.FC<ModDetailProps & { target: { kind: 'nexus' } & Detai
                       <Chip className={FILE_STYLE[f.category] ?? 'border-slate-700 text-slate-400'}>{f.category.toLowerCase()}</Chip>
                     </div>
                     <div className="text-[10px] font-mono text-slate-500">
-                      {[f.version && `v${f.version}`, formatBytes(f.size_bytes), formatUnixDate(f.uploaded)].filter(Boolean).join(' · ')}
+                      {[f.version && `v${f.version}`, f.size_bytes ? formatBytes(f.size_bytes) : '', formatUnixDate(f.uploaded)].filter(Boolean).join(' · ')}
                     </div>
                     {f.description && <div className="pz-quiet text-[10px] text-slate-400 line-clamp-3">{f.description}</div>}
                   </div>

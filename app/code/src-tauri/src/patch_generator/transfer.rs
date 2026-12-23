@@ -24,7 +24,7 @@ pub struct ExportedMergedPackage {
 
 /// Every installed mod, Workshop ones included (an empty Workshop folder would leave them out).
 fn installed_catalog(user_zomboid_dir: &str) -> crate::catalog::ModCatalog {
-    let workshop_dir = crate::vfs::auto_detect_paths().workshop_dir;
+    let workshop_dir = crate::vfs::studio_paths().workshop_dir;
     crate::catalog::build_catalog(&workshop_dir, user_zomboid_dir, None)
 }
 
@@ -84,12 +84,7 @@ pub fn export_merged_package(
 ) -> Result<bool, String> {
     let clean_pkg_name = to_package_folder(package_folder_name)?;
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    if user_dirs.is_empty() {
-        return Err("No valid Zomboid user directories found.".to_string());
-    }
-
-    let pkg_dir = user_dirs[0].join("mods").join(&clean_pkg_name);
+    let pkg_dir = crate::zomboid_folder::resolve(user_zomboid_dir)?.join("mods").join(&clean_pkg_name);
     if !pkg_dir.exists() {
         return Err(format!("The package '{}' does not exist on disk.", clean_pkg_name));
     }
@@ -182,10 +177,7 @@ pub fn import_merged_package(
     let imported: ExportedMergedPackage = serde_json::from_str(&content)
         .map_err(|e| format!("Invalid .pzmerge package format: {}", e))?;
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    if user_dirs.is_empty() {
-        return Err("No valid Zomboid user directories found.".to_string());
-    }
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
 
     let clean_folder = to_package_folder(&imported.folder_name)?;
     if super::is_system_folder(&clean_folder) {
@@ -201,7 +193,7 @@ pub fn import_merged_package(
 
     // A package already here is the user's own work (drafts, merges, hand patches): the import
     // goes beside it under a free name instead of over it.
-    let mods_dir = user_dirs[0].join("mods");
+    let mods_dir = zomboid.join("mods");
     let clean_folder = free_package_folder(&mods_dir, &clean_folder);
     let pkg_dir = mods_dir.join(&clean_folder);
 
@@ -326,6 +318,7 @@ pub fn import_merged_package(
         version_check: Some(version_check),
         built_for_profile: None,
         built_for_profile_id: None,
+        list_error: None,
     })
 }
 

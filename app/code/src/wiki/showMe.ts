@@ -18,6 +18,7 @@ const OPENS: Record<string, () => void> = {
 };
 
 export type ShowMe =
+  | { kind: 'dev'; tab: string }
   | { kind: 'module'; screen: ActiveTab }
   | { kind: 'spot' | 'menu' | 'demo'; id: string }
   | { kind: 'open'; what: string };
@@ -27,6 +28,7 @@ export const parseShowMe = (s: string): ShowMe | null => {
   const kind = s.slice(0, at);
   const arg = s.slice(at + 1);
   if (at < 1 || !arg) return null;
+  if (kind === 'dev' && ['check', 'new', 'publish', 'api', 'maps', 'mp', 'reload', 'drafts'].includes(arg)) return { kind, tab: arg };
   if (kind === 'module') return SCREENS.includes(arg as ActiveTab) ? { kind, screen: arg as ActiveTab } : null;
   if (kind === 'open') return OPENS[arg] ? { kind, what: arg } : null;
   if (kind === 'spot' || kind === 'menu' || kind === 'demo') return { kind, id: arg };
@@ -49,7 +51,10 @@ export const runShowMe = async (raw: string, page?: string) => {
   const a = parseShowMe(raw);
   if (!a) return;
   learnShown(raw);
-  if (a.kind === 'module') void goTo({ screen: a.screen });
+  if (a.kind === 'dev') {
+    const tab = await goTo({ screen: 'DEVELOPER', target: `devtab.${a.tab}` });
+    if (tab instanceof HTMLButtonElement && !tab.disabled) tab.click();
+  } else if (a.kind === 'module') void goTo({ screen: a.screen });
   else if (a.kind === 'open') OPENS[a.what]();
   else {
     const el = await bringSpot(a.id);

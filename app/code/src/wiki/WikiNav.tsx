@@ -1,11 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Search } from 'lucide-react';
+import { BookOpen, ChevronRight, Search } from 'lucide-react';
 import { PARTS, Part, wikiPage, wikiPages } from './wikiPages';
 import { openWikiPage } from './wikiEvents';
+import { crumbs, shelfPart } from './wikiCrumbs';
 
-export const isShelf = (page: string) => page.startsWith('shelf:');
-export const shelfOf = (page: string): Part | null => (isShelf(page) ? (page.slice(6) as Part) : null);
+export const shelfOf = shelfPart;
 
 const link = 'text-sky-300 hover:text-sky-200 cursor-pointer';
 
@@ -15,12 +15,14 @@ type TopProps = {
   search: string;
   onSearch: (q: string) => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
+  titleOf: (page: string) => string | null;
 };
 
-export const WikiTop: React.FC<TopProps> = ({ page, lang, search, onSearch, inputRef }) => {
+export const WikiTop: React.FC<TopProps> = ({ page, lang, search, onSearch, inputRef, titleOf }) => {
   const { t } = useTranslation();
   const p = wikiPage(page, lang);
   const shelf = shelfOf(page) ?? p?.part ?? null;
+  const trail = crumbs(page, lang, search.trim() !== '', { root: t('wiki.title'), search: t('wiki.crumbSearch'), shelf: (part) => t(`wiki.shelf.${part}`), title: titleOf });
   return (
     <div className="flex flex-col gap-2">
       <label className="pz-input flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1">
@@ -50,18 +52,26 @@ export const WikiTop: React.FC<TopProps> = ({ page, lang, search, onSearch, inpu
           </button>
         ))}
       </div>
-      {!search && p && (
-        <nav aria-label={t('wiki.title')} className="pz-quiet flex items-center gap-1 text-[11px] text-slate-400 flex-wrap">
-          <span>{t('wiki.title')}</span>
-          <ChevronRight className="w-3 h-3" aria-hidden="true" />
-          <button type="button" className={link} onClick={() => openWikiPage(`shelf:${p.part}`)}>
-            {t(`wiki.shelf.${p.part}`)}
-          </button>
-          <ChevronRight className="w-3 h-3" aria-hidden="true" />
-          <span className="text-slate-300">{p.title}</span>
-        </nav>
-      )}
-    </div>
+      <nav aria-label={t('wiki.title')} className="pz-quiet pz-wiki-crumbs">
+        {trail.map((c, i) => (
+          <React.Fragment key={`${c.kind}-${i}`}>
+            {i > 0 && <ChevronRight className="w-3 h-3 shrink-0" aria-hidden="true" />}
+            {c.kind === 'root' ? (
+              <button type="button" onClick={() => c.to && (onSearch(''), openWikiPage(c.to))} className="pz-wiki-crumb pz-wiki-crumbs-root" title={c.label} aria-label={c.label}>
+                <BookOpen className="w-3 h-3" aria-hidden="true" />
+              </button>
+            ) : c.to ? (
+              <button type="button" onClick={() => (onSearch(''), openWikiPage(c.to!))} className="pz-wiki-crumb">
+                {c.label}
+              </button>
+            ) : (
+              <span className="pz-wiki-crumb" aria-current="page">
+                {c.label}
+              </span>
+            )}
+          </React.Fragment>
+        ))}
+      </nav>    </div>
   );
 };
 

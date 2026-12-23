@@ -87,7 +87,7 @@ const DEPENDENTS_SHOWN = 6;
 
 /** The game's own description markup: `<LINE>`, `<SIZE:large>`, `<RGB:r,g,b>`, `<CENTRE>`. */
 const renderPZRichText = (text?: string): React.ReactNode => {
-  if (!text) return <span className="text-slate-500 italic">{i18next.t('inspector.noDescription')}</span>;
+  if (!text) return <span className="text-ink-5 italic">{i18next.t('inspector.noDescription')}</span>;
 
   const cleanText = text.replace(/<LINE>/gi, '\n');
   const parts = cleanText.split(/(<[^>]+>)/g);
@@ -153,7 +153,7 @@ const renderPZRichText = (text?: string): React.ReactNode => {
     }
   });
 
-  return <div className="space-y-0.5 font-sans leading-relaxed text-slate-200 select-text whitespace-pre-wrap">{elements}</div>;
+  return <div className="space-y-0.5 font-sans leading-relaxed text-ink-2 select-text whitespace-pre-wrap">{elements}</div>;
 };
 
 /**
@@ -336,10 +336,10 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
 
   if (!mod) {
     return (
-      <div className="pz-panel pz-surface-glass col-span-12 lg:col-span-4 flex flex-col overflow-hidden shadow p-4">
-        <div className="pz-empty pz-quiet flex-1 flex flex-col items-center justify-center gap-3 text-center text-slate-500 text-xs">
-          <div className="w-12 h-12 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center">
-            <ListOrdered className="w-6 h-6 text-slate-600" />
+      <div data-room="inspector" className="pz-panel pz-surface-glass col-span-12 lg:col-span-4 flex flex-col overflow-hidden shadow p-4">
+        <div className="pz-empty pz-quiet flex-1 flex flex-col items-center justify-center gap-3 text-center text-ink-5 text-xs">
+          <div className="w-12 h-12 rounded-xl bg-surface-deep border border-line-soft flex items-center justify-center">
+            <ListOrdered className="w-6 h-6 text-ink-6" />
           </div>
           <span className="max-w-[240px] leading-relaxed">{t('inspector.selectOne')}</span>
         </div>
@@ -364,7 +364,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
   const hasSession =
     (errorStat && (errorStat.exceptions > 0 || errorStat.warnings > 0)) || loadMs !== undefined || gameShare !== undefined;
   const KindIcon = mod.is_map_mod ? MapPin : mod.is_library ? Package : ListOrdered;
-  const kindColor = mod.is_map_mod ? 'text-amber-400' : mod.is_library ? 'text-purple-400' : 'text-cyan-400';
+  const kindColor = mod.is_map_mod ? 'text-warn' : mod.is_library ? 'text-purple-400' : 'text-cyan-400';
   const showPoster = !!posterSrc && !imageError;
 
   /** Under a class of the Java list: the other active mods whose Java changes it too. */
@@ -372,7 +372,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
     const shared = javaPatches?.shared?.find((s) => s.target_class === className);
     if (!shared || shared.mods.length === 0) return null;
     return (
-      <div className="font-sans text-[10.5px] text-amber-200/80 pl-2">
+      <div className="font-sans text-[10.5px] text-warn-200/80 pl-2">
         {shared.methods.length > 0
           ? t('inspector.java.sharedMethod', { methods: shared.methods.join(', '), mods: shared.mods.join(', ') })
           : t('inspector.java.sharedClass', { mods: shared.mods.join(', ') })}
@@ -381,15 +381,15 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
   };
   const javaClassItem = (c: { name: string; methods: string[] }) => (
     <li key={c.name} className="break-all">
-      <span className="text-slate-200">{c.name}</span>
-      <span className="text-slate-500"> · {c.methods.length > 0 ? c.methods.join(', ') : t('inspector.java.wholeClass')}</span>
+      <span className="text-ink-2">{c.name}</span>
+      <span className="text-ink-5"> · {c.methods.length > 0 ? c.methods.join(', ') : t('inspector.java.wholeClass')}</span>
       {javaSharedLine(c.name)}
     </li>
   );
   const fact = (label: string, value: React.ReactNode) => (
     <React.Fragment key={label}>
-      <dt className="text-slate-500">{label}</dt>
-      <dd className="text-slate-200 min-w-0 break-words">{value}</dd>
+      <dt className="text-ink-5">{label}</dt>
+      <dd className="text-ink-2 min-w-0 break-words">{value}</dd>
     </React.Fragment>
   );
 
@@ -399,13 +399,13 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
   };
 
   return (
-    <div data-menu-subject="mod" data-menu-label={mod.name || mod.mod_id} data-help="modlist.panel" className={framed ? 'pz-panel pz-surface-glass col-span-12 lg:col-span-4 flex flex-col overflow-hidden shadow' : 'flex flex-col min-h-full'} onContextMenu={(e) => detailMenu(e)}>
+    <div data-room={framed ? 'inspector' : undefined} data-menu-subject="mod" data-menu-label={mod.name || mod.mod_id} data-help="modlist.panel" className={framed ? 'pz-panel pz-surface-glass col-span-12 lg:col-span-4 flex flex-col overflow-hidden shadow' : 'flex flex-col min-h-full'} onContextMenu={(e) => detailMenu(e)}>
       {/* Header: picture, kind, name and the few facts that say what it is */}
-      <div className="p-4 pb-3 border-b border-slate-800 flex gap-3">
+      <div className="p-4 pb-3 border-b border-line-soft flex gap-3">
         <button
           type="button"
           onClick={() => showPoster && setPosterBig(true)}
-          className={`w-20 h-20 shrink-0 rounded-lg border border-slate-800 bg-slate-950 overflow-hidden flex items-center justify-center ${showPoster ? 'cursor-zoom-in hover:border-slate-600' : 'cursor-default'}`}
+          className={`w-20 h-20 shrink-0 rounded-lg border border-line-soft bg-surface-deep overflow-hidden flex items-center justify-center ${showPoster ? 'cursor-zoom-in hover:border-line-hi' : 'cursor-default'}`}
           title={showPoster ? t('inspector.posterZoom') : undefined}
         >
           {showPoster ? (
@@ -416,7 +416,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
         </button>
         <div className="min-w-0 flex-1 flex flex-col gap-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={`flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 ${kindColor}`}>
+            <span className={`flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-deep border border-line-soft ${kindColor}`}>
               <KindIcon className="w-3 h-3" />
               {mod.is_map_mod ? t('inspector.mapMod') : mod.is_library ? t('inspector.baseLibrary') : t('inspector.scriptMod')}
             </span>
@@ -430,14 +430,14 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
           </div>
           <h3
             onClick={() => onJumpToMod(mod.mod_id)}
-            className="pz-section-title text-base font-bold leading-snug text-slate-100 hover:text-emerald-400 transition cursor-pointer"
+            className="pz-section-title text-base font-bold leading-snug text-ink-1 hover:text-good transition cursor-pointer"
             title={t('inspector.centerTitle')}
           >
             {mod.name}
           </h3>
           {/* The id is for mod makers and server files: Simple leaves it to Complete. */}
-          {!simple && <div className="text-[11px] font-mono text-emerald-400/90 truncate" title={mod.mod_id}>{mod.mod_id}</div>}
-          <div className="pz-quiet text-[11px] text-slate-400 truncate" title={mod.installed_at ? t('modList.row.installedTitle') : undefined}>
+          {!simple && <div className="text-[11px] font-mono text-good/90 truncate" title={mod.mod_id}>{mod.mod_id}</div>}
+          <div className="pz-quiet text-[11px] text-ink-4 truncate" title={mod.installed_at ? t('modList.row.installedTitle') : undefined}>
             {[
               mod.author || t('inspector.unknown'),
               mod.version ? `v${mod.version}` : null,
@@ -449,14 +449,14 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
       </div>
 
       {/* Its switch, and the Workshop page */}
-      <div className="px-4 py-2 border-b border-slate-800 flex items-center gap-2">
+      <div className="px-4 py-2 border-b border-line-soft flex items-center gap-2">
         <button data-tone="good"
           type="button"
           onClick={() => onToggleMod(mod.mod_id)}
           className={`pz-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold border cursor-pointer transition ${
             mod.enabled
-              ? 'bg-emerald-600/20 text-emerald-300 border-emerald-600/60 hover:bg-emerald-600/30'
-              : 'bg-slate-950 text-slate-400 border-slate-700 hover:border-slate-500'
+              ? 'bg-good-600/20 text-good-300 border-good-600/60 hover:bg-good-600/30'
+              : 'bg-surface-deep text-ink-4 border-line-strong hover:border-line-top'
           }`}
           title={mod.enabled ? t('modList.row.clickDisable') : t('modList.row.clickEnable')}
         >
@@ -465,7 +465,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
         </button>
         {star}
         {onPopOut && (
-          <button data-tone="go" type="button" onClick={onPopOut} className="pz-btn pz-btn-icon p-1 text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer" title={t('windows.openInWindow')} aria-label={t('windows.openInWindow')}>
+          <button data-tone="go" type="button" onClick={onPopOut} className="pz-btn pz-btn-icon p-1 text-ink-4 hover:text-ink-1 hover:bg-surface-up cursor-pointer" title={t('windows.openInWindow')} aria-label={t('windows.openInWindow')}>
             <AppWindow className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}
@@ -484,7 +484,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
 
       {/* Tabs: what the Studio knows about it in this list; its Workshop page (or the mod.info
           description for a mod with none); the Workshop comments */}
-      <div className="px-4 border-b border-slate-800 flex items-end gap-1" role="tablist">
+      <div className="px-4 border-b border-line-soft flex items-end gap-1" role="tablist">
         {(mod.workshop_id ? (['studio', 'page', 'comments'] as const) : (['studio', 'page'] as const)).map((id) => (
           <button
             key={id}
@@ -492,7 +492,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
             aria-selected={shownTab === id}
             onClick={() => pickTab(id)}
             className={`flex items-center gap-1.5 px-3 py-2 text-[11.5px] font-bold border-b-2 -mb-px cursor-pointer transition ${
-              shownTab === id ? 'border-emerald-400 text-emerald-300' : 'border-transparent text-slate-400 hover:text-slate-200'
+              shownTab === id ? 'border-good text-good-300' : 'border-transparent text-ink-4 hover:text-ink-2'
             }`}
           >
             {id === 'studio' ? <ShieldCheck className="w-3.5 h-3.5" /> : id === 'page' ? <Newspaper className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />}
@@ -509,25 +509,25 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
           <>
         {/* Simple: the player's note, when there is one, to read (it is edited in Complete). */}
         {simple && note && (
-          <div className="pz-card-flat border border-sky-800/60 bg-sky-950/30 px-3 py-2">
-            <div className="pz-label flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-300">
+          <div className="pz-card-flat border border-info-800/60 bg-info-950/30 px-3 py-2">
+            <div className="pz-label flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-info-300">
               <StickyNote className="w-3 h-3" aria-hidden="true" />
               {t('inspector.sections.notes')}
             </div>
-            <div className="mt-1 text-[12px] text-sky-100 whitespace-pre-wrap break-words leading-relaxed">{note}</div>
+            <div className="mt-1 text-[12px] text-info-100 whitespace-pre-wrap break-words leading-relaxed">{note}</div>
           </div>
         )}
         {/* An earlier version kept, or one in use: going back after an update. */}
         {onOpenVersions && <ModVersionsLine paths={paths} modId={mod.mod_id} onOpen={() => onOpenVersions(mod)} />}
         {catalogEntry?.origin?.kind === 'compat' && <CopyExplainer paths={paths} kind="compat" />}
         {/* The player's own: note, groups, profiles */}
-        {!simple && <Section icon={StickyNote} iconClass="text-sky-300" title={t('inspector.sections.notes')}>
+        {!simple && <Section icon={StickyNote} iconClass="text-info-300" title={t('inspector.sections.notes')}>
           <div className="space-y-2.5">
             {note ? (
-              <div className="pz-card-flat border border-sky-800/60 bg-sky-950/30 px-3 py-2">
-                <div className="text-[12px] text-sky-100 whitespace-pre-wrap break-words leading-relaxed">{note}</div>
+              <div className="pz-card-flat border border-info-800/60 bg-info-950/30 px-3 py-2">
+                <div className="text-[12px] text-info-100 whitespace-pre-wrap break-words leading-relaxed">{note}</div>
                 {onEditNote && (
-                  <button onClick={() => onEditNote(mod)} className="mt-1.5 flex items-center gap-1 text-[11px] text-sky-300 hover:text-sky-200 cursor-pointer">
+                  <button onClick={() => onEditNote(mod)} className="mt-1.5 flex items-center gap-1 text-[11px] text-info-300 hover:text-info-200 cursor-pointer">
                     <Pencil className="w-3 h-3" />
                     {t('inspector.sections.editNote')}
                   </button>
@@ -535,7 +535,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
               </div>
             ) : (
               onEditNote && (
-                <button data-tone="neutral" onClick={() => onEditNote(mod)} className="pz-btn w-full flex items-center gap-1.5 px-3 py-2 border border-dashed border-slate-700 text-[11.5px] text-slate-400 hover:text-sky-300 hover:border-sky-700 cursor-pointer">
+                <button data-tone="neutral" onClick={() => onEditNote(mod)} className="pz-btn w-full flex items-center gap-1.5 px-3 py-2 border border-dashed border-line-strong text-[11.5px] text-ink-4 hover:text-info-300 hover:border-info-700 cursor-pointer">
                   <StickyNote className="w-3.5 h-3.5" />
                   {t('inspector.sections.addNote')}
                 </button>
@@ -557,25 +557,25 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
               </div>
             )}
             <div className="grid grid-cols-[88px_1fr] gap-x-2 gap-y-1.5 text-[11.5px] items-start">
-              <span className="text-slate-500 pt-0.5">{t('inspector.sections.groups')}</span>
+              <span className="text-ink-5 pt-0.5">{t('inspector.sections.groups')}</span>
               <div className="flex flex-wrap items-center gap-1">
                 {groups.map((g) => (
                   <span key={g} className="text-[10.5px] px-1.5 py-0.5 rounded bg-violet-900/50 text-violet-200 border border-violet-700/50">{g}</span>
                 ))}
                 {onEditGroups && (
-                  <button onClick={() => onEditGroups(mod)} className="text-[10.5px] px-1.5 py-0.5 rounded border border-dashed border-slate-700 text-slate-400 hover:text-violet-200 hover:border-violet-600 cursor-pointer">
+                  <button onClick={() => onEditGroups(mod)} className="text-[10.5px] px-1.5 py-0.5 rounded border border-dashed border-line-strong text-ink-4 hover:text-violet-200 hover:border-violet-600 cursor-pointer">
                     {groups.length ? t('inspector.sections.editGroups') : t('inspector.sections.addGroup')}
                   </button>
                 )}
               </div>
-              <span className="text-slate-500 pt-0.5">{t('inspector.sections.profiles')}</span>
+              <span className="text-ink-5 pt-0.5">{t('inspector.sections.profiles')}</span>
               <div className="flex flex-wrap items-center gap-1">
-                {profileNames.length === 0 && <span className="text-slate-500 italic">{t('modList.row.noProfileYet')}</span>}
+                {profileNames.length === 0 && <span className="text-ink-5 italic">{t('modList.row.noProfileYet')}</span>}
                 {profileNames.map((p) => (
                   <span
                     key={p}
                     className={`flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded border ${
-                      p === activeProfileName ? 'border-emerald-700/60 text-emerald-300 bg-emerald-950/30' : 'border-slate-700 text-slate-400'
+                      p === activeProfileName ? 'border-good-700/60 text-good-300 bg-good-950/30' : 'border-line-strong text-ink-4'
                     }`}
                     title={p === activeProfileName ? t('inspector.sections.activeProfile') : undefined}
                   >
@@ -600,13 +600,13 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
               {showOrderCard && orderViolation && (
                 <div className="pz-card-flat border border-orange-500/50 bg-orange-950/30 px-3 py-2 text-[11.5px] space-y-1.5">
                   <div className="font-bold text-orange-300">{t('inspector.orderTitle')}</div>
-                  <p className="text-slate-300 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('inspector.orderBody', { name: orderViolation.requiredModName, n: orderViolation.requiredModIndex + 1 }) }} />
+                  <p className="text-ink-3 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('inspector.orderBody', { name: orderViolation.requiredModName, n: orderViolation.requiredModIndex + 1 }) }} />
                   <div className="flex gap-1.5">
-                    <button data-tone="go" onClick={() => onFixLoadOrder(mod.mod_id, orderViolation.requiredModId)} className="pz-btn pz-btn-primary flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">
+                    <button data-tone="go" onClick={() => onFixLoadOrder(mod.mod_id, orderViolation.requiredModId)} className="pz-btn pz-btn-primary flex items-center gap-1 px-2 py-1 rounded-md bg-good-700 hover:bg-good-600 text-white text-[11px] font-bold cursor-pointer">
                       <Wand2 className="w-3 h-3" />
                       {t('inspector.moveAfter', { name: orderViolation.requiredModName })}
                     </button>
-                    <button data-tone="neutral" onClick={() => onJumpToMod(orderViolation.requiredModId)} className="pz-btn px-2 py-1 rounded-md border border-slate-700 hover:bg-slate-800 text-slate-300 text-[11px] cursor-pointer" title={t('inspector.jumpToDependency')}>
+                    <button data-tone="neutral" onClick={() => onJumpToMod(orderViolation.requiredModId)} className="pz-btn px-2 py-1 rounded-md border border-line-strong hover:bg-surface-up text-ink-3 text-[11px] cursor-pointer" title={t('inspector.jumpToDependency')}>
                       {t('inspector.viewDependency')}
                     </button>
                   </div>
@@ -615,27 +615,27 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
               {showDisabledCard && disabledDependency && (
                 <div className="pz-card-flat border border-rose-500/50 bg-rose-950/30 px-3 py-2 text-[11.5px] space-y-1.5">
                   <div className="font-bold text-rose-300">{t('inspector.disabledTitle')}</div>
-                  <p className="text-slate-300 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('inspector.disabledBody', { name: disabledDependency.name }) }} />
+                  <p className="text-ink-3 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('inspector.disabledBody', { name: disabledDependency.name }) }} />
                   <div className="flex gap-1.5">
-                    <button data-tone="good" onClick={() => onToggleMod(disabledDependency.mod_id)} className="pz-btn pz-btn-primary flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">
+                    <button data-tone="good" onClick={() => onToggleMod(disabledDependency.mod_id)} className="pz-btn pz-btn-primary flex items-center gap-1 px-2 py-1 rounded-md bg-good-700 hover:bg-good-600 text-white text-[11px] font-bold cursor-pointer">
                       <Check className="w-3 h-3" />
                       {t('inspector.activateLibrary')}
                     </button>
-                    <button data-tone="neutral" onClick={() => onJumpToMod(disabledDependency.mod_id)} className="pz-btn px-2 py-1 rounded-md border border-slate-700 hover:bg-slate-800 text-slate-300 text-[11px] cursor-pointer" title={t('inspector.jumpToLibrary')}>
+                    <button data-tone="neutral" onClick={() => onJumpToMod(disabledDependency.mod_id)} className="pz-btn px-2 py-1 rounded-md border border-line-strong hover:bg-surface-up text-ink-3 text-[11px] cursor-pointer" title={t('inspector.jumpToLibrary')}>
                       {t('inspector.viewMod')}
                     </button>
                   </div>
                 </div>
               )}
               {showIncompatCard && incompatibility && (
-                <div className="pz-card-flat border border-amber-500/50 bg-amber-950/30 px-3 py-2 text-[11.5px] space-y-1.5">
-                  <div className="font-bold text-amber-300">{t('inspector.incompatTitle')}</div>
-                  <p className="text-slate-300 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('inspector.incompatBody', { name: incompatibility.conflictingModName }) }} />
+                <div className="pz-card-flat border border-warn-500/50 bg-warn-950/30 px-3 py-2 text-[11.5px] space-y-1.5">
+                  <div className="font-bold text-warn-300">{t('inspector.incompatTitle')}</div>
+                  <p className="text-ink-3 leading-relaxed" dangerouslySetInnerHTML={{ __html: tHtml('inspector.incompatBody', { name: incompatibility.conflictingModName }) }} />
                   <div className="flex gap-1.5">
-                    <button data-tone="neutral" onClick={() => onJumpToMod(incompatibility.conflictingModId)} className="pz-btn px-2 py-1 rounded-md border border-amber-600/60 hover:bg-amber-900/30 text-amber-200 text-[11px] font-bold cursor-pointer">
+                    <button data-tone="neutral" onClick={() => onJumpToMod(incompatibility.conflictingModId)} className="pz-btn px-2 py-1 rounded-md border border-warn-600/60 hover:bg-warn-900/30 text-warn-200 text-[11px] font-bold cursor-pointer">
                       {t('inspector.viewConflicting')}
                     </button>
-                    <button data-tone="neutral" onClick={() => onToggleMod(incompatibility.conflictingModId)} className="pz-btn px-2 py-1 rounded-md border border-slate-700 hover:bg-slate-800 text-slate-300 text-[11px] cursor-pointer" title={t('inspector.deactivateTitle')}>
+                    <button data-tone="neutral" onClick={() => onToggleMod(incompatibility.conflictingModId)} className="pz-btn px-2 py-1 rounded-md border border-line-strong hover:bg-surface-up text-ink-3 text-[11px] cursor-pointer" title={t('inspector.deactivateTitle')}>
                       {t('inspector.deactivate')}
                     </button>
                   </div>
@@ -645,7 +645,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
             </div>
           </Section>
         ) : (
-          <div className="pz-card-flat flex items-center gap-2 text-[11.5px] text-emerald-300/90 bg-emerald-950/20 border border-emerald-900/50 px-3 py-2">
+          <div className="pz-card-flat flex items-center gap-2 text-[11.5px] text-good-300/90 bg-good-950/20 border border-good-900/50 px-3 py-2">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             {t('inspector.sections.allGood')}
           </div>
@@ -664,9 +664,9 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
             <dl className="grid grid-cols-[120px_1fr] gap-x-2 gap-y-1.5 text-[11.5px]">
               {errorStat && (errorStat.exceptions > 0 || errorStat.warnings > 0) && (
                 <>
-                  <dt className="text-slate-500">{t('inspector.sections.logged')}</dt>
+                  <dt className="text-ink-5">{t('inspector.sections.logged')}</dt>
                   <dd className="min-w-0">
-                    <span className={errorStat.exceptions > 0 ? 'text-red-300 font-bold' : 'text-slate-300'}>
+                    <span className={errorStat.exceptions > 0 ? 'text-bad-300 font-bold' : 'text-ink-3'}>
                       {[
                         errorStat.exceptions > 0 ? t('modList.row.threw', { count: errorStat.exceptions }) : null,
                         errorStat.warnings > 0 ? t('modList.row.warn', { count: errorStat.warnings }) : null,
@@ -675,7 +675,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
                         .join(' · ')}
                     </span>
                     {(errorStat.last_exception ?? errorStat.last_warning) && (
-                      <div className="mt-1 font-mono text-[10.5px] text-red-200/80 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 break-all max-h-24 overflow-y-auto">
+                      <div className="mt-1 font-mono text-[10.5px] text-bad-200/80 bg-surface-deep border border-line-soft rounded px-1.5 py-1 break-all max-h-24 overflow-y-auto">
                         {errorStat.last_exception ?? errorStat.last_warning}
                       </div>
                     )}
@@ -684,16 +684,16 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
               )}
               {loadMs !== undefined && (
                 <>
-                  <dt className="text-slate-500">{t('inspector.sections.loadTime')}</dt>
-                  <dd className={loadMs >= 1000 ? 'text-amber-300 font-bold' : 'text-slate-300'}>
+                  <dt className="text-ink-5">{t('inspector.sections.loadTime')}</dt>
+                  <dd className={loadMs >= 1000 ? 'text-warn-300 font-bold' : 'text-ink-3'}>
                     {loadMs >= 1000 ? `${(loadMs / 1000).toFixed(1)} s` : `${loadMs} ms`}
                   </dd>
                 </>
               )}
               {gameShare !== undefined && (
                 <>
-                  <dt className="text-slate-500">{t('inspector.sections.gameTime')}</dt>
-                  <dd className={gameShare >= 5 ? 'text-amber-300 font-bold' : 'text-slate-300'}>{t('modList.row.gameTime', { pct: gameShare.toFixed(gameShare < 10 ? 1 : 0) })}</dd>
+                  <dt className="text-ink-5">{t('inspector.sections.gameTime')}</dt>
+                  <dd className={gameShare >= 5 ? 'text-warn-300 font-bold' : 'text-ink-3'}>{t('modList.row.gameTime', { pct: gameShare.toFixed(gameShare < 10 ? 1 : 0) })}</dd>
                 </>
               )}
             </dl>
@@ -703,9 +703,9 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
         {/* What it needs and what needs it */}
         <Section icon={Link2} iconClass="text-purple-300" title={t('inspector.sections.deps')}>
           <div className="grid grid-cols-[88px_1fr] gap-x-2 gap-y-2 text-[11.5px] items-start">
-            <span className="text-slate-500 pt-1">{t('inspector.sections.needs')}</span>
+            <span className="text-ink-5 pt-1">{t('inspector.sections.needs')}</span>
             <div className="flex flex-wrap gap-1">
-              {parentLibraries.length === 0 && <span className="text-slate-500 italic pt-1">{t('inspector.sections.none')}</span>}
+              {parentLibraries.length === 0 && <span className="text-ink-5 italic pt-1">{t('inspector.sections.none')}</span>}
               {parentLibraries.map((item, idx) => {
                 const matched = item.matchedMod;
                 const off = matched && !matched.enabled;
@@ -714,29 +714,29 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
                     key={idx}
                     onClick={() => onJumpToDependency(item.raw)}
                     className={`pz-btn flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
-                      off ? 'border-rose-700 text-rose-200 bg-rose-950/50 hover:border-rose-400' : matched ? 'border-emerald-800 text-emerald-200 bg-emerald-950/40 hover:border-emerald-500' : 'border-red-700 text-red-200 bg-red-950/50 hover:border-red-400'
+                      off ? 'border-rose-700 text-rose-200 bg-rose-950/50 hover:border-rose-400' : matched ? 'border-good-800 text-good-200 bg-good-950/40 hover:border-good-500' : 'border-bad-700 text-bad-200 bg-bad-950/50 hover:border-bad'
                     }`}
                     title={matched ? t('inspector.parentTitle', { name: matched.name, state: matched.enabled ? t('inspector.active') : t('inspector.disabledUpper') }) : t('inspector.notInstalledTitle', { name: item.raw })}
                   >
-                    <span className={`w-1.5 h-1.5 rounded-full ${off ? 'bg-rose-400' : matched ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                    <span className={`w-1.5 h-1.5 rounded-full ${off ? 'bg-rose-400' : matched ? 'bg-good' : 'bg-bad'}`} />
                     {matched ? matched.name : item.raw}
                   </button>
                 );
               })}
             </div>
-            <span className="text-slate-500 pt-1">{t('inspector.sections.neededBy')}</span>
+            <span className="text-ink-5 pt-1">{t('inspector.sections.neededBy')}</span>
             <div className="flex flex-wrap gap-1">
-              {reverseDependents.length === 0 && <span className="text-slate-500 italic pt-1">{t('inspector.sections.none')}</span>}
+              {reverseDependents.length === 0 && <span className="text-ink-5 italic pt-1">{t('inspector.sections.none')}</span>}
               {(dependentsOpen ? reverseDependents : reverseDependents.slice(0, DEPENDENTS_SHOWN)).map((d) => (
                 <button data-tone="neutral"
                   key={d.mod_id}
                   onClick={() => onJumpToMod(d.mod_id)}
                   className={`pz-btn flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
-                    d.enabled ? 'border-purple-800 text-purple-200 bg-purple-950/40 hover:border-purple-500' : 'border-slate-800 text-slate-500 hover:text-slate-300'
+                    d.enabled ? 'border-purple-800 text-purple-200 bg-purple-950/40 hover:border-purple-500' : 'border-line-soft text-ink-5 hover:text-ink-3'
                   }`}
                   title={t('inspector.childTitle', { name: d.name, state: d.enabled ? t('inspector.active') : t('inspector.disabledUpper') })}
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${d.enabled ? 'bg-emerald-400' : 'bg-slate-600'}`} />
+                  <span className={`w-1.5 h-1.5 rounded-full ${d.enabled ? 'bg-good' : 'bg-surface-top'}`} />
                   {d.name}
                 </button>
               ))}
@@ -750,7 +750,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
         </Section>
 
         {/* mod.info facts, in two columns */}
-        <Section icon={Info} iconClass="text-slate-400" title={t('inspector.metadata')} foldId="modinfo" startClosed>
+        <Section icon={Info} iconClass="text-ink-4" title={t('inspector.metadata')} foldId="modinfo" startClosed>
           <dl className="grid grid-cols-[120px_1fr] gap-x-2 gap-y-1 text-[11.5px]">
             {fact(t('inspector.version'), mod.version || t('inspector.unknown'))}
             {fact(t('inspector.author'), mod.author || t('inspector.unknown'))}
@@ -764,17 +764,17 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
                   {mod.url}
                 </button>
               )}
-            {mod.incompatible && mod.incompatible.length > 0 && fact(t('inspector.incompatibleWith'), <span className="text-amber-300">{mod.incompatible.join(', ')}</span>)}
+            {mod.incompatible && mod.incompatible.length > 0 && fact(t('inspector.incompatibleWith'), <span className="text-warn-300">{mod.incompatible.join(', ')}</span>)}
           </dl>
           {changelog?.entries[0] && (
             <div className="mt-3 space-y-2">
                             {changelog?.entries[0] && (
                 <details>
-                  <summary className="text-[11px] text-sky-300 cursor-pointer select-none">
+                  <summary className="text-[11px] text-info-300 cursor-pointer select-none">
                     {t('inspector.changelog')}
                     {changelog.entries[0].title ? `: ${changelog.entries[0].title}` : ''}
                   </summary>
-                  <div className="pz-body mt-1.5 text-[11px] text-slate-300 whitespace-pre-wrap break-words max-h-40 overflow-y-auto">{changelog.entries[0].text}</div>
+                  <div className="pz-body mt-1.5 text-[11px] text-ink-3 whitespace-pre-wrap break-words max-h-40 overflow-y-auto">{changelog.entries[0].text}</div>
                 </details>
               )}
             </div>
@@ -784,35 +784,35 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
         {/* What the mod's Java changes: folded, it is for the curious */}
         {javaPatches && !simple && (
           <details className="group">
-            <summary className="list-none cursor-pointer select-none flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-200">
+            <summary className="list-none cursor-pointer select-none flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-4 hover:text-ink-2">
               <ChevronRight className="w-3.5 h-3.5 transition group-open:rotate-90" />
-              <Layers className="w-3.5 h-3.5 text-sky-400" />
-              <span className="text-sky-300">{t('inspector.java.title', { count: javaClasses.length })}</span>
+              <Layers className="w-3.5 h-3.5 text-info" />
+              <span className="text-info-300">{t('inspector.java.title', { count: javaClasses.length })}</span>
               {(javaPatches.shared?.length ?? 0) > 0 && (
-                <span className="ml-1 normal-case tracking-normal font-normal text-amber-300/90">{t('inspector.sections.javaShared', { count: javaPatches.shared!.length })}</span>
+                <span className="ml-1 normal-case tracking-normal font-normal text-warn-300/90">{t('inspector.sections.javaShared', { count: javaPatches.shared!.length })}</span>
               )}
             </summary>
             <div className="mt-2 space-y-1">
               {javaPatches.unknown ? (
-                <p className="text-[11px] text-amber-300 leading-relaxed">
+                <p className="text-[11px] text-warn-300 leading-relaxed">
                   {t(javaPatches.unknown === 'jar_missing' ? 'inspector.java.jarMissing' : javaPatches.unknown === 'no_package' ? 'inspector.java.noPackage' : 'inspector.java.unreadable', { jar: javaPatches.jar ?? '' })}
                 </p>
               ) : (
                 <>
-                  <p className="pz-quiet text-[11px] text-slate-500 leading-relaxed">{t('inspector.java.how', { jar: javaPatches.jar ?? '', package: javaPatches.package ?? '' })}</p>
-                  {(javaPatches.shared?.length ?? 0) > 0 && <p className="pz-quiet text-[11px] text-slate-400 leading-relaxed">{t('inspector.java.sharedNote')}</p>}
-                  {javaClasses.length === 0 && <p className="pz-quiet text-[11px] text-slate-400">{t('inspector.java.none')}</p>}
+                  <p className="pz-quiet text-[11px] text-ink-5 leading-relaxed">{t('inspector.java.how', { jar: javaPatches.jar ?? '', package: javaPatches.package ?? '' })}</p>
+                  {(javaPatches.shared?.length ?? 0) > 0 && <p className="pz-quiet text-[11px] text-ink-4 leading-relaxed">{t('inspector.java.sharedNote')}</p>}
+                  {javaClasses.length === 0 && <p className="pz-quiet text-[11px] text-ink-4">{t('inspector.java.none')}</p>}
                   {javaClasses.length > 0 && <ul className="text-[11px] font-mono leading-relaxed">{javaClasses.map(javaClassItem)}</ul>}
                   {[...new Set(javaPatches.patches.map((p) => p.not_applied).filter((w): w is string => !!w))].map((why) => (
-                    <p key={why} className="pz-quiet text-[11px] text-slate-500 leading-relaxed">
+                    <p key={why} className="pz-quiet text-[11px] text-ink-5 leading-relaxed">
                       {t('inspector.java.notApplied', { count: javaPatches.patches.filter((p) => p.not_applied === why).length, why: t(`inspector.java.why.${why}`, { defaultValue: why }) })}
                     </p>
                   ))}
-                  {javaPatches.patches.some((p) => p.by_code && !p.not_applied) && <p className="pz-quiet text-[11px] text-slate-500 leading-relaxed">{t('inspector.java.byCode')}</p>}
+                  {javaPatches.patches.some((p) => p.by_code && !p.not_applied) && <p className="pz-quiet text-[11px] text-ink-5 leading-relaxed">{t('inspector.java.byCode')}</p>}
                   {javaPatches.patches_in_code.length > 0 && (
-                    <p className="text-[11px] text-amber-200/90 leading-relaxed">{t('inspector.java.inCode', { what: javaPatches.patches_in_code.join(', ') })}</p>
+                    <p className="text-[11px] text-warn-200/90 leading-relaxed">{t('inspector.java.inCode', { what: javaPatches.patches_in_code.join(', ') })}</p>
                   )}
-                  {javaPatches.side && <p className="pz-quiet text-[11px] text-slate-500 leading-relaxed">{t(javaPatches.side === 'client' ? 'inspector.java.sideClient' : 'inspector.java.sideServer')}</p>}
+                  {javaPatches.side && <p className="pz-quiet text-[11px] text-ink-5 leading-relaxed">{t(javaPatches.side === 'client' ? 'inspector.java.sideClient' : 'inspector.java.sideServer')}</p>}
                 </>
               )}
             </div>
@@ -827,10 +827,10 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
         ) : (
           <>
         {/* The mod's own description, folded to a few lines */}
-        <Section icon={BookOpen} iconClass="text-slate-300" title={t('inspector.overview')}>
-          <div className={`pz-body relative text-xs text-slate-300 ${descOpen ? '' : 'max-h-32 overflow-hidden'}`}>
+        <Section icon={BookOpen} iconClass="text-ink-3" title={t('inspector.overview')}>
+          <div className={`pz-body relative text-xs text-ink-3 ${descOpen ? '' : 'max-h-32 overflow-hidden'}`}>
             {renderPZRichText(mod.description)}
-            {!descOpen && (mod.description?.length ?? 0) > 280 && <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-900 to-transparent pointer-events-none" />}
+            {!descOpen && (mod.description?.length ?? 0) > 280 && <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-surface-base to-transparent pointer-events-none" />}
           </div>
           {(mod.description?.length ?? 0) > 280 && (
             <button onClick={() => setDescOpen((o) => !o)} className="mt-1 text-[11px] text-cyan-400 hover:text-cyan-300 cursor-pointer">
@@ -848,8 +848,8 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
       {/* The poster, full size, over the screen: on <body>, as a window (its backdrop-filter and
           overflow) would otherwise hold a fixed element inside itself. */}
       {posterBig && showPoster && createPortal(
-        <div data-window-keep className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-8 cursor-zoom-out" onClick={() => setPosterBig(false)}>
-          <img src={posterSrc!} alt={mod.name} className="max-w-full max-h-full rounded-xl shadow-2xl border border-slate-700" />
+        <div data-window-keep className="fixed inset-0 z-50 bg-surface-deep/85 backdrop-blur-sm flex items-center justify-center p-8 cursor-zoom-out" onClick={() => setPosterBig(false)}>
+          <img src={posterSrc!} alt={mod.name} className="max-w-full max-h-full rounded-xl shadow-2xl border border-line-strong" />
         </div>,
         document.body,
       )}
@@ -891,12 +891,12 @@ const Section: React.FC<{ icon: React.ElementType; iconClass: string; title: Rea
             setOpen(!open);
             localStorage.setItem(key, open ? '0' : '1');
           }}
-          className={`w-full flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-200 cursor-pointer ${open ? 'mb-2' : ''}`}
+          className={`w-full flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-4 hover:text-ink-2 cursor-pointer ${open ? 'mb-2' : ''}`}
         >
           {heading}
         </button>
       ) : (
-        <h4 className="pz-label flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">{heading}</h4>
+        <h4 className="pz-label flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-4 mb-2">{heading}</h4>
       )}
       {open && children}
     </section>

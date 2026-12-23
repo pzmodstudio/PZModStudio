@@ -2,12 +2,68 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Snowflake, FolderOpen, RotateCcw } from 'lucide-react';
 import { Button } from '../../theme/ui';
-import { TauriService } from '../../services/tauri';
+import { TauriService, reportNotice } from '../../services/tauri';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import { BuildsApi, errText } from './buildsApi';
-import { FreezePlanView, GameBuildsView, freezeOptions, isStable, problemText, size } from './gameBuilds';
-import { FrozenRow } from './FrozenRow';
+import { FreezePlanView, FrozenView, GameBuildsView, freezeOptions, isStable, problemText } from './gameBuilds';
+import { formatBytes } from '../../utils/bytes';
 import { CopyExplainer } from '../copies/CopyExplainer';
+import { ask } from '../common/ask';
+
+const FrozenRow: React.FC<{ paths: StudioPathsUI; f: FrozenView; view: GameBuildsView; onChanged: () => void; onRefresh: () => void }> = ({ paths, f, view, onChanged, onRefresh }) => {
+  const { t, i18n } = useTranslation();
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const which = isStable(f.branch) ? t('builds.stable') : f.branch;
+  const steamOnIt = (view.steam?.mounted_branch ?? '') === f.branch && !!view.steam?.ready;
+  const behind = f.behind_build ? (f.behind_version ?? t('builds.buildId', { id: f.behind_build })) : null;
+
+  const check = async () => {
+    setBusy(true);
+    try {
+      const changed = await BuildsApi.check(f.dir);
+      setNote(changed.length === 0 ? t('builds.frozen.checkOk') : t('builds.frozen.checkChanged', { count: changed.length, first: changed[0] }));
+    } catch (e) {
+      setNote(problemText(errText(e), t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!(await ask({ body: t('builds.frozen.removeConfirm', { version: f.version, size: formatBytes(f.total_bytes - f.linked_bytes), dir: f.dir }), danger: true }))) return;
+    try {
+      const went = await BuildsApi.remove(paths, f.dir);
+      const name = t('builds.frozen.name', { which, version: f.version });
+      if (went !== 'gone') reportNotice(went === 'recycle' ? t('copies.removed', { name }) : t('copies.movedToBin', { name }));
+      onChanged();
+    } catch (e) {
+      setNote(problemText(errText(e), t));
+    }
+  };
+
+  return (
+    <div className="pz-body pz-card border border-slate-700/80 bg-slate-950/50 p-2.5 flex flex-col gap-1 text-[11px] text-slate-300">
+      <div className="flex flex-wrap items-center gap-x-2">
+        <b className="text-slate-100">{t('builds.frozen.name', { which, version: f.version })}</b>
+        <span className="text-slate-500">{new Date(f.frozen_at * 1000).toLocaleDateString(i18n.language)}</span>
+        <span>{f.linked_bytes > 0 ? t('builds.frozen.sizeLinked', { size: formatBytes(f.total_bytes - f.linked_bytes), shared: formatBytes(f.linked_bytes) }) : t('builds.frozen.size', { size: formatBytes(f.total_bytes) })}</span>
+      </div>
+      <span className="font-mono text-[10px] text-slate-500 break-all">{f.dir}</span>
+      {behind && (
+        <p className="text-amber-300">
+          {t('builds.frozen.behind', { version: f.version, which, now: behind })}{' '}
+          {steamOnIt ? t('builds.frozen.refreshHow') : t('builds.frozen.refreshLater', { which })}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2 mt-1">
+        {behind && steamOnIt && <Button size="sm" onClick={onRefresh}>{t('builds.frozen.refresh')}</Button>}
+        <Button size="sm" onClick={() => void check()} disabled={busy}>{busy ? t('builds.frozen.checking') : t('builds.frozen.check')}</Button>
+        <Button size="sm" kind="quiet" onClick={() => void remove()} disabled={view.game_running}>{t('builds.frozen.remove')}</Button>
+      </div>
+      {note && <p className="text-slate-300">{note}</p>}
+    </div>
+  );
+};
 
 /** "Freeze my stable": where, how much (all, or with hardlinks) and the free space first; then a button. */
 export const FreezePanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsView; onChanged: () => void }> = ({ paths, view, onChanged }) => {
@@ -86,15 +142,15 @@ export const FreezePanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsView;
             <Button size="sm" onClick={() => void pick()}><FolderOpen className="w-3.5 h-3.5" aria-hidden="true" /> {t('builds.freeze.pick')}</Button>
             {plan.dest !== plan.default_dest && <Button size="sm" kind="quiet" onClick={() => void look(null)}><RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> {t('builds.freeze.default')}</Button>}
           </div>
-          <p>{t('builds.freeze.measured', { files: plan.file_count, size: size(plan.total_bytes), free: plan.free_bytes == null ? '?' : size(plan.free_bytes) })}</p>
+          <p>{t('builds.freeze.measured', { files: plan.file_count, size: formatBytes(plan.total_bytes), free: plan.free_bytes == null ? '?' : formatBytes(plan.free_bytes) })}</p>
           <label className={`flex items-start gap-2 ${opts.fitsFull ? '' : 'opacity-60'}`}>
             <input type="radio" name="freeze-mode" checked={mode === 'full'} disabled={!opts.fitsFull} onChange={() => setMode('full')} />
-            <span>{t('builds.freeze.full', { size: size(opts.full) })}{opts.recommended === 'full' && <b className="ml-1 text-emerald-300">{t('builds.freeze.best')}</b>}{!opts.fitsFull && <> — {t('builds.freeze.noRoom')}</>}</span>
+            <span>{t('builds.freeze.full', { size: formatBytes(opts.full) })}{opts.recommended === 'full' && <b className="ml-1 text-emerald-300">{t('builds.freeze.best')}</b>}{!opts.fitsFull && <> — {t('builds.freeze.noRoom')}</>}</span>
           </label>
           <label className={`flex items-start gap-2 ${opts.linked != null && opts.fitsLinked ? '' : 'opacity-60'}`}>
             <input type="radio" name="freeze-mode" checked={mode === 'linked'} disabled={opts.linked == null || !opts.fitsLinked} onChange={() => setMode('linked')} />
             <span>
-              {opts.linked != null ? t('builds.freeze.linked', { size: size(opts.linked) }) : t('builds.freeze.linkedOtherDrive')}
+              {opts.linked != null ? t('builds.freeze.linked', { size: formatBytes(opts.linked) }) : t('builds.freeze.linkedOtherDrive')}
               {opts.recommended === 'linked' && <b className="ml-1 text-emerald-300">{t('builds.freeze.best')}</b>}
             </span>
           </label>

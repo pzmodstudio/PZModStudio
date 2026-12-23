@@ -52,6 +52,7 @@ Expectations (`expect`, each optional):
 | `cards`, `no_cards` | Monitor cards | a card with that `mod` (`null`: none) and `text` (`a&&b`: both) is there / is not |
 | a card's `count` | Card counts | the card's count equals it |
 | `findings`, `no_findings` | Mod check findings | a finding with that `code`, `mod`, `severity`, `state` is there / is not |
+| a finding's `actions` | Buttons offered | the finding offers exactly these fix actions, in order (`[]`: no button); more than wanted is a false alarm |
 
 **Calibration**: a seeded simulator (`brain_judge/calibrate.rs`, 300 made-up PCs, some with one culprit mod, some
 with mods nearly always on together) runs the real `suspects` and counts how often each word was right: "sure"

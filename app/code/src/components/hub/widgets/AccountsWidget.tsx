@@ -1,3 +1,7 @@
+import { FolderOpen } from 'lucide-react';
+import { TauriService } from '../../../services/tauri';
+import type { StudioPathsUI } from '../../settings/SettingsModule';
+import type { GoTo } from './common';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,8 +11,7 @@ const Bubble: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </span>
 );
 
-/** Steam (running or how to get it running) and the AI assistant, which is not in the Studio yet. */
-export const AccountsWidget: React.FC<{ steam: boolean | null }> = ({ steam }) => {
+export const AccountsWidget: React.FC<{ steam: boolean | null; paths: StudioPathsUI; count: number; go: GoTo | null }> = ({ steam, paths, count, go }) => {
   const { t } = useTranslation();
   return (
     <div className="hub-flow">
@@ -21,6 +24,17 @@ export const AccountsWidget: React.FC<{ steam: boolean | null }> = ({ steam }) =
         <span className={`hub-r text-xs font-bold ${steam ? 'text-emerald-300' : steam === false ? 'text-amber-300' : 'text-slate-400'}`}>
           {steam === null ? t('hub.accounts.checking') : steam ? t('hub.accounts.steamOn') : t('hub.accounts.steamOff')}
         </span>
+      </div>
+      <div className="hub-row flex-wrap">
+        <span>{t('hub.accounts.items', { n: count })}</span>
+        <div className="ml-auto flex items-center gap-2">
+          {go && <button type="button" className="hub-link text-xs" onClick={() => go('BROWSE')}>{t('nav.browse')}</button>}
+          {paths.workshop_dir && (
+            <button type="button" className="cursor-pointer p-1" aria-label={t('disk.openFolder')} title={paths.workshop_dir} onClick={() => void TauriService.openModFolder(paths, paths.workshop_dir)}>
+              <FolderOpen className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

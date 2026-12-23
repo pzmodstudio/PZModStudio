@@ -22,7 +22,8 @@ export function backendText(area: string, code: string | undefined, params: Reco
   const p = params ?? {};
   const base = p.template ?? (p.variant ? `${code}_${p.variant}` : code);
   const key = `backendText.${area}.${base}${part ? `.${part}` : ''}`;
-  if (!i18next.exists(key)) return english;
+  const counted = /^-?\d+$/.test(p.count ?? '') ? { count: Number(p.count) } : {};
+  if (!i18next.exists(key, counted)) return english;
   const values: Record<string, string> = { ...p };
   for (const [k, v] of Object.entries(p)) {
     if (k.endsWith('Vs')) values[k.slice(0, -2)] = v.split('\u001f').join(i18next.t('backendText.fragments.vs'));
@@ -45,7 +46,7 @@ export function backendText(area: string, code: string | undefined, params: Reco
   // Twice, so a phrase can hold another ("1 mod is on ... (A, B, and 3 more)").
   Object.assign(values, phrases(values));
   Object.assign(values, phrases(values));
-  return i18next.t(key, values);
+  return i18next.t(key, { ...values, ...counted });
 }
 
 /** A Mod Health or server issue's message. */

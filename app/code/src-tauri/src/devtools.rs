@@ -6,6 +6,8 @@
 //! stops at the first unbalanced block and the whole file is silently lost. What comes back is
 //! one row per problem: file, line, column, what the parser said.
 
+pub mod commands;
+
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -392,7 +394,7 @@ pub fn reload_queue_text(id: &str, files: &[String]) -> String {
 
 /// What the game wrote back, when it has.
 pub fn read_reload_result(user_zomboid_dir: &str) -> Option<ReloadResult> {
-    let text = std::fs::read_to_string(Path::new(user_zomboid_dir).join("Lua").join(RELOAD_RESULT_FILE)).ok()?;
+    let text = std::fs::read_to_string(crate::zomboid_folder::resolve(user_zomboid_dir).ok()?.join("Lua").join(RELOAD_RESULT_FILE)).ok()?;
     serde_json::from_str::<ReloadResult>(&text).ok()
 }
 
@@ -501,7 +503,13 @@ pub fn send_reload<R: tauri::Runtime>(app: &tauri::AppHandle<R>, user_zomboid_di
         emit(DevReloadEvent { stage: "not_running".into(), files: names, detected_ms, ..Default::default() });
         return;
     }
-    let lua = Path::new(user_zomboid_dir).join("Lua");
+    let lua = match crate::zomboid_folder::resolve(user_zomboid_dir) {
+        Ok(z) => z.join("Lua"),
+        Err(e) => {
+            emit(DevReloadEvent { stage: "no_answer".into(), files: names, results: vec![e.to_string()], detected_ms, ..Default::default() });
+            return;
+        }
+    };
     let id = format!("reload_{}", now_ms());
     let _ = std::fs::remove_file(lua.join(RELOAD_RESULT_FILE));
     let absolute: Vec<String> = good.iter().map(|f| f.absolute.clone()).collect();
@@ -525,7 +533,8 @@ pub fn send_reload<R: tauri::Runtime>(app: &tauri::AppHandle<R>, user_zomboid_di
 static WATCHER: std::sync::Mutex<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>> = std::sync::Mutex::new(None);
 
 fn write_watch_flag(user_zomboid_dir: &str, on: bool) {
-    let lua = Path::new(user_zomboid_dir).join("Lua");
+    let Ok(z) = crate::zomboid_folder::resolve(user_zomboid_dir) else { return };
+    let lua = z.join("Lua");
     if lua.is_dir() {
         let _ = crate::load_order::ini_parser::atomic_write(lua.join(WATCH_FILE), if on { "on=1\n" } else { "on=0\n" });
     }
@@ -767,11 +776,7 @@ pub fn create_mod(user_zomboid_dir: &str, m: &NewMod) -> Result<CreatedMod, Stri
     if m.name.trim().is_empty() {
         return Err("The mod needs a name.".to_string());
     }
-    let mods_dir = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .map(|d| d.join("mods"))
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
+    let mods_dir = crate::zomboid_folder::resolve(user_zomboid_dir)?.join("mods");
     let root = mods_dir.join(id);
     if root.exists() {
         return Err(format!("There is already a folder {} in Zomboid/mods.", id));
@@ -819,6 +824,7 @@ mod template_tests {
 
     #[test]
     fn a_new_mod_has_the_build_42_layout_and_a_root_mod_info_only_with_41() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let dir = std::env::temp_dir().join(format!("pzms-template-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("mods")).unwrap();

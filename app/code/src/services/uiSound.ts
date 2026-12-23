@@ -184,19 +184,30 @@ const master = (ac: AudioContext, volume: number, file: boolean) => {
   return g;
 };
 
-const emit = (kind: SoundKind, volume: number) => {
+const emit = (kind: SoundKind, volume: number, ring = false) => {
   const ac = audio();
   if (!ac) return;
   try {
     if (ac.state === 'suspended') void ac.resume();
     const { buffer, max } = source(ac, kind);
     const out = master(ac, volume, !!buffer);
+    const soften = ring && !ownFor(kind);
+    if (soften) {
+      const filter = ac.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3100, ac.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(1200, ac.currentTime + 0.16);
+      filter.Q.value = 0.45;
+      out.gain.value *= kind === 'close' ? 0.42 : 0.65;
+      out.disconnect();
+      out.connect(filter).connect(ac.destination);
+    }
     if (kind === 'hover') {
       hoverVoice?.gain.setTargetAtTime(0, ac.currentTime, 0.002);
       hoverVoice = out;
     }
     const at = ac.currentTime + 0.005;
-    const ms = buffer ? playBuffer(ac, out, at, buffer, max).seconds * 1000 + 100 : 1500;
+    const ms = buffer ? playBuffer(ac, out, at, buffer, soften ? Math.min(max, 0.2) : max).seconds * 1000 + 100 : 1500;
     if (!buffer) synthSound(kind, ac, out, at);
     window.setTimeout(() => out.disconnect(), ms);
   } catch {
@@ -211,7 +222,7 @@ const FROM_BEHIND: SoundKind[] = ['game-start', 'game-closed', 'game-crashed', '
 const allowed = (kind: SoundKind, s: UiSoundSettings) =>
   s.on && s.volume > 0 && (focused() || FROM_BEHIND.includes(kind)) && (kind !== 'hover' || s.hover) && (kind !== 'game-crashed' || s.crash);
 
-export const playUi = (kind: SoundKind | UiSound): void => {
+export const playUi = (kind: SoundKind | UiSound, ring = false): void => {
   const named = soundKindOf(kind);
   const k = named && swapKind(named, swapStore.get());
   const s = uiSoundStore.get();
@@ -221,7 +232,7 @@ export const playUi = (kind: SoundKind | UiSound): void => {
   if (!mayPlay(k, t, last)) return;
   last[k] = t;
   last.any = t;
-  emit(k, s.volume);
+  emit(k, s.volume, ring);
 };
 
 export const tryUiSound = (kind: SoundKind | UiSound, volume: number): void => {

@@ -15,6 +15,12 @@ pub struct DraftResolutionItem {
     pub kept: bool,
 }
 
+static DRAFTS_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn drafts_write() -> std::sync::MutexGuard<'static, ()> {
+    DRAFTS_WRITE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub fn save_draft_resolution(
     user_zomboid_dir: &str,
     package_folder_name: &str,
@@ -22,14 +28,9 @@ pub fn save_draft_resolution(
     resolved_content: &str,
     status: &str,
 ) -> Result<bool, String> {
+    let _one_at_a_time = drafts_write();
     let clean_pkg_name = to_package_folder(package_folder_name)?;
-
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    if user_dirs.is_empty() {
-        return Err("No valid Zomboid user directories found.".to_string());
-    }
-
-    let pkg_dir = user_dirs[0].join("mods").join(&clean_pkg_name);
+    let pkg_dir = crate::zomboid_folder::resolve(user_zomboid_dir)?.join("mods").join(&clean_pkg_name);
     let _ = fs::create_dir_all(&pkg_dir);
     let draft_file = pkg_dir.join("draft_resolutions.json");
 
@@ -66,23 +67,6 @@ pub fn save_draft_resolution(
     Ok(true)
 }
 
-/// Marks a package's draft as put in on its own, so every later publish carries it.
-pub fn mark_draft_kept(user_zomboid_dir: &str, package_folder_name: &str, relative_path: &str) -> Result<(), String> {
-    let clean_pkg_name = to_package_folder(package_folder_name)?;
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    let Some(user_dir) = user_dirs.first() else {
-        return Err("No valid Zomboid user directories found.".to_string());
-    };
-    let mut drafts = get_draft_resolutions(user_zomboid_dir, &clean_pkg_name);
-    let Some(draft) = drafts.get_mut(relative_path) else {
-        return Ok(());
-    };
-    draft.kept = true;
-    let json = serde_json::to_string_pretty(&drafts).map_err(|e| e.to_string())?;
-    let draft_file = user_dir.join("mods").join(&clean_pkg_name).join("draft_resolutions.json");
-    crate::load_order::ini_parser::atomic_write(draft_file, json).map_err(|e| e.to_string())
-}
-
 pub fn get_draft_resolutions(
     user_zomboid_dir: &str,
     package_folder_name: &str,
@@ -91,12 +75,10 @@ pub fn get_draft_resolutions(
         return std::collections::HashMap::new();
     };
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    if user_dirs.is_empty() {
+    let Ok(user_dir) = crate::zomboid_folder::resolve(user_zomboid_dir) else {
         return std::collections::HashMap::new();
-    }
-
-    let draft_file = user_dirs[0].join("mods").join(&clean_pkg_name).join("draft_resolutions.json");
+    };
+    let draft_file = user_dir.join("mods").join(&clean_pkg_name).join("draft_resolutions.json");
     if draft_file.exists() {
         fs::read_to_string(&draft_file)
             .ok()
@@ -111,25 +93,43 @@ pub fn clear_draft_resolutions(
     user_zomboid_dir: &str,
     package_folder_name: &str,
 ) -> Result<bool, String> {
+    let _one_at_a_time = drafts_write();
     let clean_pkg_name = to_package_folder(package_folder_name)?;
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    for u_dir in user_dirs {
-        let draft_file = u_dir.join("mods").join(&clean_pkg_name).join("draft_resolutions.json");
-        if draft_file.exists() {
-            // These are hand-written merges: keep a copy before throwing them away, the way the
-            // mod list does.
-            if let Ok(text) = fs::read_to_string(&draft_file) {
-                let backups = u_dir.studio("PZModStudio_Backups");
-                let _ = fs::create_dir_all(&backups);
-                let stamp = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0);
-                let _ = fs::write(backups.join(format!("{}.merges.{}.json", clean_pkg_name, stamp)), text);
-            }
-            let _ = fs::remove_file(draft_file);
+    let u_dir = crate::zomboid_folder::resolve(user_zomboid_dir)?;
+    let draft_file = u_dir.join("mods").join(&clean_pkg_name).join("draft_resolutions.json");
+    if draft_file.exists() {
+        if let Ok(text) = fs::read_to_string(&draft_file) {
+            let backups = u_dir.studio("PZModStudio_Backups");
+            let _ = fs::create_dir_all(&backups);
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let _ = fs::write(backups.join(format!("{}.merges.{}.json", clean_pkg_name, stamp)), text);
         }
+        let _ = fs::remove_file(draft_file);
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drafts_saved_at_the_same_time_are_all_kept() {
+        let z = std::env::temp_dir().join(format!("pzms-drafts-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        fs::create_dir_all(&z).unwrap();
+        let z_text = z.to_string_lossy().to_string();
+        let savers: Vec<_> = (0..24)
+            .map(|i| {
+                let z_text = z_text.clone();
+                std::thread::spawn(move || save_draft_resolution(&z_text, "Together", &format!("media/lua/file{i}.lua"), "text", "RESOLVED").unwrap())
+            })
+            .collect();
+        for saver in savers {
+            saver.join().unwrap();
+        }
+        assert_eq!(get_draft_resolutions(&z_text, "Together").len(), 24);
+        let _ = fs::remove_dir_all(&z);
+    }
 }

@@ -1,3 +1,4 @@
+import { useStrings, type Lang } from './i18n';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -28,9 +29,14 @@ export function releases() {
   return { latest: list[0]?.version || json.latest, count: json.count + newer.length, releases: [...dev, ...list] };
 }
 
-export function modules() {
+export function modules(lang: Lang = 'en') {
   const src = read('modules.js');
   const data = src.slice(0, src.lastIndexOf('\n(() => {'));
   const out = vm.runInNewContext(`${data}\n;({ MODULES, SHOTS })`) as { MODULES: Module[]; SHOTS: Record<string, [string, string]> };
-  return out.MODULES.map((m) => ({ ...m, shot: out.SHOTS[m.id] }));
+  const strings = useStrings(lang)<Record<string, Pick<Module, 'name' | 'tagline' | 'intro' | 'sections'> & { caption: string }>>('modules');
+  return out.MODULES.map((m) => {
+    const local = strings[m.id];
+    if (!local) throw Error(`Missing ${lang} screen ${m.id}`);
+    return { ...m, ...local, shot: [out.SHOTS[m.id][0], local.caption] };
+  });
 }

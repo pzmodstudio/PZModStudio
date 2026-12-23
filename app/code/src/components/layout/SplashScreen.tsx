@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Terminal, Cpu, CheckCircle2, ShieldAlert, MousePointerClick } from 'lucide-react';
 import i18next from 'i18next';
 import { SplashFilm } from './SplashFilm';
-import { motionIsReduced, splashPhase } from './splashCues';
+import { motionIsReduced, showContinue, splashPhase } from './splashCues';
 import { SPLASH_PHRASE_LOOK } from './splashLook';
 import { startupFilmStore } from '../../services/startupFilm';
 import type { RolledName } from './splashProgress';
@@ -27,8 +27,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   const [currentPhraseIndex, setCurrentPhraseIndex] = useState(0);
   const [phraseVisible, setPhraseVisible] = useState(true);
   /** The three phrases have played: the last one stays, with "press any key" under it. */
-  const [staticDone, setStaticDone] = useState(false);
-  const [filmDone, setFilmDone] = useState(false);
   const [filmFailed, setFilmFailed] = useState(false);
   const [reduced, setReduced] = useState(() => readReduced());
   const [filmEnabled] = useState(() => startupFilmStore.get());
@@ -74,15 +72,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       }, 600);
     }, 7000);
 
-    // Phrase 3 fades in at 7.6s and is fully on screen a second later: it stays there.
-    const t3 = setTimeout(() => {
-      setStaticDone(true);
-    }, 8800);
-
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
-      clearTimeout(t3);
     };
   }, []);
 
@@ -114,12 +106,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
   const currentPhrase = SPLASH_PHRASE_LOOK[currentPhraseIndex];
   const filmOn = splashPhase({ enabled: filmEnabled, reduced, failed: filmFailed, ended: false }) !== 'static';
-  const introDone = filmOn ? filmDone : staticDone;
   const keyPlate = (
     <div
       data-object="splash-key"
-      className={`pz-splash-key ${filmOn ? 'self-center' : 'mt-10'} transition-opacity duration-700 flex items-center justify-center gap-2 text-[13px] font-bold font-mono tracking-widest uppercase ${
-        introDone && !isLoading ? 'opacity-100' : 'opacity-0'
+      className={`pz-splash-key ${filmOn ? 'self-center' : 'mt-10'} flex items-center justify-center gap-2 text-[13px] font-bold font-mono tracking-widest uppercase ${
+        showContinue(progress, isLoading) ? 'opacity-100' : 'opacity-0'
       }`}
     >
       <MousePointerClick className="w-4 h-4" />
@@ -137,7 +128,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         backgroundImage: 'radial-gradient(ellipse 75% 55% at 50% 45%, rgba(185, 28, 28, 0.1) 0%, rgba(0, 0, 0, 1) 100%)',
       }}
     >
-      {filmOn && <SplashFilm leaving={isFadingOut} onFail={() => setFilmFailed(true)} onIntroDone={() => setFilmDone(true)} />}
+      {filmOn && <SplashFilm leaving={isFadingOut} onFail={() => setFilmFailed(true)} />}
       {/* Top Subtle Ambient Header */}
       <div className="relative w-full pt-8 px-8 flex justify-between items-center text-[11px] font-mono text-neutral-600 tracking-wider uppercase">
         <div className="flex items-center gap-2">

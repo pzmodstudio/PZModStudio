@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppProfile, BrainOverview, BrainPeriodReport, DiskReport, ModInfo } from '../../types';
 import { WIDGETS } from './hubWidgets';
-import { abbr, bytesText, calculate, cardLocked, collectionOf, favoriteCards, folderRows, lastPlayedByProfile, monthGrid, profileRows, weekCycle } from './hubData';
+import { abbr, cardLocked, collectionOf, favoriteCards, folderRows, lastPlayedByProfile, monthGrid, profileRows, weekCycle } from './hubData';
 
 const GB = 1024 ** 3;
 const mod = (mod_id: string, enabled: boolean, extra: Partial<ModInfo> = {}): ModInfo => ({ mod_id, name: mod_id, dependencies: [], enabled, load_order_index: 0, ...extra });
@@ -97,17 +97,9 @@ describe('hub data', () => {
     expect(locked).not.toContain('folders');
   });
 
-  it('builds a month and calculates without eval', () => {
+  it('builds a month', () => {
     const dec = monthGrid(2026, 11, 1);
     expect(dec[0]).toEqual([null, 1, 2, 3, 4, 5, 6]);
     expect(dec.flat().filter(Boolean)).toHaveLength(31);
-    expect(calculate('2+3*4')).toBe(14);
-    expect(calculate('(1,5+0.5)/4')).toBe(0.5);
-    expect(calculate('50%*200')).toBe(100);
-    expect(calculate('-3--2')).toBe(-1);
-    expect(calculate('1/0')).toBeNull();
-    expect(calculate('alert(1)')).toBeNull();
-    expect(calculate('2+')).toBeNull();
-    expect(bytesText(38.2 * GB, 'es')).toBe('38,2 GB');
   });
 });

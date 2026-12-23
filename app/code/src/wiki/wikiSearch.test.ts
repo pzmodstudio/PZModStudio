@@ -68,3 +68,9 @@ describe('what the wiki learns on this PC', () => {
     expect(lifted).toBeGreaterThan(plain);
   });
 });
+
+it('finds the workshop and survival exercises', () => {
+  for (const [term, id] of [['craftRecipe', 'field-recipe'], ['primer día', 'first-day'], ['generador', 'game-utility'], ['DeskGeneric', 'field-loot'], ['partida perdida', 'recover-world']]) {
+    expect(searchWiki(es, [], term, 'es').slice(0, 3).map(hit => hit.key), term).toContain(id);
+  }
+});

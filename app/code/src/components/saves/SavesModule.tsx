@@ -5,7 +5,7 @@ import { Archive, Car, CirclePlus, CheckCircle2, ChevronDown, ChevronRight, Fold
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
 import { AppInstance, SaveBackupEntry, SaveMaps, SaveMissingMod, SaveProfileMods, SaveSummary, SavesOverview, SessionDiff, SaveInside } from '../../types';
-import { formatBytes } from '../browse/common';
+import { formatBytes } from '../../utils/bytes';
 import i18next from 'i18next';
 import { Button, PageHeader, Panel } from '../../theme/ui';
 import { useContextMenu } from '../common/ContextMenu';
@@ -13,6 +13,7 @@ import { flashPinTarget, pinMenuItem, usePinFocus } from '../../services/pins';
 import { CopyExplainer } from '../copies/CopyExplainer';
 import { ModItemList } from '../mods/ModItem';
 import { ask } from '../common/ask';
+import { keepListener } from '../../utils/keepListener';
 
 interface SavesModuleProps {
   paths: StudioPathsUI;
@@ -110,10 +111,12 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
 
   useEffect(() => {
     void refresh();
-    const unlisten: Array<() => void> = [];
-    void TauriService.listenSaveBackupsChanged(() => void refresh()).then((u) => unlisten.push(u));
-    void TauriService.listenLinkGameState(() => void refresh()).then((u) => unlisten.push(u));
-    return () => unlisten.forEach((u) => u());
+    const stopBackups = keepListener(TauriService.listenSaveBackupsChanged(() => void refresh()));
+    const stopLink = keepListener(TauriService.listenLinkGameState(() => void refresh()));
+    return () => {
+      stopBackups();
+      stopLink();
+    };
   }, [refresh, changeRev]);
 
   // A save made, deleted or renamed outside the Studio (the game's own Load screen deletes for
@@ -175,7 +178,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
    * other profiles' and the saves no profile is known for. With no profile active, all are.
    */
   const activeProfile = profiles.find((p) => p.is_active) ?? null;
-  const allSaves = overview?.saves ?? [];
+  const allSaves = useMemo(() => overview?.saves ?? [], [overview]);
   const shownSaves = !activeProfile || showAll ? allSaves : allSaves.filter((s) => profileOf(s)?.id === activeProfile.id);
   const hiddenCount = allSaves.length - shownSaves.length;
 
@@ -212,12 +215,12 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
   const removedBytes = removed.reduce((n, r) => n + r.bytes, 0);
   const [binOpen, setBinOpen] = useState(false);
   const emptyBin = async () => {
-    if (!(await ask({ body: t('saves.bin.emptyConfirm', { count: removed.length, size: formatBytes(removedBytes) || '0 B' }), danger: true }))) return;
-    void run('bin:empty', async () => t('saves.bin.emptied', { size: formatBytes(await TauriService.deleteRemovedSaves(paths)) || '0 B' }));
+    if (!(await ask({ body: t('saves.bin.emptyConfirm', { count: removed.length, size: formatBytes(removedBytes) }), danger: true }))) return;
+    void run('bin:empty', async () => t('saves.bin.emptied', { size: formatBytes(await TauriService.deleteRemovedSaves(paths)) }));
   };
   const deleteRemoved = async (r: { mode: string; folder: string; world: string; bytes: number }) => {
-    if (!(await ask({ body: t('saves.bin.deleteConfirm', { world: r.world, size: formatBytes(r.bytes) || '0 B' }), danger: true }))) return;
-    void run(`bin:delete:${r.folder}`, async () => t('saves.bin.deleted', { world: r.world, size: formatBytes(await TauriService.deleteRemovedSaves(paths, r.mode, r.folder)) || '0 B' }));
+    if (!(await ask({ body: t('saves.bin.deleteConfirm', { world: r.world, size: formatBytes(r.bytes) }), danger: true }))) return;
+    void run(`bin:delete:${r.folder}`, async () => t('saves.bin.deleted', { world: r.world, size: formatBytes(await TauriService.deleteRemovedSaves(paths, r.mode, r.folder)) }));
   };
   const restoreRemoved = (r: { mode: string; folder: string; world: string }) =>
     void run(`bin:restore:${r.folder}`, async () => {
@@ -238,15 +241,15 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
     });
   };
   const deleteLost = async (l: { id: string; world: string; backups: SaveBackupEntry[]; zip_bytes: number }) => {
-    if (!(await ask({ body: t('saves.lost.deleteConfirm', { world: l.world, count: l.backups.length, size: formatBytes(l.zip_bytes) || '0 B' }), danger: true }))) return;
-    void run(`lost:delete:${l.id}`, async () => t('saves.lost.deleted', { world: l.world, size: formatBytes(await TauriService.deleteLostBackups(paths, l.id)) || '0 B' }));
+    if (!(await ask({ body: t('saves.lost.deleteConfirm', { world: l.world, count: l.backups.length, size: formatBytes(l.zip_bytes) }), danger: true }))) return;
+    void run(`lost:delete:${l.id}`, async () => t('saves.lost.deleted', { world: l.world, size: formatBytes(await TauriService.deleteLostBackups(paths, l.id)) }));
   };
   const deleteAllLost = async () => {
-    if (!(await ask({ body: t('saves.lost.deleteAllConfirm', { count: lost.length, size: formatBytes(lostBytes) || '0 B' }), danger: true }))) return;
+    if (!(await ask({ body: t('saves.lost.deleteAllConfirm', { count: lost.length, size: formatBytes(lostBytes) }), danger: true }))) return;
     void run('lost:delete-all', async () => {
       let freed = 0;
       for (const l of lost) freed += await TauriService.deleteLostBackups(paths, l.id);
-      return t('saves.lost.deletedAll', { size: formatBytes(freed) || '0 B' });
+      return t('saves.lost.deletedAll', { size: formatBytes(freed) });
     });
   };
 
@@ -263,7 +266,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
     });
   };
   const removeSave = async (save: SaveSummary) => {
-    if (!(await ask(t('saves.removeConfirm', { world: save.world, size: formatBytes(save.bytes) || '0 B', backups: save.backups.length })))) return;
+    if (!(await ask(t('saves.removeConfirm', { world: save.world, size: formatBytes(save.bytes), backups: save.backups.length })))) return;
     void run(`remove:${save.id}`, async () => t('saves.removed', { world: save.world, to: await TauriService.removeSave(paths, save.id) }));
   };
 
@@ -359,8 +362,8 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
         <HardDrive className="w-4 h-4 shrink-0" />
         <div className="flex-1 min-w-0">
           {free !== null
-            ? t('saves.space', { free: formatBytes(free), total: formatBytes(overview?.total_bytes ?? 0), used: formatBytes(overview?.backups_bytes ?? 0) || '0 B' })
-            : t('saves.spaceUnknown', { used: formatBytes(overview?.backups_bytes ?? 0) || '0 B' })}
+            ? t('saves.space', { free: formatBytes(free), total: formatBytes(overview?.total_bytes ?? 0), used: formatBytes(overview?.backups_bytes ?? 0) })
+            : t('saves.spaceUnknown', { used: formatBytes(overview?.backups_bytes ?? 0) })}
           {lowSpace && <div className="mt-0.5 font-semibold">{t('saves.lowSpace', { size: formatBytes(biggest) })}</div>}
           <div className="text-[10px] text-slate-500 font-mono truncate mt-0.5" title={overview?.backup_dir}>{overview?.backup_dir}</div>
         </div>
@@ -373,7 +376,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
           <div className="px-4 py-2.5 flex items-center gap-3">
             <Trash2 className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
             <button onClick={() => setBinOpen((v) => !v)} className="flex-1 min-w-0 text-left cursor-pointer hover:text-slate-100" aria-expanded={binOpen}>
-              {t('saves.bin.line', { count: removed.length, size: formatBytes(removedBytes) || '0 B' })}
+              {t('saves.bin.line', { count: removed.length, size: formatBytes(removedBytes) })}
               <span className="ml-2 text-slate-500">{binOpen ? t('saves.bin.hide') : t('saves.bin.show')}</span>
             </button>
             <button data-tone="danger"
@@ -391,7 +394,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                 <li key={`${r.mode}/${r.folder}`} className="flex items-center gap-3">
                   <span className="flex-1 min-w-0 truncate">
                     <span className="text-slate-100">{r.mode === 'Multiplayer' ? serverOf(r.world) : r.world}</span>
-                    <span className="ml-2 text-slate-500">{r.mode} · {formatBytes(r.bytes) || '0 B'} · {t('saves.bin.removedOn', { when: when(r.removed_at) })}</span>
+                    <span className="ml-2 text-slate-500">{r.mode} · {formatBytes(r.bytes)} · {t('saves.bin.removedOn', { when: when(r.removed_at) })}</span>
                   </span>
                   <button onClick={() => restoreRemoved(r)} disabled={working !== null} className="shrink-0 px-2 py-1 rounded text-slate-300 hover:text-slate-100 hover:bg-slate-800 disabled:opacity-40 cursor-pointer">
                     {t('saves.bin.restore')}
@@ -412,7 +415,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
           <div className="px-4 py-2.5 flex items-center gap-3">
             <Archive className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
             <button onClick={() => setLostOpen((v) => !v)} className="flex-1 min-w-0 text-left cursor-pointer hover:text-slate-100" aria-expanded={lostOpen}>
-              {t('saves.lost.line', { count: lost.length, size: formatBytes(lostBytes) || '0 B' })}
+              {t('saves.lost.line', { count: lost.length, size: formatBytes(lostBytes) })}
               <span className="ml-2 text-slate-500">{lostOpen ? t('saves.bin.hide') : t('saves.bin.show')}</span>
             </button>
             <button data-tone="danger"
@@ -431,7 +434,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                   <span className="flex-1 min-w-0 truncate">
                     <span className="text-slate-100">{l.mode === 'Multiplayer' ? serverOf(l.world) : l.world}</span>
                     <span className="ml-2 text-slate-500">
-                      {t('saves.lost.row', { mode: l.mode, count: l.backups.length, size: formatBytes(l.zip_bytes) || '0 B', when: when(l.backups[0].at) })}
+                      {t('saves.lost.row', { mode: l.mode, count: l.backups.length, size: formatBytes(l.zip_bytes), when: when(l.backups[0].at) })}
                     </span>
                   </span>
                   <button onClick={() => recoverLost(l)} disabled={working !== null} title={t('saves.lost.recoverTitle')} className="shrink-0 px-2 py-1 rounded text-emerald-300 hover:bg-emerald-950/50 disabled:opacity-40 cursor-pointer">
@@ -561,7 +564,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                   </div>
                   <div className="pz-quiet text-[11px] text-slate-500">
                     {t(save.kind === 'server_world' ? 'saves.lineServer' : save.kind === 'joined' ? 'saves.lineJoined' : 'saves.line', {
-                      mode: save.mode, size: formatBytes(save.bytes) || '0 B', files: save.files.toLocaleString(), mods: save.kind === 'server_world' ? save.server_mods ?? 0 : save.mods.length, when: when(save.modified),
+                      mode: save.mode, size: formatBytes(save.bytes), files: save.files.toLocaleString(), mods: save.kind === 'server_world' ? save.server_mods ?? 0 : save.mods.length, when: when(save.modified),
                     })}
                   </div>
                   {(() => {

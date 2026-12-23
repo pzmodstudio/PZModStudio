@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { mediaSize } from '../../services/media';
+import { formatBytes } from '../../utils/bytes';
 import { StudioHomePlan, planFolders, planGroups } from '../../services/studioHome';
 import type { StudioHomeMode } from './StudioHomeDialog';
 
@@ -27,7 +27,7 @@ export const StudioHomeDetails: React.FC<{ plan: StudioHomePlan | null; mode: St
                     {t(`studioHome.group_${g.group}`, { defaultValue: g.group })}
                     {g.later && <span className="opacity-75"> · {t('studioHome.later')}</span>}
                   </span>
-                  <span className="font-mono">{mediaSize(g.bytes)}</span>
+                  <span className="font-mono">{formatBytes(g.bytes)}</span>
                 </li>
               ))}
             </ul>

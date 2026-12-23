@@ -287,22 +287,6 @@ fn read_marker(copy_root: &Path) -> Option<CopyMarker> {
     serde_json::from_str(&std::fs::read_to_string(copy_root.join(COPY_MARKER)).ok()?).ok()
 }
 
-/// Whether a folder is a link (junction or symbolic link) rather than a real folder.
-fn is_link(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) || is_reparse_point(path)
-}
-
-#[cfg(target_os = "windows")]
-fn is_reparse_point(path: &Path) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
-}
-
-#[cfg(not(target_os = "windows"))]
-fn is_reparse_point(_path: &Path) -> bool {
-    false
-}
 
 fn same_folder(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
@@ -334,7 +318,7 @@ pub fn copies_needed(catalog: &ModCatalog, mods: &[String], nosteam: bool) -> Ve
             None => continue,
             Some(l) => {
                 let root = Path::new(&l.root_dir);
-                if is_link(root) {
+                if crate::platform::is_reparse_point(root) {
                     if !same_folder(root, Path::new(&ws.root_dir)) {
                         continue; // a link to something else (a mod in development) is not ours to judge
                     }
@@ -404,7 +388,7 @@ pub fn mod_copies(catalog: &ModCatalog, mods: &[String]) -> Vec<ModCopy> {
             continue;
         }
         let root = Path::new(&m.root_dir);
-        if is_link(root) {
+        if crate::platform::is_reparse_point(root) {
             continue;
         }
         let same_id = catalog.mods.iter().find_map(|c| match &c.source {
@@ -623,8 +607,8 @@ pub fn copy_into_mods(user_zomboid_dir: &Path, found: &[WorkshopCopy]) -> Result
         // What is there now must be what the check saw, or it is not the Studio's to replace.
         let replace_ok = match w.need {
             CopyNeed::Missing => !exists,
-            CopyNeed::Linked => is_link(&dest) && same_folder(&dest, source),
-            CopyNeed::Stale => !is_link(&dest) && read_marker(&dest).is_some_and(|m| m.id == w.id),
+            CopyNeed::Linked => crate::platform::is_reparse_point(&dest) && same_folder(&dest, source),
+            CopyNeed::Stale => !crate::platform::is_reparse_point(&dest) && read_marker(&dest).is_some_and(|m| m.id == w.id),
         };
         if !replace_ok {
             return Err(format!(
@@ -836,6 +820,7 @@ mod tests {
 
     #[test]
     fn a_server_folder_without_zbnative_is_said_with_what_to_do() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let base = temp("agent");
         let (game, ded) = (base.join("game"), base.join("dedicated"));
         fs::create_dir_all(&game).unwrap();
@@ -877,6 +862,7 @@ mod tests {
 
     #[test]
     fn java_jars_are_flagged_until_their_hash_is_approved() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let base = temp("approve");
         let workshop = base.join("108600");
         let zomboid = base.join("Zomboid");
@@ -970,6 +956,7 @@ mod tests {
 
     #[test]
     fn a_copy_made_by_hand_is_named_kept_when_asked_and_copied_again_once_stale() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let base = temp("handcopy");
         let workshop = base.join("108600");
         let zomboid = base.join("Zomboid");
@@ -1018,6 +1005,7 @@ mod tests {
 
     #[test]
     fn workshop_mods_are_copied_never_linked_and_copies_go_stale() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let base = temp("nosteam");
         let workshop = base.join("108600");
         let zomboid = base.join("Zomboid");
@@ -1043,7 +1031,7 @@ mod tests {
         let made = copy_into_mods(&zomboid, &found).unwrap();
         let dest = zomboid.join("mods").join("MoodleFramework");
         assert_eq!(made, vec![dest.to_string_lossy().to_string()]);
-        assert!(!is_link(&dest) && dest.join("42").join("media").join("scripts").join("a.txt").is_file());
+        assert!(!crate::platform::is_reparse_point(&dest) && dest.join("42").join("media").join("scripts").join("a.txt").is_file());
         assert!(dest.join(COPY_MARKER).is_file());
         assert!(copies_needed(&catalog(), &mods, true).is_empty());
         assert!(copy_into_mods(&zomboid, &found).is_err(), "a folder already there is never replaced as missing");
@@ -1072,7 +1060,7 @@ mod tests {
             assert_eq!(linked.iter().map(|w| w.need).collect::<Vec<_>>(), vec![CopyNeed::Linked]);
             assert_eq!(copy_issues(&linked)[0].code, "server_mod_workshop_linked");
             copy_into_mods(&zomboid, &linked).unwrap();
-            assert!(!is_link(&dest) && dest.join(COPY_MARKER).is_file());
+            assert!(!crate::platform::is_reparse_point(&dest) && dest.join(COPY_MARKER).is_file());
             assert!(ws_root.join("42").join("mod.info").is_file(), "the Workshop folder the link pointed to is untouched");
             assert!(copies_needed(&catalog(), &mods, true).is_empty());
         }

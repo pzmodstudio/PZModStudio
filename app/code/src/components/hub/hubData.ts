@@ -3,15 +3,6 @@ import type { StarredEntry } from '../../utils/starred';
 
 /** The Hub's numbers, shaped from what the Studio already reads. Nothing here is estimated. */
 
-export const bytesText = (n: number | null | undefined, lang = 'en'): string => {
-  if (n == null) return '';
-  const fmt = (v: number, d: number) => new Intl.NumberFormat(lang, { maximumFractionDigits: d, minimumFractionDigits: d }).format(v);
-  if (n >= 1024 ** 3) return `${fmt(n / 1024 ** 3, 1)} GB`;
-  if (n >= 1024 ** 2) return `${fmt(n / 1024 ** 2, 0)} MB`;
-  if (n >= 1024) return `${fmt(n / 1024, 0)} KB`;
-  return `${n} B`;
-};
-
 export type SegmentKey = 'inUse' | 'idle' | 'unused' | 'versions';
 export interface Collection {
   onDisk: number;
@@ -178,66 +169,4 @@ export function monthGrid(year: number, month: number, weekStart: 0 | 1 = 1): (n
   const weeks: (number | null)[][] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return weeks;
-}
-
-/**
- * A calculator line: numbers, + - * / %, parentheses and a decimal point or comma. Returns null
- * for anything else, or a division by zero. No eval.
- */
-export function calculate(input: string): number | null {
-  const src = input.replace(/,/g, '.').replace(/[×x]/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
-  if (!src || !/^[\d.+\-*/%()]+$/.test(src)) return null;
-  let at = 0;
-  const peek = () => src[at];
-  const num = (): number | null => {
-    const m = /^\d*\.?\d+|^\d+\.?/.exec(src.slice(at));
-    if (!m) return null;
-    at += m[0].length;
-    return Number(m[0]);
-  };
-  const factor = (): number | null => {
-    if (peek() === '-') {
-      at++;
-      const f = factor();
-      return f === null ? null : -f;
-    }
-    if (peek() === '(') {
-      at++;
-      const v = expr();
-      if (v === null || peek() !== ')') return null;
-      at++;
-      return pct(v);
-    }
-    const n = num();
-    return n === null ? null : pct(n);
-  };
-  const pct = (v: number): number => {
-    if (peek() === '%') {
-      at++;
-      return v / 100;
-    }
-    return v;
-  };
-  const term = (): number | null => {
-    let v = factor();
-    while (v !== null && (peek() === '*' || peek() === '/')) {
-      const op = src[at++];
-      const r = factor();
-      if (r === null || (op === '/' && r === 0)) return null;
-      v = op === '*' ? v * r : v / r;
-    }
-    return v;
-  };
-  const expr = (): number | null => {
-    let v = term();
-    while (v !== null && (peek() === '+' || peek() === '-')) {
-      const op = src[at++];
-      const r = term();
-      if (r === null) return null;
-      v = op === '+' ? v + r : v - r;
-    }
-    return v;
-  };
-  const out = expr();
-  return out === null || at !== src.length || !Number.isFinite(out) ? null : Math.round(out * 1e10) / 1e10;
 }

@@ -1,6 +1,6 @@
 /** Windows inside the app, like Windows: a window = { id, kind, target, rect, state }. Pure; the store is services/windows. */
 
-export type WinKind = 'mod' | 'workshop' | 'collection' | 'profile' | 'help' | 'diagnosis';
+export type WinKind = 'news' | 'mod' | 'workshop' | 'collection' | 'profile' | 'help' | 'diagnosis';
 export type WinState = 'normal' | 'minimised' | 'maximised';
 export type HalfZone = 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type SnapZone = HalfZone | 'max';
@@ -51,6 +51,7 @@ const SIZE: Record<WinKind, { w: number; h: number }> = {
   collection: { w: 900, h: 700 },
   profile: { w: 520, h: 620 },
   help: { w: 440, h: 640 },
+  news: { w: 650, h: 660 },
   diagnosis: { w: 500, h: 640 },
 };
 

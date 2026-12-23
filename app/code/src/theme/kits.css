@@ -166,7 +166,7 @@ html[data-kit-ready]:not([data-kit-roles~="backdrop"]) .pz-backdrop:not(:has(.pz
 /* ---- Frames: panels, dialogs, cards, menus, notices ---- */
 html[data-kit-ready]:not([data-kit-roles~="panel"]) :is(.pz-kit-frame-panel, .pz-panel),
 html[data-kit-ready]:not([data-kit-roles~="dialog"]) :is(.pz-kit-frame-dialog, .pz-dialog),
-html[data-kit-ready]:not([data-kit-roles~="card"]) :is(.pz-kit-frame-card, .pz-card.pz-card:not(:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-green-"], [class*="border-sky-"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]))),
+html[data-kit-ready]:not([data-kit-roles~="card"]) :is(.pz-kit-frame-card, .pz-card.pz-card:not(:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-bad"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-warn"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-good"], [class*="border-green-"], [class*="border-sky-"], [class*="border-info"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]))),
 html[data-kit-ready]:not([data-kit-roles~="menu"]) .pz-menu,
 html[data-kit-ready]:not([data-kit-roles~="toast"]) .pz-toast {
   border-style: solid;
@@ -238,10 +238,10 @@ html[data-kit-ready][data-kit] .hub-ink :is(.pz-btn, .pz-chip, .pz-badge, .pz-ta
 }
 /* A light face the kit keeps light (the Hub's paper, folder, clipboard: .hub-ink): its dark ink wins
    over the kit's light words for its panels and cards, except on what the kit draws dark inside it. */
-html[data-kit-ready][data-kit] .hub-ink.hub-ink :is([class*="text-slate-1"], [class*="text-slate-2"], .pz-body):not(.hub-ink :is(.pz-btn, .pz-chip, .pz-badge, .pz-tag, .pz-card, .pz-card-flat, .pz-panel, .pz-input, .pz-field, .pz-select) *, .pz-btn, .pz-chip, .pz-badge, .pz-tag) {
+html[data-kit-ready][data-kit] .hub-ink.hub-ink :is([class*="text-slate-1"], [class*="text-slate-2"], [class*="text-ink-1"], [class*="text-ink-2"], .pz-body):not(.hub-ink :is(.pz-btn, .pz-chip, .pz-badge, .pz-tag, .pz-card, .pz-card-flat, .pz-panel, .pz-input, .pz-field, .pz-select) *, .pz-btn, .pz-chip, .pz-badge, .pz-tag) {
   color: var(--color-slate-100);
 }
-html[data-kit-ready][data-kit] .hub-ink.hub-ink :is([class*="text-slate-3"], [class*="text-slate-4"], [class*="text-slate-5"], [class*="text-slate-6"], .pz-quiet, .pz-label):not(.hub-ink :is(.pz-btn, .pz-chip, .pz-badge, .pz-tag, .pz-card, .pz-card-flat, .pz-panel, .pz-input, .pz-field, .pz-select) *, .pz-btn, .pz-chip, .pz-badge, .pz-tag) {
+html[data-kit-ready][data-kit] .hub-ink.hub-ink :is([class*="text-slate-3"], [class*="text-slate-4"], [class*="text-slate-5"], [class*="text-slate-6"], [class*="text-ink-3"], [class*="text-ink-4"], [class*="text-ink-5"], [class*="text-ink-6"], .pz-quiet, .pz-label):not(.hub-ink :is(.pz-btn, .pz-chip, .pz-badge, .pz-tag, .pz-card, .pz-card-flat, .pz-panel, .pz-input, .pz-field, .pz-select) *, .pz-btn, .pz-chip, .pz-badge, .pz-tag) {
   color: var(--pz-paper-ink-soft, var(--color-slate-400));
 }
 html[data-kit-ready] :is(.pz-kit-frame-panel, .pz-panel).pz-surface-solid {
@@ -256,13 +256,13 @@ html[data-kit-ready]:not([data-kit-roles~="dialog"]) :is(.pz-kit-frame-dialog, .
 }
 /* Cards: the kit's frame, thinner than a panel's. A card that says something by its colour (a
    warning, an error, a done: a tone or a coloured border) keeps that colour on a 2px edge instead. */
-html[data-kit-ready]:not([data-kit-roles~="card"]) :is(.pz-kit-frame-card, .pz-card.pz-card:not(:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-green-"], [class*="border-sky-"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]))) {
+html[data-kit-ready]:not([data-kit-roles~="card"]) :is(.pz-kit-frame-card, .pz-card.pz-card:not(:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-bad"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-warn"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-good"], [class*="border-green-"], [class*="border-sky-"], [class*="border-info"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]))) {
   border-width: var(--pz-card-border, var(--kit-edge-card));
   border-image-width: var(--pz-card-border, var(--kit-edge-card));
   border-radius: var(--pz-card-radius);
   box-shadow: 0 6px 16px rgb(0 0 0 / 0.25), inset 0 1px 0 var(--kit-line-soft);
 }
-html[data-kit-ready]:not([data-kit-roles~="card"]) .pz-card:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-green-"], [class*="border-sky-"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]) {
+html[data-kit-ready]:not([data-kit-roles~="card"]) .pz-card:is(.pz-tone-red, .pz-tone-amber, .pz-tone-green, .pz-tone-sky, .pz-tone-violet, [class*="border-red-"], [class*="border-bad"], [class*="border-rose-"], [class*="border-amber-"], [class*="border-warn"], [class*="border-orange-"], [class*="border-yellow-"], [class*="border-emerald-"], [class*="border-good"], [class*="border-green-"], [class*="border-sky-"], [class*="border-info"], [class*="border-cyan-"], [class*="border-violet-"], [class*="border-purple-"], [class*="border-indigo-"], [class*="border-teal-"]) {
   border-width: 2px;
   border-radius: var(--pz-card-radius);
 }
@@ -411,7 +411,7 @@ html[data-kit-ready]:not([data-kit-roles~="group-head"]) .pz-group-head {
   font-family: var(--pz-font-display);
   letter-spacing: 0.04em;
 }
-html[data-kit-ready]:not([data-kit-roles~="group-head"]) .pz-group-head:not([class*="bg-emerald"]) {
+html[data-kit-ready]:not([data-kit-roles~="group-head"]) .pz-group-head:not([class*="bg-emerald"], [class*="bg-good"]) {
   background-color: var(--kit-surface-2);
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kit-accent-hi) 45%, transparent);
 }

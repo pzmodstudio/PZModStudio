@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, Undo2 } from 'lucide-react';
 import { Button } from '../../theme/ui';
 import { useModeText } from '../../hooks/useModeText';
-import { mediaSize } from '../../services/media';
+import { formatBytes } from '../../utils/bytes';
 import { useJobs } from '../../services/jobs';
 import { BridgeBackPlan, ZomboidBridgeService } from '../../services/zomboidBridge';
 import { jobAmount, jobProgress } from '../../utils/jobs';
@@ -73,9 +73,9 @@ export const BridgeBackDialog: React.FC<{ paths: StudioPathsUI; onClose: () => v
           )}
           {plan && !plan.problem?.startsWith('no_bridge') && (
             <section className="flex flex-col gap-1">
-              <p className="font-semibold">{tm('bridge.size', { size: mediaSize(plan.bytes) || '0 KB', count: plan.files })}</p>
+              <p className="font-semibold">{tm('bridge.size', { size: formatBytes(plan.bytes), count: plan.files })}</p>
               <p>{tm(plan.same_drive ? 'bridge.sameDrive' : 'bridge.otherDrive')}</p>
-              {plan.free_bytes != null && <p className={quiet}>{tm('bridge.room', { free: mediaSize(plan.free_bytes), drive: plan.drive })}</p>}
+              {plan.free_bytes != null && <p className={quiet}>{tm('bridge.room', { free: formatBytes(plan.free_bytes), drive: plan.drive })}</p>}
               {plan.links.length > 0 && <p className={quiet}>{tm('bridge.back.links', { count: plan.links.length })}</p>}
               <p className={quiet}>{tm('bridge.back.after')}</p>
               <MoreDetails label={tm('bridge.pathsTitle')}>

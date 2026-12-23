@@ -91,7 +91,7 @@ export const HELP_SECTIONS: Record<string, { page: string; heading: string }> = 
   'hub.card': { page: 'hub', heading: 'The cards' },
   'hub.news': { page: 'hub', heading: 'Game news' },
   'modlist.panel': { page: 'mod-list', heading: 'The panel on the right' },
-  'modlist.groups': { page: 'mod-list', heading: 'Groups and notes' },
+  'modlist.groups': { page: 'mod-list-organize', heading: 'Groups and notes' },
   'monitor.live': { page: 'monitor', heading: 'Live (while the game runs)' },
   'monitor.log': { page: 'monitor', heading: 'The log viewer' },
   'monitor.cards': { page: 'monitor', heading: 'The error cards' },
@@ -136,12 +136,14 @@ export interface HelpQuery {
   label?: string | null;
   /** Right-clicked inside the help itself: the screen's page, nothing noted. */
   inHelp?: boolean;
+  from?: Element | null;
 }
 
 export interface HelpAnswer {
   page: string;
   /** The `ui:` id to show in the page (scrolled to, lit on screen). */
   focus?: string;
+  key?: string;
   /** The section to scroll to (0 the page's first "##"/"###" heading). */
   section?: number;
   /** What has no help yet, to note. */
@@ -170,11 +172,11 @@ export const resolveHelp = (q: HelpQuery, pages: Record<string, string>, screenP
   if (q.inHelp) return { page: screenPage, missing, by: 'screen' };
   for (const key of q.keys) {
     const page = pageOfHelpId(key, pages, screenPage);
-    if (page) return { page, focus: key, missing, by: 'marker' };
+    if (page) return { page, focus: key, key, missing, by: 'marker' };
     const at = sectionOf(key, pages);
-    if (at) return { page: at.page, section: at.section, missing, by: 'section' };
+    if (at) return { page: at.page, section: at.section, key, missing, by: 'section' };
     const claimed = claim?.(key);
-    if (claimed && pages[claimed] !== undefined) return { page: claimed, missing, by: 'claim' };
+    if (claimed && pages[claimed] !== undefined) return { page: claimed, key, missing, by: 'claim' };
     missing.push(key);
   }
   const kindPage = q.kind ? KIND_HELP[q.kind] : undefined;
@@ -182,6 +184,16 @@ export const resolveHelp = (q: HelpQuery, pages: Record<string, string>, screenP
   if (q.keys.length === 0) missing.push(missingKeyOf(q, screenPage));
   return { page: screenPage, missing, by: 'screen' };
 };
+
+export interface ZoneNode {
+  closest(selector: string): unknown;
+}
+
+export const HELP_ONLY_ZONES = '[data-help-panel], [data-help^="settings."], [data-look-tab="SETTINGS"]';
+
+export const helpOnlyZone = (node: ZoneNode | null | undefined): boolean => !!node?.closest?.(HELP_ONLY_ZONES);
+
+export const opensMenu = (itemCount: number, helpOnly: boolean): boolean => itemCount > 0 || helpOnly;
 
 export const HELP_FOR_EVENT = 'pzms-help-for';
 /**
@@ -257,13 +269,6 @@ export const recordMissingHelp = (keys: string[], log: (text: string) => void, n
   return out;
 };
 
-export const clearMissingHelp = (store: Store | null = storeOf()) => {
-  try {
-    store?.setItem(MISSING_HELP_KEY, '[]');
-  } catch {
-    // nothing kept
-  }
-};
 
 /** The note as a help page. */
 export const MISSING_HELP_PAGE = 'help-to-write';

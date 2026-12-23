@@ -19,9 +19,10 @@ macro_rules! pages {
 pages!(
     ("studio", "index"), ("studio", "hub"), ("studio", "workspace"), ("studio", "look"), ("studio", "profiles"), ("studio", "saves"),
     ("studio", "monitor"), ("studio", "mod-list"), ("studio", "whats-new"), ("studio", "health"), ("studio", "browse"), ("studio", "downloads"),
-    ("studio", "maps"), ("studio", "merger"), ("studio", "developer"), ("studio", "servers"), ("studio", "settings"), ("studio", "builds"),
-    ("studio", "new-in-2"), ("studio", "mod-kinds"), ("studio", "folders"), ("studio", "fixed-copies"), ("studio", "kept-versions"),
-    ("studio", "backups"), ("studio", "cache"), ("game", "save-mod-list"), ("game", "load-order"), ("modding", "what-is-a-mod"),
+    ("studio", "maps"), ("studio", "merger"), ("studio", "developer"), ("studio", "servers"), ("studio", "settings"), ("game", "builds"), ("studio", "play-builds"), ("studio", "mod-list-find"), ("studio", "mod-list-organize"), ("studio", "mod-list-versions"), ("studio", "servers-host"), ("studio", "servers-restarts"), ("studio", "servers-mods-sync"), ("studio", "servers-discord"), ("studio", "servers-test"), ("studio", "health-mods"), ("studio", "health-problems"), ("studio", "health-doctor"), ("studio", "health-game"),("studio", "starting-the-game"), ("studio", "studio-link"),
+    ("game", "mod-kinds"), ("studio", "folders"), ("studio", "fixed-copies"), ("game", "kept-versions"),
+    ("studio", "backups"), ("studio", "cache"), ("game", "save-mod-list"), ("game", "load-order"), ("modding", "what-is-a-mod"), ("modding", "make-a-mod"),
+    ("modding", "first-lua"), ("modding", "change-an-item"), ("modding", "patch-another-mod"), ("modding", "test-your-mod"), ("modding", "share-your-mod"),
 );
 
 pub fn split(text: &'static str) -> (&'static str, &'static str) {

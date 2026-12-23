@@ -3,6 +3,8 @@
 //! (tasklist / taskkill / junctions); on Linux it reads `/proc` and uses signals and symlinks.
 //! Things only Windows can do (the game window, the event log) say so where they are asked for.
 
+pub mod commands;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -15,11 +17,6 @@ pub const JAVA_EXE: &str = if cfg!(windows) { "java.exe" } else { "java" };
 
 /// The separator of a Java class path or library path.
 pub const PATH_LIST_SEP: &str = if cfg!(windows) { ";" } else { ":" };
-
-/// What to say when a feature needs Windows.
-pub fn windows_only(what: &str) -> String {
-    format!("{} is only available on Windows.", what)
-}
 
 /// The program that starts the game from its folder. On Linux the `projectzomboid.sh` script when
 /// it is there (it sets the library paths the launcher needs), else the launcher itself.
@@ -171,7 +168,7 @@ fn tasklist_pids(image: &str) -> Vec<u32> {
     let mut cmd = Command::new("tasklist");
     cmd.args(["/FI", &format!("IMAGENAME eq {}", image), "/FO", "CSV", "/NH"]);
     no_window(&mut cmd);
-    let Ok(out) = cmd.output() else { return Vec::new() };
+    let Ok(out) = crate::child_process::run_with_deadline(&mut cmd, crate::child_process::QUICK_TOOL) else { return crate::resources::processes_named(image) };
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|l| {
@@ -190,7 +187,7 @@ pub fn process_image_name(pid: u32) -> Option<String> {
         let mut cmd = Command::new("tasklist");
         cmd.args(["/FI", &format!("PID eq {}", pid), "/FO", "CSV", "/NH"]);
         no_window(&mut cmd);
-        let output = cmd.output().ok()?;
+        let output = crate::child_process::run_with_deadline(&mut cmd, crate::child_process::QUICK_TOOL).ok()?;
         let text = String::from_utf8_lossy(&output.stdout);
         let line = text.lines().find(|l| l.starts_with('"'))?;
         let mut cols = line.split(',').map(|c| c.trim_matches('"'));
@@ -248,7 +245,7 @@ pub fn kill(pid: u32, tree: bool, force: bool) -> Result<(), String> {
         }
         cmd.args(["/PID", &pid.to_string()]);
         no_window(&mut cmd);
-        let out = cmd.output().map_err(|e| format!("Failed to run taskkill: {}", e))?;
+        let out = crate::child_process::run_with_deadline(&mut cmd, crate::child_process::QUICK_TOOL).map_err(|e| format!("Failed to run taskkill: {}", e))?;
         if out.status.success() || process_image_name(pid).is_none() {
             Ok(())
         } else {
@@ -269,10 +266,7 @@ pub fn kill(pid: u32, tree: bool, force: bool) -> Result<(), String> {
             }
         }
         let signal = if force { "-KILL" } else { "-TERM" };
-        let out = Command::new("kill")
-            .arg(signal)
-            .args(targets.iter().map(|p| p.to_string()))
-            .output()
+        let out = crate::child_process::run_with_deadline(Command::new("kill").arg(signal).args(targets.iter().map(|p| p.to_string())), crate::child_process::QUICK_TOOL)
             .map_err(|e| format!("Failed to run kill: {}", e))?;
         if out.status.success() || process(pid).is_none() {
             Ok(())
@@ -290,7 +284,7 @@ pub fn link_dir(link: &Path, target: &Path) -> Result<(), String> {
         let mut cmd = Command::new("cmd.exe");
         cmd.args(["/c", "mklink", "/J"]).arg(link).arg(target);
         no_window(&mut cmd);
-        let out = cmd.output().map_err(|e| e.to_string())?;
+        let out = crate::child_process::run_with_deadline(&mut cmd, crate::child_process::QUICK_TOOL)?;
         if out.status.success() {
             Ok(())
         } else {
@@ -301,6 +295,35 @@ pub fn link_dir(link: &Path, target: &Path) -> Result<(), String> {
     {
         std::os::unix::fs::symlink(target, link).map_err(|e| e.to_string())
     }
+}
+
+pub fn is_link(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+pub fn is_link_or_unreadable(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).map(|m| m.file_type().is_symlink()).unwrap_or(true)
+}
+
+pub fn is_reparse_meta(meta: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        meta.file_type().is_symlink() || meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    }
+    #[cfg(not(windows))]
+    {
+        meta.file_type().is_symlink()
+    }
+}
+
+pub fn is_reparse_point(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| is_reparse_meta(&m))
+}
+
+pub fn is_reparse_point_or_unreadable(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).map(|m| is_reparse_meta(&m)).unwrap_or(true)
 }
 
 /// The PC's physical memory and what is free of it, in bytes; (0, 0) when unknown.
@@ -331,12 +354,19 @@ pub fn memory_bytes() -> (u64, u64) {
 /// Free and total bytes of the drive holding `path` (Linux: `df`); None when unknown.
 #[cfg(not(windows))]
 pub fn disk_space(path: &Path) -> Option<(u64, u64)> {
-    let out = Command::new("df").args(["-P", "-B1"]).arg(path).output().ok()?;
+    let out = crate::child_process::run_with_deadline(Command::new("df").args(["-P", "-B1"]).arg(path), crate::child_process::QUICK_TOOL).ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let cols: Vec<&str> = text.lines().nth(1)?.split_whitespace().collect();
     let total = cols.get(1)?.parse::<u64>().ok()?;
     let free = cols.get(3)?.parse::<u64>().ok()?;
     Some((free, total))
+}
+
+pub fn has_extension(path: &str, allowed: &[&str]) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| allowed.iter().any(|a| e.eq_ignore_ascii_case(a)))
 }
 
 #[cfg(test)]
@@ -350,6 +380,68 @@ mod tests {
         assert!(is_game_process("java", "java -cp projectzomboid.jar zombie.gameStates.MainScreenState"));
         assert!(!is_game_process("java", "java -cp projectzomboid.jar zombie.network.GameServer"));
         assert!(!is_game_process("bash", "bash projectzomboid.sh"));
+    }
+
+    fn link_fixture(tag: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("pzms-links-{}-{}", tag, std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("real")).unwrap();
+        std::fs::write(root.join("real").join("file.txt"), "x").unwrap();
+        root
+    }
+
+    fn take_down(root: &Path, links: &[&str]) {
+        for l in links {
+            let _ = std::fs::remove_dir(root.join(l)).or_else(|_| std::fs::remove_file(root.join(l)));
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_folder_link_is_a_link_and_a_reparse_point() {
+        let root = link_fixture("junction");
+        link_dir(&root.join("linked"), &root.join("real")).unwrap();
+        let p = root.join("linked");
+        assert!(is_link(&p));
+        assert!(is_reparse_point(&p));
+        assert!(is_reparse_point_or_unreadable(&p));
+        assert!(is_link_or_unreadable(&p));
+        assert!(is_reparse_meta(&std::fs::symlink_metadata(&p).unwrap()));
+        assert!(!is_link(&root.join("linked").join("file.txt")), "a file reached through a link is not one");
+        take_down(&root, &["linked"]);
+    }
+
+    #[test]
+    fn a_real_folder_or_file_is_neither_and_a_missing_one_counts_only_where_unreadable_does() {
+        let root = link_fixture("real");
+        for p in [root.join("real"), root.join("real").join("file.txt")] {
+            assert!(!is_link(&p) && !is_reparse_point(&p) && !is_reparse_point_or_unreadable(&p) && !is_link_or_unreadable(&p), "{}", p.display());
+        }
+        let gone = root.join("gone");
+        assert!(!is_link(&gone) && !is_reparse_point(&gone));
+        assert!(is_reparse_point_or_unreadable(&gone) && is_link_or_unreadable(&gone));
+        take_down(&root, &[]);
+    }
+
+    #[test]
+    fn a_symbolic_link_is_a_link_and_a_reparse_point_where_one_can_be_made() {
+        let root = link_fixture("symlink");
+        #[cfg(windows)]
+        let made = std::os::windows::fs::symlink_dir(root.join("real"), root.join("sym")).and_then(|_| std::os::windows::fs::symlink_file(root.join("real").join("file.txt"), root.join("sym.txt")));
+        #[cfg(not(windows))]
+        let made = std::os::unix::fs::symlink(root.join("real"), root.join("sym")).and_then(|_| std::os::unix::fs::symlink(root.join("real").join("file.txt"), root.join("sym.txt")));
+        match made {
+            Ok(()) => {
+                for p in [root.join("sym"), root.join("sym.txt")] {
+                    assert!(is_link(&p) && is_reparse_point(&p), "{}", p.display());
+                }
+            }
+            Err(e) => {
+                assert!(cfg!(windows), "{}", e);
+                eprintln!("symbolic links cannot be made on this PC ({}); only the junction test covers links", e);
+            }
+        }
+        take_down(&root, &["sym", "sym.txt"]);
     }
 
     #[test]

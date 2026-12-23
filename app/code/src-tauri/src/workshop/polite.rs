@@ -3,6 +3,10 @@
 //!
 //! - Each Steam host (the Web API, the Community site) has a minimum spacing between requests,
 //!   shared by every thread.
+//! - The spacing and cool-downs are shared with the other Studio processes (the app and the MCP
+//!   server) through `pace.json` in the cache folder; the Community site gets at most 20
+//!   requests a minute.
+//! - A 403 from the Community site is a block: it is left alone for 60 s, doubling to 30 minutes.
 //! - When a host answers 429 or 503 it is left alone for the time its `Retry-After` says, or
 //!   for 10, 20, 40... seconds up to five minutes. A request that would wait ten seconds or less
 //!   waits; a longer one is refused at once with how long it is, instead of piling on. The first
@@ -15,17 +19,23 @@
 //! Seen on 2026-10-20: Steam's Workshop was refusing queries for hours, and after a few dozen
 //! quick page reads it answered every request from this PC with 429.
 
+use super::pace::{Lane, Pace};
+use super::pace_shared;
 use crate::studio_home::StudioJoin;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Why a request did not get its answer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Refusal {
     /// Steam asked to slow down; it can be asked again in this many seconds.
     Busy(u64),
+    /// The Studio's own per-minute cap; the next page can go out in this many seconds.
+    Pacing(u64),
+    /// Steam blocked this PC (403 on the Community site); asked again in this many seconds.
+    Blocked(u64),
     /// Steam answered with this status (not 2xx, not a slow-down).
     Status(u16),
     /// No connection, a timeout, or an answer that could not be read.
@@ -37,6 +47,8 @@ impl Refusal {
     pub fn say(&self) -> String {
         match self {
             Refusal::Busy(secs) => format!("Steam is limiting requests; try again in {} (429).", plain_wait(*secs)),
+            Refusal::Pacing(secs) => format!("The Studio is pacing its Steam requests to stay polite; try again in {}.", plain_wait(*secs)),
+            Refusal::Blocked(secs) => format!("Steam is not answering this PC for now (403); the Studio will not ask again for {}.", plain_wait(*secs)),
             Refusal::Status(code) => format!("Steam answered with an error ({}).", code),
             Refusal::Network(e) => format!("Steam could not be reached: {}", e),
         }
@@ -47,115 +59,30 @@ fn plain_wait(secs: u64) -> String {
     if secs >= 90 { format!("{} minutes", secs.div_ceil(60)) } else { format!("{} seconds", secs.max(1)) }
 }
 
-/// The two Steam hosts the Studio talks to, each with its own pace.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Lane {
-    /// api.steampowered.com: the keyless Web API.
-    Api,
-    /// steamcommunity.com: Workshop pages.
-    Community,
+/// The pace of the lanes, shared with every other Studio process through a small file.
+fn with_pace<R>(f: impl FnOnce(&mut Pace) -> R) -> R {
+    static LOCAL: Mutex<Option<Pace>> = Mutex::new(None);
+    let mut guard = LOCAL.lock().unwrap_or_else(|e| e.into_inner());
+    let local = guard.get_or_insert_with(Pace::default);
+    let path = cache_dir().map(|d| d.join("pace.json"));
+    pace_shared::update(path.as_deref(), local, f)
 }
 
-impl Lane {
-    pub fn of(url: &str) -> Lane {
-        if url.contains("steamcommunity.com") { Lane::Community } else { Lane::Api }
-    }
-    fn spacing(self) -> Duration {
-        match self {
-            Lane::Api => Duration::from_millis(250),
-            Lane::Community => Duration::from_millis(700),
-        }
-    }
-}
-
-/// How long a refused host is left alone, and how much of a wait a request sits through.
-const BACKOFF_FIRST: u64 = 10;
-const BACKOFF_MAX: u64 = 300;
-const WAIT_AT_MOST: u64 = 10;
-
-#[derive(Debug, Default, Clone)]
-struct LaneState {
-    last_sent: Option<Instant>,
-    cool_until: Option<Instant>,
-    /// The next backoff when Steam gives no Retry-After (doubles each refusal).
-    next_backoff: u64,
-}
-
-/// The pace of the lanes. Separate from the HTTP calls so the rules can be tested on their own.
-#[derive(Debug, Default)]
-pub struct Pace {
-    lanes: HashMap<Lane, LaneState>,
-}
-
-impl Pace {
-    /// How long to wait before sending on `lane` at `now`, or a refusal when it is cooling for
-    /// longer than a request should wait.
-    pub fn before_send(&mut self, lane: Lane, now: Instant) -> Result<Duration, Refusal> {
-        let state = self.lanes.entry(lane).or_default();
-        let mut wait = Duration::ZERO;
-        if let Some(until) = state.cool_until {
-            if until > now {
-                let left = until - now;
-                if left.as_secs() > WAIT_AT_MOST {
-                    return Err(Refusal::Busy(left.as_secs()));
-                }
-                wait = left;
-            }
-        }
-        if let Some(last) = state.last_sent {
-            let next = last + lane.spacing();
-            if next > now + wait {
-                wait = next - now;
-            }
-        }
-        state.last_sent = Some(now + wait);
-        Ok(wait)
-    }
-
-    /// Steam asked to slow down: leave the lane alone for `retry_after`, or the next backoff.
-    pub fn refused(&mut self, lane: Lane, now: Instant, retry_after: Option<u64>) -> u64 {
-        let state = self.lanes.entry(lane).or_default();
-        let backoff = if state.next_backoff == 0 { BACKOFF_FIRST } else { state.next_backoff };
-        let secs = retry_after.unwrap_or(backoff).clamp(1, BACKOFF_MAX);
-        state.next_backoff = (backoff * 2).min(BACKOFF_MAX);
-        state.cool_until = Some(now + Duration::from_secs(secs));
-        secs
-    }
-
-    /// An answer went through: the lane is back to normal.
-    pub fn answered(&mut self, lane: Lane) {
-        let state = self.lanes.entry(lane).or_default();
-        state.next_backoff = 0;
-        state.cool_until = None;
-    }
-}
-
-impl Pace {
-    /// Each lane cooling now, and for how long, in words.
-    pub fn describe(&self, now: Instant) -> String {
-        let mut parts: Vec<String> = self
-            .lanes
-            .iter()
-            .filter_map(|(lane, s)| s.cool_until.filter(|u| *u > now).map(|u| format!("{:?} limiting us for {} s more", lane, (u - now).as_secs())))
-            .collect();
-        parts.sort();
-        if parts.is_empty() { "answering normally".to_string() } else { parts.join("; ") }
-    }
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
 /// Whether Steam is limiting the Studio right now, for the diagnostics.
 pub fn state() -> String {
-    pace().lock().unwrap_or_else(|e| e.into_inner()).describe(Instant::now())
+    with_pace(|p| p.describe(now_ms()))
 }
 
-fn pace() -> &'static Mutex<Pace> {
-    static PACE: OnceLock<Mutex<Pace>> = OnceLock::new();
-    PACE.get_or_init(|| Mutex::new(Pace::default()))
-}
-
-/// `Retry-After` in seconds (Steam sends seconds; a date is not worth parsing here).
 pub fn parse_retry_after(value: Option<&str>) -> Option<u64> {
-    value.and_then(|v| v.trim().parse::<u64>().ok())
+    let text = value?.trim();
+    text.parse::<u64>().ok().or_else(|| {
+        let date = chrono::DateTime::parse_from_rfc2822(text).ok()?;
+        Some((date.timestamp() - chrono::Utc::now().timestamp()).max(1) as u64)
+    })
 }
 
 // ------------------------------------------------------------------ one at a time per request
@@ -194,10 +121,17 @@ pub fn single_flight(key: &str, send: impl FnOnce() -> Answer) -> Answer {
         }
         return done.clone().unwrap();
     }
-    let answer = send();
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(send));
+    let answer = match &outcome {
+        Ok(a) => a.clone(),
+        Err(_) => Err(Refusal::Network("The request failed inside the Studio.".to_string())),
+    };
     *flight.done.lock().unwrap_or_else(|e| e.into_inner()) = Some(answer.clone());
     flight.ready.notify_all();
     flights().lock().unwrap_or_else(|e| e.into_inner()).remove(key);
+    if let Err(panic) = outcome {
+        std::panic::resume_unwind(panic);
+    }
     answer
 }
 
@@ -207,13 +141,11 @@ pub fn single_flight(key: &str, send: impl FnOnce() -> Answer) -> Answer {
 static CACHE_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 const CACHE_FILES_KEPT: usize = 3000;
 
-fn cache_dir() -> Option<PathBuf> {
+pub(crate) fn cache_dir() -> Option<PathBuf> {
     if let Some(dir) = CACHE_DIR.lock().ok().and_then(|g| g.clone()) {
         return Some(dir);
     }
-    // The Zomboid folder the Studio saved, or the one it detects.
-    let chosen = crate::vfs::studio_paths().user_zomboid_dir;
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&chosen).into_iter().next()?;
+    let z = crate::zomboid_folder::chosen().ok()?;
     Some(z.studio("PZModStudio_Cache/steam"))
 }
 
@@ -325,10 +257,7 @@ impl Request<'_> {
 
 const BODY_LIMIT: u64 = 16 * 1024 * 1024;
 
-/// Sends `request` politely and gives back the body. `ttl` > 0 keeps the answer on disk that
-/// long (and answers from there). `fallback`, for a page, is asked once when Steam refuses this
-/// client: Windows' curl was answered when this one was not.
-pub fn fetch(request: Request, ttl: Duration, fallback: Option<&dyn Fn() -> Option<String>>) -> Result<String, Refusal> {
+pub fn fetch(request: Request, ttl: Duration) -> Result<String, Refusal> {
     let key = request.key();
     if !ttl.is_zero() {
         if let Some(body) = cache_read(&key, ttl) {
@@ -339,27 +268,25 @@ pub fn fetch(request: Request, ttl: Duration, fallback: Option<&dyn Fn() -> Opti
     single_flight(&key, || {
         let mut attempt = 0u64;
         loop {
-            let wait = pace().lock().unwrap_or_else(|e| e.into_inner()).before_send(lane, Instant::now())?;
+            let wait = with_pace(|p| p.before_send(lane, now_ms()))?;
             if !wait.is_zero() {
                 std::thread::sleep(wait);
             }
-            let refused_by = |retry_after: Option<u64>| {
-                let secs = pace().lock().unwrap_or_else(|e| e.into_inner()).refused(lane, Instant::now(), retry_after);
-                Refusal::Busy(secs)
-            };
+            with_pace(|p| p.check_pause(lane, now_ms()))?;
             match request.send() {
                 Ok(response) => {
                     let status = response.status().as_u16();
+                    let retry_after = parse_retry_after(response.headers().get("retry-after").and_then(|v| v.to_str().ok()));
+                    if status == 403 && lane == Lane::Community {
+                        let secs = with_pace(|p| {
+                            let now = now_ms();
+                            let block = p.blocked(lane, now);
+                            retry_after.map_or(block, |s| p.refused(lane, now, Some(s.max(block))))
+                        });
+                        return Err(Refusal::Blocked(secs));
+                    }
                     if status == 429 || status == 503 {
-                        let retry_after = parse_retry_after(response.headers().get("retry-after").and_then(|v| v.to_str().ok()));
-                        if let Some(body) = fallback.and_then(|f| f()) {
-                            pace().lock().unwrap_or_else(|e| e.into_inner()).answered(lane);
-                            if !ttl.is_zero() {
-                                cache_write(&key, &body);
-                            }
-                            return Ok(body);
-                        }
-                        return Err(refused_by(retry_after));
+                        return Err(Refusal::Busy(with_pace(|p| p.refused(lane, now_ms(), retry_after))));
                     }
                     if status >= 500 && attempt < 2 {
                         attempt += 1;
@@ -375,7 +302,7 @@ pub fn fetch(request: Request, ttl: Duration, fallback: Option<&dyn Fn() -> Opti
                         .limit(BODY_LIMIT)
                         .read_to_string()
                         .map_err(|e| Refusal::Network(e.to_string()))?;
-                    pace().lock().unwrap_or_else(|e| e.into_inner()).answered(lane);
+                    with_pace(|p| if p.check_pause(lane, now_ms()).is_ok() { p.answered(lane) });
                     if !ttl.is_zero() {
                         cache_write(&key, &body);
                     }
@@ -397,43 +324,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_refused_host_waits_the_time_it_asked_or_doubles_and_comes_back_on_an_answer() {
-        let mut p = Pace::default();
-        let t0 = Instant::now();
-        assert_eq!(p.before_send(Lane::Api, t0).unwrap(), Duration::ZERO);
-        // The next one on the same lane waits its spacing; the other lane does not.
-        assert_eq!(p.before_send(Lane::Api, t0).unwrap(), Lane::Api.spacing());
-        assert_eq!(p.before_send(Lane::Community, t0).unwrap(), Duration::ZERO);
-
-        // Retry-After: 4 s is waited out; 60 s is refused at once.
-        assert_eq!(p.refused(Lane::Community, t0, Some(4)), 4);
-        let w = p.before_send(Lane::Community, t0).unwrap();
-        assert!(w >= Duration::from_secs(3) && w <= Duration::from_secs(4));
-        assert_eq!(p.refused(Lane::Community, t0, Some(60)), 60);
-        assert!(matches!(p.before_send(Lane::Community, t0), Err(Refusal::Busy(s)) if s >= 59));
-        // The Web API is not held up by the Community site.
-        assert!(p.before_send(Lane::Api, t0 + Duration::from_secs(1)).is_ok());
-
-        // No Retry-After: 10, 20, 40... up to five minutes; an answer resets it.
-        let mut q = Pace::default();
-        assert_eq!(q.refused(Lane::Api, t0, None), 10);
-        assert_eq!(q.refused(Lane::Api, t0, None), 20);
-        assert_eq!(q.refused(Lane::Api, t0, None), 40);
-        for _ in 0..10 {
-            q.refused(Lane::Api, t0, None);
-        }
-        assert_eq!(q.refused(Lane::Api, t0, None), BACKOFF_MAX);
-        q.answered(Lane::Api);
-        assert_eq!(q.before_send(Lane::Api, t0 + Duration::from_secs(400)).unwrap(), Duration::ZERO);
-        assert_eq!(q.refused(Lane::Api, t0, None), 10);
+    fn retry_after_is_read_in_seconds() {
+        assert_eq!(parse_retry_after(Some(" 120 ")), Some(120));
+        assert!(parse_retry_after(Some("Wed, 21 Oct 2026 07:28:00 GMT")).is_some());
+        assert_eq!(parse_retry_after(None), None);
+        assert_eq!(Refusal::Pacing(30).say(), "The Studio is pacing its Steam requests to stay polite; try again in 30 seconds.");
+        assert_eq!(Refusal::Busy(150).say(), "Steam is limiting requests; try again in 3 minutes (429).");
     }
 
     #[test]
-    fn retry_after_is_read_in_seconds() {
-        assert_eq!(parse_retry_after(Some(" 120 ")), Some(120));
-        assert_eq!(parse_retry_after(Some("Wed, 21 Oct 2026 07:28:00 GMT")), None);
-        assert_eq!(parse_retry_after(None), None);
-        assert_eq!(Refusal::Busy(150).say(), "Steam is limiting requests; try again in 3 minutes (429).");
+    fn a_leader_that_panics_releases_the_waiters_and_the_key() {
+        let leader = std::thread::spawn(|| {
+            single_flight("panicking-request", || {
+                std::thread::sleep(Duration::from_millis(300));
+                panic!("send failed");
+            })
+        });
+        std::thread::sleep(Duration::from_millis(100));
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(single_flight("panicking-request", || Ok("second".to_string())));
+        });
+        let waited = rx.recv_timeout(Duration::from_secs(5)).expect("the waiter was never released");
+        assert!(matches!(waited, Err(Refusal::Network(_))));
+        assert!(leader.join().is_err());
+        assert_eq!(single_flight("panicking-request", || Ok("again".to_string())), Ok("again".to_string()));
     }
 
     #[test]

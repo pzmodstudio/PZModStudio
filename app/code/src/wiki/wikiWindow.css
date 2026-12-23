@@ -1,0 +1,260 @@
+:root,
+[data-theme="classic"] {
+  --pz-help-accent: #34d399;
+  --pz-help-accent-soft: rgb(52 211 153 / 0.16);
+  --pz-help-tab-bg: #0f172a;
+  --pz-help-tab-border: #334155;
+}
+[data-theme="survival"] {
+  --pz-help-accent: var(--pz-g-accent-hex, #f5b942);
+  --pz-help-accent-soft: rgb(var(--pz-g-accent, 245 185 66) / 0.16);
+  --pz-help-tab-bg: rgb(var(--pz-g-fill, 36 31 20) / 0.97);
+  --pz-help-tab-border: rgb(var(--pz-g-line, 255 225 150) / 0.28);
+}
+
+:root {
+  --pz-help-slate-900: var(--color-slate-900);
+  --pz-help-slate-950: var(--color-slate-950);
+  --pz-help-glass-bg: var(--pz-glass-bg);
+  --pz-help-solid-bg: var(--pz-solid-bg);
+}
+.pz-help-win {
+  --color-slate-900: var(--pz-help-slate-900);
+  --color-slate-950: var(--pz-help-slate-950);
+  --pz-glass-bg: var(--pz-help-glass-bg);
+  --pz-solid-bg: var(--pz-help-solid-bg);
+  opacity: 1;
+  animation: pz-help-in 0.16s ease-out;
+}
+.pz-wiki-win {
+  border: 1px solid var(--color-slate-700);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-slate-950) 98%, transparent);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+}
+.pz-wiki-win {
+  transition: opacity 0.15s ease;
+}
+.pz-wiki-win[data-seethrough] {
+  opacity: 0.45;
+}
+[data-effects="reduced"] .pz-wiki-win {
+  transition: none;
+}
+.pz-wiki-bar,
+.pz-wiki-top {
+  border-bottom: 1px solid var(--color-slate-800);
+}
+.pz-wiki-title {
+  color: var(--color-slate-100);
+}
+.pz-wiki-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--color-slate-400);
+  cursor: pointer;
+}
+.pz-wiki-btn:hover:not(:disabled) {
+  color: var(--color-slate-200);
+  background: var(--color-slate-800);
+}
+.pz-wiki-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pz-help-icon {
+  color: var(--pz-help-accent);
+}
+.pz-help-win :focus-visible,
+.pz-help-tab:focus-visible {
+  outline: 2px solid var(--pz-help-accent);
+  outline-offset: 1px;
+}
+.pz-help-grip {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--pz-help-accent) 70%, #94a3b8);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.pz-help-grip:hover {
+  background: var(--pz-help-accent-soft);
+}
+.pz-help-bar {
+  touch-action: none;
+}
+
+.pz-help-tab {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  z-index: 40;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 5px;
+  border: 1px solid var(--pz-help-tab-border);
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  background: var(--pz-help-tab-bg);
+  color: var(--pz-help-accent);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: -4px 6px 18px rgb(0 0 0 / 0.45);
+  cursor: pointer;
+  animation: pz-help-tab-in 0.16s ease-out;
+}
+.pz-help-tab span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  letter-spacing: 0.04em;
+}
+.pz-help-tab:hover {
+  padding-right: 8px;
+}
+[data-theme="survival"] .pz-help-tab {
+  border-radius: 12px 0 0 12px;
+}
+
+[data-theme="survival"] .pz-wiki-win {
+  border-radius: 16px;
+  border-color: rgb(var(--pz-g-line, 255 225 150) / 0.24);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(var(--pz-g-hi, 255 235 180) / 0.14);
+}
+[data-theme="survival"] .pz-help-win .pz-help-bar {
+  border-color: rgb(var(--pz-g-accent, 245 185 66) / 0.22);
+  background: linear-gradient(to bottom, rgb(var(--pz-g-accent, 245 185 66) / 0.08), transparent);
+}
+
+@keyframes pz-help-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes pz-help-tab-in {
+  from {
+    opacity: 0;
+    transform: translate(8px, -50%);
+  }
+}
+
+[data-effects="reduced"] .pz-help-win,
+[data-effects="reduced"] .pz-help-tab {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-help-win,
+  .pz-help-tab {
+    animation: none;
+  }
+}
+
+.pz-wiki-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--color-slate-400);
+}
+.pz-wiki-crumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-sky-300);
+  cursor: pointer;
+}
+.pz-wiki-crumb:hover {
+  color: var(--color-sky-200);
+  text-decoration: underline;
+}
+.pz-wiki-crumb[aria-current="page"] {
+  color: var(--color-slate-300);
+  cursor: default;
+  text-decoration: none;
+}
+.pz-wiki-crumbs-root {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.pz-wiki-figure {
+  margin: 4px 0;
+  max-width: 38rem;
+}
+.pz-wiki-figure img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border: 1px solid var(--color-slate-800);
+  border-radius: 6px;
+}
+.pz-wiki-figure figcaption {
+  margin-top: 4px;
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--color-slate-400);
+}
+.pz-wiki-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.78);
+  cursor: zoom-out;
+}
+.pz-wiki-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 6px;
+}
+.pz-wiki-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.pz-wiki-table {
+  border-collapse: collapse;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--color-slate-300);
+}
+.pz-wiki-table th,
+.pz-wiki-table td {
+  padding: 3px 10px 3px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-slate-800);
+}
+.pz-wiki-table th {
+  font-weight: 700;
+  color: var(--color-slate-200);
+  border-bottom-color: var(--color-slate-700);
+}
+.pz-wiki-note {
+  max-width: 38rem;
+  padding: 2px 0 2px 8px;
+  border-left: 2px solid var(--pz-help-accent);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--color-slate-400);
+}
+.pz-wiki-table button {
+  text-align: left;
+}

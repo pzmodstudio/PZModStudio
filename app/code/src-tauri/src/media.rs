@@ -280,7 +280,7 @@ fn checked(k: &Kind, source: &Path) -> Result<(Vec<u8>, String), String> {
         return Err(format!("{} is not a file.", source.display()));
     }
     if meta.len() > k.max {
-        return Err(format!("The file is {:.1} MB; up to {} MB is taken here.", meta.len() as f64 / MB as f64, k.max / MB));
+        return Err(format!("The file is {}; up to {} is taken here.", crate::disk_usage::size_text(meta.len()), crate::disk_usage::size_text(k.max)));
     }
     let bytes = fs::read(source).map_err(|e| format!("Could not read {}: {}", source.display(), e))?;
     if !sniff(&bytes, &ext) {
@@ -718,7 +718,7 @@ pub fn plan_move(current: &Path, chosen: &Path, forbidden: &[(PathBuf, &'static 
     if refused.is_none() && !unchanged {
         if let Some(free) = free_bytes {
             if free < bytes + 64 * MB {
-                refused = Some(format!("{} has {} MB free; the media takes {} MB.", crate::disk_usage::disk_name(&fsx::normalized(&target)), free / MB, bytes / MB));
+                refused = Some(format!("{} has {} free; the media takes {}.", crate::disk_usage::disk_name(&fsx::normalized(&target)), crate::disk_usage::size_text(free), crate::disk_usage::size_text(bytes)));
             }
         }
     }
@@ -1033,7 +1033,7 @@ mod tests {
         let mut b = PNG.to_vec();
         b.resize(5 * MB as usize + 1, 0);
         fs::write(&big, &b).unwrap();
-        assert!(copy_in(&root, "groups", &big).unwrap_err().contains("5 MB"));
+        assert!(copy_in(&root, "groups", &big).unwrap_err().contains("up to 5.0 MB"));
         assert!(copy_in(&root, "backgrounds", &big).is_ok(), "25 MB for a background");
         let wav = t.0.join("tick.wav");
         fs::write(&wav, WAV).unwrap();
@@ -1228,6 +1228,6 @@ mod tests {
         let mut b = b"wOF2".to_vec();
         b.resize(2 * MB as usize + 1, 0);
         fs::write(&big, &b).unwrap();
-        assert!(copy_in(&root, "fonts", &big).unwrap_err().contains("2 MB"));
+        assert!(copy_in(&root, "fonts", &big).unwrap_err().contains("up to 2.0 MB"));
     }
 }

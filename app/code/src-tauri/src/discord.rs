@@ -529,12 +529,11 @@ pub fn watch() {
     if WATCHER_STARTED.swap(true, Ordering::Relaxed) {
         return;
     }
-    std::thread::spawn(|| {
+    crate::watcher::spawn_watcher("Discord status watcher", || {
         let mut seen = Seen::default();
         loop {
             std::thread::sleep(Duration::from_secs(5));
-            let chosen = crate::vfs::saved_user_zomboid_dir();
-            let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&chosen).into_iter().next() else { continue };
+            let Ok(z) = crate::zomboid_folder::chosen() else { continue };
             let all = read_all(&z);
             if !all.values().any(|s| s.enabled) {
                 continue;

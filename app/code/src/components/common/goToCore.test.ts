@@ -79,6 +79,16 @@ describe('goTo', () => {
     expect((details as unknown as HTMLDetailsElement).open).toBe(true);
   });
 
+  it('asks a list to draw an undrawn target until it shows', async () => {
+    const row = node();
+    let drawn = false;
+    const mount = vi.fn(() => void (drawn = true));
+    const env = envWith({ mount, find: () => (drawn ? row : null) });
+    expect(await runGoTo({ target: 'mod:A' }, env)).toBe(row);
+    expect(mount).toHaveBeenCalledWith('mod:A');
+    expect(env.notFound).not.toHaveBeenCalled();
+  });
+
   it('says where the target is when it never shows', async () => {
     const env = envWith();
     const req = { screen: 'HEALTH' as const, target: 'gone' };

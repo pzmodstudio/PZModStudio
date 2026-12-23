@@ -6,7 +6,7 @@ import { useChangeRevision } from '../../services/changes';
 import { DiskReport, DiskUnit } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
-import { formatBytes } from '../browse/common';
+import { formatBytes } from '../../utils/bytes';
 import { Panel } from '../../theme/ui';
 import { CleanupCard } from './CleanupCard';
 import { StudioCopiesPanel } from '../copies/StudioCopiesPanel';
@@ -220,11 +220,11 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
       {report && (
         <>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs">
-            <span className="text-lg font-bold text-slate-100">{t('disk.total', { size: formatBytes(report.mods_bytes) || '0 B', count: report.units.length })}</span>
+            <span className="text-lg font-bold text-slate-100">{t('disk.total', { size: formatBytes(report.mods_bytes), count: report.units.length })}</span>
             <span className={report.unused_count > 0 ? 'text-amber-300' : 'text-slate-400'}>
               {report.unused_count > 0 ? t('disk.unusedSum', { size: formatBytes(report.unused_bytes), count: report.unused_count }) : t('disk.noneUnused')}
             </span>
-            {report.idle_count > 0 && <span className="text-sky-300">{t('disk.idleSum', { size: formatBytes(report.idle_bytes) || '0 B', count: report.idle_count })}</span>}
+            {report.idle_count > 0 && <span className="text-sky-300">{t('disk.idleSum', { size: formatBytes(report.idle_bytes), count: report.idle_count })}</span>}
             {report.disks.map((d) => (
               <span key={d.name} className="text-slate-400" title={t('disk.holds', { what: d.holds.map((h) => t(`disk.on.${h}`)).join(', ') })}>
                 {t('disk.free', { free: formatBytes(d.free_bytes), total: formatBytes(d.total_bytes), disk: d.name })}
@@ -309,7 +309,7 @@ export const DiskPanel: React.FC<DiskPanelProps> = ({ paths, onModsChanged, onOp
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-sm font-mono text-slate-100">{formatBytes(u.bytes) || '0 B'}</div>
+                    <div className="text-sm font-mono text-slate-100">{formatBytes(u.bytes)}</div>
                     <div className="pz-quiet text-[10px] text-slate-500">{t('disk.files', { count: u.files })}</div>
                   </div>
                   {u.workshop_id && u.kind === 'workshop' && onOpenInBrowser ? (

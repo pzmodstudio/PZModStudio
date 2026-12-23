@@ -1,7 +1,7 @@
 ---
 id: settings
 part: studio
-version: 1
+version: 2
 aliases: options, preferences, config, paths, folders, language
 help: settings.*
 related: look, folders, kept-versions, workspace
@@ -16,11 +16,11 @@ The card at the top, [How much of the Studio to show](ui:settings.mode), picks o
 
 - [Simple](ui:settings.mode.simple) shows what you need to play with mods:
   - **Home**, the [Hub](help:hub): on top the profile in use, **Play**, **Continue** (your last game with this profile, once you have one) and the check-up in one line: green when there is nothing to do, red with **See what to do** when something needs fixing first. Below, a smaller board of cards.
-  - **Profiles**, **Mod List**, **Browse Mods**, **Saves** and **Diagnostics**.
+  - **Profiles**, **Mod List**, **Browse Mods**, **Saves** and **Diagnostics**. [**Downloads**](help:downloads)
   - The **Mod List** lets you switch mods on and off, order them (by hand or with **Auto-Sort**), search, and filter by on, off and with a problem. Each mod is marked in red, in plain words, only for what needs fixing, with its button beside it. Groups, notes, presets, the other filters and load times stay in Complete.
   - **Diagnostics** opens straight on what you need to act on, each with one button. Optional suggestions (the game works without them) and what is only good to know or already fixed are counted under the list, not shown; **Show everything (Complete)** shows them. **Fix N problem(s) automatically** counts and fixes only the rows of the list you see: the hidden suggestions are left alone.
   - Here, Settings keeps the [Directory Paths](ui:settings.tab.paths), [Alerts](ui:settings.tab.alerts), [The app](ui:settings.tab.app) and [Appearance](ui:settings.tab.look) tabs.
-- [Complete](ui:settings.mode.advanced) is the whole Studio: every screen in the sidebar (Monitor Center, What's new, Maps, Mod Merger, Servers, Developer), every Diagnostics tab and every Settings tab.
+- [Complete](ui:settings.mode.advanced) adds Monitor, news, maps, merging and servers. Enable Dev for a permanent Developer entry and MCP. Wiki links can open Developer temporarily.
 
 A new install starts in **Simple**, with the welcome tour (see [PZ Mod Studio](help:index)). If the Studio was already used on this PC, it starts in **Complete**, as it always looked, and the first time a line at the top offers to try Simple: **Try Simple** or **No, thanks**. It shows once, and never if you already chose a view. The choice is remembered on this PC.
 

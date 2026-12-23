@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { AwayLine, DiaryEdit, DiaryView, FollowUp, JournalEntry, Lesson } from '../services/doctorMemory';
+import type { AwayLine, DiaryEdit, DiaryView, JournalEntry, Lesson } from '../services/doctorMemory';
 import { day } from './brain';
 
 type Name = (id: string) => string;
@@ -58,14 +58,8 @@ export const diaryLines = (view: DiaryView, name: Name, title: Title, t: TFuncti
   return { lessons, journal };
 };
 
-export const followUpText = (f: FollowUp, name: Name, t: TFunction): string =>
-  t('doctorMemory.followUp.ask', { doing: doing(f.fix.action, name(f.fix.mod_id), t), when: day(f.fix.at) });
-
-export const followUpHint = (f: FollowUp, t: TFunction): string => {
-  if (f.verdict === 'worked') return t('doctorMemory.followUp.hint.worked', { n: f.after });
-  if (f.verdict === 'not_worked') return t('doctorMemory.followUp.hint.not_worked', { bad: f.after_bad, n: f.after });
-  return t('doctorMemory.followUp.hint.unknown', { n: f.after });
-};
+export const latestDiary = (lines: { lessons: DiaryLine[]; journal: DiaryLine[] }, n: number): DiaryLine[] =>
+  [...lines.lessons, ...lines.journal].sort((a, b) => b.at - a.at).slice(0, n);
 
 export const awayIsReal = (a: AwayLine | null | undefined): a is AwayLine =>
   !!a && (a.went_badly > 0 || a.new_errors.length > 0 || a.worked.length > 0 || a.not_worked.length > 0 || a.updated > 0);

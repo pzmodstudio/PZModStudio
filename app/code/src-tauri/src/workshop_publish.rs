@@ -211,6 +211,12 @@ pub fn save_meta(user_zomboid_dir: &Path, folder: &str, title: &str, description
 /// `Contents/mods/<its folder>`, a `workshop.txt` with its name and description, and its
 /// poster as `preview.png` when it has one.
 pub fn prepare_upload(user_zomboid_dir: &Path, workshop: &str, mod_root: &Path) -> Result<WorkshopItemMeta, String> {
+    if let Some(name) = mod_root.file_name().and_then(|s| s.to_str()) {
+        if matches!(crate::origins::load(user_zomboid_dir).get(name).map(|r| &r.origin), Some(crate::origins::ModOrigin::Compat { .. })) {
+            return Err("rights.local".into());
+        }
+    }
+    check_tree(mod_root)?;
     let info_path = crate::load_order::mod_info::select_mod_info_for_build(mod_root, None)
         .or_else(|| mod_root.join("mod.info").is_file().then(|| mod_root.join("mod.info")))
         .ok_or("The folder has no mod.info.")?;
@@ -233,7 +239,7 @@ pub fn prepare_upload(user_zomboid_dir: &Path, workshop: &str, mod_root: &Path) 
         title: info.name.clone().unwrap_or(id.clone()),
         description: info.description.clone(),
         tags: Vec::new(),
-        visibility: "public".to_string(),
+        visibility: "private".to_string(),
         has_preview: false,
         mod_ids: vec![id],
         published_elsewhere: None,
@@ -264,7 +270,7 @@ pub struct IgnoreRules {
 }
 
 /// What no upload wants: version control, editor and OS leftovers, the rules file itself.
-const ALWAYS_IGNORED: &[&str] = &[".git/", ".svn/", ".hg/", ".idea/", ".vscode/", "node_modules/", ".DS_Store", "Thumbs.db", "desktop.ini", ".workshopignore", "*.psd", "*.xcf", "*.blend", "*.blend1", "*.bak", "*.tmp", "*~"];
+const ALWAYS_IGNORED: &[&str] = &[".env", ".env.*", "*.pfx", "*.p12", "*.key", "*.pem", "token.txt", "secrets.json", ".git/", ".svn/", ".hg/", ".idea/", ".vscode/", "node_modules/", ".DS_Store", "Thumbs.db", "desktop.ini", ".workshopignore", "*.psd", "*.xcf", "*.blend", "*.blend1", "*.bak", "*.tmp", "*~"];
 
 fn glob_match(pattern: &str, text: &str) -> bool {
     // `*` any run, `?` one char, the rest literal; case-insensitive (Windows paths).
@@ -345,6 +351,7 @@ pub struct UploadFile {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UploadPreview {
+    pub review: String,
     pub item: WorkshopItemMeta,
     pub files: Vec<UploadFile>,
     pub ignored: Vec<String>,
@@ -379,13 +386,45 @@ fn hash_file(path: &Path) -> Option<String> {
     Some(format!("{:x}", h.finalize())[..24].to_string())
 }
 
-/// The files under `Contents` the upload takes, relative with `/`, and the ones the rules keep out.
-fn walk_contents(item: &Path, rules: &IgnoreRules) -> (Vec<(String, PathBuf, u64)>, Vec<String>) {
+fn check_tree(root: &Path) -> Result<(), String> {
+    for entry in walkdir::WalkDir::new(root).follow_root_links(false).follow_links(false) {
+        let entry = entry.map_err(|_| "rights.unreadable")?;
+        let ty = entry.file_type();
+        if !(ty.is_file() || ty.is_dir()) || entry.path_is_symlink() || entry.file_name().to_str().is_none() {
+            return Err("rights.unreadable".into());
+        }
+        if entry.file_name().eq_ignore_ascii_case("patch_metadata.json") {
+            return Err("rights.local".into());
+        }
+    }
+    Ok(())
+}
+
+fn review_id(item: &WorkshopItemMeta, files: &[(String, PathBuf, u64)], image: &Path) -> Result<String, String> {
+    let mut h = Sha256::new();
+    h.update(workshop_txt(item).as_bytes());
+    let mut include = |name: &str, path: &Path| -> Result<(), String> {
+        h.update((name.len() as u64).to_le_bytes());
+        h.update(name.as_bytes());
+        h.update(Sha256::digest(std::fs::read(path).map_err(|_| "rights.unreadable")?));
+        Ok(())
+    };
+    for (name, path, _) in files {
+        include(name, path)?;
+    }
+    if image.is_file() { include("", image)?; }
+    Ok(format!("{:x}", h.finalize()))
+}
+
+fn walk_contents(item: &Path, rules: &IgnoreRules) -> Result<(Vec<(String, PathBuf, u64)>, Vec<String>), String> {
+    check_tree(item)?;
     let contents = item.join("Contents");
     let mut files = Vec::new();
     let mut ignored = Vec::new();
     let mut it = walkdir::WalkDir::new(&contents).follow_links(false).min_depth(1).into_iter();
-    while let Some(Ok(e)) = it.next() {
+    if !contents.exists() { return Ok((files, ignored)); }
+    while let Some(entry) = it.next() {
+        let e = entry.map_err(|_| "rights.unreadable")?;
         let rel = e.path().strip_prefix(&contents).unwrap_or(e.path()).to_string_lossy().replace('\\', "/");
         let is_dir = e.file_type().is_dir();
         if rules.ignores(&rel, is_dir) {
@@ -402,7 +441,7 @@ fn walk_contents(item: &Path, rules: &IgnoreRules) -> (Vec<(String, PathBuf, u64
     }
     files.sort();
     ignored.sort();
-    (files, ignored)
+    Ok((files, ignored))
 }
 
 /// What an upload of this item would send, against the last upload from here.
@@ -411,7 +450,8 @@ pub fn preview(user_zomboid_dir: &Path, workshop: &str, folder: &str) -> Result<
     let mut item = read_item(&dir).ok_or("Could not read the item.")?;
     item.published_elsewhere = elsewhere(&item, &subscribed_mods(user_zomboid_dir, workshop));
     let rules = IgnoreRules::load(&dir);
-    let (walked, ignored) = walk_contents(&dir, &rules);
+    let (walked, ignored) = walk_contents(&dir, &rules)?;
+    let review = review_id(&item, &walked, &dir.join("preview.png"))?;
     let manifest: Option<Manifest> = std::fs::read_to_string(manifest_path(user_zomboid_dir, folder)).ok().and_then(|t| serde_json::from_str(&t).ok());
     let mut files = Vec::new();
     let mut total = 0u64;
@@ -460,6 +500,7 @@ pub fn preview(user_zomboid_dir: &Path, workshop: &str, folder: &str) -> Result<
         problems.push(format!("Someone else's mod: item {} on the Workshop ships it (you are subscribed to it). The Studio does not upload other people's mods. If that item is yours, put id={} in workshop.txt and Steam will check the account.", wid, wid));
     }
     Ok(UploadPreview {
+        review,
         item,
         files,
         ignored,
@@ -490,6 +531,47 @@ pub fn description_for_steam(m: &WorkshopItemMeta, id: Option<u64>) -> String {
         }
     }
     text
+}
+
+pub fn game_folder(user: &Path, workshop: &str, folder: &str, review: &str) -> Result<String, String> {
+    let source = item_dir(user, folder)?;
+    let current = preview(user, workshop, folder)?;
+    if current.review != review { return Err("rights.changed".into()); }
+    if current.item.published_elsewhere.is_some() { return Err("rights.local".into()); }
+    if !current.item.has_preview || current.item.title.trim().is_empty() || current.item.mod_ids.is_empty()
+        || !matches!(current.item.visibility.as_str(), "public" | "private" | "friends" | "unlisted") {
+        return Err("rights.incomplete".into());
+    }
+    if current.ignored.is_empty() { return Ok(folder.into()); }
+    let name = format!("Studio-{}-{}", crate::security::safe_name(folder), &current.review[..12]);
+    let dest = workshop_dir(user).join(&name);
+    if dest.exists() {
+        let prior = preview(user, workshop, &name)?;
+        if prior.review != review || !prior.ignored.is_empty() { return Err("rights.changed".into()); }
+        return Ok(name);
+    }
+    let temporary = user.join(format!("PZModStudio_game_upload_{}_{}", std::process::id(), &current.review[..12]));
+    std::fs::create_dir(&temporary).map_err(|_| "rights.unreadable")?;
+    let prepare = || -> Result<(), String> {
+        let (files, _) = walk_contents(&source, &IgnoreRules::load(&source))?;
+        let mut staged = Vec::new();
+        for (relative, path, bytes) in files {
+            let target = temporary.join("Contents").join(&relative);
+            std::fs::create_dir_all(target.parent().ok_or("rights.unreadable")?).map_err(|_| "rights.unreadable")?;
+            std::fs::copy(path, &target).map_err(|_| "rights.unreadable")?;
+            staged.push((relative, target, bytes));
+        }
+        let image = temporary.join("preview.png");
+        std::fs::copy(source.join("preview.png"), &image).map_err(|_| "rights.unreadable")?;
+        if review_id(&current.item, &staged, &image)? != review { return Err("rights.changed".into()); }
+        std::fs::write(temporary.join("workshop.txt"), workshop_txt(&current.item)).map_err(|_| "rights.unreadable")?;
+        std::fs::rename(&temporary, &dest).map_err(|_| "rights.unreadable".to_string())
+    };
+    if let Err(error) = prepare() {
+        let _ = std::fs::remove_dir_all(&temporary);
+        return Err(error);
+    }
+    Ok(name)
 }
 
 fn visibility_code(v: &str) -> i32 {
@@ -523,10 +605,28 @@ pub struct PublishProgress {
     pub total: u64,
 }
 
+pub const UPLOAD_KIND: &str = "workshop_upload";
+
+pub fn follow_in_job(p: &PublishProgress) {
+    let step = match p.stage.as_str() {
+        "copying" => "copying_files",
+        "creating" => "creating_item",
+        "preparing" => "preparing_upload",
+        "uploading" => "uploading",
+        "preview" => "uploading_preview",
+        "committing" => "committing",
+        _ => return,
+    };
+    crate::jobs::note_for(UPLOAD_KIND, step);
+    if p.total > 0 {
+        crate::jobs::bytes_for(UPLOAD_KIND, p.processed.min(p.total), p.total);
+    }
+}
+
 /// Publishes the item: a filtered copy of `Contents` is what Steam reads, the item is created
 /// when it has no id yet (and the id written to workshop.txt at once, before the upload), the
 /// manifest of what went up is kept for the next look.
-pub fn publish(pz_install_dir: &str, user_zomboid_dir: &Path, workshop: &str, folder: &str, change_note: &str, mut progress: impl FnMut(PublishProgress)) -> Result<PublishOutcome, String> {
+pub fn publish(pz_install_dir: &str, user_zomboid_dir: &Path, workshop: &str, folder: &str, change_note: &str, review: &str, mut progress: impl FnMut(PublishProgress)) -> Result<PublishOutcome, String> {
     let dir = item_dir(user_zomboid_dir, folder)?;
     let mut item = read_item(&dir).ok_or("Could not read the item.")?;
     if let Some(wid) = elsewhere(&item, &subscribed_mods(user_zomboid_dir, workshop)) {
@@ -541,10 +641,10 @@ pub fn publish(pz_install_dir: &str, user_zomboid_dir: &Path, workshop: &str, fo
     // 1. The filtered copy.
     progress(PublishProgress { folder: folder.to_string(), stage: "copying".into(), processed: 0, total: 0 });
     let rules = IgnoreRules::load(&dir);
-    let (files, _) = walk_contents(&dir, &rules);
-    let staging = user_zomboid_dir.studio("PZModStudio_Cache/workshop_upload").join(crate::security::safe_name(folder));
-    let _ = std::fs::remove_dir_all(&staging);
+    let (files, _) = walk_contents(&dir, &rules)?;
+    let staging = user_zomboid_dir.studio("PZModStudio_Cache/workshop_upload").join(format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()));
     let content = staging.join("Contents");
+    let mut staged = Vec::new();
     std::fs::create_dir_all(&content).map_err(|e| e.to_string())?;
     let mut bytes = 0u64;
     let mut manifest = Manifest::default();
@@ -554,12 +654,21 @@ pub fn publish(pz_install_dir: &str, user_zomboid_dir: &Path, workshop: &str, fo
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         std::fs::copy(path, &to).map_err(|e| format!("Could not copy {}: {}", rel, e))?;
+        staged.push((rel.clone(), to.clone(), *size));
         bytes += size;
-        if let Some(h) = hash_file(path) {
+        if let Some(h) = hash_file(&to) {
             manifest.files.insert(rel.clone(), h);
         }
     }
-    let preview_png = dir.join("preview.png").is_file().then(|| dir.join("preview.png"));
+    let image = staging.join("preview.png");
+    if dir.join("preview.png").is_file() {
+        std::fs::copy(dir.join("preview.png"), &image).map_err(|_| "rights.unreadable")?;
+    }
+    if review_id(&item, &staged, &image)? != review {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err("rights.changed".into());
+    }
+    let preview_png = image.is_file().then_some(image);
     // 2. Steam.
     let request = crate::steam_client::PublishRequest {
         item_id: item.id,
@@ -634,6 +743,7 @@ mod tests {
 
     #[test]
     fn a_preview_lists_the_files_and_what_changed_since_the_last_upload() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-publish-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&z);
         let item = z.join("Workshop").join("MyItem");
@@ -645,7 +755,16 @@ mod tests {
         std::fs::write(m.join("art.psd"), "x").unwrap();
         std::fs::write(m.join(".git").join("HEAD"), "ref").unwrap();
         std::fs::write(item.join("workshop.txt"), "version=1\ntitle=My Item\ntags=QoL\nvisibility=public\n").unwrap();
+        std::fs::write(m.join(".env.local"), "sample").unwrap();
         let p = preview(&z, "", "MyItem").unwrap();
+        assert!(p.ignored.contains(&"mods/MyMod/.env.local".to_string()));
+        std::fs::write(m.join("patch_metadata.json"), "{}").unwrap();
+        assert_eq!(preview(&z, "", "MyItem").unwrap_err(), "rights.local");
+        std::fs::remove_file(m.join("patch_metadata.json")).unwrap();
+        std::fs::write(m.join("media/lua/a.lua"), "print(2)").unwrap();
+        assert_ne!(p.review, preview(&z, "", "MyItem").unwrap().review);
+        assert_eq!(publish("", &z, "", "MyItem", "", &p.review, |_| {}).unwrap_err(), "rights.changed");
+        std::fs::write(m.join("media/lua/a.lua"), "print(1)").unwrap();
         assert_eq!(p.item.mod_ids, vec!["MyMod"]);
         assert_eq!(p.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), vec!["mods/MyMod/media/lua/a.lua", "mods/MyMod/mod.info"]);
         assert!(p.ignored.contains(&"mods/MyMod/.git/".to_string()) && p.ignored.contains(&"mods/MyMod/art.psd".to_string()));
@@ -668,6 +787,19 @@ mod tests {
         std::fs::write(local.join("mod.info"), "name=Other Mod\nid=Other\ndescription=Does things\nposter=poster.png\n").unwrap();
         std::fs::write(local.join("poster.png"), "png").unwrap();
         let made = prepare_upload(&z, "", &local).unwrap();
+        assert_eq!(made.visibility, "private");
+        let initial = preview(&z, "", "Other").unwrap();
+        assert_eq!(game_folder(&z, "", "Other", &initial.review).unwrap(), "Other");
+        let draft = z.join("Workshop/Other/Contents/mods/Other");
+        std::fs::write(draft.join(".env"), "sample").unwrap();
+        let reviewed = game_folder(&z, "", "Other", &initial.review).unwrap();
+        assert_ne!(reviewed, "Other");
+        assert_eq!(game_folder(&z, "", "Other", &initial.review).unwrap(), reviewed);
+        let filtered = z.join("Workshop").join(&reviewed).join("Contents/mods/Other");
+        assert!(!filtered.join(".env").exists());
+        assert!(filtered.join("mod.info").is_file());
+        std::fs::write(filtered.join("poster.png"), "changed").unwrap();
+        assert_eq!(game_folder(&z, "", "Other", &initial.review).unwrap_err(), "rights.changed");
         assert_eq!((made.title.as_str(), made.description.as_str(), made.has_preview, made.id), ("Other Mod", "Does things", true, None));
         assert!(z.join("Workshop").join("Other").join("Contents").join("mods").join("Other").join("mod.info").is_file());
         assert!(prepare_upload(&z, "", &local).is_err(), "already there");
@@ -688,7 +820,7 @@ mod tests {
         std::fs::write(z.join("Workshop").join("TheirsItem").join("workshop.txt"), "version=1\ntitle=Theirs\n").unwrap();
         let listed = list_uploads(&z, &ws_s);
         assert_eq!(listed.iter().find(|u| u.folder == "TheirsItem").unwrap().published_elsewhere.as_deref(), Some("555"));
-        assert!(publish("", &z, &ws_s, "TheirsItem", "", |_| {}).unwrap_err().contains("other people"));
+        assert!(publish("", &z, &ws_s, "TheirsItem", "", "", |_| {}).unwrap_err().contains("other people"));
         // the author's own upload folder of that item carries its id: allowed
         std::fs::write(z.join("Workshop").join("TheirsItem").join("workshop.txt"), "version=1\nid=555\ntitle=Theirs\n").unwrap();
         assert!(list_uploads(&z, &ws_s).iter().find(|u| u.folder == "TheirsItem").unwrap().published_elsewhere.is_none());

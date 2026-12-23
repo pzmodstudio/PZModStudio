@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { scopeOfIssue } from './issueState';
+import { dismissShown, scopeOfIssue } from './issueState';
+import type { HealthFix } from '../types';
 
 describe('whose problem a finding is', () => {
   it("takes the backend's scope, and says the player's own mod as theirs", () => {
@@ -13,5 +14,14 @@ describe('whose problem a finding is', () => {
   it('works it out from the code for older data', () => {
     expect(scopeOfIssue({ code: 'missing_dependency' })).toBe('combo');
     expect(scopeOfIssue({ code: 'require_cycle', own_mod: true })).toBe('own');
+  });
+});
+
+describe('a known issue\'s "no longer happens" in a group', () => {
+  const dismiss = { action: 'dismiss_known_issue', id: 'k1' } as unknown as HealthFix;
+  it('is drawn on a row that wants something done, never on one only worth knowing', () => {
+    expect(dismissShown('recommended', [dismiss])).toBe(dismiss);
+    expect(dismissShown('info', [dismiss])).toBeUndefined();
+    expect(dismissShown('handled', [dismiss])).toBeUndefined();
   });
 });

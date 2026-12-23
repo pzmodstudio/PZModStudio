@@ -1,17 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Brain, Gamepad2, HeartPulse, Info, Loader2, Server } from 'lucide-react';
-import { BootTimes, GameMemory, HealthReport, LearnedSummary, ModInfo, MpTestProcess, MpTestStatus } from '../../types';
-import { AskDoctor } from '../doctor/AskDoctor';
+import { ArrowRight, Brain, Gamepad2, Info, Loader2, Server } from 'lucide-react';
+import { BootTimes, GameMemory, HealthReport, LearnedSummary, MpTestProcess, MpTestStatus } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
 import { ResourceMeter } from '../common/ResourceMeter';
 import { ProcessCard } from '../server/MpTestPanel';
-import { issueStateOf } from '../../utils/issueState';
-import { useUiMode } from '../../hooks/useUiMode';
 import { isWindows } from '../../utils/platform';
 import { Panel } from '../../theme/ui';
-import { TONE as CARD_TONE } from '../../theme/ui-browse';
 
 export type DiagSection = 'mods' | 'game' | 'server';
 
@@ -59,63 +55,50 @@ const gb = (mb: number) => `${(mb / 1024).toFixed(1)} GB`;
 const gameWhere = (p: MpTestProcess, t: (k: string, o?: Record<string, unknown>) => string) =>
   p.screen && p.screen !== 'launching' && p.screen !== 'menu' ? t(`servers.mpTest.screen.${p.screen}`, { defaultValue: p.screen }) : t(`servers.mpTest.state.${p.state}`, { defaultValue: p.state });
 
-/**
- * Diagnóstico's front page: one card per part (mods, the game, the server), each with how it is in
- * a line and a way in, and under them the Doctor, "what is wrong?", step by step.
- */
-export const DiagnosticsHome: React.FC<{
+export const RunningLines: React.FC<{
   paths: StudioPathsUI;
-  report: HealthReport | null;
-  checking: boolean;
   onOpen: (section: DiagSection) => void;
-  doctor?: React.ReactNode;
-  mods?: ModInfo[];
-  onShowInModList?: (modId: string) => void;
-  onToggleMod?: (modId: string) => void;
-  onModsChanged?: () => void;
-}> = ({ paths, report, checking, onOpen, doctor, mods = [], onShowInModList, onToggleMod, onModsChanged }) => {
+}> = ({ paths, onOpen }) => {
   const { t } = useTranslation();
-  const simple = useUiMode()[0] === 'simple';
   const procs = useProcesses(paths, 4000);
-  const { memory, boots } = useGameFacts(paths);
+  const { memory } = useGameFacts(paths);
   const games = procs?.processes.filter((p) => p.role === 'player') ?? [];
   const servers = procs?.processes.filter((p) => p.role === 'server') ?? [];
-
-  const act = report?.issues.filter((i) => issueStateOf(i) === 'act').length ?? 0;
-  const recommended = report?.issues.filter((i) => issueStateOf(i) === 'recommended').length ?? 0;
-  const modsLine = !report
-    ? checking
-      ? t('diag.home.mods.checking')
-      : t('diag.home.mods.notYet')
-    : act > 0
-      ? t('diag.home.mods.act', { count: act })
-      // Simple's list hides the optional ones: the card says what that list says.
-      : recommended > 0 && !simple
-        ? t('diag.home.mods.recommended', { count: recommended })
-        : recommended > 0
-          ? t('simple.health.homeOptional', { count: recommended })
-          : t('diag.home.mods.ok', { count: report.active_count });
-  const modsTone = act > 0 ? 'red' : recommended > 0 && !simple ? 'amber' : report ? 'green' : 'slate';
-
   const oom = memory?.out_of_memory.length ?? 0;
-  const lastBoot = boots?.[0];
-  const gameLine = games.length > 0 ? t('diag.home.game.running', { where: gameWhere(games[0], t), ram: gb(games[0].ram_mb) }) : t('diag.home.game.closed');
-  const gameSub = [
-    lastBoot ? t('diag.home.game.lastBoot', { time: secs(lastBoot.total_ms) }) : null,
-    oom > 0 ? t('diag.home.game.oom', { count: oom }) : null,
-    memory?.current_mb ? t('diag.home.game.limit', { gb: gb(memory.current_mb) }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const gameTone = oom > 0 ? 'amber' : games.length > 0 ? 'green' : 'slate';
 
-  const serverLine =
-    servers.length > 0
-      ? t('diag.home.server.running', { name: servers[0].name, state: t(`servers.mpTest.state.${servers[0].state}`, { defaultValue: servers[0].state }), ram: gb(servers[0].ram_mb) })
-      : t('diag.home.server.off');
-  const serverTone = servers.length > 0 ? (servers[0].errors > 0 ? 'amber' : 'green') : 'slate';
+  const gameLine = games.length > 0
+    ? [t('diag.home.game.running', { where: gameWhere(games[0], t), ram: gb(games[0].ram_mb) }), oom > 0 ? t('diag.home.game.oom', { count: oom }) : null].filter(Boolean).join(' · ')
+    : oom > 0 ? t('diag.home.game.oom', { count: oom }) : null;
+  const serverLine = servers.length > 0
+    ? [t('diag.home.server.running', { name: servers[0].name, state: t(`servers.mpTest.state.${servers[0].state}`, { defaultValue: servers[0].state }), ram: gb(servers[0].ram_mb) }), t('diag.home.server.sub', { errors: servers[0].errors })].join(' · ')
+    : null;
 
-  // What this PC has learned from its own sessions (read in the background as the game writes them).
+  const line = (section: DiagSection, Icon: React.ElementType, text: string, warn: boolean) => (
+    <button
+      key={section}
+      type="button"
+      data-object="running-line"
+      onClick={() => onOpen(section)}
+      className={`pz-quiet pz-card pz-card-s group flex items-center gap-2 border border-line-soft bg-surface-base/50 px-3 py-1.5 text-left text-[11.5px] cursor-pointer hover:brightness-125 transition ${warn ? 'text-warn-300' : 'text-ink-3'}`}
+    >
+      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span className="font-bold text-ink-2">{t(`diag.sections.${section}`)}</span>
+      <span className="flex-1 min-w-0 truncate">{text}</span>
+      <ArrowRight className="w-3 h-3 shrink-0 text-ink-4 group-hover:text-ink-2" aria-hidden="true" />
+    </button>
+  );
+
+  if (!gameLine && !serverLine) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {gameLine && line('game', Gamepad2, gameLine, oom > 0)}
+      {serverLine && line('server', Server, serverLine, (servers[0]?.errors ?? 0) > 0)}
+    </div>
+  );
+};
+
+export const LearnedLine: React.FC<{ paths: StudioPathsUI; report: HealthReport | null; short?: boolean; ruleIds?: boolean; diary?: React.ReactNode }> = ({ paths, report, short = false, ruleIds = false, diary }) => {
+  const { t } = useTranslation();
   const [learned, setLearned] = useState<LearnedSummary | null>(null);
   useEffect(() => {
     let live = true;
@@ -124,46 +107,24 @@ export const DiagnosticsHome: React.FC<{
       live = false;
     };
   }, [paths, report]);
-  // What Mods shows of it: the open ones of mods that are on, less what the app's index already says.
   const learnedOpen = report?.issues.filter((i) => i.code === 'learned_issue').length ?? 0;
   const learnedClosed = learned?.issues.filter((i) => i.closed).length ?? 0;
-
-  const TONE: Record<string, string> = {
-    red: 'border-red-700/60 bg-red-950/20',
-    amber: 'border-amber-700/50 bg-amber-950/15',
-    green: 'border-emerald-800/60 bg-emerald-950/15',
-    slate: 'border-slate-800 bg-slate-900/60',
-  };
-  const DOT: Record<string, string> = { red: 'bg-red-400', amber: 'bg-amber-400', green: 'bg-emerald-400', slate: 'bg-slate-500' };
-  const card = (section: DiagSection, Icon: React.ElementType, line: string, sub: string, tone: string) => (
-    <button
-      key={section}
-      type="button"
-      onClick={() => onOpen(section)}
-      className={`pz-card pz-card-s ${CARD_TONE[tone as keyof typeof CARD_TONE]} group text-left rounded-xl border p-4 flex flex-col gap-2 cursor-pointer hover:brightness-125 transition ${TONE[tone]}`}
-    >
-      <div className="flex items-center gap-2">
-        <Icon className="w-4 h-4 text-slate-300" aria-hidden="true" />
-        <span className="text-sm font-bold text-slate-100">{t(`diag.sections.${section}`)}</span>
-        <span className={`ml-auto w-2 h-2 rounded-full ${DOT[tone]}`} />
+  const codes = [...new Set((learned?.issues ?? []).filter((i) => !i.closed).map((i) => i.code))];
+  if (short) {
+    if (!learned || learned.sessions_on_build === 0) return null;
+    return (
+      <div data-object="learned-line" className="pz-quiet pz-card pz-card-s flex items-center gap-2 border border-line-soft bg-surface-base/50 px-3 py-1.5 text-[11.5px] text-ink-3 truncate">
+        <Brain className="w-4 h-4 shrink-0 text-ink-4" aria-hidden="true" />
+        <span className="truncate">
+          {t('diag.home.learned.line', { count: learned.sessions_on_build, build: learned.build })}{' '}
+          {learnedOpen > 0 ? t('diag.home.learned.open', { count: learnedOpen }) : t('diag.home.learned.noOpen')}
+        </span>
       </div>
-      <div className="pz-body text-[12.5px] text-slate-200 leading-snug">{line}</div>
-      {sub && <div className="pz-quiet text-[11px] text-slate-400 leading-snug">{sub}</div>}
-      <div className="mt-auto flex items-center gap-1 text-[11px] text-sky-300 group-hover:text-sky-200">
-        {t('diag.home.see')} <ArrowRight className="w-3 h-3" aria-hidden="true" />
-      </div>
-    </button>
-  );
-
-  // Simple has no Servers screen: the server's card shows only while one runs on this PC.
-  const showServer = !simple || servers.length > 0;
+    );
+  }
+  if (!learned && !diary) return null;
   return (
-    <div className="flex flex-col gap-4">
-      <div className={`grid gap-3 ${showServer ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
-        {card('mods', HeartPulse, modsLine, t('diag.home.mods.sub'), modsTone)}
-        {card('game', Gamepad2, gameLine, gameSub, gameTone)}
-        {showServer && card('server', Server, serverLine, servers.length > 0 ? t('diag.home.server.sub', { errors: servers[0].errors }) : t('diag.home.server.offSub'), serverTone)}
-      </div>
+    <section data-object="learned" className="flex flex-col gap-2">
       {learned && (
         <div className="pz-body pz-note pz-surface-paper flex items-start gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-[11.5px] text-slate-300 leading-relaxed">
           <Brain className="w-4 h-4 mt-0.5 shrink-0 text-violet-300" aria-hidden="true" />
@@ -175,12 +136,12 @@ export const DiagnosticsHome: React.FC<{
               (learnedOpen > 0 ? t('diag.home.learned.open', { count: learnedOpen }) : t('diag.home.learned.noOpen'))}{' '}
             {learnedClosed > 0 && t('diag.home.learned.closed', { count: learnedClosed })}{' '}
             <span className="text-slate-500">{t('diag.home.learned.how')}</span>
+            {ruleIds && codes.length > 0 && <span className="pz-mono block font-mono text-[10px] text-ink-5">{codes.join(' · ')}</span>}
           </span>
         </div>
       )}
-      {doctor}
-      <AskDoctor paths={paths} mods={mods} onShowInModList={onShowInModList} onToggleMod={onToggleMod} onOpenSection={onOpen} onModsChanged={onModsChanged} />
-    </div>
+      {diary}
+    </section>
   );
 };
 

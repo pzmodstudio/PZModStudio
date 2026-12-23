@@ -78,52 +78,52 @@ export const ModListHistory: React.FC<ModListHistoryProps> = ({ paths, mods, onR
     <>
       <button data-tone="neutral"
         onClick={openHistory}
-        className="pz-btn flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer transition"
+        className="pz-btn flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-surface-base hover:bg-surface-up border border-line-soft text-ink-3 cursor-pointer transition"
         title={t('dialogs.history.buttonTitle')}
       >
-        <History className="w-3.5 h-3.5 text-slate-400" />
+        <History className="w-3.5 h-3.5 text-ink-4" />
         <span>{t('dialogs.history.button')}</span>
       </button>
 
       {/* Earlier versions of the list, which were on disk all along. */}
       {history !== null && (
         <div className="pz-dialog-backdrop fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={() => setHistory(null)}>
-          <div data-tone="neutral" className="pz-dialog bg-slate-900 border border-slate-700 shadow-2xl w-full max-w-xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+          <div data-tone="neutral" className="pz-dialog bg-surface-base border border-line-strong shadow-2xl w-full max-w-xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="pz-dialog-title text-sm font-bold text-slate-100 flex items-center gap-2">
+                <h3 className="pz-dialog-title text-sm font-bold text-ink-1 flex items-center gap-2">
                   <History className="w-4 h-4 text-cyan-400" />
                   <span>{t('dialogs.history.title')}</span>
                 </h3>
-                <p className="pz-quiet text-[11px] text-slate-400 mt-0.5">
+                <p className="pz-quiet text-[11px] text-ink-4 mt-0.5">
                   {t('dialogs.history.blurb')}
                 </p>
               </div>
-              <button onClick={() => setHistory(null)} className="text-slate-500 hover:text-slate-300 p-1 cursor-pointer">
+              <button onClick={() => setHistory(null)} className="text-ink-5 hover:text-ink-3 p-1 cursor-pointer">
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             {history.length === 0 ? (
-              <p className="pz-quiet text-xs text-slate-400 py-6 text-center">
+              <p className="pz-quiet text-xs text-ink-4 py-6 text-center">
                 {t('dialogs.history.none')}
               </p>
             ) : (
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-800 rounded-xl border border-slate-800">
+              <div className="max-h-80 overflow-y-auto divide-y divide-slate-800 rounded-xl border border-line-soft">
                 {history.map((v) => {
                   const same = v.added.length === 0 && v.removed.length === 0;
                   return (
-                    <div key={v.file} className="p-3 flex items-start justify-between gap-3 hover:bg-slate-950/60 transition">
+                    <div key={v.file} className="p-3 flex items-start justify-between gap-3 hover:bg-surface-deep/60 transition">
                       <div className="min-w-0">
-                        <div className="text-xs font-mono text-slate-200">{v.saved_at}</div>
-                        <div className="pz-quiet text-[11px] text-slate-400">
+                        <div className="text-xs font-mono text-ink-2">{v.saved_at}</div>
+                        <div className="pz-quiet text-[11px] text-ink-4">
                           {t('dialogs.history.mods', { count: v.active_count })}
                           {same ? t('dialogs.history.same') : ''}
                           {v.added.length > 0 ? t('dialogs.history.backOn', { count: v.added.length }) : ''}
                           {v.removed.length > 0 ? t('dialogs.history.off', { count: v.removed.length }) : ''}
                         </div>
                         {(v.added.length > 0 || v.removed.length > 0) && (
-                          <div className="pz-quiet text-[10px] text-slate-500 truncate mt-0.5">
+                          <div className="pz-quiet text-[10px] text-ink-5 truncate mt-0.5">
                             {[...v.added.map((id) => `+${nameOfMod(id)}`), ...v.removed.map((id) => `-${nameOfMod(id)}`)]
                               .slice(0, 6)
                               .join(', ')}
@@ -133,7 +133,7 @@ export const ModListHistory: React.FC<ModListHistoryProps> = ({ paths, mods, onR
                       <button data-tone="neutral"
                         onClick={() => handleRestoreVersion(v)}
                         disabled={restoring !== null}
-                        className="pz-btn shrink-0 px-2.5 py-1.5 text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition disabled:opacity-50"
+                        className="pz-btn shrink-0 px-2.5 py-1.5 text-[11px] font-bold bg-surface-up hover:bg-surface-hi border border-line-strong text-ink-2 cursor-pointer transition disabled:opacity-50"
                       >
                         {restoring === v.file ? t('dialogs.history.goingBack') : t('dialogs.history.goBack')}
                       </button>

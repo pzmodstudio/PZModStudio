@@ -5,33 +5,42 @@ import { judgedShown } from '../builds/judged';
 import { ModStar } from '../common/Starred';
 import { MenuItem, menuSubjectProps } from '../common/ContextMenu';
 import { Activity, ArrowRight, ClipboardList, CheckCircle2, Film, Gamepad2, Gauge, GitMerge, HardDrive, HeartPulse, ListChecks, Loader2, MemoryStick, MessageSquare, RefreshCw, Rocket, Server, ShieldCheck, Stethoscope, Timer, Wand2, X } from 'lucide-react';
-import { AutoMergeResult, CompatResult, HealthFix, HealthIssue, HealthReport, IssueState, ModInfo, CatalogModSummary } from '../../types';
-import { STATE_STYLE, UNDO_ACTIONS, fixesShownFor, issueStateOf, scopeOfIssue, SCOPE_CHIP } from '../../utils/issueState';
+import { HealthFix, HealthIssue, HealthReport, IssueState, ModInfo, CatalogModSummary, SaveSummary, GameMemory, HuntEstimate, TranslatedErrorCard } from '../../types';
+import { STATE_STYLE, UNDO_ACTIONS, dismissShown, fixesShownFor, issueStateOf, scopeOfIssue, SCOPE_CHIP } from '../../utils/issueState';
 import { StudioPathsUI } from '../settings/SettingsModule';
-import { TauriService, reportBackendError } from '../../services/tauri';
+import { TauriService } from '../../services/tauri';
 import { loadCommunityIndex } from '../../services/communityIndex';
 import { playUi } from '../../services/uiSound';
-import { applyFix } from '../../utils/healthFix';
-import { fixNoteOf, rememberFixes, runAndRemember } from '../../utils/fixMemory';
+import { applyFix, mayLead } from '../../utils/healthFix';
+import { effectKey, fixLabel, issueKey, offeredFixes } from './healthFixes';
+import { useHealthFixes } from './useHealthFixes';
 import { enableWithRequirements } from '../../utils/planner';
 import { healthVerdict } from '../../utils/healthVerdict';
 import type { HealthChanges } from '../../utils/healthChanges';
-import { HealthListTarget, fixActsOn, listDifference, serverListIds } from '../../utils/healthList';
-import { useListHealth } from '../../hooks/useListHealth';
-import { DiagSection, DiagnosticsHome, GameLivePanel, ServerLivePanel } from './DiagnosticsPanels';
+import type { HealthListTarget } from '../../utils/healthList';
+import { useServerList } from './useServerList';
+import { SECTIONS, SECTION_TABS, useHealthTabs } from './useHealthTabs';
+import { DiagSection, GameLivePanel, LearnedLine, ServerLivePanel, RunningLines } from './DiagnosticsPanels';
+import { AskDoctor } from '../doctor/AskDoctor';
+import { DiaryPeek } from '../doctor/DoctorDiary';
+import { NextStepShows } from './nextStepShown';
+import { HuntLive } from './HuntLive';
+import { usePlayReport } from './usePlayReport';
+import { huntKept } from './huntKept';
+import { huntShown } from '../../utils/huntAfterNo';
+import { outOfIdeasFrom } from '../../utils/doctor';
+import { homeBlocks, homeMode } from '../../utils/diagHome';
 import { ProfilePhotos } from './ProfilePhotos';
 import { AuditPanel } from './AuditPanel';
 import { pickCollectionMods } from '../../utils/collectionPick';
 import { certaintyOf } from '../../utils/certainty';
 import { useTranslation } from 'react-i18next';
 import { useModeText } from '../../hooks/useModeText';
-import i18next from 'i18next';
 import { issueText, plainIssueText } from '../../i18n/backendText';
 import { RichText } from '../common/RichText';
 import { tHtml } from '../../i18n/html';
 import { GameTimePanel } from './GameTimePanel';
 import { FramesPanel } from './FramesPanel';
-import { openRequiredItem } from '../../utils/workshopRequirement';
 import { BootTimePanel } from './BootTimePanel';
 import { PerformancePanel } from './PerformancePanel';
 import { MemoryPanel } from './MemoryPanel';
@@ -39,21 +48,25 @@ import { DiskPanel } from './DiskPanel';
 import { useUiMode } from '../../hooks/useUiMode';
 import { fixShownIn, setUiMode, simpleFindings } from '../../utils/uiMode';
 import { YOUR_CALL_CODES, safeFixPlan } from '../../utils/fixAll';
-import { Panel } from '../../theme/ui';
-import { useHelpReveal } from '../common/helpPlaces';
-import { goTo, revealNow, sayNotFound } from '../common/goTo';
+import { Button, Panel } from '../../theme/ui';
+import { revealNow, sayNotFound } from '../common/goTo';
 import { STATE_TONE, TONE } from '../../theme/ui-browse';
 import { ask } from '../common/ask';
 import { FoldGroup, useFolds } from '../common/FoldGroup';
 import { runsBy } from '../../utils/foldGroups';
 import { MoreDetails } from '../common/MoreDetails';
 import { CycleSection } from '../whatsnew/cycle/CycleSection';
+import { AfterStep } from '../whatsnew/cycle/AfterStep';
+import { currentStep, progress } from '../whatsnew/cycle/cycle';
+import { openCycle as focusCycle } from '../whatsnew/cycle/cycleFocus';
+import { useGameBuilds } from '../builds/useGameBuilds';
 import { useUpdateCycle } from '../whatsnew/cycle/useUpdateCycle';
 import { useDeveloper } from '../../hooks/useDeveloper';
-import { DidItWork as DidItWorkStore, useChecks, Check } from '../../services/didItWork';
-import { diagGroups, foldedByDefault, DiagGroup, DiagGroups, WaitCard } from '../../utils/diagGroups';
-import { nextStep, openCycle, topVerdict } from '../../utils/diagNext';
-import { appCannotTell, bannerState, clock, fixTarget, fixUndo, recentlyFixed, settleChecks, staleChecking, stillThere } from '../../utils/fixCheck';
+import { useChecks, Check } from '../../services/didItWork';
+import { diagGroups, foldForced, foldToggled, groupCount, groupFolded, todoCount, DiagGroup, DiagGroups, WaitCard } from '../../utils/diagGroups';
+import { modsVerdict, nextStep, openCycle, preReleaseCall, topVerdict } from '../../utils/diagNext';
+import { PreReleaseCard } from './PreReleaseCard';
+import { bannerState, clock, fixUndo, nextIdeaFor, recentlyFixed, stillReason, stillThere } from '../../utils/fixCheck';
 import { DiagVerdict } from './DiagVerdict';
 import { NextStepCard, NextStepView } from './NextStepCard';
 import { FindingGroups } from './FindingGroups';
@@ -102,6 +115,7 @@ interface HealthModuleProps {
   onFocusTabHandled?: () => void;
   /** The Doctor, shown on the front page. */
   doctor?: React.ReactNode;
+  errorCards?: TranslatedErrorCard[];
   /** Opens the Servers screen (to start a server). */
   onGoServers?: () => void;
   /** For the Doctor's chat: show a mod in the Mod List, switch one on or off. */
@@ -110,12 +124,6 @@ interface HealthModuleProps {
   /** A screen by its guide page's name (profiles, saves, monitor, mod-list, ...). */
   onOpenPage?: (page: string) => void;
 }
-
-/** Fixes handled here (not by rewriting the mod list). */
-const ACTION_FIXES = new Set<HealthFix['action']>([
-  'subscribe_workshop', 'open_workshop_page', 'make_compatible_copy', 'keep_version', 'remove_compatible_copy', 'merge_files', 'open_in_merger',
-  'enable_shim_patch', 'remove_from_package', 'dismiss_known_issue', 'adopt_workshop_copy', 'recopy_workshop', 'update_package',
-]);
 
 
 
@@ -129,20 +137,7 @@ export type HealthTab = 'home' | 'problems' | 'conflicts' | 'security' | 'audit'
 /** The tabs that are lists of findings. */
 type ListTab = 'problems' | 'conflicts' | 'security';
 const isListTab = (tab: HealthTab): tab is ListTab => tab === 'problems' || tab === 'conflicts' || tab === 'security';
-/**
- * Diagnóstico in parts: what it knows about the mods, about the game and how it runs, about the
- * server and how it runs. The front page (home, the Doctor) sits above the three.
- */
-const SECTION_TABS: Record<DiagSection, HealthTab[]> = {
-  mods: ['problems', 'conflicts', 'security', 'audit', 'modtime'],
-  game: ['live', 'performance', 'memory', 'boot', 'frames', 'disk'],
-  server: ['server'],
-};
-const SECTIONS: DiagSection[] = ['mods', 'game', 'server'];
-const sectionOf = (tab: HealthTab): DiagSection | 'home' => (tab === 'home' ? 'home' : SECTIONS.find((sec) => SECTION_TABS[sec].includes(tab)) ?? 'mods');
 const SECTION_ICON: Record<DiagSection | 'home', React.ElementType> = { home: Stethoscope, mods: HeartPulse, game: Gamepad2, server: Server };
-/** The tab last open in each part, so a part opens where it was left. */
-const LAST_TAB_KEY = 'pz_diag_last_';
 const TAB_ICON: Record<HealthTab, React.ElementType> = {
   home: Stethoscope,
   problems: ListChecks,
@@ -160,54 +155,10 @@ const TAB_ICON: Record<HealthTab, React.ElementType> = {
 };
 /** Rows of one code that are the same thing for several mods: one card with one button. */
 const GROUP_CODES = new Set(['compatible_copy_unneeded', 'compatible_copy', 'workshop_copy_by_hand', 'workshop_copy_stale', 'workshop_copy_kept']);
-/** What a button changes, said before it is pressed: the key under health.effect. */
-const effectKey = (fix: HealthFix): string => `health.effect.${fix.action}`;
 /** The sections the player folded, by tab and section. */
 const COLLAPSED_KEY = 'pz_health_collapsed';
 /** Two mods giving the same file, item, recipe or text: the game uses one, which one is your call. */
 const CONFLICT_CODE = /^(file_conflict|script_definition|translation|definition)/;
-
-const fixLabel = (fix: HealthFix): string => {
-  const t = i18next.t;
-  switch (fix.action) {
-    case 'enable_mod':
-      return t('health.fix.enable', { id: fix.mod_id });
-    case 'disable_mod':
-      return t('health.fix.disable', { id: fix.mod_id });
-    case 'move_before':
-      return t('health.fix.moveBefore', { id: fix.mod_id, before: fix.before });
-    case 'remove_from_list':
-      return t('health.fix.remove', { entry: fix.entry });
-    case 'replace_in_list':
-      return t('health.fix.replace', { id: fix.mod_id, entry: fix.entry });
-    case 'subscribe_workshop':
-      return t('health.fix.searchWorkshop', { hint: fix.hint });
-    case 'open_workshop_page':
-      return t('health.fix.openWorkshop');
-    case 'make_compatible_copy':
-      return t('health.fix.makeCopy');
-    case 'keep_version':
-      return t('health.fix.keepVersion');
-    case 'remove_compatible_copy':
-      return t('health.fix.removeCopy');
-    case 'merge_files':
-      return t('health.fix.mergeAuto');
-    case 'open_in_merger':
-      return t('health.fix.openMerger');
-    case 'enable_shim_patch':
-      return t('health.fix.shimOn', { name: fix.name });
-    case 'remove_from_package':
-      return t('health.fix.removeFromPackage');
-    case 'dismiss_known_issue':
-      return t('health.fix.dismissKnown');
-    case 'adopt_workshop_copy':
-      return t('health.fix.adoptCopy');
-    case 'recopy_workshop':
-      return t('health.fix.recopy');
-    case 'update_package':
-      return t('health.fix.updatePackage');
-  }
-};
 
 /** A row of a section: one issue, or several of one code shown as one card. */
 type SectionItem = { kind: 'one'; issue: HealthIssue } | { kind: 'group'; code: string; issues: HealthIssue[] };
@@ -241,71 +192,57 @@ const groupItems = (issues: HealthIssue[]): SectionItem[] => {
   return out;
 };
 
-export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report: profileReport, checking: profileChecking, checkStage: profileStage = null, onRecheck: profileRecheck, checkedAt: profileCheckedAt = null, changes: profileChanges = null, onApplyModList, onModsChanged, onOpenMerger, onUpdatePatch, onOpenInBrowser, onSearchInBrowser, focusIssue = null, onFocusHandled, profileName = null, profileId = null, catalog = [], focusTab = null, onFocusTabHandled, doctor, onGoServers, onShowInModList, onToggleMod, onOpenPage }) => {
+export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report: profileReport, checking: profileChecking, checkStage: profileStage = null, onRecheck: profileRecheck, checkedAt: profileCheckedAt = null, changes: profileChanges = null, onApplyModList, onModsChanged, onOpenMerger, onUpdatePatch, onOpenInBrowser, onSearchInBrowser, focusIssue = null, onFocusHandled, profileName = null, profileId = null, catalog = [], focusTab = null, onFocusTabHandled, doctor, errorCards = [], onGoServers, onShowInModList, onToggleMod, onOpenPage }) => {
   const { t } = useTranslation();
   const { tm } = useModeText();
-  // Which list is checked: the profile's (the app's own check, shared with the Mod List), or a
-  // server's Mods= (checked here, on its own). Everything below reads report / checking.
-  const [servers, setServers] = useState<{ name: string; mods: string[]; file_path: string }[]>([]);
-  const loadServers = () => {
-    if (!paths.user_zomboid_dir) return;
-    TauriService.listServerConfigs(paths.user_zomboid_dir)
-      .then((list) => setServers((list as { name: string; mods: string[]; file_path: string }[]).map((s) => ({ name: s.name, mods: s.mods, file_path: s.file_path }))))
-      .catch(() => setServers([]));
-  };
-  useEffect(loadServers, [paths.user_zomboid_dir]);
-  const [listTarget, setListTarget] = useState<HealthListTarget>({ kind: 'profile' });
-  const serverIds = useMemo(() => {
-    if (listTarget.kind !== 'server') return null;
-    const server = servers.find((s) => s.name === listTarget.name);
-    return server ? serverListIds(server.mods) : null;
-  }, [listTarget, servers]);
-  const serverHealth = useListHealth(paths, serverIds);
+  const { servers, listTarget, setListTarget, serverIds, report, checking, checkStage, onRecheck, serverDiff, serverBusy, writeProfileToServer, takeOffServer } = useServerList({
+    t, paths, mods, profileReport, profileChecking, profileStage, profileRecheck, profileName, say: (what) => say(what), nameOf: (id) => nameOf(id),
+  });
   const onServer = listTarget.kind === 'server';
-  const report = onServer ? serverHealth.report : profileReport;
-  const checking = onServer ? serverHealth.checking : profileChecking;
-  const checkStage = onServer ? (serverHealth.checking ? 'full' : null) : profileStage;
-  const onRecheck = onServer ? () => void serverHealth.recheck() : profileRecheck;
   const diag = useMemo(() => diagGroups(report?.issues ?? []), [report]);
   const checks = useChecks(paths);
   const cycle = useUpdateCycle(paths, true);
+  const builds = useGameBuilds(paths, true, 30000, 3000);
+  const playReport = usePlayReport(paths, mods, profileReport, builds.view);
+  const playVerdict = useMemo(() => (playReport ? modsVerdict(playReport.issues) : null), [playReport]);
   const dev = useDeveloper();
   const [notNow, setNotNow] = useState<ReadonlySet<string>>(new Set());
-  const [doneAt, setDoneAt] = useState(0);
-  /** On a server: how its list differs from the profile's switched-on mods. */
-  const profileOn = useMemo(() => mods.filter((m) => m.enabled).map((m) => m.mod_id), [mods]);
-  const serverDiff = useMemo(() => (serverIds ? listDifference(profileOn, serverIds) : null), [profileOn, serverIds]);
-  const [serverBusy, setServerBusy] = useState(false);
-  /**
-   * Writes a list into the server's .ini (Mods=, and its WorkshopItems= and Map= from the installed
-   * mods), as Servers' own button does; the .ini is backed up first. Then the server's list is read
-   * again, and the check follows it.
-   */
-  const writeServerList = async (ids: string[], said: string) => {
-    const server = listTarget.kind === 'server' ? servers.find((x) => x.name === listTarget.name) : undefined;
-    if (!server) return;
-    setServerBusy(true);
-    try {
-      const written = await TauriService.syncClientToServer(paths, server.file_path, ids);
-      say(`${said} ${t('health.list.written', { name: server.name, count: written.mods.length })}`);
-      loadServers();
-    } catch (err) {
-      reportBackendError("Writing the server's list", err);
-    } finally {
-      setServerBusy(false);
-    }
-  };
-  const writeProfileToServer = async () => {
-    if (!serverDiff || listTarget.kind !== 'server') return;
-    if (!(await ask({ body: t('health.list.writeConfirm', { name: listTarget.name, server: serverIds?.length ?? 0, profile: profileOn.length, profileName: profileName ?? '-' }), danger: true }))) return;
-    void writeServerList(profileOn, '');
-  };
-  const takeOffServer = async (modId: string) => {
-    if (!serverIds || listTarget.kind !== 'server') return;
-    if (!(await ask(t('health.list.takeOffConfirm', { mod: nameOf(modId), name: listTarget.name })))) return;
-    void writeServerList(serverIds.filter((id) => id !== modId), t('health.list.takenOff', { mod: nameOf(modId) }));
-  };
-
+  const [doctorOut, setDoctorOut] = useState(false);
+  const [huntDone, setHuntDone] = useState<number | null>(huntKept.done);
+  const [huntShowing, setHuntShowing] = useState<Check | null>(huntKept.hunt);
+  const anyNo = checks.some((c) => c.answer === 'no');
+  useEffect(() => {
+    if (!anyNo) return;
+    let live = true;
+    void TauriService.bisectEnded(paths).then((at) => {
+      if (!live) return;
+      huntKept.setDone(at);
+      setHuntDone(at);
+    });
+    return () => {
+      live = false;
+    };
+  }, [anyNo, paths, checks, mods]);
+  const huntMods = useMemo(() => mods.filter((m) => m.enabled), [mods]);
+  const huntModsKey = huntMods.map((m) => `${m.mod_id}>${(m.dependencies ?? []).join('+')}`).join('|');
+  const [huntEstimate, setHuntEstimate] = useState<HuntEstimate | null>(null);
+  useEffect(() => {
+    let live = true;
+    void TauriService.bisectEstimate(huntMods).then((e) => live && setHuntEstimate(e));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [huntModsKey]);
+  const [gameMemory, setGameMemory] = useState<GameMemory | null>(null);
+  useEffect(() => {
+    let live = true;
+    void TauriService.gameMemory(paths).then((m) => live && setGameMemory(m));
+    return () => {
+      live = false;
+    };
+  }, [paths, checks]);
+  const huntHandlers = useMemo(() => ({ onShowInModList, onToggleMod, onModsChanged }), [onShowInModList, onToggleMod, onModsChanged]);
   /**
    * Alternatives of one Workshop item switched on together (a profile made from a collection
    * before the Studio picked one of each): the ones to switch off, keeping one per group as a
@@ -326,8 +263,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   // A Mod List chip points at the profile's issue: its list comes back in front.
   useEffect(() => {
     if (focusIssue) setListTarget({ kind: 'profile' });
-  }, [focusIssue]);
-  const issueKey = (i: HealthIssue) => `${i.code}|${i.mod_id ?? ''}|${i.message}`;
+  }, [focusIssue, setListTarget]);
   // Opening this screen checks again, and the check lands in steps (the quick one, the full one,
   // the script conflicts), each moving the issues around. Scrolling on every step made the page
   // jump, and waiting for the last one took seconds: it scrolls once, as soon as the issue is on
@@ -341,6 +277,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
    * button; the other parts' tabs, the worth-doing and nothing-to-do rows are counted, not shown.
    */
   const simple = useUiMode()[0] === 'simple';
+  const [simpleCalls, setSimpleCalls] = useState(false);
   /** The row another screen pointed at stays on Simple's list even when it is not to act on. */
   const [simpleKeep, setSimpleKeep] = useState<string | null>(null);
   const focusDone = () => {
@@ -376,233 +313,24 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     return () => window.clearTimeout(settle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, report, checking]);
-  const [compatBusy, setCompatBusy] = useState(false);
-  const [compatResult, setCompatResult] = useState<CompatResult | null>(null);
-  const [mergeBusy, setMergeBusy] = useState(false);
-  const [mergeResult, setMergeResult] = useState<AutoMergeResult | null>(null);
-  // A fix that started no check (cancelled, failed) lets its row go after a while.
-  const pendingCount = useRef(0);
+  const nameOf = (id: string) => mods.find((m) => m.mod_id === id)?.name ?? id;
+  const {
+    doneAt, done, setDone, say,
+    compatBusy, compatResult, setCompatResult, mergeBusy, mergeResult, setMergeResult,
+    mergeFiles, removeCompatibleCopies, adoptCopies, recopyAll,
+    markPending, unmarkPending, isPending, noteFixes, copyAuthorSuggestion,
+    handleFix, handleFixes, undoFix,
+  } = useHealthFixes({ paths, mods, report, checking, checks, onServer, profileCheckedAt, nameOf, onRecheck, onModsChanged, onApplyModList, onOpenMerger, onUpdatePatch, onOpenInBrowser, onSearchInBrowser });
+  const anyStill = checks.some((c) => c.target.kind === 'fix' && c.recheck === 'still');
+  const [saves, setSaves] = useState<SaveSummary[]>([]);
   useEffect(() => {
-    const tick = window.setInterval(() => {
-      if (pendingCount.current === 0) return;
-      const now = Date.now();
-      setPending((prev) => {
-        const next = new Map(Array.from(prev).filter(([, v]) => (v.saw ? now - v.at < 60000 : now - v.at < 8000 || compatBusy || mergeBusy)));
-        return next.size === prev.size ? prev : next;
-      });
-    }, 1000);
-    return () => window.clearInterval(tick);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compatBusy, mergeBusy]);
-
-  // Each disk fix says whether it was applied (true) or cancelled / failed (false), and calls
-  // `started` once its question was answered yes: the fix memory notes only what really happened.
-  const mergeFiles = async (relativePaths: string[]): Promise<boolean> => {
-    if (relativePaths.length === 0) return false;
-    setMergeBusy(true);
-    try {
-      const result = await TauriService.autoMergeConflicts(paths, relativePaths);
-      setMergeResult(result);
-      onModsChanged(); // the package may be new or re-enabled
-      onRecheck();
-      return true;
-    } catch (err) {
-      reportBackendError('Merging conflicting files', err);
-      return false;
-    } finally {
-      setMergeBusy(false);
-    }
-  };
-
-  const makeCompatibleCopy = async (modId: string, started?: () => void): Promise<boolean> => {
-    setCompatBusy(true);
-    started?.();
-    try {
-      let result: CompatResult;
-      try {
-        result = await TauriService.makeCompatibleCopy(paths, modId, false);
-      } catch (err) {
-        const text = String(err);
-        if (text.includes('earlier fixed copy')) {
-          if (!(await ask({ body: t('health.freshCopy', { mod: modId }), danger: true }))) return false;
-        } else if (text.includes('as a copy of the same mod')) {
-          // A copy made by hand or for a server: the compatible copy is that mod, adapted.
-          if (!(await ask({ body: t('health.replaceSameModCopy', { mod: nameOf(modId) }), danger: true }))) return false;
-        } else {
-          throw err;
-        }
-        result = await TauriService.makeCompatibleCopy(paths, modId, true);
-      }
-      setCompatResult(result);
-      onModsChanged();
-      onRecheck(); // same mod id, so the list length may not change: check again explicitly
-      return true;
-    } catch (err) {
-      reportBackendError('Making a compatible copy', err);
-      return false;
-    } finally {
-      setCompatBusy(false);
-    }
-  };
-
-  const removeCompatibleCopy = async (folder: string, started?: () => void): Promise<boolean> => {
-    if (!(await ask(t('health.removeCopyConfirm', { folder })))) return false;
-    started?.();
-    try {
-      await TauriService.removeCompatibleCopy(paths, folder);
-      setCompatResult(null);
-      say(t('health.copyRemovedDone', { folder }));
-      onModsChanged();
-      onRecheck();
-      return true;
-    } catch (err) {
-      reportBackendError('Removing the compatible copy', err);
-      return false;
-    }
-  };
-
-  /** Copies of Workshop mods made by hand in Zomboid/mods: the Studio keeps them (a marker each). The folders kept. */
-  const adoptCopies = async (folders: string[]): Promise<string[]> => {
-    const kept: string[] = [];
-    for (const folder of folders) {
-      try {
-        await TauriService.adoptWorkshopCopy(paths, folder);
-        kept.push(folder);
-      } catch (err) {
-        reportBackendError('Keeping the copy', err);
-      }
-    }
-    if (kept.length > 0) say(t('health.copiesAdoptedDone', { count: kept.length }));
-    onRecheck();
-    return kept;
-  };
-
-  /** The Studio's copies a Workshop update outgrew, copied again. The mods copied. */
-  const recopyAll = async (modIds: string[]): Promise<string[]> => {
-    setCompatBusy(true);
-    const copied: string[] = [];
-    try {
-      for (const id of modIds) {
-        try {
-          await TauriService.recopyWorkshop(paths, id);
-          copied.push(id);
-        } catch (err) {
-          reportBackendError('Copying the mod again', err);
-        }
-      }
-    } finally {
-      setCompatBusy(false);
-    }
-    if (copied.length > 0) say(t('health.recopiedDone', { count: copied.length }));
-    onModsChanged();
-    onRecheck();
-    return copied;
-  };
-
-  /** Several copies the originals no longer need, in one go (one question for all). The folders removed; null when cancelled. */
-  const removeCompatibleCopies = async (folders: string[], started?: () => void): Promise<string[] | null> => {
-    if (!(await ask(t('health.removeCopiesConfirm', { count: folders.length, folders: folders.join(', ') })))) return null;
-    started?.();
-    const removed: string[] = [];
-    for (const folder of folders) {
-      try {
-        await TauriService.removeCompatibleCopy(paths, folder);
-        removed.push(folder);
-      } catch (err) {
-        reportBackendError('Removing the compatible copy', err);
-      }
-    }
-    setCompatResult(null);
-    if (removed.length > 0) say(t('health.copiesRemovedDone', { count: removed.length }));
-    onModsChanged();
-    onRecheck();
-    return removed;
-  };
-
-  /** Takes a mod file's copy out of the package; the game reads the mod's own file again. */
-  const removeFromPackage = async (pkg: string, relativePath: string, started?: () => void): Promise<boolean> => {
-    if (!(await ask(t('health.removeFromPackageConfirm', { file: relativePath, package: pkg.replace(/^Z_PZModStudio_/, '') })))) return false;
-    started?.();
-    try {
-      await TauriService.removeFileFromPackage(paths, pkg, relativePath);
-      onModsChanged();
-      onRecheck();
-      return true;
-    } catch (err) {
-      reportBackendError('Removing the file from the package', err);
-      return false;
-    }
-  };
-
-  /**
-   * What the last button did, in words, and that nothing more is needed. A load-order change is
-   * invisible from this screen -- the row stays, because two mods still define the same thing --
-   * so without this the app looks like it did nothing. It stays until closed or the next button:
-   * it went away by itself after six seconds, before it was read.
-   */
-  const [done, setDone] = useState<string | null>(null);
-  const say = (what: string) => {
-    setDone(what);
-    setDoneAt(0);
-  };
-  /**
-   * The rows whose fix was just pressed: the button gives way to "Done, checking..." until the
-   * check that follows brings the new report, so it is not pressed again while the page catches up
-   * (the full check takes seconds on a long list). `saw`: a check has started since.
-   */
-  const [pending, setPending] = useState<Map<string, { saw: boolean; at: number }>>(new Map());
-  const markPending = (issues: HealthIssue[]) =>
-    setPending((prev) => {
-      const next = new Map(prev);
-      issues.forEach((i) => next.set(issueKey(i), { saw: checking, at: Date.now() }));
-      return next;
-    });
-  /** A fix cancelled or failed: its row gets its button back. */
-  const unmarkPending = (issues: HealthIssue[]) =>
-    setPending((prev) => {
-      if (!issues.some((i) => prev.has(issueKey(i)))) return prev;
-      const next = new Map(prev);
-      issues.forEach((i) => next.delete(issueKey(i)));
-      return next;
-    });
-  const isPending = (i: HealthIssue) => pending.has(issueKey(i));
-  pendingCount.current = pending.size;
-  useEffect(() => {
-    if (!checking || pending.size === 0) return;
-    setPending((prev) => new Map(Array.from(prev, ([k, v]) => [k, { ...v, saw: true }] as const)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checking]);
-  useEffect(() => {
-    // The first full report after a check started answers for them: fixed (gone), or still there.
-    // A quick one borrows the slow findings of before, the one just fixed among them.
-    if (pending.size === 0 || report?.partial) return;
-    const seen = new Set(Array.from(pending).filter(([, v]) => v.saw).map(([k]) => k));
-    if (seen.size > 0 && report) settle(seen);
-    setPending((prev) => new Map(Array.from(prev).filter(([, v]) => !v.saw)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [report]);
-  const settle = (keys?: Set<string>, list: Check[] = checks) => {
-    const present = new Set((report?.issues ?? []).map(issueKey));
-    settleChecks(list, present, keys).forEach((r) => void DidItWorkStore.recheck(paths, r.id, r.result));
-  };
-  useEffect(() => {
-    if (onServer || checking || !report || report.partial) return;
-    const stale = staleChecking(checks, profileCheckedAt);
-    if (stale.length > 0) settle(undefined, stale);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checks, checking, report, profileCheckedAt]);
-  const trackFixes = (pairs: { issue: HealthIssue; fix: HealthFix }[]) => {
-    const at = Math.floor(Date.now() / 1000);
-    setDoneAt(at);
-    pairs.forEach(({ issue, fix }) => void DidItWorkStore.add(paths, fixTarget(issue, fix, issueKey(issue), at), appCannotTell(issue)));
-  };
-  const noteFixes = (applied: HealthFix[], issues: HealthIssue[]) => {
-    rememberFixes(paths, notesFor(applied, issues));
-    trackFixes(issues.flatMap((issue) => {
-      const fix = applied.find((f) => issue.fixes.includes(f)) ?? (applied.length === 1 ? applied[0] : undefined);
-      return fix && fixNoteOf(fix, issue) ? [{ issue, fix }] : [];
-    }));
-  };
+    if (!anyStill) return;
+    let live = true;
+    void TauriService.savesOverview(paths).then((o) => live && setSaves(o?.saves ?? []));
+    return () => {
+      live = false;
+    };
+  }, [anyStill, paths]);
   /**
    * "Is this up to date?": when the last full check ended, and what changed since that a new one
    * would read (opening Mod Health does not check by itself: a full check reads every mod's files).
@@ -657,205 +385,17 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       </span>
     );
   };
-  /** Copies the note for a mod's author: what works on this build, as a suggestion with the example. */
-  const copyAuthorSuggestion = async (modId: string) => {
-    try {
-      await navigator.clipboard.writeText(await TauriService.compatAuthorSuggestion(paths, modId));
-      setDone(t('health.authorNote.copied'));
-    } catch (err) {
-      setDone(t('health.authorNote.failed', { reason: String(err) }));
-    }
-  };
-
-  const handleFix = (fix: HealthFix, issue?: HealthIssue) => {
-    // What changes something gets its row marked once it starts; opening a page or the Merger does not.
-    const opensOnly = fix.action === 'open_in_merger' || fix.action === 'open_workshop_page' || fix.action === 'subscribe_workshop' || fix.action === 'keep_version';
-    // The brain remembers the fix once it was applied (not when cancelled or failed), and the
-    // sessions after it say whether the mod's error stopped.
-    const hooks = {
-      started: () => {
-        if (!opensOnly && issue) markPending([issue]);
-      },
-      notApplied: () => {
-        if (issue) unmarkPending([issue]);
-      },
-    };
-    const run = (go: (started: () => void) => boolean | Promise<boolean>) =>
-      void runAndRemember(paths, [fixNoteOf(fix, issue)], go, hooks).then((applied) => {
-        if (applied && issue && fixNoteOf(fix, issue)) trackFixes([{ issue, fix }]);
-      });
-    if (fix.action === 'merge_files') {
-      run((started) => {
-        started();
-        return mergeFiles(fix.relative_paths);
-      });
-      return;
-    }
-    if (fix.action === 'open_in_merger') {
-      onOpenMerger(fix.relative_path);
-      return;
-    }
-    if (fix.action === 'make_compatible_copy') {
-      run((started) => makeCompatibleCopy(fix.mod_id, started));
-      return;
-    }
-    if (fix.action === 'remove_compatible_copy') {
-      run((started) => removeCompatibleCopy(fix.folder, started));
-      return;
-    }
-    if (fix.action === 'remove_from_package') {
-      run((started) => removeFromPackage(fix.package, fix.relative_path, started));
-      return;
-    }
-    if (fix.action === 'adopt_workshop_copy') {
-      run(async (started) => {
-        started();
-        return (await adoptCopies([fix.folder])).length > 0;
-      });
-      return;
-    }
-    if (fix.action === 'recopy_workshop') {
-      run(async (started) => {
-        started();
-        return (await recopyAll([fix.mod_id])).length > 0;
-      });
-      return;
-    }
-    if (fix.action === 'update_package') {
-      // The Merger's Update patch: rescan for the list as it is now and publish (what waits for a
-      // choice stays out, and the Merger says which).
-      run(async (started) => {
-        started();
-        const folder = onUpdatePatch ? await onUpdatePatch(fix.package) : false;
-        say(folder ? t('health.packageUpdated', { name: nameOf(folder) }) : t('health.packageUpdateFailed'));
-        onRecheck();
-        return !!folder;
-      });
-      return;
-    }
-    if (fix.action === 'dismiss_known_issue') {
-      run(async (started) => {
-        started();
-        try {
-          await TauriService.dismissIndexIssue(paths, fix.mod_id, fix.title);
-          void loadCommunityIndex(paths, true);
-          say(t('health.dismissedDone', { name: nameOf(fix.mod_id) }));
-          onRecheck();
-          return true;
-        } catch {
-          // Already shown by TauriService.
-          return false;
-        }
-      });
-      return;
-    }
-    if (fix.action === 'enable_shim_patch') {
-      run(async (started) => {
-        started();
-        try {
-          const written = await TauriService.setShimPatch(paths.user_zomboid_dir, fix.name, true);
-          say(t('health.shimOnDone', { name: fix.name, count: written }));
-          onRecheck();
-          return true;
-        } catch {
-          // Already shown by TauriService.
-          return false;
-        }
-      });
-      return;
-    }
-    if (fix.action === 'keep_version') {
-      void (async () => {
-        try {
-          const kept = await TauriService.keepModVersion(paths, fix.mod_id);
-          say(t('health.keptDone', { name: kept.mod_name, when: kept.kept_at }));
-        } catch {
-          // Already shown by TauriService.
-        }
-      })();
-      return;
-    }
-    if (fix.action === 'open_workshop_page') {
-      if (onOpenInBrowser) onOpenInBrowser(fix.workshop_id);
-      else TauriService.openExternalUrl(`https://steamcommunity.com/sharedfiles/filedetails/?id=${fix.workshop_id}`);
-      return;
-    }
-    if (fix.action === 'subscribe_workshop') {
-      // The item that provides it, from the requiring mod's Required items; a search otherwise.
-      void openRequiredItem(
-        issue?.mod_id,
-        fix.hint,
-        mods,
-        (id) => (onOpenInBrowser ? onOpenInBrowser(id) : TauriService.openExternalUrl(`https://steamcommunity.com/sharedfiles/filedetails/?id=${id}`)),
-        (text) => (onSearchInBrowser ? onSearchInBrowser(text) : TauriService.openExternalUrl(`https://steamcommunity.com/workshop/browse/?appid=108600&searchtext=${encodeURIComponent(text)}`))
-      );
-      return;
-    }
-    // A list fix: switch on or off, move, take out, replace.
-    run(async (started) => {
-      if (fix.action === 'disable_mod') {
-        const name = mods.find((m) => m.mod_id === fix.mod_id)?.name ?? fix.mod_id;
-        if (!(await ask(t('health.confirmDisable', { name })))) return false;
-      }
-      const next = applyFix(mods, fix);
-      if (!next) return false;
-      started();
-      onApplyModList(next);
-      if (fix.action === 'move_before') {
-        const moved = nameOf(fix.mod_id);
-        const anchor = nameOf(fix.before);
-        say(issue && YOUR_CALL_CODES.has(issue.code) ? t('health.nowUsesVersion', { anchor, moved }) : t('health.nowLoadsBefore', { moved, anchor }));
-      } else if (fix.action === 'enable_mod') {
-        say(t('health.switchedOn', { name: nameOf(fix.mod_id) }));
-      } else if (fix.action === 'disable_mod') {
-        say(t('health.switchedOff', { name: nameOf(fix.mod_id) }));
-      } else if (fix.action === 'remove_from_list') {
-        say(t('health.outOfList', { entry: fix.entry }));
-      } else if (fix.action === 'replace_in_list') {
-        say(t('health.replaced', { name: nameOf(fix.mod_id), entry: fix.entry }));
-      }
-      return true;
-    });
-  };
-
-  /** The fix memory's notes for list fixes, each with the row it came from. */
-  const notesFor = (list: HealthFix[], issues: HealthIssue[]) => list.map((f) => fixNoteOf(f, issues.find((i) => i.fixes.includes(f)) ?? (issues.length === 1 ? issues[0] : undefined)));
-
-  const handleFixes = (list: HealthFix[], issues: HealthIssue[] = []) => {
-    let next = mods;
-    const applied: HealthFix[] = [];
-    for (const fix of list) {
-      const after = applyFix(next, fix);
-      if (after) {
-        next = after;
-        applied.push(fix);
-      }
-    }
-    if (next === mods) {
-      say(t('health.nothingChanged'));
-      return 0;
-    }
-    markPending(issues);
-    onApplyModList(next);
-    say(t('health.changesMade', { count: applied.length }));
-    noteFixes(applied, issues);
-    return applied.length;
-  };
-
-  const undoFix = (fix: HealthFix) => {
-    const next = applyFix(mods, fix);
-    if (!next) return;
-    onApplyModList(next);
-    say(t('diag.check.undone'));
+  const checkedIssue = (c: Check) => (report?.issues ?? []).find((i) => issueKey(i) === c.target.extra?.issue_key);
+  const nextIdeaOf = (c: Check) => {
+    const issue = checkedIssue(c);
+    return nextIdeaFor(issue, issue ? fixesOf(issue).fixes : []);
   };
   const nextIdea = (c: Check) => {
-    const issue = (report?.issues ?? []).find((i) => issueKey(i) === c.target.extra?.issue_key);
-    if (issue && fixesOf(issue).fixes.length > 1) setOwnFocus(issue);
+    const issue = checkedIssue(c);
+    if (issue && nextIdeaOf(c) === 'other_fix') setOwnFocus(issue);
     else onOpenPage?.('monitor');
   };
 
-  /** The name the Mod List shows for a mod id. */
-  const nameOf = (id: string) => mods.find((m) => m.mod_id === id)?.name ?? id;
   /** A finding's words: Simple says the mods by their names alone, Complete as written (names and ids). */
   const shownText = (issue: HealthIssue) => plainIssueText(issue, nameOf, simple);
 
@@ -927,12 +467,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     const out: Record<ListTab, HealthIssue[]> = { problems: [], conflicts: [], security: [] };
     diag.shown.forEach((i) => out[tabOf(i)].push(i));
     return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diag]);
-  // The front page (the Doctor) on entering, unless another screen sent the player to a tab.
-  // Simple opens on its one list of what to fix: the front page is a click away.
-  const [tab, setTab] = useState<HealthTab>(() => focusTab ?? 'home');
-  const section = sectionOf(tab);
+  const { tab, setTab, section, pickTab, openSection } = useHealthTabs({ focusTab, onFocusTabHandled, simple });
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '{}') as Record<string, boolean>;
@@ -943,10 +479,12 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   /** What the Studio already fixed and what is only worth knowing start folded: nothing to do there. */
   const kindFolds = useFolds('pz_health_kind_folds');
   const kindLabel = (code: string) => t(`modList.health.labels.${code}`, { defaultValue: code.replace(/_/g, ' ') });
-  const isFolded = (key: string, group: DiagGroup) => collapsed[key] ?? foldedByDefault(group);
+  const isFolded = (key: string, group: DiagGroup) => (foldForced(simple, simpleCalls, group) ? false : groupFolded(collapsed, key, group, dev));
   const toggleFold = (key: string, group: DiagGroup) => {
+    const forced = foldForced(simple, simpleCalls, group);
     setCollapsed((prev) => {
-      const next = { ...prev, [key]: !(prev[key] ?? foldedByDefault(group)) };
+      const next = foldToggled(prev, key, group, dev, forced);
+      if (!next) return prev;
       try {
         localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
       } catch {
@@ -955,34 +493,6 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       return next;
     });
   };
-  const pickTab = (next: HealthTab) => {
-    setTab(next);
-    const sec = sectionOf(next);
-    if (sec === 'home') return;
-    try {
-      localStorage.setItem(LAST_TAB_KEY + sec, next);
-    } catch {
-      // only a convenience
-    }
-  };
-  /** A part opens on the tab it was left on. */
-  const openSection = (sec: DiagSection | 'home') => {
-    if (sec === 'home') return pickTab('home');
-    let last: HealthTab | null = null;
-    try {
-      last = localStorage.getItem(LAST_TAB_KEY + sec) as HealthTab | null;
-    } catch {
-      // no storage: the part's first tab
-    }
-    pickTab(last && SECTION_TABS[sec].includes(last) ? last : SECTION_TABS[sec][0]);
-  };
-  useHelpReveal('HEALTH', (sub) => pickTab(sub as HealthTab));
-  useEffect(() => {
-    if (!focusTab) return;
-    pickTab(focusTab);
-    onFocusTabHandled?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusTab]);
   // A Mod List chip points at one issue: its tab first, and its section open, so the row is there
   // to scroll to (not saved: the player's own folding stays as it was).
   useEffect(() => {
@@ -999,9 +509,9 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   const toDo = (issues: HealthIssue[]) => issues.filter((i) => ['act', 'recommended'].includes(issueStateOf(i)));
   const actCount = (issues: HealthIssue[]) => issues.filter((i) => issueStateOf(i) === 'act').length;
   const tabCount: Partial<Record<HealthTab, number>> = {
-    problems: toDo(byTab.problems).length,
-    conflicts: toDo(byTab.conflicts).length,
-    security: toDo(byTab.security).length,
+    problems: todoCount(byTab.problems),
+    conflicts: todoCount(byTab.conflicts),
+    security: todoCount(byTab.security),
   };
 
   /**
@@ -1014,29 +524,15 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     const shown = new Set(simpleList.shown);
     return safeFixPlan(diag.shown, simple ? (i) => shown.has(i) : undefined);
   }, [diag, simple, simpleList]);
-  // In Simple the mods part has one tab: whatever another screen or an earlier visit left open.
-  useEffect(() => {
-    if (simple && sectionOf(tab) === 'mods' && tab !== 'problems') setTab('problems');
-  }, [simple, tab]);
   const listGroups = useMemo(() => {
     if (!isListTab(tab)) return null;
     const d = diagGroups(simple ? simpleList.shown : byTab[tab]);
     return tab === 'problems' && !simple ? { ...d, waits: diag.waits } : d;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [byTab, tab, simple, simpleList, diag]);
 
-  /** The fixes a row offers, as buttons; "Enable X" + "Move X before Y" are one button doing both. */
-  const fixesOf = (issue: HealthIssue) => {
-    // On a server's list, only what acts on files: its Mods= is changed in Servers.
-    const applicable = issue.fixes.filter((f) => fixActsOn(f.action, listTarget) && (ACTION_FIXES.has(f.action) || applyFix(mods, f) !== null));
-    // A Java mod ZombieBuddy left out goes off with the mods that require it: one button for all.
-    const offWithUsers = issue.code === 'zb_excluded' && applicable.length > 1 && applicable.every((f) => f.action === 'disable_mod');
-    const enableThenMove = offWithUsers || (applicable.length === 2 && applicable[0].action === 'enable_mod' && applicable[1].action === 'move_before');
-    return { applicable, enableThenMove, fixes: enableThenMove ? [applicable[0]] : applicable };
-  };
+  const fixesOf = (issue: HealthIssue) => offeredFixes(issue, mods, listTarget);
   const labelOf = (issue: HealthIssue, fix: HealthFix) =>
     YOUR_CALL_CODES.has(issue.code) && fix.action === 'move_before' ? t('health.useVersionInstead', { name: nameOf(fix.before) })
-      : issue.code === 'two_mod_managers' && fix.action === 'disable_mod' ? t('health.fix.useStudioScreen')
       : fix.action === 'replace_in_list' && nameOf(fix.mod_id) !== fix.mod_id ? t('health.fix.replaceNamed', { name: nameOf(fix.mod_id) })
       : issue.code === 'zb_excluded' && fix.action === 'disable_mod' && issue.fixes.length > 1 ? t('health.fix.offWithUsers', { name: nameOf(fix.mod_id), count: issue.fixes.length - 1 })
       : fix.action === 'enable_mod' ? t('health.fix.enable', { id: nameOf(fix.mod_id) })
@@ -1060,7 +556,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     const allFixes = simple ? everyFix.filter((f) => fixShownIn('simple', f)) : everyFix;
     const undoOnly = state === 'handled' || state === 'info';
     // On a mod the player is making, "switch it off" is never the thing to do first: it stays, quiet.
-    const primary = allFixes.find((f) => !(undoOnly && UNDO_ACTIONS.has(f.action)) && !(issue.own_mod && f.action === 'disable_mod'));
+    const primary = allFixes.find((f) => !(undoOnly && UNDO_ACTIONS.has(f.action)) && mayLead(issue, f));
     // Two mods that do not go together: which one stays is the player's call, so Simple offers
     // both "switch off" buttons. Anything else: the one button (the first fix); the others are in Complete.
     const pickOne = simple && PICK_ONE_CODES.has(issue.code) && allFixes.filter((f) => f.action === 'disable_mod').length > 1;
@@ -1113,9 +609,13 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
           {(() => {
             const still = isPending(issue) ? null : stillThere(checks, issueKey(issue));
             const undo = still && fixUndo(still);
+            const why = still && stillReason(still, saves, certaintyOf(issue) === 'seen');
             return still ? (
               <div data-object="still-there" className="pz-body flex flex-wrap items-center gap-2 mt-1 text-[11px] text-amber-200">
-                <span>{t('diag.check.still', { time: clock(still.checked_at) })} {t(fixes.length > 1 ? 'diag.check.tryNext' : 'diag.check.tryDoctor')}</span>
+                <span>
+                  {t('diag.check.still', { time: clock(still.checked_at) })}{' '}
+                  {why?.kind === 'gameOpen' ? t('diag.check.stillGameOpen') : why?.kind === 'saveList' ? t('diag.check.stillSave', { save: why.save }) : t(fixes.length > 1 ? 'diag.check.tryNext' : 'diag.check.tryDoctor')}
+                </span>
                 {undo && (
                   <button type="button" data-tone="neutral" onClick={() => undoFix(undo)} className="pz-btn pz-pill-s px-2 py-0.5 rounded text-[11px] text-slate-100 border border-slate-700 hover:bg-slate-800 cursor-pointer">
                     {t('diag.check.undo')}
@@ -1262,7 +762,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             <div className="pz-body text-xs text-slate-300">{t('health.group.community_known_issue.title', { count: issues.length })}</div>
             <ul className="mt-1 flex flex-col gap-1">
               {issues.map((i, n) => {
-                const dismiss = i.fixes.find((f) => f.action === 'dismiss_known_issue');
+                const dismiss = dismissShown(issueStateOf(i), i.fixes);
                 return (
                   <li key={n} data-issue-key={issueKey(i)} data-issue-code={`${i.code}|${i.mod_id ?? ''}`} className="flex items-start justify-between gap-2 rounded border border-slate-800/80 bg-slate-950/40 px-2 py-1">
                     <RichText text={shownText(i)} mods={modWords} foldAt={200} className="text-[11px] text-slate-300 leading-relaxed min-w-0" />
@@ -1474,6 +974,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     only,
     renderItems: renderRows,
     renderWait: (w: WaitCard) => <WaitingAuthorCard paths={paths} wait={w} nameOf={nameOf} />,
+    calls: scope === 'home' && preCall ? [<PreReleaseCard key={preCall.cycle.key} call={preCall} onOpenSteps={() => showCycles(preCall.cycle.key)} />] : [],
     fixed: scope === 'problems' || scope === 'home' ? fixedNow : [],
     fixedLabel: (c: Check) => `${nameOf(c.target.extra?.about ?? c.target.mod_id)}: ${kindLabel(c.target.code)}`,
     onUndo: undoFix,
@@ -1485,21 +986,51 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   });
 
   const cycleNow = openCycle(cycle.view);
-  const top = topVerdict(diag.groups.doNow.length, cycleNow, !!report, checking);
-  const step = nextStep(cycleNow, diag.groups.doNow, notNow, issueKey);
-  const showCycles = () => {
+  const preCall = preReleaseCall(cycle.view);
+  const homeOptional = groupCount(diag, 'yourCall') + (preCall ? 1 : 0);
+  const homeNothing = groupCount(diag, 'goodToKnow') + groupCount(diag, 'handled');
+  const top = topVerdict(playVerdict, cycleNow, profileChecking);
+  const storedOutOfIdeas = outOfIdeasFrom(checks, { issues: profileReport?.issues ?? [], cards: errorCards, outOfMemory: gameMemory?.out_of_memory.length ?? 0, windowsLow: gameMemory?.windows_low_memory.length ?? 0 });
+  const hunt = huntShown(checks, { otherFix: (c) => nextIdeaOf(c) === 'other_fix', doctorOutOfIdeas: doctorOut || storedOutOfIdeas, huntDoneFrom: huntDone }, huntEstimate != null, huntShowing);
+  const step = nextStep(cycleNow, diag.groups.doNow, notNow, issueKey, hunt);
+  const huntStepNow = step?.kind === 'hunt' ? step.check : null;
+  useEffect(() => {
+    huntKept.setHunt(huntStepNow);
+    setHuntShowing(huntStepNow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [huntStepNow?.id]);
+  const nextShows = { act: step?.kind === 'issue', hunt: step?.kind === 'hunt', onOutOfIdeas: setDoctorOut };
+  const showCycles = (key: string) => {
     pickTab('home');
-    void goTo({ target: () => document.querySelector<HTMLElement>('[data-object="cycles"]'), quiet: true });
+    focusCycle(key);
   };
   const stepView: NextStepView | null = (() => {
     if (!step) return null;
     if (step.kind === 'cycle') {
-      const pre = step.cycle.kind === 'pre_release' ? 'pre' : 'update';
-      return { key: step.key, title: t(`whatsNew.cycle.step.${step.stepId}`), body: t(`diag.next.cycleBody.${pre}`, { version: step.cycle.version ?? '' }), doLabel: t('diag.next.openSteps'), onDo: showCycles, why: t(`diag.next.cycleWhy.${pre}`), tone: 'amber' };
+      const now = currentStep(step.cycle);
+      return {
+        key: step.key,
+        counter: t('whatsNew.cycle.progress', progress(step.cycle)),
+        title: t(`whatsNew.cycle.step.${step.stepId}`),
+        body: t('diag.next.cycleHere', { version: step.cycle.version ?? '' }),
+        live: now && cycle.view ? <AfterStep cycle={step.cycle} step={now} view={cycle.view} builds={builds.view} paths={paths} nameOf={nameOf} onChanged={() => void cycle.read()} /> : undefined,
+        why: t('diag.next.cycleWhy.update'),
+        tone: 'amber',
+      };
+    }
+    if (step.kind === 'hunt') {
+      return {
+        key: step.key,
+        title: t('diag.next.hunt.title'),
+        body: t(step.check.target.kind === 'step' ? 'diag.next.hunt.afterDoctor' : 'diag.next.hunt.afterFix', { count: huntEstimate?.launches ?? 0, mods: huntEstimate?.candidates ?? 0 }),
+        live: <HuntLive paths={paths} mods={mods} handlers={huntHandlers} cardKey={step.key} />,
+        why: t('diag.next.hunt.why'),
+        tone: 'amber',
+      };
     }
     const issue = step.issue;
     const { applicable, enableThenMove, fixes } = fixesOf(issue);
-    const primary = (simple ? fixes.filter((f) => fixShownIn('simple', f)) : fixes).find((f) => !(issue.own_mod && f.action === 'disable_mod'));
+    const primary = (simple ? fixes.filter((f) => fixShownIn('simple', f)) : fixes).find((f) => mayLead(issue, f));
     return {
       key: step.key,
       counter: t('diag.next.of', { n: step.index, total: step.total }),
@@ -1574,13 +1105,14 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
-      <Panel className="overflow-hidden">
+      <Panel className="overflow-hidden shrink-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
           <DiagVerdict
             verdict={top}
             sub={
               <>
                 {!simple && !cycleNow && <span>{t('diag.verdict.noUpdate')}</span>}
+                {top.kind === 'cycle' && top.stops > 0 && <span className="text-bad">{t('diag.verdict.cycleStops', { count: top.stops })}</span>}
                 {(report?.incomplete ?? []).length > 0 && (
                   <span className="flex items-center gap-1 text-sky-200">
                     <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
@@ -1758,11 +1290,11 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       )}
 
       {/* The parts: front page, mods, the game, the server */}
-      {!(simple && section === 'home') && <div role="tablist" className="flex flex-wrap items-center gap-1.5">
+      {!(simple && section === 'home') && <div role="tablist" data-bank="sections" className="flex flex-wrap items-center gap-1.5">
         {(simple ? (['home', 'mods', ...(section === 'game' || section === 'server' ? [section] : [])] as const) : (['home', ...SECTIONS] as const)).map((sec) => {
           const Icon = SECTION_ICON[sec];
           const active = section === sec;
-          const todo = sec === 'mods' ? (simple ? actCount(diag.shown) : toDo(diag.shown).length) : 0;
+          const todo = sec === 'mods' ? (simple ? actCount(diag.shown) : todoCount(diag.shown) + diag.waits.length) : 0;
           return (
             <button
               key={sec}
@@ -1785,10 +1317,27 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
 
       {section === 'home' && (
         <>
-          <FindingGroups {...groupProps('home', diag, simple ? ['doNow'] : undefined)} />
-          <DidItWork paths={paths} checks={checks} nameOf={nameOf} onUndo={undoFix} onNextIdea={nextIdea} />
-          <CycleSection paths={paths} nameOf={nameOf} cycle={cycle} />
-          {simple ? doctor : <DiagnosticsHome paths={paths} report={report && { ...report, issues: diag.shown }} checking={checking} onOpen={openSection} doctor={doctor} mods={mods} onShowInModList={onShowInModList} onToggleMod={onToggleMod} onModsChanged={onModsChanged} />}
+          <NextStepShows.Provider value={nextShows}>
+          {homeBlocks(homeMode(simple, dev)).map((block) => (
+            <React.Fragment key={block}>
+              {block === 'groups' && <FindingGroups {...groupProps('home', diag, simple ? (simpleCalls ? ['doNow', 'yourCall'] : ['doNow']) : undefined)} />}
+              {block === 'callCount' && (homeOptional > 0 || homeNothing > 0) && (
+                <div data-object="call-count" className="pz-quiet pz-card pz-card-s flex flex-wrap items-center gap-2 px-3 py-2 border border-line-soft bg-surface-base/50 text-[11px] text-ink-4">
+                  <span className="flex-1 min-w-[240px]">{[homeOptional > 0 && t('diag.simple.optional', { count: homeOptional }), homeNothing > 0 && t('diag.simple.nothing', { count: homeNothing })].filter(Boolean).join(' · ')}</span>
+                  {homeOptional > 0 && (
+                    <Button size="sm" aria-expanded={simpleCalls} onClick={() => setSimpleCalls(!simpleCalls)}>{t(simpleCalls ? 'diag.simple.hideOptional' : 'diag.simple.showOptional')}</Button>
+                  )}
+                </div>
+              )}
+              {block === 'didItWork' && <DidItWork paths={paths} checks={checks} nameOf={nameOf} onUndo={undoFix} onNextIdea={nextIdea} nextIdeaOf={nextIdeaOf} ruleIds={dev} />}
+              {block === 'cycles' && <CycleSection paths={paths} nameOf={nameOf} cycle={cycle} builds={builds.view} nextKey={step?.kind === 'cycle' ? step.key : null} />}
+              {block === 'running' && <RunningLines paths={paths} onOpen={openSection} />}
+              {block === 'learned' && <LearnedLine paths={paths} report={report && { ...report, issues: diag.shown }} short={simple} ruleIds={dev} diary={simple ? undefined : <DiaryPeek paths={paths} nameOf={nameOf} />} />}
+              {block === 'doctor' && doctor}
+              {block === 'askDoctor' && <AskDoctor paths={paths} mods={mods} onShowInModList={onShowInModList} onToggleMod={onToggleMod} onOpenSection={openSection} onModsChanged={onModsChanged} />}
+            </React.Fragment>
+          ))}
+          </NextStepShows.Provider>
         </>
       )}
 

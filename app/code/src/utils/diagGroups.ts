@@ -30,6 +30,9 @@ export const buildAllowed = (build: string | null | undefined, min: string, max:
   return (lo == null || b >= lo) && (hi == null || b <= hi);
 };
 
+export const frozenToPlay = <F extends { version: string; frozen_at: number }>(wait: Pick<WaitCard, 'min' | 'max'>, frozen: F[]): F | undefined =>
+  frozen.filter((f) => buildAllowed(f.version, wait.min, wait.max)).sort((a, b) => b.frozen_at - a.frozen_at)[0];
+
 const waitsOnAuthor = (i: HealthIssue): boolean => {
   if (i.code !== 'outside_version_range' || !i.mod_id || i.params?.variant === 'newer') return false;
   const build = minor(i.params?.build);
@@ -68,4 +71,16 @@ export const diagGroups = (issues: HealthIssue[]): DiagGroups => {
 
 export const groupCount = (d: DiagGroups, g: DiagGroup): number => d.groups[g].length + (g === 'yourCall' ? d.waits.length : 0);
 
-export const foldedByDefault = (g: DiagGroup): boolean => g !== 'doNow';
+export const todoCount = (issues: HealthIssue[]): number => {
+  const d = diagGroups(issues);
+  return groupCount(d, 'doNow') + groupCount(d, 'yourCall');
+};
+
+export const foldedByDefault = (g: DiagGroup, dev = false): boolean => !dev && g !== 'doNow';
+
+export const groupFolded = (stored: Readonly<Record<string, boolean>>, key: string, g: DiagGroup, dev = false): boolean => stored[key] ?? foldedByDefault(g, dev);
+
+export const foldForced = (simple: boolean, simpleCalls: boolean, g: DiagGroup): boolean => simple && simpleCalls && g === 'yourCall';
+
+export const foldToggled = (stored: Readonly<Record<string, boolean>>, key: string, g: DiagGroup, dev: boolean, forced: boolean): Record<string, boolean> | null =>
+  forced ? null : { ...stored, [key]: !groupFolded(stored, key, g, dev) };

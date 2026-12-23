@@ -147,7 +147,7 @@ fn keep(zomboid: &Path, session: SessionChanges) {
 
 /// Watches for the game in the background: a snapshot when it starts, the comparison when it ends.
 pub fn watch_in_background() {
-    std::thread::spawn(|| {
+    crate::watcher::spawn_watcher("game file watcher", || {
         let mut before: Option<(u64, PathBuf, PathBuf, Vec<Snapshot>)> = None;
         loop {
             std::thread::sleep(std::time::Duration::from_secs(POLL_SECONDS));
@@ -155,7 +155,7 @@ pub fn watch_in_background() {
             match (&before, running) {
                 (None, true) => {
                     let paths = crate::vfs::studio_paths();
-                    let Some(zomboid) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else { continue };
+                    let Ok(zomboid) = crate::zomboid_folder::chosen() else { continue };
                     let install = PathBuf::from(&paths.pz_install_dir);
                     if !install.is_dir() {
                         continue;

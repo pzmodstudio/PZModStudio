@@ -1,0 +1,52 @@
+{
+  "rec": "demo",
+  "viewport": { "width": 1440, "height": 900 },
+  "settleMs": 900,
+  "shots": [
+    {
+      "id": "folder-map",
+      "theme": "classic",
+      "events": [{ "name": "pzms-open-folder-map" }],
+      "waitFor": ".pz-dialog",
+      "clip": ".pz-dialog",
+      "langs": ["en", "es", "pt-BR", "fr", "de", "ru", "zh-CN"]
+    },
+    {
+      "id": "mod-list",
+      "theme": "classic",
+      "module": "mods",
+      "langs": ["en"]
+    },
+    {
+      "id": "hub",
+      "theme": "classic",
+      "module": "hub",
+      "langs": ["en"]
+    },
+    {
+      "id": "health",
+      "rec": "diag",
+      "theme": "classic",
+      "module": "diagnostics",
+      "langs": ["en"]
+    },
+    {
+      "id": "monitor",
+      "theme": "classic",
+      "module": "monitor",
+      "langs": ["en"]
+    },
+    {
+      "id": "browse",
+      "theme": "classic",
+      "module": "browse",
+      "langs": ["en"]
+    },
+    {
+      "id": "servers",
+      "theme": "classic",
+      "module": "servers",
+      "langs": ["en"]
+    }
+  ]
+}

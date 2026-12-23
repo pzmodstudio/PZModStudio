@@ -149,7 +149,7 @@ const MAX_INLINE_BYTES: u64 = 120 * 1024;
 fn game_build(paths: &StudioPaths) -> Option<String> {
     use crate::load_order::mod_info::{installed_jar_game_version, version_dir_int};
     let jar = installed_jar_game_version();
-    for dir in crate::load_order::mod_info::get_all_user_zomboid_dirs(&paths.user_zomboid_dir) {
+    if let Ok(dir) = crate::zomboid_folder::resolve(&paths.user_zomboid_dir) {
         if let Ok(text) = std::fs::read_to_string(dir.join("version.txt")) {
             let first = text.lines().next().unwrap_or("").trim().to_string();
             if !first.is_empty() {
@@ -356,9 +356,8 @@ struct KeyHit {
 
 /// The game's language (`language=` in Zomboid/options.ini), "EN" when it says nothing.
 fn game_language(user_zomboid_dir: &str) -> String {
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
+    crate::zomboid_folder::resolve(user_zomboid_dir)
+        .ok()
         .and_then(|d| std::fs::read_to_string(d.join("options.ini")).ok())
         .and_then(|t| t.lines().find_map(|l| l.strip_prefix("language=").map(|v| v.trim().to_uppercase())))
         .filter(|l| !l.is_empty())
@@ -662,8 +661,8 @@ pub fn build(paths: &StudioPaths, req: &ErrorReportRequest) -> Result<String, St
         let size = std::fs::metadata(file).map(|m| m.len()).unwrap_or(0);
         if size > MAX_INLINE_BYTES {
             out.push_str(&format!(
-                "The file is {} KB, too big to include here. It is at `{}`.\n\n",
-                size / 1024,
+                "The file is {}, too big to include here. It is at `{}`.\n\n",
+                crate::disk_usage::size_text(size),
                 file.display()
             ));
         } else {
@@ -853,6 +852,7 @@ mod tests {
 
     #[test]
     fn a_report_carries_the_error_the_mod_and_the_code() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-report-{}", std::process::id()));
         let mod_dir = root.join("mods").join("NaturesCall");
         let lua_dir = mod_dir.join("42").join("media").join("lua").join("client");
@@ -893,6 +893,7 @@ mod tests {
     /// the report shows the loaded copy's file and does not take the name as shared.
     #[test]
     fn a_report_names_the_copy_the_game_loads_not_the_one_it_hides() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-report-shadow-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let put = |rel: &str, text: &str| {
@@ -924,6 +925,7 @@ mod tests {
     /// The one with the error's line is the file when it is the only one; otherwise all are shown.
     #[test]
     fn a_report_with_two_files_of_one_name_does_not_pick_the_first() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-report-twins-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let put = |rel: &str, text: &str| {
@@ -985,6 +987,7 @@ mods
     /// for the same path, how the mod was named, and a name two mods share names neither.
     #[test]
     fn a_report_uses_the_loaded_copy_says_its_evidence_and_compares_full_paths() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-report-layers-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let put = |rel: &str, text: &str| {
@@ -1034,6 +1037,7 @@ mods
     /// it is.
     #[test]
     fn the_option_label_report_quotes_what_an_author_needs() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-report-options-{}", std::process::id()));
         let mod_dir = root.join("mods").join("ViewpointInteractionOverhaul");
         std::fs::create_dir_all(&mod_dir).unwrap();
@@ -1081,6 +1085,7 @@ mods
 
     #[test]
     fn a_report_says_the_studios_profiler_is_not_the_cause() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let lines = [
             "\tLua((MOD:Better Cars)).onUpdate(BC_Main.lua:40)",
             "\tLua((MOD:PZ Mod Studio Profiler)).fn(PZModStudio_Profiler.lua:96)",
@@ -1100,6 +1105,7 @@ mods
 
     #[test]
     fn it_still_writes_a_report_when_the_mod_is_gone() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-report-none-{}", std::process::id()));
         std::fs::create_dir_all(root.join("mods")).unwrap();
         let req = ErrorReportRequest {

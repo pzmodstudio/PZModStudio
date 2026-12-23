@@ -1,10 +1,14 @@
+import { invoke } from '@tauri-apps/api/core';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
+import { useDeveloper } from '../../hooks/useDeveloper';
+import { setDevChoice } from '../../utils/devMode';
+import { setUiMode } from '../../utils/uiMode';
 import { NewModGuide } from './NewModGuide';
 import { Code2, ExternalLink, FolderOpen, FolderPlus, Languages, Loader2, LucideIcon, Map as MapIcon, Package, Play, RefreshCw, RotateCcw, SearchCheck, Trash2, UploadCloud, Users, Wrench } from 'lucide-react';
 import { CatalogModSummary, DraftReport, DraftStatus, FileProblem, MapTools, ModApiReport, ModInfo, ModValidation, MpReport, PublishOutcome, PublishProgress, UploadPreview, WorkshopItemMeta } from '../../types';
-import { formatBytes } from '../browse/common';
+import { formatBytes } from '../../utils/bytes';
 import { MpCheckPanel } from '../common/MpCheckPanel';
 import { TauriService } from '../../services/tauri';
 import { problemText } from '../../i18n/backendText';
@@ -13,7 +17,8 @@ import { tHtml } from '../../i18n/html';
 import { DevTabIntro } from './DevTabIntro';
 import { languageName } from '../../utils/language';
 import { STUDIO_TOOLS } from '../../utils/studioMods';
-import { ask } from '../common/ask';
+import { keepListener } from '../../utils/keepListener';
+import { ask, inform } from '../common/ask';
 
 /** The game's language folders and the language each one is (BCP 47), for the name beside the code. */
 const GAME_LANGUAGE_CODES: Record<string, string> = {
@@ -93,10 +98,27 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   const [formSaved, setFormSaved] = useState(true);
   const [uploadPreview, setUploadPreview] = useState<UploadPreview | null>(null);
   const [showUploadFiles, setShowUploadFiles] = useState(false);
+  const [webOnly, setWebOnly] = useState(true);
+  useEffect(() => {
+    let current = 0;
+    const refresh = () => {
+      const request = ++current;
+      void invoke<boolean>('steam_web_only_cmd', { enabled: null }).catch(() => true).then(value => {
+        if (request === current) setWebOnly(value);
+      });
+    };
+    refresh();
+    window.addEventListener('pz-steam-mode', refresh);
+    return () => {
+      current++;
+      window.removeEventListener('pz-steam-mode', refresh);
+    };
+  }, []);
   const [uploadBusy, setUploadBusy] = useState<'' | 'prepare' | 'save' | 'preview' | 'publish'>('');
   const [uploadProgress, setUploadProgress] = useState<PublishProgress | null>(null);
   const [uploadOutcome, setUploadOutcome] = useState<PublishOutcome | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadError, storeUploadError] = useState<string | null>(null);
+  const setUploadError = (error: string | null) => storeUploadError(error?.startsWith('rights.') ? t(error) : error);
   const upload = uploads.find((u) => u.folder === uploadFolder) ?? null;
   const loadUploads = async () => {
     try {
@@ -109,11 +131,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   };
   useEffect(() => {
     void loadUploads();
-    let off: (() => void) | undefined;
-    void TauriService.listenWorkshopUploadProgress((p) => setUploadProgress(p)).then((u) => {
-      off = u;
-    });
-    return () => off?.();
+    return keepListener(TauriService.listenWorkshopUploadProgress((p) => setUploadProgress(p)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths]);
   useEffect(() => {
@@ -133,7 +151,10 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   };
   const editForm = (patch: Partial<typeof form>) => {
     setForm((f) => ({ ...f, ...patch }));
-    if (!('note' in patch)) setFormSaved(false);
+    if (!('note' in patch)) {
+      setFormSaved(false);
+      setUploadPreview(null);
+    }
   };
   const tagsOf = (text: string) => text.split(/[;,]/).map((t) => t.trim()).filter(Boolean);
   const saveForm = async () => {
@@ -144,6 +165,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
       await TauriService.workshopUploadSaveMeta(paths, upload.folder, form.title, form.description, tagsOf(form.tags), form.visibility);
       setFormSaved(true);
       await loadUploads();
+      return true;
     } catch (err) {
       setUploadError(String(err));
     } finally {
@@ -181,6 +203,8 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   };
   const previewUpload = async () => {
     if (!upload) return;
+    if (!formSaved && !(await saveForm())) return;
+    setUploadPreview(null);
     setUploadBusy('preview');
     setUploadError(null);
     try {
@@ -191,16 +215,31 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
       setUploadBusy('');
     }
   };
-  const publishUpload = async () => {
+  const publishUpload = async (inGame = false) => {
     if (!upload) return;
-    if (!formSaved) await saveForm();
+    if (!formSaved || !uploadPreview || uploadPreview.item.folder !== upload.folder) return;
+    const confirmed = await ask(t('rights.confirm'));
+    if (!confirmed) return;
+    if (inGame) {
+      setUploadBusy('prepare');
+      setUploadError(null);
+      try {
+        const folder = await TauriService.workshopGameFolder(paths, upload.folder, uploadPreview.review, confirmed);
+        await inform(t('rights.prepared', { folder }));
+      } catch (err) {
+        setUploadError(String(err));
+      } finally {
+        setUploadBusy('');
+      }
+      return;
+    }
     if (!(await ask(t('developer.publish.confirm', { title: form.title, what: upload.id ? t('developer.publish.confirmUpdate', { id: upload.id }) : t('developer.publish.confirmNew') })))) return;
     setUploadBusy('publish');
     setUploadError(null);
     setUploadOutcome(null);
     setUploadProgress({ folder: upload.folder, stage: 'copying', processed: 0, total: 0 });
     try {
-      const out = await TauriService.workshopPublish(paths, upload.folder, form.note);
+      const out = await TauriService.workshopPublish(paths, upload.folder, form.note, uploadPreview.review, confirmed);
       setUploadOutcome(out);
       setForm((f) => ({ ...f, note: '' }));
       await loadUploads();
@@ -339,8 +378,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   const log = (line: string) => setReloadLog((l) => [`${new Date().toLocaleTimeString()}  ${line}`, ...l].slice(0, 60));
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    TauriService.listenDevReload((e) => {
+    return keepListener(TauriService.listenDevReload((e) => {
       if (e.stage === 'syntax') {
         e.problems.forEach((p) => log(i18next.t('developer.reload.syntax', { path: p.path, line: p.line ?? '?', col: p.col ?? '?', message: p.message })));
       } else if (e.stage === 'sent') {
@@ -360,12 +398,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
         log(i18next.t('developer.reload.noAnswer'));
         setReloading(false);
       }
-    }).then((u) => {
-      unlisten = u;
-    });
-    return () => {
-      if (unlisten) unlisten();
-    };
+    }));
   }, []);
 
   useEffect(() => {
@@ -455,6 +488,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   }, [validation]);
 
   /** The screen's tabs, one tool each; "new" makes a mod instead of working on the picked one. */
+  const devEnabled = useDeveloper();
   const [tab, setTab] = useState<DevTab>(() => {
     const saved = localStorage.getItem('pz_dev_tab') as DevTab | null;
     return saved && DEV_TABS.includes(saved) ? saved : 'check';
@@ -485,6 +519,10 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
+      {!devEnabled && <div className="pz-card p-3 flex items-center gap-3 text-sm">
+        <span>{t('wikiLab.temporary')}</span>
+        <button type="button" data-tone="good" className="pz-btn" onClick={() => { setUiMode('advanced'); setDevChoice(true); }}>{t('wikiLab.enable')}</button>
+      </div>}
       {devLaunch && (
         <div className="pz-card flex items-center gap-3 px-4 py-2.5 rounded-xl border border-amber-700/60 bg-amber-950/30 text-xs text-amber-200">
           <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -594,7 +632,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                 aria-selected={active}
                 disabled={locked}
                 title={locked ? t('developer.pick.ownOnly') : undefined}
-                onClick={() => openTab(id)}
+                data-goto={`devtab.${id}`} onClick={() => openTab(id)}
                 className={`pz-seg pz-seg-s flex items-center gap-2 px-3 py-2 text-xs font-bold rounded-t-lg border border-b-0 -mb-px cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   active ? 'bg-slate-900 border-slate-700 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
@@ -941,6 +979,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                     </button>
                     {!upload.has_preview && <span className="text-[11px] text-amber-300">{t('developer.publish.noPreviewPng')}</span>}
                   </div>
+                  {!uploadPreview && <p className="text-xs text-ink-3">{t('rights.review')}</p>}
                   {uploadPreview && (
                     <div className="pz-card-flat border border-slate-800 bg-slate-950/60 p-3 flex flex-col gap-2 text-[11px]">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
@@ -970,12 +1009,17 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   )}
                   <div className="flex flex-wrap items-center gap-2">
                     <input type="text" value={form.note} onChange={(e) => editForm({ note: e.target.value })} placeholder={t('developer.publish.notePlaceholder')} className="pz-input pz-field flex-1 min-w-[240px] px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+                    <button data-tone="go" type="button" className="pz-btn pz-pill-s px-3 py-1.5 text-xs font-bold"
+                      disabled={!formSaved || !uploadPreview || !!uploadPreview.item.published_elsewhere || uploadBusy !== '' || !!notYours || !form.title.trim()}
+                      onClick={() => void publishUpload(true)}>
+                      {t('rights.game')}
+                    </button>
                     <button data-tone="neutral"
                       type="button"
-                      disabled={uploadBusy !== '' || !!notYours || !form.title.trim() || (uploadPreview?.problems.some((p) => p.startsWith('No Contents') || p.startsWith('No mod')) ?? false)}
+                      disabled={webOnly || !formSaved || !uploadPreview || !!uploadPreview.item.published_elsewhere || uploadBusy !== '' || !!notYours || !form.title.trim() || (uploadPreview?.problems.some((p) => p.startsWith('No Contents') || p.startsWith('No mod')) ?? false)}
                       onClick={() => void publishUpload()}
                       className="pz-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-50"
-                      title={t('developer.publish.publishTitle')}
+                      title={t(webOnly ? 'rights.webOnly' : 'developer.publish.publishTitle')}
                     >
                       {uploadBusy === 'publish' ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />}
                       {upload.id ? t('developer.publish.update') : t('developer.publish.publish')}

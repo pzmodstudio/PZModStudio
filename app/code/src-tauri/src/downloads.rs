@@ -346,7 +346,7 @@ fn now_secs() -> u64 {
 }
 
 fn store_path(user_zomboid_dir: &str) -> Option<PathBuf> {
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next().map(|d| d.studio(FILE))
+    crate::zomboid_folder::resolve(user_zomboid_dir).ok().map(|d| d.studio(FILE))
 }
 
 static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());

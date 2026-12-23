@@ -11,7 +11,7 @@ export const BTN_TONES: readonly BtnTone[] = MENU_TONES;
 
 const has = (cls: string, name: string) => new RegExp(`(^|\\s)${name}(?=\\s|$)`).test(cls);
 /** A solid red button (not a hover or a faint tint): it removes something. */
-const RED = /(^|\s)bg-(red|rose)-[5-9]00(?=[\s/]|$)/;
+const RED = /(^|\s)bg-((red|rose)-[5-9]00|bad-[5-9]00)(?=[\s/]|$)/;
 
 /**
  * Its tone: the one given, then `danger`, then the danger variant (or a solid red), then what its

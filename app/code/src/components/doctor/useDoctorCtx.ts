@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import { BrainOverview, ModInfo, ModMeta } from '../../types';
 import { TauriService } from '../../services/tauri';
+import { sharedBrainOverview } from '../../services/brainShared';
 import { DoctorCard, DoctorCtx } from './doctorCard';
 
 export interface DoctorHandlers {
@@ -12,11 +13,11 @@ export interface DoctorHandlers {
   onModsChanged?: () => void;
 }
 
-export const useDoctorCtx = (paths: StudioPathsUI, mods: ModInfo[], handlers: DoctorHandlers) => {
+export const useDoctorCtx = (paths: StudioPathsUI, mods: ModInfo[], handlers: DoctorHandlers, firstCard: DoctorCard | null = null) => {
   const { t } = useTranslation();
   const [overview, setOverview] = useState<BrainOverview | null>(null);
   const [meta, setMeta] = useState<ModMeta | null>(null);
-  const [card, setCard] = useState<DoctorCard | null>(null);
+  const [card, setCard] = useState<DoctorCard | null>(firstCard);
   const [loaded, setLoaded] = useState(false);
   const modsRef = useRef(mods);
   modsRef.current = mods;
@@ -24,7 +25,7 @@ export const useDoctorCtx = (paths: StudioPathsUI, mods: ModInfo[], handlers: Do
   useEffect(() => {
     let live = true;
     const active = modsRef.current.filter((m) => m.enabled).map((m) => m.mod_id);
-    void Promise.all([TauriService.brainOverview(paths, active).catch(() => null), TauriService.modMeta(paths).catch(() => null)]).then(([o, mm]) => {
+    void Promise.all([sharedBrainOverview(paths, active).catch(() => null), TauriService.modMeta(paths).catch(() => null)]).then(([o, mm]) => {
       if (!live) return;
       setOverview(o);
       setMeta(mm);

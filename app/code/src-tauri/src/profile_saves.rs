@@ -299,11 +299,6 @@ pub fn is_shared(name: &str, in_lua: bool) -> bool {
         || lower.contains(".pzms-tmp-")
 }
 
-/// A link (symlink or junction): it points somewhere else, and stays where it is.
-fn is_link(p: &Path) -> bool {
-    fs::symlink_metadata(p).map(|m| m.file_type().is_symlink()).unwrap_or(false)
-}
-
 /// The entries of a folder laid out like Zomboid (the root, and `Lua/<name>` for the ones in its Lua
 /// folder), each with whether it is shared: by name, or left shared in `z` (too big to copy).
 fn entries(z: &Path, root: &Path) -> Vec<(String, bool)> {
@@ -312,18 +307,18 @@ fn entries(z: &Path, root: &Path) -> Vec<(String, bool)> {
     let Ok(top) = fs::read_dir(root) else { return out };
     for e in top.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
-        if name.eq_ignore_ascii_case(LUA) && e.path().is_dir() && !is_link(&e.path()) {
+        if name.eq_ignore_ascii_case(LUA) && e.path().is_dir() && !crate::platform::is_link(&e.path()) {
             if let Ok(lua) = fs::read_dir(e.path()) {
                 for l in lua.flatten() {
                     let n = l.file_name().to_string_lossy().to_string();
                     let rel = format!("{}/{}", name, n);
-                    let shared = is_shared(&n, true) || is_link(&l.path()) || left.contains(&rel.to_ascii_lowercase());
+                    let shared = is_shared(&n, true) || crate::platform::is_link(&l.path()) || left.contains(&rel.to_ascii_lowercase());
                     out.push((rel, shared));
                 }
             }
             continue;
         }
-        let shared = is_shared(&name, false) || is_link(&e.path()) || left.contains(&name.to_ascii_lowercase());
+        let shared = is_shared(&name, false) || crate::platform::is_link(&e.path()) || left.contains(&name.to_ascii_lowercase());
         out.push((name, shared));
     }
     out.sort();
@@ -375,7 +370,7 @@ fn is_known_setting(rel: &str) -> bool {
 /// `limit`: `Some(counted)` when it is over, `None` when it is not.
 fn over(path: &Path, limit: u64) -> Option<u64> {
     fn walk(p: &Path, total: &mut u64, limit: u64) {
-        if *total > limit || is_link(p) {
+        if *total > limit || crate::platform::is_link(p) {
             return;
         }
         let Ok(meta) = fs::metadata(p) else { return };
@@ -455,7 +450,7 @@ fn keep_replaced(z: &Path, path: &Path, rel: &str) -> Result<(), String> {
 
 /// Removes the empty folders of a tree, the tree too when it ends up empty.
 fn remove_empty(dir: &Path) {
-    if is_link(dir) || !dir.is_dir() {
+    if crate::platform::is_link(dir) || !dir.is_dir() {
         return;
     }
     if let Ok(rd) = fs::read_dir(dir) {
@@ -502,7 +497,7 @@ fn settings_in(z: &Path, set: &str) -> Result<(), String> {
 }
 
 fn copy_any(from: &Path, to: &Path) -> std::io::Result<()> {
-    if is_link(from) {
+    if crate::platform::is_link(from) {
         return Ok(());
     }
     if from.is_dir() {

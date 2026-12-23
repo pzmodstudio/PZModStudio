@@ -1,9 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import { applyFix } from './healthFix';
-import { ModInfo } from '../types';
+import { applyFix, disableWithUsers, mayLead, offerable } from './healthFix';
+import { HealthIssue, ModInfo, STUDIO_LINK_MOD_ID } from '../types';
+import { AGENT_MOD_ID } from './studioMods';
+
+describe('which fix may be the main button', () => {
+  const issue = (code: string, extra: Partial<HealthIssue> = {}) => ({ code, severity: 'warning', message: '', fixes: [], related: [], ...extra }) as unknown as HealthIssue;
+  const off = { action: 'disable_mod', mod_id: 'Java' } as const;
+  it('a Java mod ZombieBuddy was told not to load leads with the words; switching off is the second way', () => {
+    expect(mayLead(issue('zb_excluded', { params: { variant: 'denied_addons' } }), off)).toBe(false);
+    expect(mayLead(issue('zb_excluded', { params: { variant: 'unapproved' } }), off)).toBe(false);
+    expect(mayLead(issue('zb_excluded', { params: { variant: 'signature' } }), off)).toBe(true);
+  });
+  it('switching off the player\'s own mod never leads; other fixes do', () => {
+    expect(mayLead(issue('require_cycle', { own_mod: true }), off)).toBe(false);
+    expect(mayLead(issue('require_cycle', { own_mod: true }), { action: 'remove_from_list', entry: 'X' })).toBe(true);
+    expect(mayLead(issue('require_cycle'), off)).toBe(true);
+  });
+});
 
 const mod = (mod_id: string, enabled = true, extra: Partial<ModInfo> = {}): ModInfo =>
   ({ mod_id, name: mod_id, enabled, dependencies: [], load_order_index: 0, ...extra }) as unknown as ModInfo;
+
+describe('a switch-off from a finding', () => {
+  const list = [mod('Lib'), mod('Uses', true, { dependencies: ['Lib'] }), mod('UsesUses', true, { dependencies: ['Uses'] }), mod('Alone'), mod('Gone', false, { dependencies: ['Lib'] })];
+  it('a library goes off with every switched-on mod that needs it, and they are named', () => {
+    const off = disableWithUsers(list, 'Lib');
+    expect(off?.users).toEqual(['Uses', 'UsesUses']);
+    expect(off?.next.filter((m) => m.enabled).map((m) => m.mod_id)).toEqual(['Alone']);
+  });
+  it('a mod nothing needs goes off alone, and one already off offers nothing', () => {
+    expect(disableWithUsers(list, 'Alone')?.users).toEqual([]);
+    expect(disableWithUsers(list, 'Gone')).toBeNull();
+  });
+  it('the Studio Link and the Claude agent mod are never switched off, nor a library they need', () => {
+    expect(disableWithUsers([mod(STUDIO_LINK_MOD_ID)], STUDIO_LINK_MOD_ID)).toBeNull();
+    expect(disableWithUsers([mod(AGENT_MOD_ID)], AGENT_MOD_ID)).toBeNull();
+    expect(disableWithUsers([mod('Lib'), mod(AGENT_MOD_ID, true, { dependencies: ['Lib'] })], 'Lib')).toBeNull();
+    expect(offerable({ action: 'disable_mod', mod_id: STUDIO_LINK_MOD_ID })).toBe(false);
+    expect(offerable({ action: 'disable_mod', mod_id: 'Lib' })).toBe(true);
+  });
+});
 
 describe('applyFix', () => {
   const list = [mod('A'), mod('B', false), mod('C')];

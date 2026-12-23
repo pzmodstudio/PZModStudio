@@ -16,15 +16,24 @@ export const LANGUAGES: { code: string; name: string }[] = [
   { code: 'zh-CN', name: '简体中文' },
 ];
 
-const FILES = import.meta.glob('../locales/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, unknown>>;
-const resources: Record<string, { translation: Record<string, unknown> }> = {};
-for (const [path, translation] of Object.entries(FILES)) {
-  const code = path.replace(/^.*\/([^/]+)\.json$/, '$1');
-  resources[code] = { translation };
-}
+type Bundle = Record<string, unknown>;
+const FILES = import.meta.glob('../locales/*.json', { import: 'default' }) as Record<string, () => Promise<Bundle>>;
+const loaders: Record<string, () => Promise<Bundle>> = {};
+for (const [path, load] of Object.entries(FILES)) loaders[path.replace(/^.*\/([^/]+)\.json$/, '$1')] = load;
+
+const localeBackend = {
+  type: 'backend' as const,
+  callbackApi: true as const,
+  init: () => undefined,
+  read: (language: string, _namespace: string, done: (error: Error | null, data: Bundle | null) => void) => {
+    const load = loaders[language];
+    if (!load) return done(null, {});
+    load().then((data) => done(null, data), (error: Error) => done(error, null));
+  },
+};
 
 /** The languages whose file is in the build (a language listed before its file lands stays hidden). */
-export const AVAILABLE_LANGUAGES = LANGUAGES.filter((l) => resources[l.code]);
+export const AVAILABLE_LANGUAGES = LANGUAGES.filter((l) => loaders[l.code]);
 
 const STORAGE_KEY = 'pz_language';
 
@@ -56,10 +65,10 @@ function startingLanguage(): string {
   return 'en';
 }
 
-void i18next.use(initReactI18next).init({
-  resources,
+export const i18nReady: Promise<unknown> = i18next.use(localeBackend).use(initReactI18next).init({
   lng: startingLanguage(),
   fallbackLng: 'en',
+  load: 'currentOnly',
   interpolation: { escapeValue: false },
   returnEmptyString: false,
 });
@@ -69,7 +78,7 @@ void i18next.use(initReactI18next).init({
 const tagPage = (code: string) => {
   if (typeof document !== 'undefined') document.documentElement.lang = code;
 };
-tagPage(i18next.language);
+void i18nReady.then(() => tagPage(i18next.language));
 i18next.on('languageChanged', tagPage);
 
 export function setLanguage(code: string) {
@@ -80,8 +89,6 @@ export function setLanguage(code: string) {
   }
   void i18next.changeLanguage(code);
 }
-
-export const currentLanguage = () => i18next.language;
 
 /** The app's code for the language in use ("pt-BR", "es"...), for pickers. */
 export const currentLanguageCode = () => matchLanguage(i18next.resolvedLanguage || i18next.language) ?? 'en';

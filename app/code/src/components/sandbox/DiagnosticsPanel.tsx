@@ -5,7 +5,8 @@ import i18next from 'i18next';
 import { BisectPanel } from './BisectPanel';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, explainError, reportBackendError } from '../../services/tauri';
-import { applyRequireFix, packageForPatch } from '../../utils/requireFix';
+import { watchGameOpen } from '../../services/gameOpen';
+import { packageForPatch, rewriteRequires } from '../../utils/requireFix';
 import { rememberFixes } from '../../utils/fixMemory';
 import { errorShape } from '../../utils/errorShape';
 import { WasItRight } from '../doctor/WasItRight';
@@ -14,7 +15,8 @@ import { knownRequireFix, pickCandidate, requireVerdict, type RequireVerdict } f
 import { AlertCircle, AlertTriangle, Check, CheckCircle, Code2, Copy, Download, MessageSquare, Search, Trash2, Wrench, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cardText } from '../../i18n/backendText';
-import { saysNothingToDo } from './cardActions';
+import { ShimOffer, cardButtons, saysNothingToDo, shimOffer } from './cardActions';
+import { switchOffOffered } from '../../utils/healthFix';
 import { packageDisplayOf } from '../../utils/studioMods';
 import { ask } from '../common/ask';
 import { MenuItem, menuSubjectProps } from '../common/ContextMenu';
@@ -40,8 +42,6 @@ interface DiagnosticsPanelProps {
   onOpenMerger: () => void;
   /** Switches a mod off by name, for when the game blames it for an error. */
   onSwitchOffMod?: (modName: string) => void;
-  /** Opens the Merger on this mod's files to patch one; with a file name from the log, that file. */
-  onPatchMod?: (modId: string, fileHint?: string | null, fix?: { from: string; to: string } | null) => void;
   onClearErrorCards?: () => void;
   /** Removes one card, once what it reported has been fixed. */
   onDismissErrorCard?: (cardId: string) => void;
@@ -77,7 +77,6 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
   onRefreshMods,
   onOpenMerger,
   onSwitchOffMod,
-  onPatchMod,
   onClearErrorCards,
   onDismissErrorCard,
   onInspect,
@@ -314,14 +313,7 @@ ${report}`);
   const anyRequireCard = errorCards.some((c) => /require\(/.test(c.raw_error));
   useEffect(() => {
     if (!anyRequireCard) return;
-    let live = true;
-    const ask = () => void TauriService.gameStatus().then((pid) => live && setGameRunning(pid !== null));
-    ask();
-    const timer = window.setInterval(ask, 5000);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
+    return watchGameOpen((pid) => setGameRunning(pid !== null), 5000);
   }, [anyRequireCard]);
   /** Every server's Mods=, read when a fix needs to say who it reaches. */
   const serverLists = async (): Promise<ServerList[]> =>
@@ -357,16 +349,25 @@ ${report}`);
       // The backend keeps a package built for another profile out of it: the first publish says
       // which package took the file, and the rest go there too.
       let folder = packageForPatch(packages);
-      const done: string[] = [];
-      const fixedMods: string[] = [];
-      for (const { mod_id, mod_name, file } of asking) {
-        const opened = await TauriService.modFileToPatch(paths, mod_id, file.relative_path);
-        const fixed = applyRequireFix(opened.merged_output || opened.base_content, fix);
-        if (!fixed) continue;
-        folder = (await TauriService.publishFileIntoPackage(paths, folder, opened.relative_path, fixed.content)).package_folder || folder;
-        done.push(t('monitor.fixes.doneItem', { file: file.relative_path.split('/').pop(), mod: mod_name, line: fixed.line }));
-        fixedMods.push(mod_id);
-      }
+      const baseName = (p: string) => p.split('/').pop() ?? p;
+      const rewritten = await rewriteRequires(
+        asking.map(({ mod_id, mod_name, file }) => ({ mod_id, mod_name, relative_path: file.relative_path })),
+        fix,
+        {
+          confirm: (files) =>
+            ask(t('monitor.fixes.confirmPathFix', { module: fix.from, to: fix.to, files: files.map((f) => t('monitor.fixes.fileOfMod', { file: baseName(f.relative_path), mod: f.mod_name })).join(', ') })),
+          open: async (f) => {
+            const opened = await TauriService.modFileToPatch(paths, f.mod_id, f.relative_path);
+            return { relative_path: opened.relative_path, content: opened.merged_output || opened.base_content };
+          },
+          publish: async (relativePath, content) => {
+            folder = (await TauriService.publishFileIntoPackage(paths, folder, relativePath, content)).package_folder || folder;
+          },
+        }
+      );
+      if (!rewritten) return;
+      const done = rewritten.map(({ file, line }) => t('monitor.fixes.doneItem', { file: baseName(file.relative_path), mod: file.mod_name, line }));
+      const fixedMods = rewritten.map(({ file }) => file.mod_id);
       // The fix memory: each mod whose file was published fixed, so later sessions say whether its error stopped.
       rememberFixes(paths, fixedMods.map((modId) => ({ modId, action: 'fix_require_path', code: card.code ?? 'require_failed', key: null })));
       if (done.length === 0) {
@@ -429,26 +430,22 @@ ${report}`);
    * line is from a session without it, or the shim does not cover it); one open as a draft means
    * the game is without it until it is published; none means one has to be made in the Merger.
    */
-  const [shimNotes, setShimNotes] = useState<Record<string, string>>({});
-  const handleShimCard = async (card: TranslatedErrorCard) => {
-    let packages: Awaited<ReturnType<typeof TauriService.listMergedPackages>> = [];
-    try {
-      packages = await TauriService.listMergedPackages(paths.user_zomboid_dir || '', paths.mod_list_ini_path || '');
-    } catch {
-      // Without the list, the Merger is still the place to look.
-    }
-    const own = packages.filter((p) => !p.is_companion_bridge);
-    const live = own.find((p) => p.is_packaged && p.is_active_in_modlist);
-    const draft = own.find((p) => !p.is_packaged);
-    if (live) {
-      setShimNotes((prev) => ({ ...prev, [card.id]: t('monitor.fixes.shimLive', { package: live.display_name }) }));
-      return;
-    }
-    if (draft) {
-      setShimNotes((prev) => ({ ...prev, [card.id]: t('monitor.fixes.shimDraft', { package: draft.display_name }) }));
-    }
-    onOpenMerger();
-  };
+  const [shim, setShim] = useState<ShimOffer | null>(null);
+  const hasShimCard = errorCards.some((c) => c.polyfill_rule_id_suggestion);
+  useEffect(() => {
+    if (!hasShimCard) return;
+    let live = true;
+    const settle = (offer: ShimOffer) => {
+      if (live) setShim(offer);
+    };
+    TauriService.listMergedPackages(paths.user_zomboid_dir || '', paths.mod_list_ini_path || '').then(
+      (packages) => settle(shimOffer(packages)),
+      () => settle({ kind: 'none' })
+    );
+    return () => {
+      live = false;
+    };
+  }, [hasShimCard, cardsKey, paths.user_zomboid_dir, paths.mod_list_ini_path]);
 
   /** Whether a line after this card's names the same file with an error: the require did cost something. */
   const fileFailedLater = (card: TranslatedErrorCard): boolean => {
@@ -513,6 +510,16 @@ ${report}`);
 
   /** A `require` the Studio found at another path: the fix is known before the file is opened. */
   const knownFix = (card: TranslatedErrorCard): { from: string; to: string } | null => knownRequireFix(moduleWanted(card), pickedFor(card));
+  const buttonsOf = (card: TranslatedErrorCard) =>
+    cardButtons({
+      packageCard: isPackageCard(card.mod_name),
+      file: fileNamed(card),
+      modId: modIdNamed(card.mod_name ?? modFromStack(card)),
+      ownMod: !!card.own_mod,
+      knownFix: !!knownFix(card),
+      noiseOnly: requireOnlyNoise(card),
+      javaCode: JAVA_MOD_CODES.has(card.code ?? ''),
+    });
 
   /** Opens the player's own file at the line the game's stack gave, in their editor. */
   const handleOpenOwnFile = async (card: TranslatedErrorCard) => {
@@ -543,6 +550,7 @@ ${report}`);
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorCards, paths.is_valid]);
 
   /**
@@ -686,7 +694,6 @@ ${report}`);
         onRefreshMods={onRefreshMods}
         cards={errorCards}
         onInspect={onInspect}
-        onPatchMod={onPatchMod}
       />
 
       <div ref={listRef} className="flex-1 overflow-y-auto space-y-3 pr-1 min-h-0">
@@ -800,10 +807,7 @@ ${report}`);
                           {t('monitor.cards.calledFrom', { mods: card.called_from!.join(', ') })}
                         </span>
                       )}
-                      {isPackageCard(card.mod_name) ? (
-                        /* The package's patched copy of a mod file. Taking it out is done from
-                           here; the game then reads the mod's own file again. */
-                        fileNamed(card) && (
+                      {buttonsOf(card).includes('remove_copy') && (
                           <button
                             type="button"
                             onClick={() => void handleRemoveCopy(card)}
@@ -819,51 +823,21 @@ ${report}`);
                               ? t('monitor.fixes.removing')
                               : t('monitor.fixes.removeCopy', { file: fileNamed(card) })}
                           </button>
-                        )
-                      ) : onPatchMod &&
-                        /* A mod of the player's own is mended in its own file, not through a package. */
-                        !card.own_mod &&
-                        modIdNamed(card.mod_name ?? modFromStack(card)) &&
-                        /* A warning the Studio has no fix for gets no button: pressing one
-                           led to saving an unchanged copy, which fixes nothing. */
-                        (!isWarning(card) || knownFix(card)) &&
-                        /* A Java mod's card (a patch not applied, a mod that switched itself off,
-                           its shaders): its jar is nothing the Merger can patch. */
-                        !JAVA_MOD_CODES.has(card.code ?? '') && (
+                      )}
+                      {buttonsOf(card).includes('fix_path') && (
                         <button
                           type="button"
-                          onClick={() => {
-                            const modId = modIdNamed(card.mod_name ?? modFromStack(card))!;
-                            const fix = knownFix(card);
-                            // A known fix is done from here, whether or not the log named the
-                            // file; only an exception with no known fix goes to the Merger.
-                            if (fix) void handleFixPath(card, fix);
-                            else onPatchMod(modId, fileNamed(card), null);
-                          }}
-                          disabled={fixing === card.id || (!!knownFix(card) && gameRunning)}
+                          onClick={() => void handleFixPath(card, knownFix(card)!)}
+                          disabled={fixing === card.id || gameRunning}
                           className="text-[11px] px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-200 hover:bg-amber-950/40 cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
-                          title={
-                            knownFix(card) && gameRunning
-                              ? t('monitor.fixes.closeGameFirst')
-                              : knownFix(card)
-                              ? t('monitor.fixes.rewriteTitle', { module: knownFix(card)!.from })
-                              : fileNamed(card)
-                              ? t('monitor.fixes.patchFileTitle', { file: fileNamed(card) })
-                              : t('monitor.fixes.patchAnyTitle')
-                          }
+                          title={gameRunning ? t('monitor.fixes.closeGameFirst') : t('monitor.fixes.rewriteTitle', { module: knownFix(card)!.from })}
                         >
                           <Wrench className="w-3 h-3" aria-hidden="true" />
                           {fixing === card.id
                             ? t('monitor.fixes.fixing')
-                            : knownFix(card)
-                            ? requireOnlyNoise(card)
-                              ? t('monitor.fixes.fixPathQuiet')
-                              : fileNamed(card)
-                              ? t('monitor.fixes.fixPathIn', { file: fileNamed(card) })
-                              : t('monitor.fixes.fixPath')
                             : fileNamed(card)
-                            ? t('monitor.fixes.patchFile', { file: fileNamed(card) })
-                            : t('monitor.fixes.patchAFile')}
+                            ? t('monitor.fixes.fixPathIn', { file: fileNamed(card) })
+                            : t('monitor.fixes.fixPath')}
                         </button>
                       )}
                       {(() => {
@@ -890,7 +864,7 @@ ${report}`);
                       {card.log && !card.own_mod && !requireOptional(card) && !isPackageCard(card.mod_name) && (
                         <span className="pz-body text-[11px] text-slate-300">{t('monitor.fixes.serverListElsewhere', { server: card.log_name ?? cardsFrom ?? '-' })}</span>
                       )}
-                      {onSwitchOffMod && !isWarning(card) && !saysNothingToDo(card) && !card.log && !card.own_mod && !requireOptional(card) && !isPackageCard(card.mod_name) && card.code !== 'ui_draw_reload' && card.code !== 'option_text' && (
+                      {onSwitchOffMod && switchOffOffered(card, mods.find((m) => m.mod_id === modIdNamed(card.mod_name ?? modFromStack(card))), mods) && !saysNothingToDo(card) && !card.log && !card.own_mod && !requireOptional(card) && !isPackageCard(card.mod_name) && card.code !== 'ui_draw_reload' && card.code !== 'option_text' && (
                         <button
                           type="button"
                           onClick={() => onSwitchOffMod((card.mod_name ?? modFromStack(card))!)}
@@ -931,17 +905,19 @@ ${report}`);
 
               {card.polyfill_rule_id_suggestion ? (
                 <div className="space-y-1.5">
-                  <button data-tone="neutral"
-                    onClick={() => void handleShimCard(card)}
-                    className="pz-btn w-full flex items-center justify-center gap-2 py-2 px-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
-                    title={t('monitor.fixes.openMergerTitle')}
-                  >
-                    <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t('monitor.fixes.openMerger')}</span>
-                  </button>
-                  {shimNotes[card.id] && (
+                  {shim && shim.kind !== 'live' && (
+                    <button data-tone="neutral"
+                      onClick={onOpenMerger}
+                      className="pz-btn w-full flex items-center justify-center gap-2 py-2 px-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
+                      title={t('monitor.fixes.openMergerTitle')}
+                    >
+                      <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{shim.kind === 'draft' ? t('monitor.fixes.shimPublish', { package: shim.package }) : t('monitor.fixes.shimMake')}</span>
+                    </button>
+                  )}
+                  {shim && shim.kind !== 'none' && (
                     <div className="pz-card-flat text-[12.5px] text-sky-200 bg-sky-950/40 border border-sky-800/50 px-2.5 py-1.5 leading-relaxed">
-                      {shimNotes[card.id]}
+                      {shim.kind === 'live' ? t('monitor.fixes.shimLive', { package: shim.package }) : t('monitor.fixes.shimDraft', { package: shim.package })}
                     </div>
                   )}
                 </div>

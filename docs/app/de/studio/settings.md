@@ -1,6 +1,6 @@
 ---
 id: settings
-version: 1
+version: 2
 aliases: 
 ---
 # App-Einstellungen
@@ -13,11 +13,11 @@ Die Karte oben, [Wie viel vom Studio angezeigt wird](ui:settings.mode), wählt e
 
 - [Einfach](ui:settings.mode.simple) zeigt, was du zum Spielen mit Mods brauchst:
   - **Start**, der [Hub](help:hub): oben das Profil in Gebrauch, **Spielen**, **Fortsetzen** (dein letztes Spiel mit diesem Profil, sobald du eins hast) und die Prüfung in einer Zeile: grün, wenn nichts zu tun ist, rot mit **Sehen, was zu tun ist**, wenn zuerst etwas repariert werden muss. Darunter eine kleinere Tafel aus Karten.
-  - **Profile**, **Mod-Liste**, **Mods finden**, **Spielstände** und **Diagnose**.
+  - **Profile**, **Mod-Liste**, **Mods finden**, **Spielstände** und **Diagnose**. [**Downloads**](help:downloads)
   - Die **Mod-Liste** lässt dich Mods an- und ausschalten, sie ordnen (von Hand oder mit **Auto-Sortierung**), suchen und nach an, aus und mit Problem filtern. Jede Mod wird rot und in einfachen Worten markiert, nur für das, was repariert werden muss, mit ihrem Knopf daneben. Gruppen, Notizen, Voreinstellungen, die anderen Filter und Ladezeiten bleiben in Vollständig.
   - **Diagnose** öffnet direkt bei dem, wo du handeln musst, jedes mit einem Knopf. Optionale Vorschläge (das Spiel funktioniert ohne sie) und was nur gut zu wissen oder schon behoben ist, werden unter der Liste gezählt, nicht gezeigt; **Alles zeigen (Vollständig)** zeigt sie. **N Problem(e) automatisch beheben** zählt und behebt nur die Zeilen der Liste, die du siehst: Die versteckten Vorschläge bleiben in Ruhe.
   - Hier behalten die Einstellungen die Reiter [Ordnerpfade](ui:settings.tab.paths), [Hinweise](ui:settings.tab.alerts), [Die App](ui:settings.tab.app) und [Aussehen](ui:settings.tab.look).
-- [Vollständig](ui:settings.mode.advanced) ist das ganze Studio: jeder Bildschirm in der Seitenleiste (Monitor, Neuigkeiten, Karten, Mod-Merger, Server, Entwickler), jeder Reiter der Diagnose und jeder Reiter der Einstellungen.
+- [Vollständig](ui:settings.mode.advanced) ergänzt Monitor, Neuigkeiten, Karten, Zusammenführung und Server. Dev zeigt den Entwicklerbereich dauerhaft und aktiviert MCP. Das Wiki kann ihn vorübergehend öffnen.
 
 Eine neue Installation startet in **Einfach**, mit der Willkommenstour (siehe [PZ Mod Studio](help:index)). Wurde das Studio auf diesem PC schon benutzt, startet es in **Vollständig**, wie es immer aussah, und beim ersten Mal bietet eine Zeile oben an, Einfach auszuprobieren: **Einfach ausprobieren** oder **Nein, danke**. Sie erscheint einmal, und nie, wenn du schon eine Ansicht gewählt hast. Die Wahl wird auf diesem PC gemerkt.
 

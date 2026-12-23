@@ -92,6 +92,18 @@ export function cardForNotice(cards: TranslatedErrorCard[], error: NoticeError):
   return best;
 }
 
+export interface ResolvedEntry {
+  mod: string;
+  place: string;
+  message: string;
+}
+
+export function resolvedEntryOf(card: TranslatedErrorCard): ResolvedEntry {
+  const file = card.source_file ? (card.source_file.split(/[/\\]/).pop() ?? '') : '';
+  const place = file && typeof card.line_number === 'number' ? `${file}:${card.line_number}` : (card.raw_error.match(/[\w.-]+\.lua:\d+/)?.[0] ?? '');
+  return { mod: card.mod_name ?? '', place, message: card.raw_error.trim() };
+}
+
 /** What a navigate payload from player 2's game of a multiplayer test starts with (the app adds it). */
 export const PLAYER2_PREFIX = 'player2:';
 

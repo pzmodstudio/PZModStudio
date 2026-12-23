@@ -303,7 +303,7 @@ fn now_ms() -> u64 {
 }
 
 fn zomboid(paths: &crate::vfs::StudioPaths) -> Option<PathBuf> {
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next()
+    crate::zomboid_folder::resolve(&paths.user_zomboid_dir).ok()
 }
 
 /// The `-cachedir=` a game's command line gives (`-cachedir=<dir>`, quoted or not), if any.
@@ -367,7 +367,7 @@ pub fn main_game(games: &[(u32, Option<String>)]) -> Option<u32> {
 fn read_command_line(pid: u32) -> Option<String> {
     use std::os::windows::process::CommandExt;
     let script = format!("(Get-CimInstance Win32_Process -Filter \"ProcessId={}\").CommandLine", pid);
-    let out = std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).creation_flags(0x08000000).output().ok()?;
+    let out = crate::child_process::run_with_deadline(std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).creation_flags(0x08000000), crate::child_process::SLOW_TOOL).ok()?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
     (!text.is_empty()).then_some(text)
 }

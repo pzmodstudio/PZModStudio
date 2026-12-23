@@ -9,6 +9,8 @@
 //!   Steam's state and the end of the log, as plain text. The Windows user name is replaced with
 //!   `<user>` wherever it is a path component (folders), and so is the PC's name.
 
+pub mod commands;
+
 use crate::studio_home::StudioJoin;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -28,8 +30,7 @@ fn log_dir() -> Option<PathBuf> {
     if let Some(dir) = LOG_DIR_OVERRIDE.lock().ok().and_then(|g| g.clone()) {
         return Some(dir);
     }
-    let chosen = crate::vfs::studio_paths().user_zomboid_dir;
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&chosen).into_iter().next()?;
+    let z = crate::zomboid_folder::chosen().ok()?;
     Some(z.studio(LOG_DIR))
 }
 
@@ -94,6 +95,9 @@ pub fn install_panic_hook(notify: impl Fn(String) + Send + Sync + 'static) {
             .or_else(|| info.payload().downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "unknown".to_string());
         let place = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        if !first_panic_at(&place) {
+            return;
+        }
         let thread = std::thread::current().name().unwrap_or("background").to_string();
         let text = format!("PANIC in {} at {}: {}", thread, place, what);
         log("PANIC", &text);
@@ -102,6 +106,17 @@ pub fn install_panic_hook(notify: impl Fn(String) + Send + Sync + 'static) {
         }
         previous(info);
     }));
+}
+
+static PANIC_PLACES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn first_panic_at(place: &str) -> bool {
+    let mut seen = PANIC_PLACES.lock().unwrap_or_else(|e| e.into_inner());
+    if seen.iter().any(|p| p == place) {
+        return false;
+    }
+    seen.push(place.to_string());
+    true
 }
 
 /// The text with the Windows user name and the PC name taken out where they are a part of a
@@ -151,8 +166,10 @@ pub fn mask_word(text: &str, word: &str, placeholder: &str) -> String {
 fn windows_version() -> String {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        if let Ok(out) = std::process::Command::new("cmd").args(["/c", "ver"]).creation_flags(0x08000000).output() {
+        let mut ver = std::process::Command::new("cmd");
+        ver.args(["/c", "ver"]);
+        crate::platform::no_window(&mut ver);
+        if let Ok(out) = crate::child_process::run_with_deadline(&mut ver, crate::child_process::QUICK_TOOL) {
             let v = String::from_utf8_lossy(&out.stdout).trim().to_string();
             if !v.is_empty() {
                 return v;
@@ -221,7 +238,7 @@ pub fn report(user_zomboid_dir: &Path, pz_install_dir: &str, workshop_dir: &str)
     line("Game running", yes(crate::sandbox::find_running_pz_pid().is_some()).into());
 
     let saves = crate::save_backup::list_saves(user_zomboid_dir);
-    let space = crate::save_backup::disk_space(user_zomboid_dir).map(|(f, t)| format!("{:.1} GB free of {:.1} GB", f as f64 / 1e9, t as f64 / 1e9)).unwrap_or_else(|| "(unknown)".into());
+    let space = crate::save_backup::disk_space(user_zomboid_dir).map(|(f, t)| format!("{} free of {}", crate::disk_usage::size_text(f), crate::disk_usage::size_text(t))).unwrap_or_else(|| "(unknown)".into());
     line("Saves", format!("{}; disk: {}", saves.len(), space));
     line("Steam", crate::workshop::polite::state());
 
@@ -255,6 +272,13 @@ mod tests {
     }
 
     #[test]
+    fn a_panic_that_comes_again_at_the_same_place_is_told_once() {
+        assert!(first_panic_at("src/odd.rs:1"));
+        assert!(!first_panic_at("src/odd.rs:1"));
+        assert!(first_panic_at("src/odd.rs:2"));
+    }
+
+    #[test]
     fn the_log_rotates_and_keeps_three() {
         let dir = std::env::temp_dir().join(format!("pzms-log-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -281,6 +305,6 @@ mod live {
     #[ignore]
     fn live_report() {
         let p = crate::vfs::studio_paths();
-        println!("{}", super::report(std::path::Path::new(&p.user_zomboid_dir), &p.pz_install_dir, &p.workshop_dir));
+        println!("{}", super::report(&crate::zomboid_folder::resolve(&p.user_zomboid_dir).unwrap(), &p.pz_install_dir, &p.workshop_dir));
     }
 }

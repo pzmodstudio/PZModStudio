@@ -101,6 +101,8 @@ pub struct MergedPackageInfo {
     /// That profile's id (`built_for_profile_id`): a package belongs to the profile it was built for.
     #[serde(default)]
     pub built_for_profile_id: Option<String>,
+    #[serde(default)]
+    pub list_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -134,6 +136,8 @@ pub struct MasterPatchResult {
     /// package was published instead (a package belongs to the profile it was built for).
     #[serde(default)]
     pub instead_of: Option<String>,
+    #[serde(default)]
+    pub list_error: Option<String>,
 }
 
 mod assets;
@@ -142,6 +146,7 @@ mod packages;
 mod publish;
 mod shim;
 pub mod stale;
+pub mod commands;
 mod transfer;
 
 pub use assets::*;

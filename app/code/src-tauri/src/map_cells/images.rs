@@ -177,8 +177,12 @@ pub fn map_images(pz_install_dir: &str, maps: &[(PathBuf, String)], user_zomboid
     let vanilla = Path::new(pz_install_dir).join("media").join("maps").join(super::VANILLA_MAP);
     let mut dirs = vec![(vanilla, super::VANILLA_MAP.to_string())];
     dirs.extend(maps.iter().cloned());
+    crate::jobs::note_for("map_images", "drawing");
+    crate::jobs::totals_for("map_images", 0, dirs.len() as u64);
     for (dir, folder) in dirs {
-        match folder_image(&dir, &folder, px_per_cell, &cache) {
+        let image = folder_image(&dir, &folder, px_per_cell, &cache);
+        crate::jobs::tick_for("map_images", 0, 1);
+        match image {
             Ok(Some(img)) => out.push(img),
             Ok(None) => {}
             Err(e) => crate::diagnostics::error(format!("[Maps] the image of {} could not be made: {}", folder, e)),
@@ -208,7 +212,7 @@ mod tests {
     fn live_map_images() {
         let p = crate::vfs::studio_paths();
         let started = std::time::Instant::now();
-        let imgs = map_images(&p.pz_install_dir, &[], Path::new(&p.user_zomboid_dir), 16);
+        let imgs = map_images(&p.pz_install_dir, &[], &crate::zomboid_folder::resolve(&p.user_zomboid_dir).unwrap(), 16);
         for i in &imgs {
             println!("{} {} {:?} {}x{} in {:?}", i.id, i.folder, i.bounds, i.width, i.height, started.elapsed());
         }

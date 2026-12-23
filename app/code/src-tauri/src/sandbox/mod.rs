@@ -1,3 +1,7 @@
+mod bridge;
+pub mod commands;
+mod follow;
+mod game;
 pub mod history;
 pub mod load_times;
 pub mod profiler;
@@ -6,9 +10,14 @@ pub mod windows_memory;
 pub mod requires;
 pub mod option_text;
 pub mod card_tally;
+pub mod console_follow;
 mod java_warn;
 mod stack_block;
-mod catch_up;
+pub mod catch_up;
+
+pub use bridge::*;
+pub use follow::*;
+pub use game::*;
 
 use crate::studio_home::StudioJoin;
 use serde::{Deserialize, Serialize};
@@ -104,435 +113,6 @@ impl Severity {
 pub struct LogLinePayload {
     pub line: String,
     pub is_error: bool,
-}
-
-/// Checks Windows task list to detect if ProjectZomboid64.exe is already running.
-pub fn find_running_pz_pid() -> Option<u32> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        let mut cmd = Command::new("tasklist");
-        cmd.args(&["/FI", "IMAGENAME eq ProjectZomboid64.exe", "/FO", "CSV", "/NH"]);
-        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
-
-        if let Ok(output) = cmd.output() {
-            let text = String::from_utf8_lossy(&output.stdout);
-            for line in text.lines() {
-                if line.contains("ProjectZomboid64.exe") {
-                    let parts: Vec<&str> = line.split(',').collect();
-                    if parts.len() >= 2 {
-                        let pid_str = parts[1].trim().trim_matches('"');
-                        if let Ok(pid) = pid_str.parse::<u32>() {
-                            return Some(pid);
-                        }
-                    }
-                }
-            }
-        }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        // The ProjectZomboid64 launcher (or a Java running the game's main class).
-        if let Some(pid) = crate::platform::game_pids().into_iter().next() {
-            return Some(pid);
-        }
-    }
-    None
-}
-
-/// Configures options.ini for windowed or fullscreen mode before launching.
-pub fn configure_options_ini(user_zomboid_dir: &str, is_windowed: bool) {
-    for user_dir in crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir) {
-        let options_path = user_dir.join("options.ini");
-        if options_path.exists() {
-            if let Ok(content) = std::fs::read_to_string(&options_path) {
-                let mut new_lines = Vec::new();
-                let mut found_fullscreen = false;
-
-                // Only the one line the launch mode is about. Everything else the player set —
-                // borderless above all — is theirs and is left alone.
-                for line in content.lines() {
-                    if line.starts_with("fullScreen=") {
-                        new_lines.push(format!("fullScreen={}", !is_windowed));
-                        found_fullscreen = true;
-                    } else {
-                        new_lines.push(line.to_string());
-                    }
-                }
-
-                if !found_fullscreen {
-                    new_lines.push(format!("fullScreen={}", !is_windowed));
-                }
-
-                let updated = new_lines.join("\r\n");
-                if updated != content {
-                    let _ = crate::load_order::ini_parser::write_file_with_backup(
-                        &options_path,
-                        &updated,
-                        &user_dir.studio("PZModStudio_Backups"),
-                    );
-                }
-            }
-        }
-    }
-}
-
-/// A launch that is not the multiplayer test: the test's choices for the Studio Link
-/// (`Lua/PZModStudio_MpAuto.txt`, character and spawn pressed by themselves) are taken away, or the
-/// Link would build the character on its own in a normal game too. Player 1 of the test plays in
-/// the player's own Zomboid folder, so the file was left there.
-pub(crate) fn forget_mp_test_automation(user_zomboid_dir: &str) {
-    let _ = std::fs::remove_file(Path::new(user_zomboid_dir).join("Lua").join("PZModStudio_MpAuto.txt"));
-}
-
-/// Java agents of mods (Zombie Buddy) in the game's launch file only when the mod list has the mod
-/// on: they load outside the mod list, so otherwise they run with any profile.
-fn sync_java_agents_for_launch(install_dir: &Path, user_zomboid_dir: &str) {
-    let Some(z_dir) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() else {
-        return;
-    };
-    // Only a list read whole: an unreadable default.txt must not take the agents out.
-    if let Some(active) = crate::load_order::ini_parser::try_parse_default_txt(&z_dir.join("mods").join("default.txt")) {
-        if let Err(e) = crate::studio_link::sync_java_agents_when_free(install_dir, &z_dir, &active) {
-            crate::diagnostics::error(format!("[StudioLink] {}", e));
-        }
-    }
-    // The memory the player chose, back in the launch file if a game update put its own there.
-    crate::game_memory::reapply_for_launch(install_dir, &z_dir);
-    // The companion mods the player has installed run this build's scripts, not an older Studio's.
-    crate::claude_agent::refresh_if_installed(&z_dir);
-    refresh_bridge_if_installed(&z_dir);
-    // The packages run this build's shim too, not the one of the Studio that published them.
-    let refreshed = crate::patch_generator::refresh_installed_polyfills(&z_dir);
-    if !refreshed.is_empty() {
-        crate::diagnostics::log("INFO", &format!("[Shim] {} package copies brought up to this build", refreshed.len()));
-    }
-    // A copy an older Studio could not move into Zomboid/mods (a server held the files) left the
-    // mod missing and a half-made folder the game loaded: put right, here and in the multiplayer
-    // test's second folder.
-    for dir in [z_dir.clone(), crate::server_manager::mp_test::second_dir(&z_dir)] {
-        for done in crate::server_manager::java_mods::repair_copy_leftovers(&dir) {
-            crate::diagnostics::log("INFO", &format!("[Copies] {}: {}", dir.display(), done));
-        }
-    }
-}
-
-/// Spawns or attaches to an active Project Zomboid process and monitors console.txt in real time.
-pub fn launch_sandbox_and_watch<R: tauri::Runtime>(
-    app_handle: tauri::AppHandle<R>,
-    config: SandboxLaunchConfig,
-) -> Result<u32, String> {
-    let install_dir = Path::new(&config.pz_install_dir);
-    let exe_path = crate::platform::game_launcher(install_dir);
-
-    if !exe_path.exists() {
-        return Err(format!("{} not found at: {}", crate::platform::GAME_EXE, exe_path.display()));
-    }
-
-    let is_normal = config.test_mode.contains("NORMAL");
-    let is_windowed = config.test_mode.contains("WINDOWED");
-
-    // Only a launch that names a screen mode sets one. Bisect's "NORMAL" names none, and used to
-    // switch a player who plays in a window to fullscreen.
-    if is_windowed || config.test_mode.contains("FULLSCREEN") {
-        configure_options_ini(&config.user_zomboid_dir, is_windowed);
-    }
-    sync_java_agents_for_launch(install_dir, &config.user_zomboid_dir);
-    forget_mp_test_automation(&config.user_zomboid_dir);
-
-    // Launch Project Zomboid directly with independent null stdio to ensure clean GUI instantiation
-    let is_already_running = find_running_pz_pid().is_some();
-    let pid = if let Some(existing_pid) = find_running_pz_pid() {
-        existing_pid
-    } else {
-        let mut cmd = Command::new(&exe_path);
-        cmd.current_dir(install_dir);
-
-        if !is_normal {
-            cmd.arg("-debug");
-        }
-
-        // A launch that names no screen mode keeps the player's own.
-        if is_windowed {
-            cmd.arg("-windowed");
-        } else if config.test_mode.contains("FULLSCREEN") {
-            cmd.arg("-fullscreen");
-        }
-        // Compatible copies in Zomboid/mods must win over their Workshop originals.
-        cmd.args(crate::compat::launch_args(&config.user_zomboid_dir));
-        cmd.args(&config.extra_args);
-
-        cmd.stdin(std::process::Stdio::null());
-        cmd.stdout(std::process::Stdio::null());
-        cmd.stderr(std::process::Stdio::null());
-
-        let child = cmd.spawn().map_err(|e| format!("Failed to launch {}: {}", crate::platform::GAME_EXE, e))?;
-        let child_pid = child.id();
-        if is_windowed {
-            crate::claude_agent::start_fit_window_guard();
-        }
-        thread::sleep(Duration::from_millis(300));
-        find_running_pz_pid().unwrap_or(child_pid)
-    };
-
-    // Emit initial log message
-    let app = app_handle.clone();
-    let mode_desc = match config.test_mode.as_str() {
-        "DEBUG_FULLSCREEN" | "MONITORED" => "Debug Mode (Fullscreen)",
-        "DEBUG_WINDOWED" | "WINDOWED" | "WINDOWED_DEEP" => "Debug Mode (Windowed)",
-        "NORMAL_FULLSCREEN" => "Normal Game (Fullscreen)",
-        "NORMAL_WINDOWED" | "NORMAL" | "NORMAL_DIRECT" => "Normal Game (Windowed)",
-        _ => "Custom Mode",
-    };
-
-    if is_already_running {
-        let _ = app.emit("sandbox-log", LogLinePayload {
-            line: format!("[PZ Monitor Center] Project Zomboid is ALREADY RUNNING (PID: {}). Attached to active session! ({})", pid, mode_desc),
-            is_error: false,
-        });
-    } else {
-        let _ = app.emit("sandbox-log", LogLinePayload {
-            line: format!("[PZ Monitor Center] Launched new {} session! PID: {} | {}", crate::platform::GAME_EXE, pid, mode_desc),
-            is_error: false,
-        });
-    }
-
-    watch_console_log(app);
-
-    Ok(pid)
-}
-
-/// Only one thread ever tails `console.txt`, however many times the game is launched: a second
-/// one would double every line and every crash card.
-static LOG_WATCHER_STARTED: AtomicBool = AtomicBool::new(false);
-
-/// Follows the game's `console.txt` and sends each new line to the Monitor Center, whether the
-/// game was launched from the Studio or from Steam. When the file is not there yet — a player who
-/// has never run the game has no log — it waits, and says so instead of sitting silent.
-pub fn watch_console_log<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
-    if LOG_WATCHER_STARTED.swap(true, Ordering::Relaxed) {
-        return;
-    }
-    thread::spawn(move || {
-        let mut file_offset: Option<u64> = None;
-        let mut announced_wait = false;
-        let mut watching: Option<std::path::PathBuf> = None;
-        let mut cards = CardMaker::new();
-        cards.repeats = true;
-        // The session's error lines by shape, kept across sessions ("first time" / "seen before").
-        let mut history: Option<history::Tracker> = None;
-
-        loop {
-            // The folder can be set or corrected while the Studio is open, so look again each time.
-            let found = crate::load_order::mod_info::get_all_user_zomboid_dirs("")
-                .into_iter()
-                .map(|d| d.join("console.txt"))
-                .find(|p| p.is_file());
-
-            let Some(console_txt_path) = found else {
-                if !announced_wait {
-                    announced_wait = true;
-                    let _ = app.emit(
-                        "sandbox-log",
-                        LogLinePayload {
-                            line: "[PZ Monitor Center] No console.txt yet. Start Project Zomboid once and its log appears here.".to_string(),
-                            is_error: false,
-                        },
-                    );
-                }
-                thread::sleep(Duration::from_millis(1000));
-                continue;
-            };
-
-            if watching.as_deref() != Some(console_txt_path.as_path()) {
-                let _ = app.emit(
-                    "sandbox-log",
-                    LogLinePayload {
-                        line: format!("[PZ Monitor Center] Following {}", console_txt_path.display()),
-                        is_error: false,
-                    },
-                );
-                watching = Some(console_txt_path.clone());
-                announced_wait = false;
-                file_offset = std::fs::metadata(&console_txt_path).map(|m| m.len()).ok();
-                let dir = console_txt_path.parent().map(|d| d.to_path_buf()).unwrap_or_default();
-                let bytes = std::fs::read(&console_txt_path).unwrap_or_default();
-                if !bytes.is_empty() && catch_up::session_is_live(&console_txt_path) {
-                    let caught = catch_up::session_so_far(&bytes, &mut cards);
-                    let _ = app.emit("sandbox-log", LogLinePayload { line: format!("[PZ Monitor Center] Read this session from its start: {} cards", caught.cards.len()), is_error: false });
-                    for mut card in caught.cards {
-                        mark_own_mod_installed(&mut card);
-                        let _ = app.emit("sandbox-error-card", card);
-                    }
-                    file_offset = Some(caught.offset);
-                }
-                let seed: Vec<String> = String::from_utf8_lossy(&bytes).lines().map(|l| l.trim_end().to_string()).collect();
-                let mut tracker = history::Tracker::load(&dir);
-                tracker.start_session(&seed);
-                history = Some(tracker);
-            }
-
-            if let Ok(file) = File::open(&console_txt_path) {
-                let mut offset = file_offset.unwrap_or(0);
-                if let Ok(metadata) = file.metadata() {
-                    if metadata.len() < offset {
-                        // A new session truncated the file: read it from the top, and forget the
-                        // last session -- what it blamed, and which lines were already reported.
-                        // Without this a relaunch reported nothing it had reported before, so a
-                        // mod's warning that survived a fix never came back as a card, and the
-                        // Monitor said two warnings over a log that held six.
-                        offset = 0;
-                        cards.new_session();
-                        if let Some(h) = history.as_mut() {
-                            h.start_session(&[]);
-                        }
-                        let _ = app.emit("sandbox-session-started", ());
-                    }
-                }
-                let mut reader = BufReader::new(file);
-                if reader.seek(SeekFrom::Start(offset)).is_ok() {
-                    let mut line_buf: Vec<u8> = Vec::new();
-                    let mut read_any = false;
-                    while reader.read_until(b'\n', &mut line_buf).unwrap_or(0) > 0 {
-                        if !line_buf.ends_with(b"\n") {
-                            let _ = reader.seek(SeekFrom::Current(-(line_buf.len() as i64)));
-                            line_buf.clear();
-                            break;
-                        }
-                        read_any = true;
-                        let trimmed = String::from_utf8_lossy(&line_buf).trim_end().to_string();
-                        let is_error = trimmed.contains("ERROR")
-                            || trimmed.contains("Exception")
-                            || trimmed.contains("KahluaThreadException");
-
-                        let _ = app.emit("sandbox-log", LogLinePayload { line: trimmed.clone(), is_error });
-                        if let Some(h) = history.as_mut() {
-                            h.see(&trimmed);
-                        }
-                        for mut card in cards.line(&trimmed) {
-                            mark_own_mod_installed(&mut card);
-                            let _ = app.emit("sandbox-error-card", card);
-                        }
-                        line_buf.clear();
-                    }
-                    // Nothing more came: an error's card waiting for its exception line goes out.
-                    if !read_any {
-                        if let Some(mut card) = cards.flush() {
-                            mark_own_mod_installed(&mut card);
-                            let _ = app.emit("sandbox-error-card", card);
-                        }
-                    }
-                    file_offset = reader.stream_position().ok();
-                }
-            }
-            if let Some(h) = history.as_mut() {
-                h.flush_if_due();
-            }
-            thread::sleep(Duration::from_millis(250));
-        }
-    });
-}
-
-static OTHER_LOGS_WATCHER_STARTED: AtomicBool = AtomicBool::new(false);
-
-/// One log besides the game's that cards are made from, as it is followed.
-struct OtherLog {
-    /// "server", "player2" or "prerelease": what `TranslatedErrorPayload::log` says.
-    kind: &'static str,
-    offset: Option<u64>,
-    cards: CardMaker,
-}
-
-/// The cards of the other logs the Studio runs: its dedicated server's `server-console.txt` and,
-/// in a multiplayer test, player 2's `console.txt`. The same card maker as the game's, each card
-/// marked with its log (and the server's name), so the Monitor shows a log's own cards beside it
-/// and a fix says which list it reaches. The lines themselves are read by the Monitor's tabs; only
-/// cards come from here. A log rewritten from the top (a new server start) starts its cards over
-/// and says so with `sandbox-log-session-started` (its kind), so only that log's cards are cleared.
-pub fn watch_other_logs<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
-    if OTHER_LOGS_WATCHER_STARTED.swap(true, Ordering::Relaxed) {
-        return;
-    }
-    thread::spawn(move || {
-        let mut logs = [
-            OtherLog { kind: "server", offset: None, cards: CardMaker { repeats: true, ..CardMaker::new() } },
-            OtherLog { kind: "player2", offset: None, cards: CardMaker { repeats: true, ..CardMaker::new() } },
-            OtherLog { kind: "prerelease", offset: None, cards: CardMaker { repeats: true, ..CardMaker::new() } },
-        ];
-        loop {
-            // The Zomboid folder the Studio is set to (Settings), else the one it finds.
-            let saved = crate::vfs::studio_paths().user_zomboid_dir;
-            let Some(primary) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&saved).into_iter().next() else {
-                thread::sleep(Duration::from_millis(2000));
-                continue;
-            };
-            for log in logs.iter_mut() {
-                let path = match log.kind {
-                    "server" => primary.join("server-console.txt"),
-                    "prerelease" => crate::game_builds::prerelease_dir(&crate::game_builds::load_config(), &primary).join("console.txt"),
-                    _ => crate::server_manager::mp_test::second_dir(&primary).join("console.txt"),
-                };
-                let kind = log.kind;
-                let name = || match kind {
-                    "server" => crate::server_manager::get_dedicated_server_status(primary.to_string_lossy().into_owned()).ok().and_then(|s| s.server_name),
-                    _ => None,
-                };
-                let (cards, restarted) = follow_other_log(log, &path);
-                if restarted {
-                    let _ = app.emit("sandbox-log-session-started", kind);
-                }
-                for mut card in cards {
-                    // Each log numbers its own cards: the kind keeps them apart from the game's.
-                    card.id = format!("{}-{}", kind, card.id);
-                    card.log = Some(kind.to_string());
-                    card.log_name = name();
-                    mark_own_mod_installed(&mut card);
-                    let _ = app.emit("sandbox-error-card", card);
-                }
-            }
-            thread::sleep(Duration::from_millis(500));
-        }
-    });
-}
-
-/// What one other log added since the last look, as cards, and whether the log started over (a
-/// new server start rewrote it). Starts at the end of the file the first time (what is new from
-/// now on, as the game's watcher does).
-fn follow_other_log(log: &mut OtherLog, path: &std::path::Path) -> (Vec<TranslatedErrorPayload>, bool) {
-    let Ok(file) = File::open(path) else { return (Vec::new(), false) };
-    let len = file.metadata().map(|m| m.len()).unwrap_or(0);
-    let Some(mut offset) = log.offset else {
-        log.offset = Some(len);
-        return (Vec::new(), false);
-    };
-    let restarted = len < offset;
-    if restarted {
-        offset = 0;
-        log.cards.new_session();
-    }
-    let mut out = Vec::new();
-    let mut reader = BufReader::new(file);
-    if reader.seek(SeekFrom::Start(offset)).is_err() {
-        return (out, restarted);
-    }
-    let mut buf: Vec<u8> = Vec::new();
-    let mut read_any = false;
-    let mut at = offset;
-    while reader.read_until(b'\n', &mut buf).unwrap_or(0) > 0 {
-        // A line still being written (no newline yet) is read again whole next time.
-        if !buf.ends_with(b"\n") {
-            break;
-        }
-        read_any = true;
-        at += buf.len() as u64;
-        out.extend(log.cards.line(String::from_utf8_lossy(&buf).trim_end()));
-        buf.clear();
-    }
-    if !read_any {
-        out.extend(log.cards.flush());
-    }
-    log.offset = Some(at);
-    (out, restarted)
 }
 
 /// A line the game wrote at a level of its own (`ERROR: ...`, `LOG  : ...`); the lines in between
@@ -653,6 +233,10 @@ struct OptionGroup {
 /// How many labels a card spells out; the rest are counted.
 const OPTION_LABELS_SHOWN: usize = 6;
 
+fn counted(n: usize, one: &str, many: &str) -> String {
+    format!("{} {}", n, if n == 1 { one } else { many })
+}
+
 /// The card for the errors of the game's Options > Mods page: the mods whose labels they are when
 /// the labels match the errors one for one, else a card that says it names none. A warning: the
 /// game logs each and goes on; nothing to do to play.
@@ -687,22 +271,22 @@ fn option_text_card(group: &OptionGroup, index: Option<&option_text::OptionIndex
     let (title, explanation, action) = match variant {
         "one" => (
             format!("{}: option labels with a % the game cannot format", mods_said),
-            format!("The game's Options > Mods page writes every mod option label through Java's text formatting, where % starts a placeholder. {} gives {} labels as plain text with a bare % ({}{}). Each one made the game fail at {}, in its own code, so the log names no mod there: {} errors ({}), the same as these labels give. The game logged each one and went on.", mods_said, labels.len(), shown, more_text, at, count, seen),
+            format!("The game's Options > Mods page writes every mod option label through Java's text formatting, where % starts a placeholder. {} gives {} as plain text with a bare % ({}{}). Each one made the game fail at {}, in its own code, so the log names no mod there: {} ({}), the same as these labels give. The game logged each one and went on.", mods_said, counted(labels.len(), "label", "labels"), shown, more_text, at, counted(count, "error", "errors"), seen),
             "Nothing to do to play. The fix is for its author: write %% for each percent sign in those labels (in the translation text too, if a label becomes a translation key). Save report has the log lines and each label with its file and line.".to_string(),
         ),
         "many" => (
-            format!("{} errors from mod option labels with a % the game cannot format", count),
-            format!("The game's Options > Mods page writes every mod option label through Java's text formatting, where % starts a placeholder. These mods give labels as plain text with a bare %: {}. Their {} labels ({}{}) made the game fail at {}, in its own code, so the log names no mod there: {} errors ({}), the same as these labels give. The game logged each one and went on.", mods_said, labels.len(), shown, more_text, at, count, seen),
+            format!("{} from mod option labels with a % the game cannot format", counted(count, "error", "errors")),
+            format!("The game's Options > Mods page writes every mod option label through Java's text formatting, where % starts a placeholder. These mods give labels as plain text with a bare %: {}. Their {} ({}{}) made the game fail at {}, in its own code, so the log names no mod there: {} ({}), the same as these labels give. The game logged each one and went on.", mods_said, counted(labels.len(), "label", "labels"), shown, more_text, at, counted(count, "error", "errors"), seen),
             "Nothing to do to play. The fix is for their authors: write %% for each percent sign in those labels (in the translation text too, if a label becomes a translation key). Save report has the log lines and each label with its file and line.".to_string(),
         ),
         "unnamed" => (
-            format!("{} errors from a mod option label with a % (no mod named)", count),
-            format!("The game failed {} times at {} writing a mod option label through Java's text formatting ({}): a label given as plain text with a % that is not written %%. The log names no mod. Labels like that are in {} ({}{}), but they do not give these errors one for one, so the Studio names no mod. The game logged each one and went on.", count, at, seen, mods_said, shown, more_text),
+            format!("{} from a mod option label with a % (no mod named)", counted(count, "error", "errors")),
+            format!("The game failed {} at {} writing a mod option label through Java's text formatting ({}): a label given as plain text with a % that is not written %%. The log names no mod. Labels like that are in {} ({}{}), but they do not give these errors one for one, so the Studio names no mod. The game logged each one and went on.", counted(count, "time", "times"), at, seen, mods_said, shown, more_text),
             "Nothing to do to play. Save report has the log lines, for the author of the mod behind them.".to_string(),
         ),
         _ => (
-            format!("{} errors from a mod option label with a % (no mod named)", count),
-            format!("The game failed {} times at {} writing a mod option label through Java's text formatting ({}): a label given as plain text with a % that is not written %%. The log names no mod, and the Studio did not find such a label in the Lua of the mods you have on (a label made in code cannot be read without running it). The game logged each one and went on.", count, at, seen),
+            format!("{} from a mod option label with a % (no mod named)", counted(count, "error", "errors")),
+            format!("The game failed {} at {} writing a mod option label through Java's text formatting ({}): a label given as plain text with a % that is not written %%. The log names no mod, and the Studio did not find such a label in the Lua of the mods you have on (a label made in code cannot be read without running it). The game logged each one and went on.", counted(count, "time", "times"), at, seen),
             "Nothing to do to play. Save report has the log lines, for the author of the mod behind them.".to_string(),
         ),
     };
@@ -1011,6 +595,27 @@ impl CardMaker {
 
     /// The cards this line completes (usually none, at most two).
     pub fn line(&mut self, line: &str) -> Vec<TranslatedErrorPayload> {
+        match crate::watcher::or_skip(|| self.read(line)) {
+            Some(cards) => cards,
+            None => {
+                self.drop_block();
+                Vec::new()
+            }
+        }
+    }
+
+    fn drop_block(&mut self) {
+        self.stack = None;
+        self.pending = None;
+        self.pending_has_detail = false;
+        self.in_error = false;
+        self.block_mods.clear();
+        self.option_block = None;
+        self.pending_frame = None;
+        self.pending_key = None;
+    }
+
+    fn read(&mut self, line: &str) -> Vec<TranslatedErrorPayload> {
         let line = without_log_time(line);
         if let Some(block) = self.stack.as_mut() {
             if block.takes(line) {
@@ -1018,7 +623,7 @@ impl CardMaker {
                 return Vec::new();
             }
             let mut out = self.end_stack();
-            out.extend(self.line(line));
+            out.extend(self.read(line));
             return out;
         }
         if self.option_block.is_none() && stack_block::starts(line) {
@@ -1402,10 +1007,10 @@ fn mod_of_jar(jar: &str) -> Option<String> {
         std::iter::once(dir.join("mod.info")).chain(common)
     });
     for info in infos {
-        if let Ok(text) = std::fs::read_to_string(&info) {
-            let name = text.lines().find_map(|l| l.trim().strip_prefix("name=")).map(str::trim).filter(|n| !n.is_empty());
-            if let Some(name) = name {
-                return Some(name.to_string());
+        if let Ok(bytes) = std::fs::read(&info) {
+            let name = crate::catalog::modinfo::parse_game_mod_info(&String::from_utf8_lossy(&bytes)).name.map(|n| n.trim().to_string());
+            if let Some(name) = name.filter(|n| !n.is_empty()) {
+                return Some(name);
             }
         }
     }
@@ -1907,10 +1512,10 @@ pub fn tail_lines(path: &Path, n: usize) -> std::io::Result<Vec<String>> {
 static STATS_CACHE: std::sync::Mutex<Option<(std::path::PathBuf, u64, Option<std::time::SystemTime>, Vec<ModErrorStat>)>> = std::sync::Mutex::new(None);
 
 pub fn error_stats_from_console(user_zomboid_dir: &str) -> Vec<ModErrorStat> {
-    let Some(path) = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
+    let Some(path) = crate::zomboid_folder::resolve(user_zomboid_dir)
+        .ok()
         .map(|d| d.join("console.txt"))
-        .find(|p| p.is_file())
+        .filter(|p| p.is_file())
     else {
         return Vec::new();
     };
@@ -2907,435 +2512,29 @@ fn translate_log_error_rule(line: &str, counter: usize) -> Option<TranslatedErro
     }
 }
 
-/// Terminates a running Project Zomboid instance using OS process signals or taskkill.
-pub fn kill_pz_game(pid: Option<u32>, force: bool) -> Result<String, String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        let mut cmd = Command::new("taskkill");
-        if force {
-            cmd.arg("/F");
-        }
-        if let Some(p) = pid {
-            // Only ever the game: a stale or mistaken PID must not close another program.
-            cmd.args(&["/FI", "IMAGENAME eq ProjectZomboid64.exe", "/PID", &p.to_string()]);
-        } else {
-            cmd.args(&["/IM", "ProjectZomboid64.exe"]);
-        }
-        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
-
-        let output = cmd.output().map_err(|e| format!("Failed to execute taskkill: {}", e))?;
-        if output.status.success() {
-            let msg = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            Ok(if msg.is_empty() { "Project Zomboid process terminated successfully.".to_string() } else { msg })
-        } else {
-            let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
-            // The message is in Windows' language: ask whether the game still runs instead.
-            if find_running_pz_pid().is_none() {
-                Ok("Project Zomboid is not running.".to_string())
-            } else {
-                Err(format!("Taskkill error: {}", err))
-            }
-        }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        // Only ever the game: a stale or mistaken PID must not close another program.
-        let games = crate::platform::game_pids();
-        let targets: Vec<u32> = match pid {
-            Some(p) if games.contains(&p) => vec![p],
-            Some(p) => return Err(format!("Process {} is not Project Zomboid.", p)),
-            None => games,
-        };
-        if targets.is_empty() {
-            return Ok("Project Zomboid is not running.".to_string());
-        }
-        for p in &targets {
-            crate::platform::kill(*p, true, force)?;
-        }
-        Ok("Project Zomboid process terminated successfully.".to_string())
-    }
-}
-
-/// The games to close: `pid` when it is one of them; without it, the one running. Refused for two
-/// or more (a multiplayer test's players), where a guess could close the wrong one.
-pub fn close_targets(pid: Option<u32>, running: &[u32]) -> Result<Vec<u32>, String> {
-    match pid {
-        Some(p) if running.contains(&p) => Ok(vec![p]),
-        Some(_) if running.is_empty() => Ok(Vec::new()),
-        Some(p) => Err(format!("Process {} is not Project Zomboid; the game runs as {:?}.", p, running)),
-        None if running.len() > 1 => Err(format!(
-            "{} games are running ({:?}): give the pid of the one to close, or end a multiplayer test with mp_test_stop.",
-            running.len(),
-            running
-        )),
-        None => Ok(running.to_vec()),
-    }
-}
-
-/// Closes the game the way its window's X does (it saves on the way out), waiting up to
-/// `wait_secs`; only then, or with `force`, it is ended at once. Says which happened.
-pub fn close_pz_game(pid: Option<u32>, force: bool, wait_secs: u64) -> Result<String, String> {
-    let targets = close_targets(pid, &crate::platform::game_pids())?;
-    if targets.is_empty() {
-        return Ok("Project Zomboid is not running.".to_string());
-    }
-    let gone = || !crate::platform::game_pids().iter().any(|p| targets.contains(p));
-    if !force {
-        for p in &targets {
-            let _ = kill_pz_game(Some(*p), false);
-        }
-        let until = std::time::Instant::now() + Duration::from_secs(wait_secs);
-        while std::time::Instant::now() < until {
-            if gone() {
-                return Ok("Project Zomboid closed normally (it saves on the way out).".to_string());
-            }
-            thread::sleep(Duration::from_millis(500));
-        }
-    }
-    for p in &targets {
-        kill_pz_game(Some(*p), true)?;
-    }
-    Ok(if force {
-        "Project Zomboid was ended at once (force): what it had not saved yet is lost.".to_string()
-    } else {
-        format!("Project Zomboid did not close within {} s, so it was ended at once: what it had not saved yet is lost.", wait_secs)
-    })
-}
-
-/// Launches ProjectZomboid64.exe directly with custom CLI flags.
-pub fn launch_pz_direct(
-    pz_install_dir: &str,
-    user_zomboid_dir: &str,
-    debug: bool,
-    windowed: bool,
-    nosteam: bool,
-    extra_args: &[String],
-) -> Result<u32, String> {
-    let install_path = Path::new(pz_install_dir);
-    let exe_path = crate::platform::game_launcher(install_path);
-
-    if !exe_path.exists() {
-        return Err(format!("{} not found at: {}", crate::platform::GAME_EXE, exe_path.display()));
-    }
-
-    if windowed {
-        configure_options_ini(user_zomboid_dir, true);
-    }
-    sync_java_agents_for_launch(install_path, user_zomboid_dir);
-    forget_mp_test_automation(user_zomboid_dir);
-
-    let mut cmd = Command::new(&exe_path);
-    cmd.current_dir(install_path);
-
-    if debug {
-        cmd.arg("-debug");
-    }
-    if nosteam {
-        cmd.arg("-nosteam");
-    }
-    for arg in extra_args {
-        cmd.arg(arg);
-    }
-    if !extra_args.iter().any(|a| a == "-modfolders") {
-        cmd.args(crate::compat::launch_args(user_zomboid_dir));
-    }
-
-    cmd.stdin(std::process::Stdio::null());
-    cmd.stdout(std::process::Stdio::null());
-    cmd.stderr(std::process::Stdio::null());
-
-    let child = cmd.spawn().map_err(|e| format!("Failed to spawn {}: {}", crate::platform::GAME_EXE, e))?;
-    let child_pid = child.id();
-    thread::sleep(Duration::from_millis(300));
-    Ok(find_running_pz_pid().unwrap_or(child_pid))
-}
-
-/// Writes an action/command to the IPC command queue file for the companion mod to consume.
-pub fn write_game_ipc_command(user_zomboid_dir: &str, command: serde_json::Value) -> Result<String, String> {
-    let lua_dir = Path::new(user_zomboid_dir).join("Lua");
-    let _ = std::fs::create_dir_all(&lua_dir);
-
-    let json_text = serde_json::to_string_pretty(&command)
-        .map_err(|e| format!("Failed to serialize IPC command: {}", e))?;
-
-    // Primary target: Zomboid/Lua/pz_ipc_queue.json (read by PZ getFileReader)
-    let ipc_path_lua = lua_dir.join("pz_ipc_queue.json");
-    // Whole or not at all: the bridge never reads half a command.
-    crate::load_order::ini_parser::atomic_write(&ipc_path_lua, &json_text)
-        .map_err(|e| format!("Failed to write IPC command queue at {}: {}", ipc_path_lua.display(), e))?;
-
-    // Secondary fallback: Zomboid/pz_ipc_queue.json
-    let ipc_path_root = Path::new(user_zomboid_dir).join("pz_ipc_queue.json");
-    let _ = crate::load_order::ini_parser::atomic_write(&ipc_path_root, &json_text);
-
-    Ok(format!("IPC command successfully enqueued at {}", ipc_path_lua.display()))
-}
-
-/// Reads the latest response emitted by the companion mod from pz_ipc_resp.json.
-pub fn read_game_ipc_response(user_zomboid_dir: &str) -> Result<Option<serde_json::Value>, String> {
-    let resp_path_lua = Path::new(user_zomboid_dir).join("Lua").join("pz_ipc_resp.json");
-    let resp_path_root = Path::new(user_zomboid_dir).join("pz_ipc_resp.json");
-
-    let target_path = if resp_path_lua.exists() {
-        resp_path_lua
-    } else if resp_path_root.exists() {
-        resp_path_root
-    } else {
-        return Ok(None);
-    };
-
-    let content = std::fs::read_to_string(&target_path)
-        .map_err(|e| format!("Failed to read IPC response: {}", e))?;
-
-    if content.trim().is_empty() || content.trim() == "{}" {
-        return Ok(None);
-    }
-
-    let parsed: serde_json::Value = serde_json::from_str(&content)
-        .map_err(|e| format!("Failed to parse IPC response JSON: {}", e))?;
-
-    Ok(Some(parsed))
-}
-
-/// Canonical bridge script from app/mods/Z_PZModStudio_Bridge, compiled in.
-const BRIDGE_CLIENT_LUA: &str =
-    include_str!("../../../../mods/Z_PZModStudio_Bridge/media/lua/client/PZModStudio_Bridge.lua");
-
-/// The Bridge's mod.info for Build 41 (the folder's root) and Build 42 (`42/`).
-const BRIDGE_MOD_INFO: &str = r#"name=PZ Mod Studio - Live Bridge
-id=Z_PZModStudio_Bridge
-description=Companion IPC Bridge for PZ Mod Studio and AI Agents to execute real-time game commands, equip items, and debug live sessions.
-poster=poster.png
-icon=icon.png
-modversion=1.0.0
-versionMin=41.00
-"#;
-const BRIDGE_MOD_INFO_42: &str = r#"name=PZ Mod Studio - Live Bridge
-id=Z_PZModStudio_Bridge
-description=Companion IPC Bridge for PZ Mod Studio and AI Agents to execute real-time game commands, equip items, and debug live sessions.
-poster=poster.png
-icon=icon.png
-modversion=1.0.0
-versionMin=42.0.0
-"#;
-
-/// True when the bridge in `<user_zomboid_dir>/mods` is missing or differs from the scripts and
-/// mod.info bundled in this build (so fixes, and the name the Mods screen shows, reach existing
-/// installs, not only new ones).
-pub fn bridge_companion_mod_needs_update(user_zomboid_dir: &str) -> bool {
-    let root = Path::new(user_zomboid_dir).join("mods").join("Z_PZModStudio_Bridge");
-    let b42 = root.join("42").join("media").join("lua");
-    let same = |path: std::path::PathBuf, expected: &str| {
-        std::fs::read_to_string(path).is_ok_and(|current| current.replace("
-", "
-") == expected)
-    };
-    !(same(b42.join("client").join("PZModStudio_Bridge.lua"), BRIDGE_CLIENT_LUA)
-        && same(b42.join("shared").join("Z_PZModStudio_Polyfills.lua"), crate::patch_generator::MASTER_POLYFILL_LUA)
-        && same(root.join("mod.info"), BRIDGE_MOD_INFO)
-        && same(root.join("42").join("mod.info"), BRIDGE_MOD_INFO_42)
-        && !b42.join("server").join("PZModStudio_Bridge_Server.lua").exists())
-}
-
-/// The Bridge, when the player installed it, brought up to this build (scripts and mod.info);
-/// never installed here when it is not there. Called at launch and at the app's start. True when
-/// it was rewritten.
-pub fn refresh_bridge_if_installed(z_dir: &Path) -> bool {
-    if !z_dir.join("mods").join("Z_PZModStudio_Bridge").is_dir() {
-        return false;
-    }
-    let z = z_dir.to_string_lossy();
-    if !bridge_companion_mod_needs_update(&z) {
-        return false;
-    }
-    match install_bridge_companion_mod(&z) {
-        Ok(_) => true,
-        Err(e) => {
-            crate::diagnostics::error(format!("[Bridge] {}", e));
-            false
-        }
-    }
-}
-
-/// Installs (or refreshes) the Z_PZModStudio_Bridge companion mod in the user's Zomboid/mods directory.
-pub fn install_bridge_companion_mod(user_zomboid_dir: &str) -> Result<String, String> {
-    let target_mod_dir = Path::new(user_zomboid_dir)
-        .join("mods")
-        .join("Z_PZModStudio_Bridge");
-
-    let client_lua_dir = target_mod_dir.join("media").join("lua").join("client");
-    let b42_dir = target_mod_dir.join("42");
-    std::fs::create_dir_all(&client_lua_dir)
-        .map_err(|e| format!("Failed to create directories for bridge mod: {}", e))?;
-    std::fs::create_dir_all(&b42_dir)
-        .map_err(|e| format!("Failed to create 42 directory for bridge mod: {}", e))?;
-
-    let mod_info_content = BRIDGE_MOD_INFO;
-    let b42_mod_info_content = BRIDGE_MOD_INFO_42;
-
-    let lua_script_content = BRIDGE_CLIENT_LUA;
-
-    let shared_lua_dir = target_mod_dir.join("media").join("lua").join("shared");
-    let _ = std::fs::create_dir_all(&shared_lua_dir);
-
-    let b42_media_dir = b42_dir.join("media");
-    let b42_client_dir = b42_media_dir.join("lua").join("client");
-    let b42_shared_dir = b42_media_dir.join("lua").join("shared");
-    let _ = std::fs::create_dir_all(&b42_client_dir);
-    let _ = std::fs::create_dir_all(&b42_shared_dir);
-
-    // Older versions also installed the client script under server/, which made it load twice
-    // in single player (two consumers racing for the same queue file). Remove those copies.
-    for server_dir in [target_mod_dir.join("media").join("lua").join("server"), b42_media_dir.join("lua").join("server")] {
-        let _ = std::fs::remove_file(server_dir.join("PZModStudio_Bridge_Server.lua"));
-        let _ = std::fs::remove_dir(&server_dir); // only if now empty
-    }
-
-    let polyfills_content = crate::patch_generator::generate_master_polyfill_lua();
-    let _ = std::fs::write(shared_lua_dir.join("Z_PZModStudio_Polyfills.lua"), &polyfills_content);
-    let _ = std::fs::write(b42_shared_dir.join("Z_PZModStudio_Polyfills.lua"), &polyfills_content);
-
-    let _ = std::fs::write(target_mod_dir.join("mod.info"), mod_info_content);
-    let _ = std::fs::write(b42_dir.join("mod.info"), b42_mod_info_content);
-    let _ = std::fs::write(client_lua_dir.join("PZModStudio_Bridge.lua"), lua_script_content);
-    let _ = std::fs::write(b42_client_dir.join("PZModStudio_Bridge.lua"), lua_script_content);
-
-    let png_bytes = crate::patch_generator::get_preview_png_bytes();
-    let _ = std::fs::write(target_mod_dir.join("poster.png"), &png_bytes);
-    let _ = std::fs::write(target_mod_dir.join("icon.png"), &png_bytes);
-    let _ = std::fs::write(b42_dir.join("poster.png"), &png_bytes);
-    let _ = std::fs::write(b42_dir.join("icon.png"), &png_bytes);
-
-    let meta = serde_json::json!({
-        "is_packaged": true,
-        "is_visible_in_modlist": true,
-        "created_at": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs().to_string()).unwrap_or_default(),
-        "packaged_mod_ids": [],
-        "merged_file_paths": []
-    });
-    let _ = std::fs::write(target_mod_dir.join("patch_metadata.json"), serde_json::to_string_pretty(&meta).unwrap_or_default());
-
-    Ok(format!("Bridge mod successfully installed at {}", target_mod_dir.display()))
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct LogFileInfo {
-    pub file_name: String,
-    pub absolute_path: String,
-    pub size_bytes: u64,
-    pub modified_timestamp: u64,
-    pub is_active_console: bool,
-}
-
-pub fn list_available_log_files(user_zomboid_dir: &str) -> Vec<LogFileInfo> {
-    let mut files = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    for u_dir in user_dirs {
-        // 1. Check console.txt
-        let console_p = u_dir.join("console.txt");
-        if console_p.exists() && seen.insert(console_p.clone()) {
-            let meta = std::fs::metadata(&console_p).ok();
-            let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-            let mod_time = meta.and_then(|m| m.modified().ok())
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-
-            files.push(LogFileInfo {
-                file_name: "console.txt".to_string(),
-                absolute_path: console_p.to_string_lossy().to_string(),
-                size_bytes: size,
-                modified_timestamp: mod_time,
-                is_active_console: true,
-            });
-        }
-
-        // The Studio's dedicated server writes its own log beside it: a server that did not start
-        // is read there ("Open the last session" takes whichever of the two is newer).
-        let server_p = u_dir.join("server-console.txt");
-        if server_p.exists() && seen.insert(server_p.clone()) {
-            let meta = std::fs::metadata(&server_p).ok();
-            files.push(LogFileInfo {
-                file_name: "server-console.txt".to_string(),
-                absolute_path: server_p.to_string_lossy().to_string(),
-                size_bytes: meta.as_ref().map(|m| m.len()).unwrap_or(0),
-                modified_timestamp: meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
-                is_active_console: false,
-            });
-        }
-
-        // 2. Check Logs/ folder
-        let logs_dir = u_dir.join("Logs");
-        if logs_dir.exists() {
-            if let Ok(entries) = std::fs::read_dir(logs_dir) {
-                for entry in entries.flatten() {
-                    let p = entry.path();
-                    if p.is_file() && p.extension().map(|e| e == "txt").unwrap_or(false) {
-                        if seen.insert(p.clone()) {
-                            let meta = std::fs::metadata(&p).ok();
-                            let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-                            let mod_time = meta.and_then(|m| m.modified().ok())
-                                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                                .map(|d| d.as_secs())
-                                .unwrap_or(0);
-
-                            let fname = p.file_name().unwrap_or_default().to_string_lossy().to_string();
-                            files.push(LogFileInfo {
-                                file_name: fname,
-                                absolute_path: p.to_string_lossy().to_string(),
-                                size_bytes: size,
-                                modified_timestamp: mod_time,
-                                is_active_console: false,
-                            });
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // The pre-release's own data folder writes its console there.
-    if let Some(primary) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() {
-        let pre = crate::game_builds::prerelease_dir(&crate::game_builds::load_config(), &primary);
-        let log = pre.join("console.txt");
-        if crate::game_builds::data_dir::is_prepared(&pre) && seen.insert(log.clone()) {
-            if let Ok(meta) = std::fs::metadata(&log) {
-                let name = pre.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                files.push(LogFileInfo {
-                    file_name: format!("{}/console.txt", name),
-                    absolute_path: log.to_string_lossy().to_string(),
-                    size_bytes: meta.len(),
-                    modified_timestamp: meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
-                    is_active_console: false,
-                });
-            }
-        }
-    }
-
-    files.sort_by(|a, b| b.modified_timestamp.cmp(&a.modified_timestamp));
-    files
-}
-
-pub fn read_log_file(file_path: &str, max_lines: Option<usize>) -> Result<Vec<String>, String> {
-    let path = Path::new(file_path);
-    if !path.exists() {
-        return Err(format!("File does not exist: {}", file_path));
-    }
-
-    if let Some(limit) = max_lines {
-        return tail_lines(path, limit).map_err(|e| format!("Error opening file: {}", e));
-    }
-    let file = File::open(path).map_err(|e| format!("Error opening file: {}", e))?;
-    Ok(lossy_lines(BufReader::new(file)).collect())
-}
-
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_jars_mod_is_named_the_way_the_game_names_it() {
+        let dir = std::env::temp_dir().join(format!("pzms-jar-mod-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mods = dir.join("mods");
+        for (folder, text) in [("Folder", None), ("Last", Some("id=A\nname=Old\nname=New\n")), ("Spaced", Some("id=A\n  name=Indented\r\n")), ("Empty", Some("id=A\nname=\n"))] {
+            let version = mods.join(folder).join("42");
+            std::fs::create_dir_all(version.join("media").join("java").join("client")).unwrap();
+            if let Some(text) = text {
+                std::fs::write(version.join("mod.info"), text).unwrap();
+            }
+        }
+        let jar = |folder: &str| mods.join(folder).join("42").join("media").join("java").join("client").join("X.jar").to_string_lossy().to_string();
+        assert_eq!(mod_of_jar(&jar("Last")).as_deref(), Some("New"));
+        assert_eq!(mod_of_jar(&jar("Spaced")).as_deref(), Some("Indented"));
+        assert_eq!(mod_of_jar(&jar("Empty")).as_deref(), Some("Empty"));
+        assert_eq!(mod_of_jar(&jar("Folder")).as_deref(), Some("Folder"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_log_with_a_code_page_accent_still_reads() {
@@ -3415,13 +2614,43 @@ mod tests {
     }
 
     #[test]
+    fn line_endings_alone_never_make_the_bridge_out_of_date() {
+        let dir = std::env::temp_dir().join(format!("pzms-bridge-eol-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let z = dir.to_string_lossy().to_string();
+        install_bridge_companion_mod(&z).unwrap();
+        let root = dir.join("mods/Z_PZModStudio_Bridge");
+        let files = [
+            (root.join("42/media/lua/client/PZModStudio_Bridge.lua"), BRIDGE_CLIENT_LUA),
+            (root.join("42/media/lua/shared/Z_PZModStudio_Polyfills.lua"), crate::patch_generator::MASTER_POLYFILL_LUA),
+            (root.join("mod.info"), BRIDGE_MOD_INFO),
+            (root.join("42/mod.info"), BRIDGE_MOD_INFO_42),
+        ];
+        let lf = |t: &str| t.replace("\r\n", "\n");
+        let crlf = |t: &str| lf(t).replace('\n', "\r\n");
+        for (name, eol) in [("LF", &lf as &dyn Fn(&str) -> String), ("CRLF", &crlf)] {
+            for (path, text) in &files {
+                std::fs::write(path, eol(text)).unwrap();
+            }
+            assert!(!bridge_companion_mod_needs_update(&z), "every file written with {} line endings", name);
+        }
+        let (path, text) = &files[0];
+        std::fs::write(path, lf(text).replacen("PRIVILEGED_ACTIONS", "PRIVILEGED_ACTION_", 1)).unwrap();
+        assert!(bridge_companion_mod_needs_update(&z), "a changed line still counts");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_app_s_start_refreshes_an_installed_bridge_with_its_old_name() {
         let dir = std::env::temp_dir().join(format!("pzms-bridge-start-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // Not installed: nothing made.
         assert!(!refresh_bridge_if_installed(&dir));
         assert!(!dir.join("mods/Z_PZModStudio_Bridge").exists(), "never installed at start");
-        // Installed by an older Studio: this build's scripts, but the old name in mod.info.
+        assert!(install_bridge_companion_mod(&dir.to_string_lossy()).is_err(), "never into a Zomboid folder that is not there");
+        assert!(!dir.exists());
+        std::fs::create_dir_all(&dir).unwrap();
         install_bridge_companion_mod(&dir.to_string_lossy()).unwrap();
         let info = dir.join("mods/Z_PZModStudio_Bridge/mod.info");
         let info42 = dir.join("mods/Z_PZModStudio_Bridge/42/mod.info");
@@ -4740,6 +3969,16 @@ mod option_card_tests {
         assert_eq!(last.title, "11 errors from a mod option label with a % (no mod named)");
         // Not the Studio's profiler at the bottom of the stack either.
         assert!(cards.iter().all(|c| c.mod_name.as_deref() != Some("PZ Mod Studio Profiler")));
+    }
+
+    #[test]
+    fn a_single_error_is_said_in_the_singular() {
+        let fail = option_text::FormatFail::Unknown(")".into());
+        let group = OptionGroup { id: "g".into(), seen: vec![option_text::Seen { main_line: None, fail: fail.clone() }], samples: vec![(fail, 1, Vec::new())] };
+        let card = option_text_card(&group, None);
+        assert_eq!(card.title, "1 error from a mod option label with a % (no mod named)");
+        assert!(card.explanation.starts_with("The game failed 1 time at MainOptions.lua writing"), "{}", card.explanation);
+        assert_eq!(counted(2, "time", "times"), "2 times");
     }
 
     #[test]

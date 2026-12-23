@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LAYOUTS, addableCards, placedCards, showCard } from './hubLayout';
-import { ghostOf, landingIndex, pickerCards, placeCard } from './hubPicker';
+import { ghostOf, pickerCards, placeCard } from './hubPicker';
 import { widgetDef } from './hubWidgets';
 
 describe('hubPicker', () => {
@@ -21,15 +21,14 @@ describe('hubPicker', () => {
   it('has no ghost for a card already on the board', () => {
     const on = placedCards(board, 'full')[0].id;
     expect(ghostOf(board, 'full', on, true)).toBeNull();
-    expect(ghostOf(board, 'full', 'calculator', true)).toEqual({ id: 'calculator', size: 's' });
+    expect(ghostOf(board, 'full', 'mcp', true)).toEqual({ id: 'mcp', size: 'm' });
   });
 
   it('places the ghost last, with the size picked', () => {
-    const ghost = { id: 'calculator', size: 'l' as const };
+    const ghost = { id: 'mcp', size: 'l' as const };
     const next = placeCard(board, 'full', ghost);
     const placed = placedCards(next, 'full');
-    expect(placed[placed.length - 1]).toMatchObject({ id: 'calculator', size: 'l' });
-    expect(landingIndex(board, 'full', ghost)).toBe(placed.length - 1);
+    expect(placed[placed.length - 1]).toMatchObject({ id: 'mcp', size: 'l' });
   });
 
   it('is empty when every card is on', () => {

@@ -3100,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "pz-mod-studio"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -3124,6 +3124,7 @@ dependencies = [
  "tauri-plugin-opener",
  "ureq",
  "walkdir",
+ "webview2-com",
  "windows-native-keyring-store",
  "windows-sys 0.59.0",
  "zip",

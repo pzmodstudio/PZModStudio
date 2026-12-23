@@ -40,7 +40,7 @@ describe('every in-app redirect goes through goTo', () => {
 
   it('the Mod List and Diagnostics light their targets through goTo', () => {
     const text = (p: string) => ALL.find((f) => f.path === p)!.text;
-    expect(text('components/load_order/LoadOrderModule.tsx')).toMatch(/data-goto=\{`mod:\$\{mod\.mod_id\}`\}/);
+    expect(text('components/load_order/ModListRow.tsx')).toMatch(/data-goto=\{`mod:\$\{id\}`\}/);
     expect(text('components/load_order/LoadOrderModule.tsx')).toMatch(/goTo\(\{ target: `mod:\$\{finalId\}`/);
     expect(text('components/health/HealthModule.tsx')).toMatch(/revealNow\(el\)/);
     expect(text('components/merger/MergerModule.tsx')).toMatch(/goTo\(\{ target: `conflict:/);

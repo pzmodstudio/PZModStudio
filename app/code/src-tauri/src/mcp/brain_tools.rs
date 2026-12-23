@@ -59,7 +59,7 @@ fn perf(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> 
     let drifts = perf_drift::drifts_for(paths);
     let mut out = json!({ "drifts": drifts });
     if let Some(id) = args.get("mod_id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
-        let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("No Zomboid folder found")?;
+        let z = super::tools::zomboid_of(paths)?;
         let s = perf_drift::series(&crate::performance::load(&z).sessions).into_iter().find(|s| s.mod_id == id);
         out["series"] = serde_json::to_value(s).map_err(|e| e.to_string())?;
     }

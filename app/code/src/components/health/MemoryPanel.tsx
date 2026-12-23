@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
 import { useChangeRevision } from '../../services/changes';
 import { GameMemory } from '../../types';
+import { memoryAdvice } from '../../utils/gameMemory';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { Panel } from '../../theme/ui';
 import { TauriService } from '../../services/tauri';
@@ -61,7 +62,7 @@ export const MemoryPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
   };
 
   const current = mem.current_mb;
-  const ranOut = mem.out_of_memory.length > 0;
+  const advice = memoryAdvice(mem);
   const updateUndid = mem.chosen_mb !== null && current !== null && mem.chosen_mb !== current;
 
   return (
@@ -90,9 +91,9 @@ export const MemoryPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
         </div>
       )}
 
-      {ranOut && (
+      {advice && (
         <div className="pz-card-flat text-xs border border-red-800/60 bg-red-950/30 text-red-200 px-3 py-2">
-          {t('gameMemory.ranOut', { count: mem.out_of_memory.length, logs: mem.out_of_memory.slice(0, 3).join(', ') })}
+          {advice === 'windows' ? t('gameMemory.windowsNoRaise') : t('gameMemory.ranOut', { count: mem.out_of_memory.length, logs: mem.out_of_memory.slice(0, 3).join(', ') })}
         </div>
       )}
       {mem.windows_low_memory.length > 0 && (

@@ -105,8 +105,8 @@ pub fn missing_ids<'a>(named: impl IntoIterator<Item = &'a String>, installed: &
 
 /// Whether the scan can be trusted to say a mod is gone.
 fn scan_is_whole(paths: &StudioPaths, installed: &[ModManifest], missing: usize) -> bool {
-    let z = Path::new(&paths.user_zomboid_dir);
-    if paths.user_zomboid_dir.is_empty() || !z.join("mods").is_dir() {
+    let Ok(z) = crate::zomboid_folder::resolve(&paths.user_zomboid_dir) else { return false };
+    if !z.join("mods").is_dir() {
         return false;
     }
     if !paths.workshop_dir.is_empty() {
@@ -244,7 +244,8 @@ pub fn forget_missing_mods(paths: &StudioPaths, installed: &[ModManifest]) -> Ve
 
 /// `forget_missing_mods`; with `write` false it only says what it would take out.
 fn forget(paths: &StudioPaths, installed: &[ModManifest], write: bool) -> Vec<String> {
-    let z = Path::new(&paths.user_zomboid_dir);
+    let Ok(zomboid) = crate::zomboid_folder::resolve(&paths.user_zomboid_dir) else { return Vec::new() };
+    let z = zomboid.as_path();
     let instances = z.studio("PZModStudio_Instances");
     let master = z.studio("PZModStudio_MasterLoadOrder.json");
     let backups = z.studio("PZModStudio_Backups");
@@ -340,7 +341,7 @@ fn forget(paths: &StudioPaths, installed: &[ModManifest], write: bool) -> Vec<St
 
     // The profiles and the master list are read and written again here: not while another write
     // of them is going on.
-    let held = super::lock_profiles();
+    let Ok(held) = super::lock_profiles(z) else { return Vec::new() };
     for f in &profile_files {
         prune_json(f, &PROFILE_KEYS, &gone, &backups);
     }
@@ -458,7 +459,8 @@ mod tests {
                 _ => None,
             })
         };
-        let z = Path::new(&paths.user_zomboid_dir);
+        let zomboid = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).unwrap();
+        let z = zomboid.as_path();
         for e in std::fs::read_dir(z.join("Server")).unwrap().filter_map(|e| e.ok()).filter(|e| e.path().extension().is_some_and(|x| x == "ini")) {
             let content = std::fs::read_to_string(e.path()).unwrap();
             let Some(new) = server_ini_without(&content, &gone, &item_of) else { continue };

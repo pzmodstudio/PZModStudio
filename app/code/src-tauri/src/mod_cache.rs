@@ -28,7 +28,7 @@ fn dir(kind: &str) -> Option<PathBuf> {
         return None; // never the PC's own Zomboid folder from a test
     }
     let paths = crate::vfs::studio_paths();
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next()?;
+    let z = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).ok()?;
     Some(z.studio("PZModStudio_Cache/mods").join(kind))
 }
 

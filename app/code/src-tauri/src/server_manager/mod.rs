@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use crate::load_order::mod_info::get_all_user_zomboid_dirs;
 
+pub mod commands;
 pub mod dedicated;
 pub mod java_mods;
 pub mod mod_sync;
@@ -66,52 +66,30 @@ pub struct ServerQuickSettings {
     pub map_names: String,
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn list_server_configs(user_zomboid_dir: String) -> Result<Vec<PZServerConfig>, String> {
     let mut configs = Vec::new();
-
-    for user_dir in get_all_user_zomboid_dirs(&user_zomboid_dir) {
-        let server_dir = user_dir.join("Server");
-        if server_dir.exists() {
-            if let Ok(entries) = fs::read_dir(&server_dir) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.is_file() && path.extension().and_then(|s| s.to_str()) == Some("ini") {
-                        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-                        if let Ok(content) = fs::read_to_string(&path) {
-                            let mut mods = Vec::new();
-                            let mut workshop_items = Vec::new();
-
-                            for line in content.lines() {
-                                let trimmed = line.trim();
-                                if trimmed.starts_with("Mods=") {
-                                    mods = trimmed[5..]
-                                        .split(';')
-                                        .map(|s| s.trim().to_string())
-                                        .filter(|s| !s.is_empty())
-                                        .collect();
-                                } else if trimmed.starts_with("WorkshopItems=") {
-                                    workshop_items = trimmed[14..]
-                                        .split(';')
-                                        .map(|s| s.trim().to_string())
-                                        .filter(|s| !s.is_empty())
-                                        .collect();
-                                }
-                            }
-
-                            configs.push(PZServerConfig {
-                                name,
-                                file_path: path.to_string_lossy().to_string(),
-                                mods,
-                                workshop_items,
-                            });
-                        }
-                    }
-                }
+    let server_dir = primary_dir(&user_zomboid_dir)?.join("Server");
+    let Ok(entries) = fs::read_dir(&server_dir) else { return Ok(configs) };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() || path.extension().and_then(|s| s.to_str()) != Some("ini") {
+            continue;
+        }
+        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let Ok(content) = fs::read_to_string(&path) else { continue };
+        let mut mods = Vec::new();
+        let mut workshop_items = Vec::new();
+        for line in content.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("Mods=") {
+                mods = trimmed[5..].split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+            } else if trimmed.starts_with("WorkshopItems=") {
+                workshop_items = trimmed[14..].split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
             }
         }
+        configs.push(PZServerConfig { name, file_path: path.to_string_lossy().to_string(), mods, workshop_items });
     }
-
     Ok(configs)
 }
 
@@ -120,7 +98,7 @@ pub fn list_server_configs(user_zomboid_dir: String) -> Result<Vec<PZServerConfi
 /// up with it. The ids come from the catalog of what is really installed, not from the caller, so
 /// a mod held by several Workshop items (or an item holding several mods) lands in both lines
 /// correctly. Everything else in the file keeps its place, and the previous file is backed up.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn sync_client_to_server(
     paths: crate::vfs::StudioPaths,
     file_path: String,
@@ -141,7 +119,7 @@ pub fn sync_client_to_server(
     );
     let updated = mod_sync::with_mod_lines(&content, &lines);
 
-    let backups = Path::new(&paths.user_zomboid_dir).studio("PZModStudio_Backups");
+    let backups = primary_dir(&paths.user_zomboid_dir)?.studio("PZModStudio_Backups");
     crate::load_order::ini_parser::write_file_with_backup(path, &updated, &backups)?;
     Ok(lines)
 }
@@ -151,7 +129,7 @@ pub fn sync_client_to_server(
 /// Java mod whose jar ZombieBuddy has not approved on this PC (the server refuses it), a Workshop
 /// mod linked into `Zomboid/mods` or copied there and outdated since, and, for a server started
 /// without Steam (`nosteam`), a mod that is only in the Workshop folder.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn check_server_mods(
     paths: crate::vfs::StudioPaths,
     file_path: String,
@@ -167,7 +145,7 @@ pub fn check_server_mods(
     report.issues.extend(java_mods::agent_issue(&content, &program_dir, Path::new(&crate::vfs::trusted_install_dir()), dedicated));
     report.issues.extend(java_mods::copy_issues(&java_mods::copies_needed(&catalog, &report.mods, nosteam.unwrap_or(false))));
     if !nosteam.unwrap_or(false) {
-        let log = crate::sandbox::read_log_text(&primary_dir(&paths.user_zomboid_dir).join("server-console.txt")).unwrap_or_default();
+        let log = crate::sandbox::read_log_text(&primary_dir(&paths.user_zomboid_dir)?.join("server-console.txt")).unwrap_or_default();
         report.issues.extend(unreachable::issues(&unreachable::find(&catalog, &content, &log, &unreachable::ask_steam)));
     }
     report.issues.sort_by(|a, b| a.severity.cmp(&b.severity));
@@ -177,28 +155,30 @@ pub fn check_server_mods(
 /// Copies into `Zomboid/mods` the mods of this server's `Mods=` the check asks for: only in the
 /// Steam Workshop folder (`nosteam`), linked there instead of copied, or copied and outdated
 /// since. Returns the copies made.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn copy_workshop_mods_for_server(
     paths: crate::vfs::StudioPaths,
     file_path: String,
     nosteam: Option<bool>,
 ) -> Result<Vec<String>, String> {
+    let zomboid = primary_dir(&paths.user_zomboid_dir)?;
     let content = fs::read_to_string(Path::new(&file_path))
         .map_err(|e| format!("Cannot read {}: {}", file_path, e))?;
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
     let found = java_mods::copies_needed(&catalog, &mod_sync::ini_list(&content, "Mods"), nosteam.unwrap_or(false));
-    java_mods::copy_into_mods(&primary_dir(&paths.user_zomboid_dir), &found)
+    java_mods::copy_into_mods(&zomboid, &found)
 }
 
 /// Copies ZombieBuddy's `zbNative.dll` and `ZombieBuddy.jar` from the game's folder into the
 /// dedicated server's folder (when servers start from it), so its servers load Java mods.
 /// Refused while the Studio's server runs from that folder.
 pub fn copy_zombiebuddy_to_dedicated(user_zomboid_dir: &str) -> Result<Vec<String>, String> {
+    let zomboid = primary_dir(user_zomboid_dir)?;
     let (program_dir, dedicated) = server_program_dir();
     if !dedicated {
         return Err("Servers start from the game's own folder: ZombieBuddy's files are already there when the game ran with it.".to_string());
     }
-    if let Ok(st) = get_dedicated_server_status(primary_dir(user_zomboid_dir).to_string_lossy().to_string()) {
+    if let Ok(st) = get_dedicated_server_status(zomboid.to_string_lossy().to_string()) {
         let same = st.program_dir.as_deref().map(|d| Path::new(d) == program_dir).unwrap_or(false);
         if st.is_running && same {
             return Err("The Studio's server is running from the dedicated server's folder: stop it first, then copy.".to_string());
@@ -207,7 +187,7 @@ pub fn copy_zombiebuddy_to_dedicated(user_zomboid_dir: &str) -> Result<Vec<Strin
     java_mods::copy_agent_files(Path::new(&crate::vfs::trusted_install_dir()), &program_dir)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn copy_zombiebuddy_to_dedicated_cmd(paths: crate::vfs::StudioPaths) -> Result<Vec<String>, String> {
     copy_zombiebuddy_to_dedicated(&paths.user_zomboid_dir)
 }
@@ -265,14 +245,8 @@ pub fn server_program_dir() -> (PathBuf, bool) {
     }
 }
 
-fn primary_dir(user_zomboid_dir: &str) -> PathBuf {
-    if !user_zomboid_dir.is_empty() {
-        PathBuf::from(user_zomboid_dir)
-    } else if let Some(home) = dirs_next::home_dir() {
-        home.join("Zomboid")
-    } else {
-        PathBuf::from(".")
-    }
+fn primary_dir(user_zomboid_dir: &str) -> Result<PathBuf, String> {
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?)
 }
 
 pub(crate) fn server_pid_alive(pid: u32) -> bool {
@@ -289,15 +263,7 @@ pub fn create_new_server_config(user_zomboid_dir: String, server_name: String) -
         ));
     }
 
-    let user_path = if user_zomboid_dir.is_empty() {
-        dirs_next::home_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("Zomboid")
-    } else {
-        PathBuf::from(user_zomboid_dir)
-    };
-
-    let server_dir = user_path.join("Server");
+    let server_dir = primary_dir(&user_zomboid_dir)?.join("Server");
     fs::create_dir_all(&server_dir).map_err(|e| e.to_string())?;
 
     let ini_path = server_dir.join(format!("{}.ini", clean_name));
@@ -356,7 +322,7 @@ pub fn delete_server_config(
         return Err("Invalid server name.".to_string());
     }
 
-    let primary_user_dir = primary_dir(&user_zomboid_dir);
+    let primary_user_dir = primary_dir(&user_zomboid_dir)?;
     if let Some(state) = read_server_state(&primary_user_dir.studio("pz_server_state.json")) {
         if state.server_name.as_deref() == Some(srv_name.as_str()) && tracked_server_pid(&state).is_some() {
             return Err(format!("The server '{}' is running: stop it before deleting it.", srv_name));
@@ -389,19 +355,13 @@ pub fn delete_server_config(
     Ok(true)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn save_server_log_snapshot(
     user_zomboid_dir: String,
     server_name: String,
     custom_lines: Option<Vec<String>>,
 ) -> Result<String, String> {
-    let user_dirs = get_all_user_zomboid_dirs(&user_zomboid_dir);
-    if user_dirs.is_empty() {
-        return Err("Invalid Zomboid directory.".to_string());
-    }
-
-    let primary_dir = &user_dirs[0];
-    let logs_dir = primary_dir.join("Logs");
+    let logs_dir = primary_dir(&user_zomboid_dir)?.join("Logs");
     let _ = fs::create_dir_all(&logs_dir);
 
     // Format: "servertest - 2026-08-24_10-48-00.txt"
@@ -426,7 +386,7 @@ pub fn save_server_log_snapshot(
     Ok(target_path.to_string_lossy().to_string())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn launch_dedicated_server(
     pz_install_dir: String,
     user_zomboid_dir: String,
@@ -435,8 +395,7 @@ pub fn launch_dedicated_server(
     nosteam: Option<bool>,
     admin_password: Option<String>,
 ) -> Result<u32, String> {
-    // The server is started from the game folder the Studio saved, not one the page names, or
-    // from the dedicated server program when the player chose it (Host & Launcher).
+    let primary_user_dir = primary_dir(&user_zomboid_dir)?;
     let _ = pz_install_dir;
     let dedicated_dir = dedicated::chosen_server_dir();
     let dedicated_layout = dedicated_dir.as_deref().and_then(dedicated::layout);
@@ -476,10 +435,8 @@ pub fn launch_dedicated_server(
         }
     }
 
-    // A server the game made has no RCON password: give it one, so Stop saves before quitting and
-    // the Discord commands can talk to it.
-    let ini_path = Path::new(&user_zomboid_dir).join("Server").join(format!("{}.ini", clean_name));
-    if let Err(e) = ensure_rcon_password(&ini_path, &Path::new(&user_zomboid_dir).studio("PZModStudio_Backups")) {
+    let ini_path = primary_user_dir.join("Server").join(format!("{}.ini", clean_name));
+    if let Err(e) = ensure_rcon_password(&ini_path, &primary_user_dir.studio("PZModStudio_Backups")) {
         crate::diagnostics::error(format!("[Servers] Could not set an RCON password for {}: {}", clean_name, e));
     }
 
@@ -491,7 +448,7 @@ pub fn launch_dedicated_server(
     if !is_nosteam && ini_path.is_file() {
         let paths = crate::vfs::studio_paths();
         let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &user_zomboid_dir, None);
-        match unreachable::leave_out(&ini_path, &primary_dir(&user_zomboid_dir), &catalog) {
+        match unreachable::leave_out(&ini_path, &primary_user_dir, &catalog) {
             Ok(found) if !found.is_empty() => {
                 crate::diagnostics::error(format!(
                     "[Servers] {}: left out of WorkshopItems= what a server cannot download: {}",
@@ -521,14 +478,6 @@ pub fn launch_dedicated_server(
     let pz_server_bat = install_path.join("ProjectZomboidServer.bat");
     let start_server_bat = install_path.join("StartServer64.bat");
     let pz_exe = install_path.join(crate::platform::GAME_EXE);
-
-    let primary_user_dir = if !user_zomboid_dir.is_empty() {
-        Path::new(&user_zomboid_dir).to_path_buf()
-    } else if let Some(home) = dirs_next::home_dir() {
-        home.join("Zomboid")
-    } else {
-        Path::new(".").to_path_buf()
-    };
 
     // A second server on the same port, with the first one's PID forgotten, could never be stopped.
     if let Some(state) = read_server_state(&primary_user_dir.studio("pz_server_state.json")) {
@@ -792,21 +741,14 @@ fn read_server_state(state_file: &Path) -> Option<DedicatedServerStatus> {
 /// Stops the dedicated server this app launched (the PID saved in pz_server_state.json),
 /// together with its child processes. Never touches unrelated java.exe processes.
 /// Returns Ok(false) when there is no tracked server to stop.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn stop_dedicated_server(user_zomboid_dir: String, _pid: Option<u32>) -> Result<bool, String> {
     // Asked for: the Discord channel says "stopped", not "crashed", and the restart watcher (in
     // the app, whichever process asked) does not start it again.
+    let primary_user_dir = primary_dir(&user_zomboid_dir)?;
     crate::discord::note_stop_asked();
-    restarts::note_stop_asked(&primary_dir(&user_zomboid_dir));
+    restarts::note_stop_asked(&primary_user_dir);
     {
-        let primary_user_dir = if !user_zomboid_dir.is_empty() {
-            Path::new(&user_zomboid_dir).to_path_buf()
-        } else if let Some(home) = dirs_next::home_dir() {
-            home.join("Zomboid")
-        } else {
-            Path::new(".").to_path_buf()
-        };
-
         let state_file = primary_user_dir.studio("pz_server_state.json");
         let Some(state) = read_server_state(&state_file) else {
             return Ok(false);
@@ -896,15 +838,9 @@ pub fn running_world_refusal(user_zomboid_dir: &str, save_id: &str) -> Option<St
     is_server_world(save_id, &name).then(|| format!("This is the world of the server {}, which is running: stop the server first (Servers), then try again.", name))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn get_dedicated_server_status(user_zomboid_dir: String) -> Result<DedicatedServerStatus, String> {
-    let primary_user_dir = if !user_zomboid_dir.is_empty() {
-        Path::new(&user_zomboid_dir).to_path_buf()
-    } else if let Some(home) = dirs_next::home_dir() {
-        home.join("Zomboid")
-    } else {
-        Path::new(".").to_path_buf()
-    };
+    let primary_user_dir = primary_dir(&user_zomboid_dir)?;
 
     let state_file = primary_user_dir.studio("pz_server_state.json");
     let mut state = if state_file.exists() {
@@ -966,18 +902,12 @@ pub fn get_dedicated_server_status(user_zomboid_dir: String) -> Result<Dedicated
     Ok(state)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn get_dedicated_server_logs(
     user_zomboid_dir: String,
     max_lines: Option<usize>,
 ) -> Result<Vec<String>, String> {
-    let primary_user_dir = if !user_zomboid_dir.is_empty() {
-        Path::new(&user_zomboid_dir).to_path_buf()
-    } else if let Some(home) = dirs_next::home_dir() {
-        home.join("Zomboid")
-    } else {
-        Path::new(".").to_path_buf()
-    };
+    let primary_user_dir = primary_dir(&user_zomboid_dir)?;
 
     let limit = max_lines.unwrap_or(300).max(20).min(2000);
 
@@ -1043,15 +973,9 @@ fn is_clean_player_name(name: &str) -> bool {
     trimmed.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == ' ')
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn get_connected_players(user_zomboid_dir: String) -> Result<Vec<ConnectedPlayer>, String> {
-    let primary_user_dir = if !user_zomboid_dir.is_empty() {
-        Path::new(&user_zomboid_dir).to_path_buf()
-    } else if let Some(home) = dirs_next::home_dir() {
-        home.join("Zomboid")
-    } else {
-        Path::new(".").to_path_buf()
-    };
+    let primary_user_dir = primary_dir(&user_zomboid_dir)?;
 
     // 1. Check pz_server_players.json from Bridge Companion Mod (both in Lua/ and root)
     let players_file_lua = primary_user_dir.join("Lua").join("pz_server_players.json");
@@ -1356,74 +1280,6 @@ pub fn get_connected_players(user_zomboid_dir: String) -> Result<Vec<ConnectedPl
 }
 
 #[tauri::command]
-pub fn send_server_command(
-    user_zomboid_dir: String,
-    action: String,
-    target: Option<String>,
-    message: Option<String>,
-    reason: Option<String>,
-) -> Result<bool, String> {
-    let primary_user_dir = if !user_zomboid_dir.is_empty() {
-        Path::new(&user_zomboid_dir).to_path_buf()
-    } else if let Some(home) = dirs_next::home_dir() {
-        home.join("Zomboid")
-    } else {
-        Path::new(".").to_path_buf()
-    };
-
-    let payload = serde_json::json!({
-        "action": action,
-        "target": target,
-        "message": message,
-        "reason": reason,
-        "timestamp": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
-    });
-
-    let json_text = serde_json::to_string_pretty(&payload).unwrap_or_default();
-
-    // 1. Write to Zomboid/Lua/ (where PZ getFileReader reads)
-    let lua_dir = primary_user_dir.join("Lua");
-    let _ = fs::create_dir_all(&lua_dir);
-    // Whole or not at all: the game never reads half a command.
-    let write = |p: PathBuf| crate::load_order::ini_parser::atomic_write(p, &json_text);
-    let _ = write(lua_dir.join("pz_server_commands.json"));
-    let _ = write(lua_dir.join("pz_ipc_queue.json"));
-
-    // 2. Write to root Zomboid/ (fallback)
-    let _ = write(primary_user_dir.join("pz_server_commands.json"));
-    let _ = write(primary_user_dir.join("pz_ipc_queue.json"));
-
-    // 3. If setting role / access level, persist to pz_player_roles.json
-    if action == "set_access_level" || action == "grant_admin" || action == "set_role" {
-        if let Some(ref t) = target {
-            let role_val = message.clone().unwrap_or_else(|| "admin".to_string());
-            let roles_file = lua_dir.join("pz_player_roles.json");
-            let mut roles_map: std::collections::HashMap<String, String> = if roles_file.exists() {
-                fs::read_to_string(&roles_file)
-                    .ok()
-                    .and_then(|s| serde_json::from_str(&s).ok())
-                    .unwrap_or_default()
-            } else {
-                std::collections::HashMap::new()
-            };
-
-            if role_val == "none" || role_val.is_empty() || role_val.to_lowercase() == "user" {
-                roles_map.remove(t);
-            } else {
-                roles_map.insert(t.clone(), role_val);
-            }
-
-            if let Ok(serialized) = serde_json::to_string_pretty(&roles_map) {
-                let _ = crate::load_order::ini_parser::atomic_write(&roles_file, &serialized);
-                let _ = crate::load_order::ini_parser::atomic_write(primary_user_dir.join("pz_player_roles.json"), &serialized);
-            }
-        }
-    }
-
-    Ok(true)
-}
-
-#[tauri::command(async)]
 pub fn get_server_quick_settings(file_path: String) -> Result<ServerQuickSettings, String> {
     let path = Path::new(&file_path);
     if !path.exists() {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cues from '../../../public/splash/splash.json';
-import { cueOpacity, cueShift, cueTop, filmIntroDone, filmVolume, parseSplashInfo, splashPhase } from './splashCues';
+import { cueOpacity, cueShift, cueTop, showContinue, filmVolume, parseSplashInfo, splashPhase } from './splashCues';
 import { parseStartupFilm } from '../../services/startupFilm';
 
 const shipped = parseSplashInfo(cues);
@@ -10,8 +10,9 @@ const held = { ...cue, line: 2, in: 11, hold: null, out: null };
 describe('splash film cues', () => {
   it('reads the shipped cues', () => {
     expect(shipped).not.toBeNull();
-    expect(shipped?.duration).toBe(14);
-    expect(shipped?.loop).toBe('splash-loop.webm');
+    expect(shipped?.duration).toBe(69);
+    expect(shipped?.loop).toBeNull();
+    expect(cues.loopDuration).toBe(shipped?.duration);
     expect(shipped?.phrases.map((c) => c.line)).toEqual([0, 1, 2]);
   });
 
@@ -38,10 +39,11 @@ describe('splash film cues', () => {
     expect(cueOpacity(held, Infinity)).toBe(1);
   });
 
-  it('is done once the held phrase is fully in', () => {
-    const info = { duration: 14, loop: null, phrases: [cue, held] };
-    expect(filmIntroDone(info, 11.9)).toBe(false);
-    expect(filmIntroDone(info, 12)).toBe(true);
+  it('shows the continue prompt at 100 percent without waiting for the film or the loading flag', () => {
+    expect(showContinue(99, true)).toBe(false);
+    expect(showContinue(100, true)).toBe(true);
+    expect(showContinue(100, false)).toBe(true);
+    expect(showContinue(92, false)).toBe(true);
   });
 
   it('keeps a phrase above the loading panel', () => {

@@ -6,10 +6,12 @@
 //! A rule here is honoured by the sort as if the mod had written `loadModAfter` itself, and the
 //! health check says when the list breaks one, in the player's own words.
 
+pub mod commands;
 pub mod community;
 pub mod index;
 pub mod ficha;
 pub mod brain;
+pub mod memory_events;
 pub mod learned;
 pub mod stats;
 pub mod suspects;
@@ -20,7 +22,6 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
-use crate::load_order::mod_info::get_existing_user_zomboid_dirs;
 
 const RULES_FILE: &str = "PZModStudio_Rules.json";
 
@@ -41,11 +42,7 @@ struct RulesFile {
 }
 
 fn rules_path(user_zomboid_dir: &str) -> Result<PathBuf, String> {
-    get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .map(|d| d.studio(RULES_FILE))
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?.studio(RULES_FILE))
 }
 
 /// Every rule on disk; none when there is no file yet.
@@ -75,6 +72,7 @@ pub fn add_rule(user_zomboid_dir: &str, mod_id: &str, after: &str, note: Option<
     if mod_id == after {
         return Err("A mod cannot load after itself.".to_string());
     }
+    let _held = crate::file_lock::hold_store_of(user_zomboid_dir, "load_rules.lock")?;
     let mut rules = load_rules(user_zomboid_dir);
     if rules.iter().any(|r| r.mod_id == after && r.after == mod_id) {
         return Err(format!("There is already a rule the other way round: {} loads after {}.", after, mod_id));
@@ -89,6 +87,7 @@ pub fn add_rule(user_zomboid_dir: &str, mod_id: &str, after: &str, note: Option<
 }
 
 pub fn remove_rule(user_zomboid_dir: &str, mod_id: &str, after: &str) -> Result<Vec<UserRule>, String> {
+    let _held = crate::file_lock::hold_store_of(user_zomboid_dir, "load_rules.lock")?;
     let mut rules = load_rules(user_zomboid_dir);
     let before = rules.len();
     rules.retain(|r| !(r.mod_id == mod_id && r.after == after));
@@ -131,7 +130,19 @@ mod tests {
     }
 
     #[test]
+    fn rules_added_at_once_are_all_kept() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let (_t, z) = zomboid("race");
+        let user = z.clone();
+        crate::file_lock::race::in_threads(4, 20, move |w, i| {
+            add_rule(&user, &format!("Mod{}_{}", w, i), "Library", None).unwrap();
+        });
+        assert_eq!(load_rules(&z).len(), 80);
+    }
+
+    #[test]
     fn rules_are_kept_once_each_and_can_go() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, z) = zomboid("keep");
         assert!(load_rules(&z).is_empty());
         add_rule(&z, "Overhaul", "Library", Some("recipes vanish otherwise".into())).unwrap();

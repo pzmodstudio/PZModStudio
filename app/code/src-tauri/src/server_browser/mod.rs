@@ -11,6 +11,8 @@
 //! The public list comes from the Steam Web API (`IGameServersService/GetServerList`), which
 //! needs the player's Web API key; the answer is never kept on disk (the request carries it).
 
+pub mod commands;
+
 use crate::studio_home::StudioJoin;
 use serde::{Deserialize, Serialize};
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
@@ -114,11 +116,13 @@ pub fn public_servers(key: &str, search: &str, limit: u32) -> Result<Vec<PublicS
         filter.push_str(&format!("\\name_match\\*{}*", search.replace('\\', "")));
     }
     let query = vec![("key".to_string(), key.to_string()), ("filter".to_string(), filter), ("limit".to_string(), limit.clamp(1, 20000).to_string())];
-    let body = crate::workshop::polite::fetch(crate::workshop::polite::Request::Get { url: LIST_URL, query: &query }, Duration::ZERO, None).map_err(|r| match r {
+    let body = crate::workshop::polite::fetch(crate::workshop::polite::Request::Get { url: LIST_URL, query: &query }, Duration::ZERO).map_err(|r| match r {
         crate::workshop::polite::Refusal::Busy(s) => format!("Steam is limiting requests; try again in {} s.", s),
+        crate::workshop::polite::Refusal::Pacing(s) => format!("The Studio is pacing its Steam requests; try again in {} s.", s),
+        crate::workshop::polite::Refusal::Blocked(_) => "Steam is not answering this PC for now (403); try again later.".to_string(),
         crate::workshop::polite::Refusal::Status(403) => "Steam refused the Web API key (403). Check it in Settings.".to_string(),
         crate::workshop::polite::Refusal::Status(s) => format!("Steam answered {}.", s),
-        crate::workshop::polite::Refusal::Network(e) => format!("Steam could not be reached: {}", e),
+        crate::workshop::polite::Refusal::Network(e) => format!("Steam could not be reached: {}", e.replace(key, "[redacted]")),
     })?;
     let mut list = parse_list(&body)?;
     list.sort_by(|a, b| b.players.cmp(&a.players).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
@@ -637,8 +641,27 @@ pub fn read_saved(user_zomboid_dir: &Path) -> Vec<SavedServer> {
 }
 
 pub fn write_saved(user_zomboid_dir: &Path, list: &[SavedServer]) -> Result<(), String> {
+    write_saved_at(&saved_path(user_zomboid_dir), list)
+}
+
+fn write_saved_at(path: &Path, list: &[SavedServer]) -> Result<(), String> {
     let text = serde_json::to_string_pretty(list).map_err(|e| e.to_string())?;
-    crate::load_order::ini_parser::atomic_write(&saved_path(user_zomboid_dir), &text).map_err(|e| e.to_string())
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    crate::load_order::ini_parser::atomic_write(path, &text).map_err(|e| e.to_string())
+}
+
+#[test]
+fn first_server_creates_its_directory() {
+    let dir = std::env::temp_dir().join(format!("studio-first-server-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("servers/saved_servers.json");
+    write_saved_at(&path, &[]).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "[]");
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_dir(path.parent().unwrap()).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }
 
 pub fn password_key(address: &str) -> String {
@@ -658,7 +681,7 @@ pub fn save_server(user_zomboid_dir: &Path, mut server: SavedServer, password: O
     let key = password_key(&server.address);
     match password {
         Some("") => {
-            let _ = crate::secrets::delete(&key);
+            crate::secrets::delete(&key)?;
             server.has_password = false;
         }
         Some(p) => {
@@ -687,7 +710,7 @@ pub fn save_server(user_zomboid_dir: &Path, mut server: SavedServer, password: O
 }
 
 pub fn forget_server(user_zomboid_dir: &Path, address: &str) -> Result<Vec<SavedServer>, String> {
-    let _ = crate::secrets::delete(&password_key(address));
+    crate::secrets::delete(&password_key(address))?;
     let mut list = read_saved(user_zomboid_dir);
     list.retain(|s| !s.address.eq_ignore_ascii_case(address.trim()));
     write_saved(user_zomboid_dir, &list)?;
@@ -805,7 +828,7 @@ mod tests {
     #[ignore]
     fn live_join_launch() {
         let p = crate::vfs::studio_paths();
-        let z = std::path::PathBuf::from(&p.user_zomboid_dir);
+        let z = crate::zomboid_folder::resolve(&p.user_zomboid_dir).unwrap();
         let address = std::env::var("PZMS_JOIN").unwrap();
         note_join(&z, &address, "studio_jointest", "", None).unwrap();
         let mut args = crate::compat::launch_args(&p.user_zomboid_dir);
@@ -819,7 +842,7 @@ mod tests {
     #[test]
     #[ignore]
     fn live_saved_filled() {
-        let z = std::path::PathBuf::from(crate::vfs::studio_paths().user_zomboid_dir);
+        let z = crate::zomboid_folder::resolve(&crate::vfs::studio_paths().user_zomboid_dir).unwrap();
         for s in read_saved_filled(&z) {
             println!("{} {} joined={:?} seen={:?} items={:?} mods={:?}", s.name, s.address, s.last_joined, s.mods_seen, s.items, s.mods);
         }

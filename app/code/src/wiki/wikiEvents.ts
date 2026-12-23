@@ -2,6 +2,9 @@ export const WIKI_PAGE_EVENT = 'pzms-help-page';
 export const WIKI_SEARCH_EVENT = 'pzms-wiki-search';
 export const WIKI_SHOWN_EVENT = 'pzms-wiki-shown';
 
+export const WIKI_TOGGLE_EVENT = 'pzms-wiki-toggle';
+export const toggleWiki = () => window.dispatchEvent(new Event(WIKI_TOGGLE_EVENT));
+
 export interface WikiOpen {
   page: string;
   section?: number;

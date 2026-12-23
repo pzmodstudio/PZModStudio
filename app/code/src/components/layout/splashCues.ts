@@ -54,11 +54,7 @@ export const cueOpacity = (c: SplashCue, t: number): number => {
   return t > fadeOutAt && c.fade > 0 ? (c.out - t) / c.fade : 1;
 };
 
-export const filmIntroDone = (info: SplashFilmInfo, t: number): boolean => {
-  const held = info.phrases.filter((c) => c.out === null);
-  const last = held.length > 0 ? held : info.phrases;
-  return t >= Math.max(...last.map((c) => c.in + c.fade));
-};
+export const showContinue = (progress: number, isLoading: boolean): boolean => progress >= 100 || !isLoading;
 
 export const splashPhase = (s: { enabled: boolean; reduced: boolean; failed: boolean; ended: boolean }): SplashPhase =>
   !s.enabled || s.reduced || s.failed ? 'static' : s.ended ? 'loop' : 'film';

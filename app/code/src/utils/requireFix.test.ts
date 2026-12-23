@@ -1,5 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { applyRequireFix, packageForPatch } from './requireFix';
+import { AskingFile, applyRequireFix, confirmCopyRewrites, packageForPatch, rewriteRequires } from './requireFix';
+
+describe('a fixed copy that rewrites require paths', () => {
+  it('asks only when the copy would rewrite a file, naming the files', async () => {
+    const asked: string[][] = [];
+    const confirm = async (files: string[]) => (asked.push(files), false);
+    expect(await confirmCopyRewrites([], confirm)).toBe(true);
+    expect(asked).toEqual([]);
+    expect(await confirmCopyRewrites(['media/lua/client/a.lua'], confirm)).toBe(false);
+    expect(asked).toEqual([['media/lua/client/a.lua']]);
+  });
+});
+
+describe('rewriting a require path from a Monitor card', () => {
+  const fix = { from: 'Old/Mod', to: 'New/Mod' };
+  const asking: AskingFile[] = [{ mod_id: 'A', mod_name: 'Mod A', relative_path: 'media/lua/client/a.lua' }, { mod_id: 'B', mod_name: 'Mod B', relative_path: 'media/lua/client/b.lua' }];
+  const texts: Record<string, string> = { 'media/lua/client/a.lua': 'local x = require "Old/Mod"', 'media/lua/client/b.lua': 'print(1)' };
+  const run = (answer: boolean) => {
+    const log: string[] = [];
+    const result = rewriteRequires(asking, fix, {
+      confirm: async (files) => (log.push(`ask ${files.map((f) => f.mod_name).join('+')}`), answer),
+      open: async (f) => (log.push(`open ${f.mod_id}`), { relative_path: f.relative_path, content: texts[f.relative_path] }),
+      publish: async (p, content) => void log.push(`publish ${p} ${content}`),
+    });
+    return { log, result };
+  };
+  it('asks first, naming every file, then writes only the files that hold the require', async () => {
+    const { log, result } = run(true);
+    expect(await result).toEqual([{ file: asking[0], line: 1 }]);
+    expect(log).toEqual(['ask Mod A+Mod B', 'open A', 'publish media/lua/client/a.lua local x = require "New/Mod"', 'open B']);
+  });
+  it('writes nothing when the player cancels', async () => {
+    const { log, result } = run(false);
+    expect(await result).toBeNull();
+    expect(log).toEqual(['ask Mod A+Mod B']);
+  });
+});
 
 describe('applyRequireFix', () => {
   const fix = { from: 'Vehicle/ISVehiclePartMenu', to: 'Vehicles/ISUI/ISVehiclePartMenu' };

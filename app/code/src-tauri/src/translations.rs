@@ -199,8 +199,8 @@ pub fn translation_conflicts(catalog: &crate::catalog::ModCatalog, active: &[Str
 /// Mod Health speaks only of that one: a wrong word in a language the player never sees is
 /// nothing to act on, though the Merger lists every language.
 pub fn game_language(user_zomboid_dir: &str) -> String {
-    crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir)
-        .first()
+    crate::zomboid_folder::resolve(user_zomboid_dir)
+        .ok()
         .and_then(|d| std::fs::read_to_string(d.join("options.ini")).ok())
         .and_then(|t| t.lines().find_map(|l| l.trim().strip_prefix("language=").map(|v| v.trim().to_uppercase())))
         .filter(|l| !l.is_empty())

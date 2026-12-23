@@ -17,6 +17,7 @@ import { searchSubject } from '../common/subjectMenus';
 import { flashPinTarget, pinMenuItem, usePinFocus } from '../../services/pins';
 import { openProfileWindow } from '../windows/open';
 import { ask, inform, tell } from '../common/ask';
+import { formatBytes } from '../../utils/bytes';
 
 interface InstanceModuleProps {
   paths: StudioPathsUI;
@@ -123,7 +124,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
       // What isolating left shared because it was too big to copy: said beside each isolated one.
       if (list.some((i) => i.own_saves)) {
         const left = await TauriService.profileLeftShared(paths).catch(() => []);
-        setLeftShared(left.map((l) => `${l.rel.split(/[\\/]/).pop() || l.rel} (${Math.max(1, Math.round(l.bytes / (1024 * 1024)))} MB)`));
+        setLeftShared(left.map((l) => `${l.rel.split(/[\\/]/).pop() || l.rel} (${formatBytes(l.bytes)})`));
       } else {
         setLeftShared([]);
       }
@@ -137,6 +138,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
 
   useEffect(() => {
     loadInstances();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths.user_zomboid_dir, changeRev]);
 
   const handleCreateInstance = async () => {
@@ -331,9 +333,10 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
     }
     try {
       const fileName = `${inst.name.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'profile'}.pzpack`;
+      const includeFixes = await ask({ body: t('rights.share'), confirm: t('rights.include'), cancel: t('rights.omit'), danger: true });
       const filePath = await TauriService.pickSaveFile(fileName, t('profiles.pzpackFilter'), 'pzpack');
       if (!filePath) return;
-      const written = await TauriService.exportPresetFile(paths, preset as never, filePath);
+      const written = await TauriService.exportPresetFile(paths, preset as never, filePath, null, includeFixes);
       const fixes = (written?.fixes ?? []).length;
       setStatusMessage(t('profiles.savedTo', { name: inst.name, path: filePath }) + (fixes > 0 ? t('profiles.savedWithFixes', { count: fixes }) : ''));
     } catch (err) {

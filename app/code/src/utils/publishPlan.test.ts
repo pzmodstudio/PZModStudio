@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VfsConflict } from '../types';
-import { needsChoice, publishPlan } from './publishPlan';
+import { choiceSavesAtOnce, needsChoice, publishPlan } from './publishPlan';
 
 const c = (relative_path: string, status: VfsConflict['status'], auto_mergeable: boolean, merged = `merged ${relative_path}`): VfsConflict => ({
   id: relative_path,
@@ -52,5 +52,30 @@ describe('what a publish puts in the package', () => {
       expect(plan.ship).toEqual([]);
       expect(plan.waiting).toEqual([]);
     }
+  });
+});
+
+describe('which choice saves in one click', () => {
+  const mods = [
+    { mod_id: 'A', mod_name: 'A', absolute_path: '', content: 'a' },
+    { mod_id: 'B', mod_name: 'B', absolute_path: '', content: 'b' },
+  ];
+  const definition = (p: string, status: VfsConflict['status'], auto: boolean): VfsConflict => ({ ...c(p, status, auto), file_type: 'SCRIPT_DEFINITION', competing_mods: mods });
+  it('picking one mod where a script definition asks for a choice', () => {
+    const waiting = definition('skin.txt', 'MANUAL_CONFLICT', false);
+    expect(choiceSavesAtOnce(waiting, 'mod:A')).toBe(true);
+    expect(choiceSavesAtOnce(waiting, 'merged')).toBe(false);
+    expect(choiceSavesAtOnce(waiting, 'vanilla')).toBe(false);
+  });
+  it('a Lua or translation conflict opens the editor instead', () => {
+    expect(choiceSavesAtOnce({ ...c('media/lua/client/A.lua', 'MANUAL_CONFLICT', false), competing_mods: mods }, 'mod:A')).toBe(false);
+    expect(choiceSavesAtOnce({ ...c('EN/UI_EN.txt', 'MANUAL_CONFLICT', false), file_type: 'TRANSLATION', competing_mods: mods }, 'mod:A')).toBe(false);
+    expect(choiceSavesAtOnce({ ...c('scripts/items.txt', 'MANUAL_CONFLICT', false), file_type: 'SCRIPT_TXT', competing_mods: mods }, 'mod:A')).toBe(false);
+  });
+  it('nowhere else', () => {
+    expect(choiceSavesAtOnce(definition('list.txt', 'MANUAL_CONFLICT', true), 'mod:A')).toBe(false);
+    expect(choiceSavesAtOnce(definition('done.txt', 'RESOLVED', false), 'mod:A')).toBe(false);
+    expect(choiceSavesAtOnce({ ...definition('patch.txt', 'MANUAL_CONFLICT', false), competing_mods: mods.slice(0, 1) }, 'mod:A')).toBe(false);
+    expect(choiceSavesAtOnce({ ...definition('own.txt', 'MANUAL_CONFLICT', false), on_purpose: true }, 'mod:A')).toBe(false);
   });
 });

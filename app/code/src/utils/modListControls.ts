@@ -47,7 +47,6 @@ export const parseModListControls = (raw: string | null | undefined): ModListCon
   return { shown, open: o.open === true };
 };
 
-export const isShown = (s: ModListControls, c: ModListControl) => s.shown.includes(c);
 export const toggleShown = (s: ModListControls, c: ModListControl, on: boolean): ModListControls => ({
   ...s,
   shown: MOD_LIST_CONTROLS.filter((x) => (x === c ? on : s.shown.includes(x))),

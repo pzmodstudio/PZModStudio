@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bell, ChevronLeft, ChevronRight, ExternalLink, Lightbulb, List, Newspaper, X } from 'lucide-react';
+import { openNewsWindow } from '../windows/open';
 import { NOTICE_EVENT, TauriService } from '../../services/tauri';
 import { EMPTY_STRIP, NOTICE_HOLD_MS, StripItem, StripKind, StripState, TICKER_MS, settleNotice, currentItem, dismissItem, pushNotice, stepStrip, tickerNext, withSource } from '../../services/noticeQueue';
 import { STRIP_RESTORE_EVENT, TIP_COUNT, keepDismissed, readDismissed, stripPrefs } from '../../services/noticeStrip';
@@ -104,8 +105,8 @@ export const NoticeStrip: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
         {item.text}
       </span>
       {item.url && (
-        <button type="button" onClick={() => void TauriService.openExternalUrl(item.url!)} className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-sky-300 hover:bg-white/10 cursor-pointer shrink-0">
-          <ExternalLink className="w-3 h-3" aria-hidden="true" /> {t('strip.read')}
+        <button type="button" title={item.kind === 'news' ? t('rights.readInside') : undefined} onClick={() => item.kind === 'news' ? openNewsWindow(item.id.slice(5), item.text) : void TauriService.openExternalUrl(item.url!)} className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-sky-300 hover:bg-white/10 cursor-pointer shrink-0">
+          {item.kind === 'news' ? <Newspaper className="w-3 h-3" aria-hidden="true" /> : <ExternalLink className="w-3 h-3" aria-hidden="true" />} {t('strip.read')}
         </button>
       )}
       {many && <span className="pz-quiet font-mono text-[10px] text-slate-500 shrink-0">{t('strip.position', { at: state.index + 1, count: state.items.length })}</span>}

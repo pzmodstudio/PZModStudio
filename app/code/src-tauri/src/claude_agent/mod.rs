@@ -63,8 +63,9 @@ pub fn ensure_installed(user_zomboid_dir: &Path) -> Result<bool, String> {
 /// `<user_zomboid_dir>/mods/Z_ClaudeAgent`. The Studio installs it for everyone, off; this puts
 /// this build's copy back when it is missing or changed.
 pub fn install_claude_agent_mod(user_zomboid_dir: &str) -> Result<String, String> {
-    let target = Path::new(user_zomboid_dir).join("mods").join(MOD_ID);
-    ensure_installed(Path::new(user_zomboid_dir))?;
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
+    let target = zomboid.join("mods").join(MOD_ID);
+    ensure_installed(&zomboid)?;
     Ok(format!(
         "PZ Mod Studio - Agent ({}) is installed at {}. Switch it on in the profile you test with (the Mod List, or the game's Mods list) to use it.",
         MOD_ID,
@@ -166,12 +167,10 @@ fn read_answer(out_path: &Path, id: &str) -> Option<(String, String)> {
 
 /// Runs Lua inside the game through the Z_ClaudeAgent mod and waits for its answer.
 pub fn eval_lua(user_zomboid_dir: &str, code: &str, timeout_ms: u64) -> Result<AgentEvalOutcome, String> {
-    // A folder that is not there is a mistyped path (a caller's lost backslashes made
-    // "UsersplayerZomboid2" once): say so instead of making it and waiting for a game that never reads it.
-    if !Path::new(user_zomboid_dir).is_dir() {
-        return Err(format!("The Zomboid folder \"{}\" does not exist: check user_zomboid_dir (player 2 of a multiplayer test is <home>/Zomboid2).", user_zomboid_dir));
-    }
-    let lua_dir = Path::new(user_zomboid_dir).join("Lua");
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir).map_err(|_| {
+        format!("The Zomboid folder \"{}\" does not exist: check user_zomboid_dir (player 2 of a multiplayer test is <home>/Zomboid2).", user_zomboid_dir)
+    })?;
+    let lua_dir = zomboid.join("Lua");
     let out_path = lua_dir.join(OUT_FILE);
     let id = fresh_id();
     let start = Instant::now();
@@ -678,7 +677,7 @@ mod win {
 }
 
 /// Converts a top-down BGRA buffer to RGB (box-filter downscaled to `max_width`) and saves a PNG.
-#[allow(dead_code)]
+#[cfg_attr(not(windows), allow(dead_code))]
 fn encode_png(
     path: &Path,
     bgra: &[u8],
@@ -751,19 +750,6 @@ fn encode_png(
 const NOT_WINDOWS: &str = "Game window control (park, show, screenshots, clicks, keys) is not available on Linux: it uses Windows window handles.";
 #[cfg(windows)]
 const NO_WINDOW: &str = "No Project Zomboid game window found (is ProjectZomboid64.exe running?).";
-
-/// Information about the game's main window.
-pub fn game_window_info() -> Result<GameWindowInfo, String> {
-    #[cfg(windows)]
-    {
-        let h = win::find_game_window().ok_or_else(|| NO_WINDOW.to_string())?;
-        Ok(win::window_info(h))
-    }
-    #[cfg(not(windows))]
-    {
-        Err(NOT_WINDOWS.to_string())
-    }
-}
 
 /// Applies `mode` ("park" | "minimize" | "show" | "info") to the game window; returns a message and the new info.
 pub fn game_window_action(mode: &str, width: i32, height: i32) -> Result<(String, GameWindowInfo), String> {

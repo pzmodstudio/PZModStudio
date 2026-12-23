@@ -779,29 +779,15 @@
        {
         "severity": "info",
         "code": "updated_since_last_play",
-        "mod_id": "TrueActions",
-        "message": "True Actions was updated since you last played.",
+        "mod_id": null,
+        "message": "2 active mods were updated since you last played: True Actions, Better Sorting. If a save misbehaves, start with these.",
         "fixes": [],
         "related": [],
         "params": {
-         "mod": "True Actions (TrueActions)"
-        },
-        "class": {
-         "state": "info",
-         "scope": "combo",
-         "certainty": "rule",
-         "auto_fix": false
-        }
-       },
-       {
-        "severity": "info",
-        "code": "updated_since_last_play",
-        "mod_id": "BetterSorting",
-        "message": "Better Sorting was updated since you last played.",
-        "fixes": [],
-        "related": [],
-        "params": {
-         "mod": "Better Sorting (BetterSorting)"
+         "n": "2",
+         "mods": "True Actions, Better Sorting",
+         "more": "",
+         "andMoreKey": ""
         },
         "class": {
          "state": "info",
@@ -823,7 +809,8 @@
         ],
         "related": [],
         "params": {
-         "mod": "RV Interiors (RVInteriors)"
+         "mod": "RV Interiors (RVInteriors)",
+         "changes": "Rewrote 4 require path(s) Build 42 moved, in 2 file(s): a.lua."
         },
         "class": {
          "state": "handled",
@@ -887,6 +874,135 @@
     "result": {
      "adopted": [],
      "ambiguous": []
+    }
+   }
+  ],
+  "mod_meta_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "notes": {
+      "BetterSorting": "Sorts the inventory."
+     },
+     "groups": [
+      {
+       "name": "Quality of life",
+       "color": "#14532d",
+       "mods": [
+        "BetterSorting",
+        "ModOptions"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "studio_home_status_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "mode": "home",
+     "home": "D:/PZModStudio",
+     "source": "app_data",
+     "home_exists": true,
+     "declined": false,
+     "fresh_start": false,
+     "waiting_for_choice": false,
+     "legacy_data": false,
+     "moving_to": null,
+     "journal": null,
+     "restart_needed": false,
+     "game_running": false,
+     "server_running": false
+    }
+   }
+  ],
+  "studio_home_places_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": [
+     {
+      "kind": "settings",
+      "path": "D:/PZModStudio/settings",
+      "drive": "D:",
+      "bytes": 48000,
+      "files": 6,
+      "exists": true,
+      "zomboid": null,
+      "in_home": true
+     },
+     {
+      "kind": "zomboid",
+      "path": "D:/PZModStudio/zomboid",
+      "drive": "D:",
+      "bytes": 6400000,
+      "files": 210,
+      "exists": true,
+      "zomboid": "C:/Users/Demo/Zomboid",
+      "in_home": true
+     },
+     {
+      "kind": "media",
+      "path": "D:/PZModStudio/media",
+      "drive": "D:",
+      "bytes": 52000000,
+      "files": 38,
+      "exists": true,
+      "zomboid": null,
+      "in_home": true
+     }
+    ]
+   }
+  ],
+  "zomboid_bridge_status_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "zomboid": "C:/Users/Demo/Zomboid",
+     "real": "D:/Zomboid",
+     "is_link": true,
+     "target": "D:/Zomboid",
+     "journal": null,
+     "game_running": false,
+     "studio_home": "D:/PZModStudio",
+     "mods_links": [
+      {
+       "path": "C:/Users/Demo/Zomboid/mods/MyOwnMod",
+       "target": "D:/Work/MyOwnMod"
+      }
+     ]
     }
    }
   ],
@@ -1155,9 +1271,9 @@
         "undo_mod": "NightSprint"
        }
       },
-      "at": 1797103896,
+      "at": 1797513523,
       "recheck": "fixed",
-      "checked_at": 1797273196,
+      "checked_at": 1797682823,
       "ask": true,
       "answer": "",
       "answered_at": 0,
@@ -1177,9 +1293,9 @@
         "state": "act"
        }
       },
-      "at": 1797273096,
+      "at": 1797682723,
       "recheck": "fixed",
-      "checked_at": 1797273196,
+      "checked_at": 1797682823,
       "ask": false,
       "answer": "",
       "answered_at": 0,
@@ -1196,6 +1312,92 @@
      "build": "42.23",
      "sessions_on_build": 14,
      "issues": []
+    }
+   }
+  ],
+  "doctor_diary_cmd": [
+   {
+    "args": {},
+    "result": {
+     "lessons": [
+      {
+       "id": "l1",
+       "kind": "fix",
+       "mod_id": "NightSprint",
+       "since": 1797513523,
+       "until": null,
+       "code": "lua_error",
+       "title": "Lua error",
+       "key": null,
+       "params": {},
+       "action": "disable_mod",
+       "verdict": "worked",
+       "sessions": 6,
+       "bad": 4,
+       "confidence": "likely",
+       "fixed_by": null,
+       "player": null,
+       "text": ""
+      },
+      {
+       "id": "l2",
+       "kind": "error",
+       "mod_id": "TrueActions",
+       "since": 1797167923,
+       "until": null,
+       "code": "lua_error",
+       "title": "Lua error",
+       "key": null,
+       "params": {},
+       "action": "",
+       "verdict": "fails",
+       "sessions": 6,
+       "bad": 4,
+       "confidence": "likely",
+       "fixed_by": null,
+       "player": null,
+       "text": ""
+      }
+     ],
+     "journal": [
+      {
+       "id": "j1",
+       "at": 1797599923,
+       "lesson": "j1",
+       "mod_id": "NightSprint",
+       "was": "waiting",
+       "now": "worked",
+       "was_confidence": "guess",
+       "now_confidence": "likely",
+       "sessions_was": 2,
+       "sessions_now": 5
+      },
+      {
+       "id": "j2",
+       "at": 1797340723,
+       "lesson": "j2",
+       "mod_id": "TrueActions",
+       "was": "",
+       "now": "fails",
+       "was_confidence": "guess",
+       "now_confidence": "likely",
+       "sessions_was": 2,
+       "sessions_now": 5
+      },
+      {
+       "id": "j3",
+       "at": 1796908723,
+       "lesson": "j3",
+       "mod_id": "BetterSorting",
+       "was": "fails",
+       "now": "stopped",
+       "was_confidence": "guess",
+       "now_confidence": "likely",
+       "sessions_was": 2,
+       "sessions_now": 5
+      }
+     ],
+     "edits": {}
     }
    }
   ]

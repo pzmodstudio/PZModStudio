@@ -6,7 +6,8 @@ import { TauriService } from '../../services/tauri';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import { BuildsApi, errText } from './buildsApi';
 import { ChipList, Clamp } from '../common/Condensed';
-import { DataDirPlan, GameBuildsView, problemText, size } from './gameBuilds';
+import { DataDirPlan, GameBuildsView, problemText } from './gameBuilds';
+import { formatBytes } from '../../utils/bytes';
 import { CopyExplainer } from '../copies/CopyExplainer';
 
 /** The pre-release's own data folder: where, its size, its list and the local mods it carries, before it is made. */
@@ -104,9 +105,9 @@ export const DataFolderPanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsV
           </div>
           {/* Only the Studio's own folder is measured; for a new one, what making it takes. */}
           <p>
-            {plan.prepared ? t('builds.data.sizeNow', { size: size(plan.size_now) }) : plan.exists ? t('builds.data.empty') : t('builds.data.new')}
-            {!plan.prepared && !plan.problem && <> {t('builds.data.willTake', { size: size(plan.copy_bytes) })}</>}
-            {' '}{t('builds.data.free', { free: plan.free_bytes == null ? '?' : size(plan.free_bytes) })}
+            {plan.prepared ? t('builds.data.sizeNow', { size: formatBytes(plan.size_now) }) : plan.exists ? t('builds.data.empty') : t('builds.data.new')}
+            {!plan.prepared && !plan.problem && <> {t('builds.data.willTake', { size: formatBytes(plan.copy_bytes) })}</>}
+            {' '}{t('builds.data.free', { free: plan.free_bytes == null ? '?' : formatBytes(plan.free_bytes) })}
           </p>
           <p>{t('builds.data.list', { count: plan.mods.length })}</p>
           {/* Each list: one line saying what and how many, then the mods as chips ("+N more"). */}
@@ -114,7 +115,7 @@ export const DataFolderPanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsV
             <NamedList head={t('builds.data.leftOutHead', { count: plan.left_out.length })} names={plan.left_out} className="text-amber-300" chipClass="border-amber-800/60 text-amber-200" />
           )}
           {count('link').length > 0 && <NamedList head={t('builds.data.linkHead', { count: count('link').length })} names={count('link').map((c) => c.mod_id)} />}
-          {count('copy').length > 0 && <NamedList head={t('builds.data.copyHead', { count: count('copy').length, size: size(plan.copy_bytes) })} names={count('copy').map((c) => c.mod_id)} />}
+          {count('copy').length > 0 && <NamedList head={t('builds.data.copyHead', { count: count('copy').length, size: formatBytes(plan.copy_bytes) })} names={count('copy').map((c) => c.mod_id)} />}
           {count('skip_compat').length > 0 && <NamedList head={t('builds.data.skipCompatHead', { count: count('skip_compat').length })} names={count('skip_compat').map((c) => c.mod_id)} className="text-slate-400" />}
           {count('kept').length > 0 && <p className="text-slate-400">{t('builds.data.kept', { count: count('kept').length })}</p>}
           <p className="text-slate-400">{t('builds.data.saves')}</p>

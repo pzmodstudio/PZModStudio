@@ -224,7 +224,7 @@ pub fn watch() {
     if STARTED.swap(true, Ordering::Relaxed) {
         return;
     }
-    std::thread::spawn(|| {
+    crate::watcher::spawn_watcher("Discord commands watcher", || {
         let mut st = State::default();
         loop {
             std::thread::sleep(EVERY);
@@ -249,9 +249,8 @@ pub fn watch() {
     });
 }
 
-fn zomboid_dir() -> Option<std::path::PathBuf> {
-    let chosen = crate::vfs::saved_user_zomboid_dir();
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(&chosen).into_iter().next()
+pub(crate) fn zomboid_dir() -> Option<std::path::PathBuf> {
+    crate::zomboid_folder::chosen().ok()
 }
 
 fn round(st: &mut State) -> Result<(), String> {

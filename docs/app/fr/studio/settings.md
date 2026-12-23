@@ -1,6 +1,6 @@
 ---
 id: settings
-version: 1
+version: 2
 aliases: 
 ---
 # Paramètres de l'app
@@ -13,11 +13,11 @@ La carte en haut, [Quelle part du Studio afficher](ui:settings.mode), choisit l'
 
 - [Simple](ui:settings.mode.simple) montre ce dont vous avez besoin pour jouer avec des mods :
   - **Accueil**, le [Hub](help:hub) : en haut le profil utilisé, **Jouer**, **Continuer** (votre dernière partie avec ce profil, dès que vous en avez une) et le bilan en une ligne : vert quand il n'y a rien à faire, rouge avec **Voir quoi faire** quand quelque chose doit d'abord être corrigé. En dessous, un tableau de cartes plus petit.
-  - **Profils**, **Liste des mods**, **Parcourir les mods**, **Sauvegardes** et **Diagnostic**.
+  - **Profils**, **Liste des mods**, **Parcourir les mods**, **Sauvegardes** et **Diagnostic**. [**Téléchargements**](help:downloads)
   - La **Liste des mods** permet d'activer et de désactiver des mods, de les ordonner (à la main ou avec **Tri automatique**), de chercher, et de filtrer par activés, désactivés et avec un problème. Chaque mod n'est marqué en rouge, en mots simples, que pour ce qui doit être corrigé, avec son bouton à côté. Les groupes, notes, préréglages, les autres filtres et les temps de chargement restent dans la vue Complète.
   - **Diagnostic** s'ouvre directement sur ce sur quoi vous devez agir, chacun avec un bouton. Les suggestions facultatives (le jeu fonctionne sans elles) et ce qui est seulement bon à savoir ou déjà corrigé sont comptés sous la liste, pas affichés ; **Tout afficher (Complète)** les montre. **Corriger N problème(s) automatiquement** compte et corrige seulement les lignes de la liste que vous voyez : les suggestions masquées sont laissées de côté.
   - Ici, les Paramètres gardent les onglets [Chemins des dossiers](ui:settings.tab.paths), [Alertes](ui:settings.tab.alerts), [L'app](ui:settings.tab.app) et [Apparence](ui:settings.tab.look).
-- [Complète](ui:settings.mode.advanced), c'est tout le Studio : chaque écran de la barre latérale (Centre de surveillance, Nouveautés, Cartes, Fusion de mods, Serveurs, Développeur), chaque onglet du Diagnostic et chaque onglet des Paramètres.
+- [Complète](ui:settings.mode.advanced) ajoute le moniteur, les actualités, les cartes, la fusion et les serveurs. Dev garde Développeur dans la barre et active MCP. Le wiki peut ouvrir Développeur temporairement.
 
 Une nouvelle installation commence en **Simple**, avec la visite de bienvenue (voir [PZ Mod Studio](help:index)). Si le Studio a déjà été utilisé sur ce PC, il commence en **Complète**, comme il a toujours été, et la première fois une ligne en haut propose d'essayer Simple : **Essayer Simple** ou **Non merci**. Elle ne s'affiche qu'une fois, et jamais si vous avez déjà choisi une vue. Le choix est retenu sur ce PC.
 

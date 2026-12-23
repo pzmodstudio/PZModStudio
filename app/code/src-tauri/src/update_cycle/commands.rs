@@ -298,8 +298,7 @@ pub fn remove_data_folder(paths: &StudioPaths) -> Result<(), String> {
     }
     if let Ok(entries) = std::fs::read_dir(dir.join("mods")) {
         for e in entries.flatten() {
-            let link = std::fs::symlink_metadata(e.path()).is_ok_and(|m| m.file_type().is_symlink() || is_junction(&m));
-            if link {
+            if crate::platform::is_reparse_point(&e.path()) {
                 std::fs::remove_dir(e.path()).or_else(|_| std::fs::remove_file(e.path())).map_err(|err| format!("Could not take out the link {}: {}", e.path().display(), err))?;
             }
         }
@@ -308,17 +307,6 @@ pub fn remove_data_folder(paths: &StudioPaths) -> Result<(), String> {
     let mut cfg = game_builds::load_config();
     cfg.prerelease_dir.clear();
     game_builds::save_config(&cfg)
-}
-
-#[cfg(windows)]
-fn is_junction(m: &std::fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    m.file_attributes() & 0x400 != 0
-}
-
-#[cfg(not(windows))]
-fn is_junction(_: &std::fs::Metadata) -> bool {
-    false
 }
 
 /// A mark the cycle keeps: "clean" (nothing more to clean), "close" (the whole cycle), "try" /
@@ -357,37 +345,37 @@ pub fn mark(paths: &StudioPaths, key: &str, step: &str, on: bool) -> Result<(), 
     update_file(&z, |file| set_mark(file, key, step, on))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn update_cycle_view_cmd(paths: StudioPaths) -> Result<CycleView, String> {
     view(&paths)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn update_cycle_readiness_cmd(paths: StudioPaths) -> Result<ReadinessRead, String> {
     readiness(&paths)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn update_cycle_keep_plan_cmd(paths: StudioPaths) -> Result<KeepPlan, String> {
     keep_plan(&paths)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn update_cycle_doctor_cmd(paths: StudioPaths) -> Result<DoctorRun, String> {
     doctor(&paths)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn update_cycle_cleanup_cmd(paths: StudioPaths) -> Result<Vec<CleanupItem>, String> {
     cleanup_list(&paths)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn update_cycle_remove_data_folder_cmd(paths: StudioPaths) -> Result<(), String> {
     remove_data_folder(&paths)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn update_cycle_mark_cmd(paths: StudioPaths, key: String, step: String, on: Option<bool>) -> Result<(), String> {
     mark(&paths, &key, &step, on.unwrap_or(true))
 }

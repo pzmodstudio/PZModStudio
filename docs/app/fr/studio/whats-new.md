@@ -20,7 +20,7 @@ Chacune est une liste d'étapes lues sur votre PC, avec un tampon par étape (**
 
 Pour une nouvelle pré-version :
 
-1. **Figer la stable** : une copie de la build stable à côté de celle de Steam, pour continuer à jouer vos sauvegardes dessus quoi que Steam installe. Conseillé en premier. Voir [Stable et pré-version](help:builds).
+1. **Figer la stable** : une copie de la build stable à côté de celle de Steam, pour continuer à jouer vos sauvegardes dessus quoi que Steam installe. Conseillé en premier. Voir [Changer de build](help:play-builds).
 2. **Quels mods sont prêts ?** : chaque mod actif lu avec les propres règles de la nouvelle build. **Vérifier mes mods** ; relu plus tard, il dit ce qui a changé (« 3 → 7 mods prêts sur 40 ») et quels mods sont devenus prêts ou ont cessé de l'être.
 3. **Garder les versions d'aujourd'hui** : la version d'aujourd'hui de chaque mod actif du Workshop va dans la réserve de versions. D'abord, il dit combien, à peu près quelle place et dans quel dossier ; les fichiers déjà gardés ne sont pas recopiés.
 4. **Changer de branche dans Steam** : **Me montrer comment dans Steam**, et le téléchargement de Steam suivi ici.

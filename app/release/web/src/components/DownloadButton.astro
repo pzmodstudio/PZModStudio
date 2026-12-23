@@ -3,11 +3,14 @@ import { useStrings, type Lang } from '../lib/i18n';
 import { LATEST } from '../lib/links';
 import { releases } from '../lib/data';
 
+import { download } from '../lib/download';
+
 interface Props { lang: Lang }
+const files = download().files;
 const t = useStrings(Astro.props.lang);
 const { latest } = releases();
 ---
-<a class="btn big" data-dl="win" data-primary data-linux={t('dl.linux')} data-linux-note={`v${latest} · ${t('dl.linuxNote')}`} href={LATEST}>
+<a class="btn big" data-dl="win" data-primary data-linux={t('dl.linux')} data-linux-note={`v${latest} · ${t('dl.linuxNote')}`} href={files[0].url || LATEST} data-linux-url={files[1].url || LATEST}>
   <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
   <span><b data-os-label>{t('dl.windows')}</b><small data-dl-note>{`v${latest} · ${t('dl.windowsNote')}`}</small></span>
 </a>

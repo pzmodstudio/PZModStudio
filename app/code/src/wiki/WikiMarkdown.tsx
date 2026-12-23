@@ -1,9 +1,12 @@
-import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import React, { useMemo, useState } from 'react';
 import { MousePointerClick } from 'lucide-react';
 import { HelpRef } from '../components/common/HelpSpotlight';
 import { HelpTerm } from '../components/common/HelpTerm';
 import { openWikiPage } from './wikiEvents';
 import { runShowMe } from './showMe';
+import { parseBlocks } from './wikiBlocks';
+import { WikiFigure } from './WikiFigure';
 
 const ShowMeButton: React.FC<{ action: string; page?: string; children: React.ReactNode }> = ({ action, page, children }) => (
   <button type="button" data-tone="look" onClick={() => void runShowMe(action, page)} className="pz-btn pz-btn-quiet inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-full border border-sky-700 text-sky-300 hover:text-sky-200 text-[11px] align-baseline cursor-pointer">
@@ -42,56 +45,73 @@ function inline(text: string, terms = false, page?: string): React.ReactNode[] {
   return out;
 }
 
-export const MiniMarkdown: React.FC<{ text: string; terms?: boolean; page?: string }> = ({ text, terms = false, page }) => {
-  const blocks = useMemo(() => {
-    const out: React.ReactNode[] = [];
-    let para: string[] = [];
-    let list: { ordered: boolean; items: string[] } | null = null;
-    let section = 0;
-    const flush = () => {
-      if (para.length) {
-        out.push(<p key={out.length} className="pz-body text-[12.5px] leading-relaxed text-slate-300">{inline(para.join(' '), terms)}</p>);
-        para = [];
-      }
-      if (list) {
-        const items = list.items.map((it, i) => <li key={i}>{inline(it, terms, page)}</li>);
-        out.push(
-          list.ordered ? (
-            <ol key={out.length} className="pz-body list-decimal pl-5 space-y-1 text-[12.5px] text-slate-300">{items}</ol>
-          ) : (
-            <ul key={out.length} className="pz-body list-disc pl-5 space-y-1 text-[12.5px] text-slate-300">{items}</ul>
-          )
-        );
-        list = null;
-      }
-    };
-    for (const raw of text.replace(/\r/g, '').split('\n')) {
-      const line = raw.trimEnd();
-      const heading = line.match(/^(#{1,3})\s+(.*)$/);
-      const bullet = line.match(/^\s*[-*]\s+(.*)$/);
-      const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
-      if (heading) {
-        flush();
-        const level = heading[1].length;
-        const cls = level === 1 ? 'text-lg font-bold text-slate-100' : level === 2 ? 'text-sm font-bold text-emerald-300 pt-2' : 'text-[13px] font-bold text-slate-200 pt-1';
-        out.push(<div key={out.length} className={cls} data-help-section={level > 1 ? section++ : undefined}>{inline(heading[2], terms, page)}</div>);
-      } else if (bullet || numbered) {
-        const ordered = !bullet;
-        if (para.length || (list && list.ordered !== ordered)) flush();
-        if (!list) list = { ordered, items: [] };
-        list.items.push((bullet ?? numbered)![1]);
-      } else if (line.trim() === '') {
-        flush();
-      } else if (list && /^\s{2,}/.test(raw)) {
-        list.items[list.items.length - 1] += ' ' + line.trim();
-      } else {
-        if (list) flush();
-        para.push(line.trim());
-      }
+const Example = ({ text, language }: { text: string; language: string }) => {
+  const { t } = useTranslation();
+  const [result, setResult] = useState('copy');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setResult('copied');
+    } catch {
+      setResult('fallback');
     }
-    flush();
-    return out;
-  }, [text, terms, page]);
-  return <div className="space-y-2.5">{blocks}</div>;
+  };
+  return <div className="pz-panel min-w-0 overflow-hidden rounded-lg">
+    <div className="flex items-center justify-between gap-2 px-3 py-1">
+      <span className="text-xs font-mono">{language}</span>
+      <button type="button" data-tone="neutral" className="pz-btn text-xs" aria-live="polite" onClick={() => void copy()}>{t(`wikiLab.${result}`)}</button>
+    </div>
+    <pre className="select-text overflow-auto p-3 text-xs leading-5" dir="ltr"><code>{text}</code></pre>
+  </div>;
 };
 
+const HEADING_CLASS = ['', 'text-lg font-bold text-slate-100', 'text-sm font-bold text-emerald-300 pt-2', 'text-[13px] font-bold text-slate-200 pt-1'];
+
+export const MiniMarkdown: React.FC<{ text: string; terms?: boolean; page?: string }> = ({ text, terms = false, page }) => {
+  const blocks = useMemo(
+    () =>
+      parseBlocks(text).map((b, key) => {
+        switch (b.kind) {
+          case 'code':
+            return <Example key={b.text + key} text={b.text} language={b.language} />;
+          case 'heading':
+            return <div key={key} className={HEADING_CLASS[b.level]} data-help-section={b.section}>{inline(b.text, terms, page)}</div>;
+          case 'para':
+            return <p key={key} className="pz-body text-[12.5px] leading-relaxed text-slate-300">{inline(b.text, terms)}</p>;
+          case 'list': {
+            const items = b.items.map((it, i) => <li key={i}>{inline(it, terms, page)}</li>);
+            return b.ordered ? (
+              <ol key={key} className="pz-body list-decimal pl-5 space-y-1 text-[12.5px] text-slate-300">{items}</ol>
+            ) : (
+              <ul key={key} className="pz-body list-disc pl-5 space-y-1 text-[12.5px] text-slate-300">{items}</ul>
+            );
+          }
+          case 'figure':
+            return (
+              <WikiFigure key={key} id={b.id} alt={b.alt} caption={b.caption}>
+                {inline(b.caption, false, page)}
+              </WikiFigure>
+            );
+          case 'table':
+            return (
+              <div key={key} className="pz-wiki-table-wrap">
+                <table className="pz-wiki-table">
+                  <thead>
+                    <tr>{b.head.map((c, i) => <th key={i}>{inline(c, false, page)}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map((r, i) => (
+                      <tr key={i}>{r.map((c, j) => <td key={j}>{inline(c, terms, page)}</td>)}</tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          case 'note':
+            return <aside key={key} className="pz-wiki-note">{inline(b.text, terms, page)}</aside>;
+        }
+      }),
+    [text, terms, page]
+  );
+  return <div className="space-y-2.5">{blocks}</div>;
+};

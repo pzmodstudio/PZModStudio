@@ -87,7 +87,8 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   const devShown = devSwitchShown(uiMode);
   const dev = devShown && devChoice;
   const [devNote, setDevNote] = useState(false);
-  const allItems = useModuleItems({ errorCardCount, healthErrorCount, whatsNewCount });
+  const visitingDev = !dev && activeTab === 'DEVELOPER';
+  const allItems = useModuleItems({ errorCardCount, healthErrorCount, whatsNewCount }, visitingDev);
 
   // The work layout says where the modules go: an open column, a rail of icons, or the bar.
   const layout = useEffectiveLayout();

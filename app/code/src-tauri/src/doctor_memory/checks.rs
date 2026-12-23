@@ -48,6 +48,13 @@ pub fn set_recheck(list: &mut [Check], id: &str, result: &str, now: u64) -> Resu
     Ok(())
 }
 
+pub fn mark_game_open(list: &mut [Check], target: &Target) -> Result<(), String> {
+    let id = target.id();
+    let c = list.iter_mut().find(|c| c.id == id).ok_or_else(|| format!("no check '{}'", id))?;
+    c.target.extra.insert("game_open".to_string(), "1".to_string());
+    Ok(())
+}
+
 pub fn set_answer(list: &mut Vec<Check>, target: &Target, answer: &str, now: u64) {
     let id = target.id();
     match list.iter_mut().find(|c| c.id == id) {
@@ -132,6 +139,19 @@ mod tests {
 
     fn follow(mod_id: &str, at: u64) -> FollowUp {
         FollowUp { fix: FixRecord { at, mod_id: mod_id.into(), action: "disable_mod".into(), code: "learned_issue".into(), key: None }, verdict: "worked".into(), after: 2, after_bad: 0, before_bad: 3 }
+    }
+
+    #[test]
+    fn game_open_is_marked_without_touching_the_recheck() {
+        let mut list = vec![new_check(fix("A", "disable_mod", 10), 10, false)];
+        let id = list[0].id.clone();
+        set_recheck(&mut list, &id, "fixed", 12).unwrap();
+        mark_game_open(&mut list, &fix("A", "disable_mod", 10)).unwrap();
+        assert_eq!(list[0].recheck, "fixed");
+        assert_eq!(list[0].checked_at, 12);
+        assert_eq!(list[0].target.extra.get("game_open").map(String::as_str), Some("1"));
+        assert_eq!(list[0].id, id);
+        assert!(mark_game_open(&mut list, &fix("B", "disable_mod", 10)).is_err());
     }
 
     #[test]

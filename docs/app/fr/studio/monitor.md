@@ -7,6 +7,9 @@ aliases:
 
 Le Centre de surveillance affiche le journal du jeu au fur et à mesure qu'il s'écrit et transforme chaque erreur en fiche qui dit quel mod le jeu a mis en cause et ce que vous pouvez y faire. Il suit `console.txt` que vous ayez lancé le jeu depuis le Studio ou depuis Steam.
 
+![Le Centre de suivi avec le lecteur de journal à gauche et les cartes d'erreur à droite](img:monitor)
+*Le Centre de suivi : le journal à gauche et, à droite, chaque erreur sous forme de carte qui nomme le mod d'où elle vient.*
+
 ## Ce que vous voyez
 
 - À gauche, la visionneuse de journaux, avec un onglet par journal.

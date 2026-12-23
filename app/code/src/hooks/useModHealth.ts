@@ -4,6 +4,7 @@ import { CatalogModSummary, HealthInputs, HealthReport, ModInfo } from '../types
 import { HealthChanges, healthChanges } from '../utils/healthChanges';
 import { StudioPathsUI } from '../components/settings/SettingsModule';
 import { TauriService, reportBackendError } from '../services/tauri';
+import { watchGameOpen } from '../services/gameOpen';
 
 /**
  * Runs the Rust health check (game-exact rules) for the enabled mods, in order, shortly after
@@ -96,6 +97,7 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
         setStage(null);
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths, activeKey, mods.length, changeRev]);
 
   const recheckRef = useRef(recheck);
@@ -111,13 +113,9 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
   // which another mod fixed at load and which ran quietly (and what else the game logged).
   useEffect(() => {
     if (!paths.is_valid) return;
-    let cancelled = false;
     let running: boolean | null = null;
-    let timer: number | undefined;
     let after: number | undefined;
-    const look = async () => {
-      const pid = await TauriService.gameStatus();
-      if (cancelled) return;
+    const stop = watchGameOpen((pid) => {
       const now = pid != null;
       if (running === true && !now) {
         // A moment for the game to finish writing its log.
@@ -125,12 +123,9 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
         after = window.setTimeout(() => void recheckRef.current(), 4000);
       }
       running = now;
-      timer = window.setTimeout(look, now ? 5000 : 10000);
-    };
-    void look();
+    }, (pid) => (pid != null ? 5000 : 10000));
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
+      stop();
       window.clearTimeout(after);
     };
   }, [paths.is_valid]);

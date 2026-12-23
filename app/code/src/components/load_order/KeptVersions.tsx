@@ -8,6 +8,7 @@ import { useChangeRevision } from '../../services/changes';
 import { useUiMode } from '../../hooks/useUiMode';
 import { CopyExplainer } from '../copies/CopyExplainer';
 import { ask } from '../common/ask';
+import { formatBytes } from '../../utils/bytes';
 
 interface KeptVersionsProps {
   paths: StudioPathsUI;
@@ -19,7 +20,6 @@ interface KeptVersionsProps {
   toast: (message: string, ms?: number) => void;
 }
 
-export const sizeOf = (bytes: number) => (bytes >= 1 << 20 ? `${(bytes / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 /**
  * The versions of one mod the Studio kept: by itself (the installed version of every mod a profile
@@ -104,16 +104,16 @@ export const KeptVersions: React.FC<KeptVersionsProps> = ({ paths, mod, onClose,
 
   return (
     <div className="pz-dialog-backdrop fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6" onClick={onClose}>
-      <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-slate-900 border border-slate-700 shadow-2xl w-full max-w-xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-surface-base border border-line-strong shadow-2xl w-full max-w-xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="pz-dialog-title text-sm font-bold text-slate-100 flex items-center gap-2">
+            <h3 className="pz-dialog-title text-sm font-bold text-ink-1 flex items-center gap-2">
               <Archive className="w-4 h-4 text-cyan-400" />
               <span>{t('dialogs.kept.title', { name: mod.name })}</span>
             </h3>
-            <p className="pz-quiet text-[11px] text-slate-400 mt-0.5">{tm('dialogs.kept.blurb')}</p>
+            <p className="pz-quiet text-[11px] text-ink-4 mt-0.5">{tm('dialogs.kept.blurb')}</p>
           </div>
-          <button onClick={onClose} aria-label={t('dialogs.kept.close')} className="text-slate-500 hover:text-slate-300 p-1 cursor-pointer">
+          <button onClick={onClose} aria-label={t('dialogs.kept.close')} className="text-ink-5 hover:text-ink-3 p-1 cursor-pointer">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
@@ -121,12 +121,12 @@ export const KeptVersions: React.FC<KeptVersionsProps> = ({ paths, mod, onClose,
         <CopyExplainer paths={paths} kind="versions" />
 
         {inUse && (
-          <div className="pz-card-flat border border-amber-800/70 bg-amber-950/30 px-3 py-2 flex items-center justify-between gap-3">
-            <span className="text-[11px] text-amber-100">{tm('dialogs.kept.inUseLine', { when: inUse.kept_at, version: versionText(inUse.version) })}</span>
+          <div className="pz-card-flat border border-warn-800/70 bg-warn-950/30 px-3 py-2 flex items-center justify-between gap-3">
+            <span className="text-[11px] text-warn-100">{tm('dialogs.kept.inUseLine', { when: inUse.kept_at, version: versionText(inUse.version) })}</span>
             <button data-tone="neutral"
               onClick={() => void backToWorkshop()}
               disabled={busy !== null}
-              className="pz-btn shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-amber-900/60 hover:bg-amber-800/70 border border-amber-700 text-amber-100 cursor-pointer transition disabled:opacity-50"
+              className="pz-btn shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-warn-900/60 hover:bg-warn-800/70 border border-warn-700 text-warn-100 cursor-pointer transition disabled:opacity-50"
             >
               <Undo2 className="w-3 h-3" aria-hidden="true" />
               {busy === 'back' ? t('dialogs.kept.working') : t('dialogs.kept.back')}
@@ -144,27 +144,27 @@ export const KeptVersions: React.FC<KeptVersionsProps> = ({ paths, mod, onClose,
         </button>
 
         {all === null ? (
-          <p className="pz-quiet text-xs text-slate-400 py-4 text-center">{t('dialogs.kept.reading')}</p>
+          <p className="pz-quiet text-xs text-ink-4 py-4 text-center">{t('dialogs.kept.reading')}</p>
         ) : versions.length === 0 ? (
-          <p className="pz-quiet text-xs text-slate-400 py-4 text-center">{t('dialogs.kept.none')}</p>
+          <p className="pz-quiet text-xs text-ink-4 py-4 text-center">{t('dialogs.kept.none')}</p>
         ) : (
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-800 rounded-xl border border-slate-800">
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-800 rounded-xl border border-line-soft">
             {versions.map((v) => (
-              <div key={v.path} className="p-3 flex items-start justify-between gap-3 hover:bg-slate-950/60 transition">
+              <div key={v.path} className="p-3 flex items-start justify-between gap-3 hover:bg-surface-deep/60 transition">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-mono text-slate-200">{v.kept_at}</span>
-                    {v.in_use && tag(t('dialogs.kept.tagInUse'), 'border-amber-700 text-amber-200 bg-amber-950/40')}
-                    {v.current && tag(t('dialogs.kept.tagCurrent'), 'border-emerald-800 text-emerald-300 bg-emerald-950/30')}
-                    {tag(t(v.kind === 'auto' ? 'dialogs.kept.tagAuto' : v.kind === 'kept' ? 'dialogs.kept.tagKept' : 'dialogs.kept.tagCopy'), 'border-slate-700 text-slate-400')}
+                    <span className="text-xs font-mono text-ink-2">{v.kept_at}</span>
+                    {v.in_use && tag(t('dialogs.kept.tagInUse'), 'border-warn-700 text-warn-200 bg-warn-950/40')}
+                    {v.current && tag(t('dialogs.kept.tagCurrent'), 'border-good-800 text-good-300 bg-good-950/30')}
+                    {tag(t(v.kind === 'auto' ? 'dialogs.kept.tagAuto' : v.kind === 'kept' ? 'dialogs.kept.tagKept' : 'dialogs.kept.tagCopy'), 'border-line-strong text-ink-4')}
                   </div>
-                  <div className="pz-quiet text-[11px] text-slate-400">
+                  <div className="pz-quiet text-[11px] text-ink-4">
                     {v.version ? `modversion ${v.version} · ` : ''}
                     {v.published ? `${t('dialogs.kept.published', { date: v.published })} · ` : ''}
-                    {sizeOf(v.bytes)}
+                    {formatBytes(v.bytes)}
                   </div>
                   {!simple && (
-                    <div className="text-[10px] text-slate-500 font-mono truncate" title={v.path}>
+                    <div className="text-[10px] text-ink-5 font-mono truncate" title={v.path}>
                       {v.path.split('::')[0]}
                     </div>
                   )}
@@ -175,7 +175,7 @@ export const KeptVersions: React.FC<KeptVersionsProps> = ({ paths, mod, onClose,
                       onClick={() => void restore(v)}
                       disabled={busy !== null}
                       title={v.current ? t('dialogs.kept.useCurrentTitle') : undefined}
-                      className="pz-btn px-2.5 py-1.5 text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition disabled:opacity-50"
+                      className="pz-btn px-2.5 py-1.5 text-[11px] font-bold bg-surface-up hover:bg-surface-hi border border-line-strong text-ink-2 cursor-pointer transition disabled:opacity-50"
                     >
                       {busy === v.path ? t('dialogs.kept.working') : t('dialogs.kept.use')}
                     </button>
@@ -184,7 +184,7 @@ export const KeptVersions: React.FC<KeptVersionsProps> = ({ paths, mod, onClose,
                     <button data-tone="danger"
                       onClick={() => void remove(v)}
                       disabled={busy !== null}
-                      className="pz-btn px-2 py-1.5 text-[11px] text-slate-400 hover:text-red-300 border border-slate-800 hover:border-red-900 cursor-pointer transition disabled:opacity-50"
+                      className="pz-btn px-2 py-1.5 text-[11px] text-ink-4 hover:text-bad-300 border border-line-soft hover:border-bad-900 cursor-pointer transition disabled:opacity-50"
                       title={t('dialogs.kept.deleteTitle')}
                     >
                       {t('dialogs.kept.delete')}
@@ -221,14 +221,14 @@ export const ModVersionsLine: React.FC<{ paths: StudioPathsUI; modId: string; on
   if (!inUse && earlier.length === 0) return null;
   const versionText = (v: string | null) => (v ? t('dialogs.kept.modversion', { version: v }) : '');
   return (
-    <div className={`pz-card border px-3 py-2 flex items-center justify-between gap-3 ${inUse ? 'border-amber-800/70 bg-amber-950/30' : 'border-slate-800 bg-slate-950/40'}`}>
-      <span className={`text-[11.5px] ${inUse ? 'text-amber-100' : 'text-slate-300'} flex items-center gap-1.5`}>
+    <div className={`pz-card border px-3 py-2 flex items-center justify-between gap-3 ${inUse ? 'border-warn-800/70 bg-warn-950/30' : 'border-line-soft bg-surface-deep/40'}`}>
+      <span className={`text-[11.5px] ${inUse ? 'text-warn-100' : 'text-ink-3'} flex items-center gap-1.5`}>
         <Archive className="w-3.5 h-3.5 shrink-0 text-cyan-400" aria-hidden="true" />
         {inUse
           ? tm('dialogs.kept.inUseLine', { when: inUse.kept_at, version: versionText(inUse.version) })
           : t('dialogs.kept.earlierLine', { count: earlier.length, when: earlier[0].kept_at, version: versionText(earlier[0].version) })}
       </span>
-      <button data-tone="neutral" onClick={onOpen} className="pz-btn shrink-0 px-2.5 py-1 text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition">
+      <button data-tone="neutral" onClick={onOpen} className="pz-btn shrink-0 px-2.5 py-1 text-[11px] font-bold bg-surface-up hover:bg-surface-hi border border-line-strong text-ink-2 cursor-pointer transition">
         {t('dialogs.kept.open')}
       </button>
     </div>

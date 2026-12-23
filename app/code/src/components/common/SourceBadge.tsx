@@ -109,6 +109,7 @@ export const SourceBadge: React.FC<{ modId: string; entry: CatalogModSummary | u
       <button
         type="button"
         data-tint={row ? TONE[src.kind] : undefined}
+        data-chip={row ? 'source' : undefined}
         className={className}
         onClick={(e) => {
           e.stopPropagation();

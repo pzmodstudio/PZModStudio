@@ -1,11 +1,14 @@
 ---
 id: hub
-version: 1
+version: 2
 aliases: 
 ---
 # Der Hub
 
 Im Hub öffnet sich das Studio: eine Tafel aus Karten mit deinen Mods, Profilen, Ordnern, dem Platz, den sie belegen, und den News des Spiels, mit oder ohne Profil. In der Modulspalte heißt er **Start** (Alt+Pos1 von überall). Er zeigt und misst nur: Nichts darauf ändert deine Mods, bis du einen Knopf drückst.
+
+![Der Hub mit den ersten Schritten und den Karten des aktiven Profils](img:hub)
+*Der Hub: die ersten Schritte, danach eine Karte für jeden Teil der Einrichtung dieses PCs.*
 
 ## Was du siehst
 
@@ -32,24 +35,24 @@ Sie zählt mit („3 von 5“). Sobald alles erledigt ist, verschwindet sie von 
 
 ## Die Karten
 
-- **Deine Sammlung**: wie viele Mods auf deinem PC sind und in diesem Profil an sind, und was sie auf der Festplatte belegen, aufgeteilt in Workshop und `Zomboid/mods`. Ein Balken zeigt, was **In Gebrauch**, **Nur aus aufbewahrt**, **Von nichts genutzt** und **Frühere Versionen aufbewahrt** ist; „lassen sich freigeben“ führt zu Diagnose > Speicher. **Erneut messen** misst noch einmal.
-- **Deine Ordner**: die eigenen Ordner des Studios (Backups, Cache, Logs) und der freie Platz jedes Laufwerks.
-- **Konten**: ob Steam läuft.
-- **Deine Woche mit dem Studio**: Spiele der letzten 7 Tage, die, die schiefgingen, neue Fehler, was der Doktor gelernt hat, angewendete Lösungen und ob sie gewirkt haben, Abstürze.
-- **Profile**: jedes mit seinen aktiven Mods, seiner Größe und wie sein letztes Spiel auf diesem PC endete.
-- **Favoriten**: die mit Stern markierten Mods des aktiven Profils, an oder aus.
-- **Server**: deine Server, laufend oder aus.
-- **Der Doktor**: was er zuletzt gelernt hat, und **Den Doktor fragen**.
-- **Live**: während das Spiel läuft, sein Zustand, sein langsamster Frame und die Fehler der Sitzung.
-- **Notizen**, **Kalender** und **Rechner**: kleine eigene Werkzeuge. Notizen bleiben auf diesem PC.
-- **Spiel-News** und **Stabil und Pre-Release**: siehe unten.
+- [Deine Sammlung](ui:hub.card.collection): wie viele Mods auf deinem PC sind und in diesem Profil an sind, und was sie auf der Festplatte belegen, aufgeteilt in Workshop und `Zomboid/mods`. Ein Balken zeigt, was **In Gebrauch**, **Nur aus aufbewahrt**, **Von nichts genutzt** und **Frühere Versionen aufbewahrt** ist; „lassen sich freigeben“ führt zu Diagnose > Speicher. **Erneut messen** misst noch einmal.
+- [Deine Ordner](ui:hub.card.folders): die eigenen Ordner des Studios (Backups, Cache, Logs) und der freie Platz jedes Laufwerks.
+- [Konten](ui:hub.card.accounts) — Steam-Status, installierte Workshop-Objekte und Verknüpfungen zur Mod-Suche und zum Workshop-Ordner.
+- [Deine Woche mit dem Studio](ui:hub.card.week): Spiele der letzten 7 Tage, die, die schiefgingen, neue Fehler, was der Doktor gelernt hat, angewendete Lösungen und ob sie gewirkt haben, Abstürze.
+- [Profile](ui:hub.card.profiles): jedes mit seinen aktiven Mods, seiner Größe und wie sein letztes Spiel auf diesem PC endete.
+- [Favoriten](ui:hub.card.favorites): die mit Stern markierten Mods des aktiven Profils, an oder aus.
+- [Server](ui:hub.card.servers): deine Server, laufend oder aus.
+- [Der Doktor](ui:hub.card.doctor): was er zuletzt gelernt hat, und **Den Doktor fragen**.
+- [Live](ui:hub.card.live): während das Spiel läuft, sein Zustand, sein langsamster Frame und die Fehler der Sitzung.
+- [Notizen](ui:hub.card.notes) und [Kalender](ui:hub.card.calendar): kleine eigene Werkzeuge. Notizen bleiben auf diesem PC.
+- [Spiel-News](ui:hub.card.news) und [Stabil und Pre-Release](ui:hub.card.builds): siehe unten.
 
 ## Karten verschieben und ändern
 
-- Zieh eine Karte an ihrem Titel, um sie zu verschieben.
-- **⋯** auf einer Karte ändert ihr Aussehen: **Rahmen** (Glas, einfaches Feld, Papier, Mappe, Klemmbrett, alter Monitor, Funkgerät oder **Wie das Design**), **Transparenz** und **Größe** (klein, mittel, breit, ganze Breite). **← Früher** und **Später →** verschieben sie um einen Platz; **Diese Karte entfernen** nimmt sie von der Tafel.
-- **Karte hinzufügen** legt eine Karte auf die Tafel: eine, die du entfernt hast, oder eine, die anfangs fehlt (zum Beispiel den Rechner). Ein Rechtsklick auf den Hintergrund zwischen den Karten bietet dasselbe an, nach **Aussehen…** (Hintergrund und Felder des Hubs).
-- Einfach, Vollständig und Vollständig mit den Entwickleroptionen merken sich jeweils ihre eigene Tafel.
+- Am Titel verschieben, an den Rändern skalieren. Alt für pixelgenaue Platzierung. Esc bricht ab. Ziehe an den Ecken. Bis zum Loslassen bewegen sich nur Umrisse. Die Anordnung lässt sich sperren. Beim Zurücksetzen bleiben die Karten erhalten.
+- **⋯** auf einer Karte ändert ihr Aussehen: **Rahmen** (Glas, einfaches Feld, Papier, Mappe, Klemmbrett, alter Monitor, Funkgerät oder **Wie das Design**), **Transparenz** und **Größe** (klein, mittel, breit, ganze Breite). **Diese Karte entfernen** nimmt sie von der Tafel. Nur passende Breiten stehen zur Wahl. Bei einer Spalte entfällt die Auswahl. Beim Vergrößern des Fensters gilt wieder die gewählte Breite.
+- **Karte hinzufügen** legt eine Karte auf die Tafel: eine, die du entfernt hast, oder eine, die anfangs fehlt. Ein Rechtsklick auf den Hintergrund zwischen den Karten bietet dasselbe an, nach **Aussehen…** (Hintergrund und Felder des Hubs).
+- Einfach hat eine eigene Anordnung. Vollständig und Dev teilen Positionen und Größen. Dev ergänzt MCP und Konsole.
 
 ## Spiel-News
 
@@ -59,7 +62,7 @@ Die Karte [Spiel-News](ui:hub.news) zeigt die offiziellen News von Project Zombo
 - **Im Webbrowser weiterlesen** öffnet eine Meldung. **Aktualisieren** fragt erneut; sonst wird Steam höchstens alle 3 Stunden gefragt. Offline zeigt die Karte die News, die sie aufbewahrt hat, mit ihrem Datum.
 - Wenn etwas passiert (eine neue Pre-Release, ein Build wird stabil, dein Spiel aktualisiert sich), sagt die Karte das in einer Zeile mit der Zahl der erledigten Schritte, und **In Neuigkeiten öffnen** führt zu den geführten Schritten: siehe [Neuigkeiten](help:whats-new).
 
-Die Karte **Stabil und Pre-Release** sagt, wenn eine Pre-Release erschienen ist, und öffnet das Fenster, in dem du beide Builds behältst: siehe [Stabil und Pre-Release](help:builds).
+Die Karte **Stabil und Pre-Release** sagt, wenn eine Pre-Release erschienen ist, und öffnet das Fenster, in dem du beide Builds behältst: siehe [Build wechseln](help:play-builds).
 
 ## Woanders öffnen
 

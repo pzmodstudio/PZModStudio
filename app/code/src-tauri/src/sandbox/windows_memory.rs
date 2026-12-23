@@ -156,11 +156,13 @@ pub fn event_behind_exit() -> Option<LowMemoryEvent> {
 fn wevtutil(log: &str, query: &str, count: u32) -> String {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    std::process::Command::new("wevtutil")
-        .args(["qe", log, &format!("/q:{}", query), "/f:xml", &format!("/c:{}", count), "/rd:true"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .ok()
+    crate::child_process::run_with_deadline(
+        std::process::Command::new("wevtutil")
+            .args(["qe", log, &format!("/q:{}", query), "/f:xml", &format!("/c:{}", count), "/rd:true"])
+            .creation_flags(CREATE_NO_WINDOW),
+        crate::child_process::SLOW_TOOL,
+    )
+    .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
         .unwrap_or_default()
 }

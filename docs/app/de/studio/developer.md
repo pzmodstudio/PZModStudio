@@ -1,6 +1,6 @@
 ---
 id: developer
-version: 1
+version: 2
 aliases: 
 ---
 # Entwickler
@@ -13,12 +13,7 @@ Der Bildschirm erscheint nur in der Seitenleiste, wenn der Schalter **Dev** an i
 
 ## Eine neue Mod erstellen
 
-1. Öffne den Reiter **Neue Mod**.
-2. Fülle **Name**, **ID** (der Ordner und der Listeneintrag: Buchstaben, Ziffern, `_` und `-`; sie folgt dem Namen, bis du sie änderst), **Autor** und **Beschreibung** aus.
-3. Hak **Auch Build 41** an, wenn die Mod auch auf Build 41 funktionieren soll.
-4. Drück **Anlegen**.
-
-Das Studio erstellt die Mod in `Zomboid/mods` so, wie Build 42 sie liest: `42/mod.info`, die Ordner `42/media/lua/client`, `server` und `shared`, `42/media/scripts`, `common/media/lua`, ein Poster zum Ersetzen und eine Lua-Datei, die den Namen der Mod ausgibt, wenn das Spiel sie lädt. Es lehnt eine ID ab, die kein einfacher Name ist, oder einen Ordner, der schon existiert. **Ordner öffnen** öffnet ihn im Windows Explorer, und die neue Mod wird als die gewählt, an der du arbeitest. Schalte sie in der Mod-Liste an, wenn sie fertig ist.
+Der Reiter **Neue Mod** legt die Ordner und Dateien einer neuen Mod in `Zomboid/mods` an und wählt sie als die, an der du arbeitest. Die Schritte und was angelegt wird, stehen unter [Eine Mod machen](wiki:make-a-mod).
 
 ## Die Mod wählen, an der du arbeitest
 
@@ -95,3 +90,9 @@ Im Reiter **Karten** zeichnet TileZed die Tiles jeder Zelle (Gebäude, Räume, M
 - Neuladen braucht das laufende Spiel mit der Bridge-Mod an; die anderen Werkzeuge brauchen das Spiel nicht.
 - Neuladen im Spiel funktioniert ohne Neustart; eine Konstante, die du in einer Tabelle geändert hast, behält ihren alten Wert bis zu einem vollständigen Reset Lua.
 - Jedes Werkzeug außer **Workshop**, **Karten** und **Neue Mod** braucht eine gewählte Mod, deren Ordner das Studio kennt.
+
+## Weiter
+
+- [Werkstatt · Papieretikett](help:field-lab)
+- [Gegenstand und Rezept mit Lua prüfen](help:field-check)
+- [Eigene Mod aktualisieren](help:field-release)

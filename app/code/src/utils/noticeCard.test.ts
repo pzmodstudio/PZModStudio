@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardForNotice, cardForPlayerNotice, parseNoticePayload, splitNoticePlayer } from './noticeCard';
+import { cardForNotice, cardForPlayerNotice, parseNoticePayload, resolvedEntryOf, splitNoticePlayer } from './noticeCard';
 import type { TranslatedErrorCard } from '../types';
 
 const card = (over: Partial<TranslatedErrorCard>): TranslatedErrorCard => ({
@@ -105,5 +105,34 @@ describe("player 2's notice", () => {
     expect(cardForPlayerNotice(cards, error, true)?.id).toBe('p2');
     expect(cardForPlayerNotice(cards, error, false)?.id).toBe('p1');
     expect(cardForPlayerNotice([card('p1')], error, true)).toBeNull();
+  });
+});
+
+describe('resolvedEntryOf', () => {
+  const tick = card({
+    id: 'err_4',
+    raw_error: 'ERROR: General f:0> Exception thrown java.lang.RuntimeException: attempted index: boom of non-table: null',
+    mod_name: 'Some Mod',
+    source_file: 'media/lua/client/Tick.lua',
+    line_number: 12,
+  });
+
+  it('names the mod, the file and line, and the line the game wrote', () => {
+    expect(resolvedEntryOf(tick)).toEqual({ mod: 'Some Mod', place: 'Tick.lua:12', message: tick.raw_error });
+  });
+
+  it('takes the place from the line when the card has no file, and leaves out what it lacks', () => {
+    expect(resolvedEntryOf(card({ raw_error: ' boom at Other.lua:7 ' }))).toEqual({ mod: '', place: 'Other.lua:7', message: 'boom at Other.lua:7' });
+    expect(resolvedEntryOf(card({ raw_error: 'boom', source_file: 'A.lua' })).place).toBe('');
+    const fromRust = { ...card({ raw_error: 'boom at Other.lua:7', source_file: 'A.lua' }), line_number: null, mod_name: null } as unknown as TranslatedErrorCard;
+    expect(resolvedEntryOf(fromRust)).toEqual({ mod: '', place: 'Other.lua:7', message: 'boom at Other.lua:7' });
+  });
+
+  it("round trips: the notice of the card's error lands on that card, and the entry holds the notice's message", () => {
+    const entry = resolvedEntryOf(tick);
+    const message = 'attempted index: boom of non-table: null';
+    const other = card({ id: 'err_5', raw_error: 'ERROR: something else', mod_name: 'Other Mod', source_file: 'Tick.lua', line_number: 12 });
+    expect(cardForNotice([other, tick], { count: 1, at: entry.place, mod: entry.mod, message })?.id).toBe('err_4');
+    expect(entry.message.includes(message)).toBe(true);
   });
 });

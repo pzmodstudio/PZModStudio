@@ -92,8 +92,10 @@ export const cycleLine = (c: Cycle): { state: 'todo' | 'ready' | 'done'; done: n
   ...progress(c),
 });
 
-/** Cycles that still push a recommended step (the What's new badge). */
-export const openCount = (v: CycleView | null): number => (v?.cycles ?? []).filter((c) => !c.done).length;
+export const isStepCycle = (c: Pick<Cycle, 'kind' | 'done'>): boolean => c.kind !== 'pre_release' && !c.done;
+
+/** Cycles that still push a recommended step (the Diagnostics badge). */
+export const openCount = (v: CycleView | null): number => (v?.cycles ?? []).filter(isStepCycle).length;
 
 /** Cycles not told yet (for the tray): their keys, minus the ones already told. */
 export const unseenCycles = (v: CycleView | null, told: string[]): Cycle[] => (v?.cycles ?? []).filter((c) => !told.includes(c.key));

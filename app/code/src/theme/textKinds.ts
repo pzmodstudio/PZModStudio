@@ -12,7 +12,6 @@ import { MIN_CONTRAST, THEME_TEXT, TextTheme, contrastRatio, mix } from './text'
  */
 export const TEXT_KINDS = ['title', 'heading', 'sectionTitle', 'subtitle', 'body', 'quiet', 'label', 'button', 'chip', 'mono', 'number', 'menu', 'tooltip', 'dialogTitle'] as const;
 export type TextKind = (typeof TEXT_KINDS)[number];
-export const isTextKind = (k: unknown): k is TextKind => TEXT_KINDS.includes(k as TextKind);
 
 /** The role classes each kind is drawn on (theme/roles.css lists them). */
 export const KIND_SELECTORS: Record<TextKind, string> = {

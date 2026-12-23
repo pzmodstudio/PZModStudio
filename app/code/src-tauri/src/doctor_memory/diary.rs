@@ -111,3 +111,34 @@ pub fn edit(zomboid: &Path, id: &str, text: Option<String>, deleted: bool) -> Re
     apply_edit(&mut edits, id, text, deleted, now_secs());
     write_json(&path, &edits)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doctor_memory::tests::{fix, issue, outcome};
+
+    #[test]
+    fn the_journal_notes_each_change_of_mind_and_nothing_on_the_first_build() {
+        let before = lessons::derive(&[issue(3, 6, false)], &[], &[]);
+        let after = lessons::derive(&[issue(4, 9, true)], &[outcome(fix(9, "disable_mod"), "mod_off", 0, 0)], &[]);
+        assert!(changes(None, &after, 50).is_empty());
+        assert!(changes(Some(&before), &before, 50).is_empty());
+        let j = changes(Some(&before), &after, 50);
+        assert_eq!(j.len(), 2);
+        let err = j.iter().find(|e| e.lesson == "error|A|k1").unwrap();
+        assert_eq!((err.was.as_str(), err.now.as_str(), err.sessions_was, err.sessions_now), ("fails", "stopped", 6, 9));
+        assert!(j.iter().any(|e| e.was.is_empty() && e.now == "mod_off"));
+        assert_ne!(j[0].id, j[1].id);
+    }
+
+    #[test]
+    fn the_players_edits_are_kept_and_an_empty_edit_restores_the_line() {
+        let mut edits: BTreeMap<String, Edit> = BTreeMap::new();
+        apply_edit(&mut edits, "a", Some("  mine ".into()), false, 1);
+        apply_edit(&mut edits, "b", None, true, 2);
+        assert_eq!(edits["a"].text.as_deref(), Some("mine"));
+        assert!(edits["b"].deleted);
+        apply_edit(&mut edits, "a", Some(" ".into()), false, 3);
+        assert!(!edits.contains_key("a"));
+    }
+}

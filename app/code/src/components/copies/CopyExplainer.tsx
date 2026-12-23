@@ -4,7 +4,7 @@ import { ArrowRight, FolderOpen, HardDrive } from 'lucide-react';
 import type { StudioPathsUI } from '../../types';
 import { CopiesApi, openStudioCopies, useCopyPlaces } from '../../services/studioCopies';
 import { CopyKind, explainerFacts } from '../../utils/copies';
-import { sizeText } from '../../utils/downloads';
+import { formatBytes } from '../../utils/bytes';
 
 /**
  * Where a feature that makes a copy says what it is, what it is for, where it lives, what it
@@ -33,9 +33,9 @@ export const CopyExplainer: React.FC<{ paths: StudioPathsUI; kind: CopyKind; cla
               ? t('copies.block.none')
               : [
                   facts.count > 1 ? t('copies.block.many', { count: facts.count }) : null,
-                  t('copies.block.size', { size: sizeText(facts.bytes) || '0 KB', disk: facts.disk ?? '?' }),
-                  facts.shared > 0 ? t('copies.block.shared', { size: sizeText(facts.shared) }) : null,
-                  facts.free != null ? t('copies.block.free', { free: sizeText(facts.free) }) : null,
+                  t('copies.block.size', { size: formatBytes(facts.bytes), disk: facts.disk ?? '?' }),
+                  facts.shared > 0 ? t('copies.block.shared', { size: formatBytes(facts.shared) }) : null,
+                  facts.free != null ? t('copies.block.free', { free: formatBytes(facts.free) }) : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}

@@ -1,4 +1,43 @@
 {
+  "steamReader": {
+    "open": "Abrir una guía o mod de Steam",
+    "placeholder": "Pegá un enlace o ID del Workshop de Project Zomboid",
+    "error": "No se encontró un artículo público de Project Zomboid. Revisá el enlace o intentá más tarde.",
+    "guide": "Guía de Steam",
+    "missing": "Steam no devolvió el texto de la guía. Abrí el original para leerlo.",
+    "media": "Ver multimedia",
+    "privacy": "Carga imágenes de Steam. Reproducir videos conecta con YouTube."
+  },
+  "rights": {
+    "serverSaveError": "Studio no pudo completar los cambios del servidor o su contraseña guardada. Revisá ambos antes de reintentar.",
+    "readInside": "Leer en Studio",
+    "openOutside": "Abrir en el navegador",
+    "summaryOnly": "La copia guardada es un resumen. Actualizá para intentar cargar la nota completa.",
+    "webOnly": "Usar la web sin cargar Steamworks. Gestioná las suscripciones en Steam y publicá desde el juego. En este modo no se puede priorizar descargas ni consultar suscripciones en segundo plano.",
+    "serverKey": "Para listar servidores públicos en modo web, agregá una clave de Steam Web API en Explorar mods. Podés conectarte por dirección.",
+    "game": "Preparar para el juego",
+    "prepared": "En Project Zomboid, abrí Workshop y elegí la carpeta «{{folder}}». Revisá los archivos y la visibilidad antes de enviar. Todavía no se subió nada.",
+    "incomplete": "Revisá el título, preview.png, mod.info y la visibilidad antes de preparar el artículo.",
+    "share": "¿Incluir las correcciones locales si las hay? Pueden contener cambios de código Java ejecutable. Compartí solo cambios que tengas permiso de distribuir.",
+    "include": "Incluir correcciones",
+    "omit": "Exportar sin correcciones",
+    "apply": "Aplicá solo correcciones de autores confiables. Pueden cambiar código ejecutable en copias locales. ¿Aplicarlas?",
+    "sync": "Consultar suscripciones de Steam en segundo plano al buscar mods. Los mods sin suscripción pueden quitarse de los perfiles.",
+    "review": "Revisá los archivos antes de publicar. Verificá permisos y créditos incluso en artículos no listados.",
+    "confirm": "El contenido es mío o tengo permiso para publicarlo, incluidos los archivos y la imagen de vista previa. Di los créditos correspondientes. ¿Continuar?",
+    "local": "Este parche local o copia de compatibilidad puede incluir archivos ajenos. Prepará un proyecto original o compartí una lista de IDs del Workshop.",
+    "unreadable": "No se pudo verificar un archivo, carpeta o enlace. Revisá el proyecto y usá solo archivos normales.",
+    "changed": "Cambió el contenido de la publicación. Volvé a revisar los archivos.",
+    "privacy": "Privacidad y servicios externos",
+    "data": "Steam recibe búsquedas e IDs del Workshop. Studio guarda resultados en este dispositivo, en el país donde lo usás. Los datos de Steam se ofrecen tal cual, sin garantía ni aval de Valve. Las claves de API se guardan en el Administrador de credenciales de Windows o en un archivo restringido a tu cuenta en Linux. Podés quitar la clave de Steam en Explorar mods. GitHub recibe las consultas de actualización. Las traducciones y notificaciones opcionales envían texto al proveedor elegido. Revisá los informes antes de compartirlos."
+  },
+  "wikiLab": {
+    "temporary": "Acceso temporal. Para trabajar en un mod necesitás un perfil.",
+    "enable": "Pasar a Completo y activar Dev",
+    "copy": "Copiar código",
+    "copied": "Copiado",
+    "fallback": "Seleccioná el código y pulsá Ctrl+C"
+  },
   "cleanup": {
     "title": "Liberar espacio",
     "cacheTitle": "Caché del Studio ({{size}})",
@@ -31,27 +70,13 @@
         "closed_other": "{{count}} errores que se repetían dejaron de salir en sus últimas 5 partidas.",
         "how": "Lee los logs del juego y no envía nada; si un mod se actualiza, vuelve a contar desde cero."
       },
-      "see": "Ver",
-      "mods": {
-        "checking": "Revisando la lista…",
-        "notYet": "Todavía no se revisó la lista.",
-        "act": "{{count}} cosa(s) que rompen el juego: hay que hacer algo.",
-        "recommended": "{{count}} cosa(s) que te conviene arreglar; nada se rompe por ahora.",
-        "ok": "Todo en orden con tus {{count}} mods activos.",
-        "sub": "Requisitos, orden, conflictos, seguridad y qué mods se llevan más tiempo."
-      },
       "game": {
         "running": "Abierto: {{where}}, usando {{ram}}.",
-        "closed": "Cerrado.",
-        "lastBoot": "último arranque {{time}}",
-        "oom": "se quedó sin memoria {{count}} vez/veces",
-        "limit": "límite {{gb}}"
+        "oom": "se quedó sin memoria {{count}} vez/veces"
       },
       "server": {
         "running": "{{name}}: {{state}}, usando {{ram}}.",
-        "off": "Ningún servidor corriendo en esta PC.",
-        "sub": "{{errors}} error(es) en su registro.",
-        "offSub": "Arrancalo desde Servidores; acá ves cómo rinde."
+        "sub": "{{errors}} error(es) en su registro."
       }
     },
     "live": {
@@ -86,7 +111,38 @@
       },
       "checking": "Revisando tu lista…",
       "unknown": "Todavía no se revisó",
-      "noUpdate": "No hay actualización del juego pendiente"
+      "noUpdate": "No hay actualización del juego pendiente",
+      "cycleStops_one": "1 cosa de tus mods frena el juego",
+      "cycleStops_other": "{{count}} cosas de tus mods frenan el juego",
+      "modsStop_one": "1 cosa de tus mods frena el juego",
+      "modsStop_other": "{{count}} cosas de tus mods frenan el juego",
+      "modsClear": "Nada de tus mods frena el juego",
+      "modsClearTodo_one": "Nada de tus mods frena el juego; queda 1 cosa para hacer",
+      "modsClearTodo_other": "Nada de tus mods frena el juego; quedan {{count}} cosas para hacer"
+    },
+    "cycle": {
+      "allSteps": "Todos los pasos",
+      "inNextStep": "Este paso está abierto arriba, en Próximo paso."
+    },
+    "learned": {
+      "diary": "Diario",
+      "closeDiary": "Cerrar el diario"
+    },
+    "simple": {
+      "optional": "Opcionales: {{count}}",
+      "nothing": "Nada que hacer: {{count}}",
+      "showOptional": "Mostrar las opcionales",
+      "hideOptional": "Ocultar las opcionales"
+    },
+    "call": {
+      "pre": {
+        "title": "Salió la versión de prueba {{version}}",
+        "unknown": "El Studio todavía no revisó cuáles de tus mods están listos para ella.",
+        "allReady": "Todos tus mods están listos para ella.",
+        "notReady_one": "1 de tus mods no está listo para ella.",
+        "notReady_other": "{{count}} de tus mods no están listos para ella.",
+        "yours": "Pasarte a ella lo decidís vos: el Studio nunca cambia la rama por vos."
+      }
     },
     "next": {
       "title": "Próximo paso",
@@ -95,26 +151,28 @@
       "why": "¿Por qué?",
       "show": "Mostrame",
       "openSteps": "Abrir los pasos",
-      "cycleBody": {
-        "update": "El juego pasó a {{version}}. Los pasos de abajo cuidan tus mods y partidas; hacé este ahora.",
-        "pre": "Salió la versión de prueba {{version}}. Los pasos de abajo te preparan; cambiar es decisión tuya."
+      "cycleHere": "El juego pasó a {{version}}. Hacé este paso acá; Todos los pasos, más abajo, muestra el resto.",
+      "hunt": {
+        "title": "Buscá el mod culpable por mitades",
+        "afterFix_one": "Dijiste que el arreglo no sirvió, y no se conoce otro. La búsqueda apaga la mitad de tus {{mods}} mods activos, jugás, y vuelve a partir a la mitad: unos {{count}} arranque. Tu lista vuelve al final.",
+        "afterFix_other": "Dijiste que el arreglo no sirvió, y no se conoce otro. La búsqueda apaga la mitad de tus {{mods}} mods activos, jugás, y vuelve a partir a la mitad: unos {{count}} arranques. Tu lista vuelve al final.",
+        "afterDoctor_one": "Los pasos del Doctor no sirvieron, y no conoce otro. La búsqueda apaga la mitad de tus {{mods}} mods activos, jugás, y vuelve a partir a la mitad: unos {{count}} arranque. Tu lista vuelve al final.",
+        "afterDoctor_other": "Los pasos del Doctor no sirvieron, y no conoce otro. La búsqueda apaga la mitad de tus {{mods}} mods activos, jugás, y vuelve a partir a la mitad: unos {{count}} arranques. Tu lista vuelve al final.",
+        "why": "Aparece solo después de que contestaste No y no se conoce otro arreglo. Cuesta partidas, así que nunca arranca sola; Ahora no la deja para después."
       },
       "cycleWhy": {
-        "update": "Después de una actualización algunos mods dejan de cargar. Estos pasos guardan una copia de lo que andaba y te dicen qué cambió.",
-        "pre": "Una versión de prueba puede romper mods. El Studio nunca cambia la rama por vos."
+        "update": "Después de una actualización algunos mods dejan de cargar. Estos pasos guardan una copia de lo que andaba y te dicen qué cambió."
       }
     },
     "fixSafe_one": "Arreglar el seguro",
     "fixSafe_other": "Arreglar los seguros ({{count}})",
     "wait": {
-      "word": "Lo decidís vos",
       "title_one": "{{mod}} y el mod que lo necesita esperan una actualización para {{build}} de su autor.",
       "title_other": "{{mod}} y los {{count}} mods que lo necesitan esperan una actualización para {{build}} de su autor.",
       "body": "Su mod.info permite de {{min}} a {{max}}; tu juego es {{build}}. El juego los saltea y no se rompe nada más. Esto se cierra solo cuando el autor lo actualice.",
       "frozen": "Jugar tu {{version}} congelada (menú Jugar)",
-      "without": "Jugar {{build}} sin ellos",
-      "chosen": "Elegiste jugar {{build}} sin ellos. El juego los saltea hasta la actualización.",
-      "change": "Cambiar de idea"
+      "waiting": "Esperando al autor",
+      "nothing": "No hay nada que hacer hasta que el autor actualice el mod."
     },
     "check": {
       "title": "¿Funcionó?",
@@ -124,11 +182,14 @@
       "still": "Sigue ahí después de revisar de nuevo a las {{time}}.",
       "tryNext": "Probá el otro botón, o deshacé.",
       "tryDoctor": "Deshacelo, o preguntale al Doctor más abajo.",
+      "stillGameOpen": "El juego estaba abierto cuando se arregló esto, y lee la lista de mods solo al arrancar. Cerralo, volvé a jugar, y el próximo chequeo te dice.",
+      "stillSave": "Jugaste {{save}} desde entonces, y una partida carga su propia lista de mods, que no tiene este cambio. Empezá una partida nueva, o cambiá la lista de esa partida en Partidas.",
       "undo": "Deshacer",
       "undone": "Deshecho: quedó como estaba.",
       "checking": "Revisando de nuevo…",
       "noNext": "Una lástima que no sirvió.",
       "nextIdea": "Siguiente idea",
+      "noOtherFix": "No se conoce otro arreglo para esto.",
       "unsure": "Anotado. Jugá de nuevo y los registros quizás lo digan.",
       "askStep": "Probaste el paso del Doctor. ¿Sirvió?"
     },
@@ -150,7 +211,6 @@
     "healthAsk": "Juego Project Zomboid con mods y el Diagnóstico de PZ Mod Studio muestra esto. Explicámelo con palabras simples, si puede romper mi partida o mi guardado, y qué debería hacer."
   },
   "help": {
-    "button": "Ayuda de esta pantalla (F1)",
     "title": "Wiki",
     "more": "Más",
     "missing": "# Ayuda\n\nEsta pantalla todavía no tiene página de ayuda.",
@@ -159,8 +219,15 @@
     "close": "Cerrar la ayuda",
     "minimise": "Minimizar la ayuda a una pestaña",
     "restore": "Mostrar la ayuda otra vez",
-    "detach": "Separar la ayuda en una ventana",
-    "dock": "Acoplar la ayuda a la derecha",
+    "wikiButton": "Abrir la wiki (F1)",
+    "card": {
+      "thing": "Este control",
+      "label": "Ayuda sobre {{name}}",
+      "none": "Todavía no hay ayuda para esto. Quizá te sirva la página de esta pantalla en la wiki.",
+      "goThere": "Ir ahí",
+      "openWiki": "Abrir en la wiki",
+      "close": "Cerrar"
+    },
     "move": "Mover la ventana de ayuda (flechas)",
     "resize": "Cambiar el tamaño de la ayuda (flechas)",
     "spot": {
@@ -208,8 +275,6 @@
       "hide": "Ocultar (va a Más)",
       "show": "Mostrar en la columna",
       "more": "Más ({{count}})",
-      "iconsOnly": "Ver solo iconos",
-      "showNames": "Ver iconos y nombres",
       "reset": "Volver a lo predeterminado (todos los módulos: orden, aspecto, imágenes, vista)",
       "pickerTitle": "{{module}}: aspecto",
       "icon": "Icono",
@@ -354,7 +419,8 @@
     "conflictsTitle": "Algunos de tus mods cambian el mismo archivo del juego. El juego usa el que carga último. Opcional: {{pending}} para revisar, {{resolved}} resueltos. Clic para abrir el Fusionador.",
     "conflicts": "Archivos compartidos:",
     "pending": "{{count}} para revisar",
-    "resolved": "· {{count}} resueltos",
+    "resolved_one": "· {{count}} resuelto",
+    "resolved_other": "· {{count}} resueltos",
     "executeIn": "Ejecutar en {{mode}}",
     "selectMode": "Elegir modo de inicio",
     "launchModes": "Modos de inicio",
@@ -419,10 +485,17 @@
     "tabAlerts": "Avisos",
     "tabApp": "La app",
     "tabAdvanced": "Avanzado",
+    "studioCache": {
+      "kept": "Caché del Studio: {{size}}",
+      "clear": "Vaciar caché",
+      "clearConfirm": "¿Vaciar la caché del Studio ({{size}})?\n\nEl Studio la arma de nuevo solo, así que la próxima revisión de mods y las páginas del Workshop tardan un poco más la primera vez. No se borra ningún mod, partida, perfil ni nota.",
+      "done": "Caché vaciada: {{size}} liberados."
+    },
     "photos": {
-      "kept": "Fotos de perfiles guardadas: {{count}} ({{size}})",
+      "kept": "Fotos de perfiles guardadas:{{count}} ({{size}})",
       "clear": "Borrar fotos",
-      "clearConfirm": "¿Borrar las {{count}} fotos de perfiles? No se puede deshacer."
+      "clearConfirm_one": "¿Borrar {{count}} foto de perfil? No se puede deshacer.",
+      "clearConfirm_other": "¿Borrar las {{count}} fotos de perfiles? No se puede deshacer."
     },
     "language": {
       "title": "Idioma",
@@ -655,8 +728,6 @@
     "closeToTrayBlurb": "La ventana se oculta y el Studio sigue atento al juego (copias al salir, el perfil en la pantalla de Mods). Hacé clic en su ícono al lado del reloj para volver a abrirlo; su menú tiene Salir.",
     "trayOpen": "Abrir PZ Mod Studio",
     "trayQuit": "Salir",
-    "modsScreen": "La pantalla de Mods del juego, con otro administrador de mods activo",
-    "modsScreenBlurb": "Solo un administrador de mods puede dibujar la pantalla de Mods del juego. Cuando hay otro activo, el juego pregunta una vez cuál querés y lo recuerda. Las copias de partidas y el aviso antes de cargar siguen siendo de PZ Mod Studio en los dos casos.",
     "modBackups": "Copia antes de cargar una partida con cambios de mods",
     "autoBackup": "Automática",
     "offBackup": "Desactivada",
@@ -665,6 +736,8 @@
     "chooseWorld": "Elegí una partida individual",
     "copiedWorld": "Se copió {{name}}. Abrila desde Cargar en la versión preliminar.",
     "accountHint": "Con Studio Link, marcá Recordar contraseña al conectarte en el juego para guardar la cuenta en Favoritos.",
+    "modsScreen": "La pantalla de Mods del juego, con otro administrador de mods activo",
+    "modsScreenBlurb": "Solo un administrador de mods puede dibujar la pantalla de Mods del juego. Cuando hay otro activo, el juego pregunta una vez cuál querés y lo recuerda. Las copias de partidas y el aviso antes de cargar siguen siendo de PZ Mod Studio en los dos casos.",
     "modsScreenAsk": "Preguntarme en el juego",
     "modsScreenStudio": "La de PZ Mod Studio (vuelve a preguntar si activás el otro)",
     "modsScreenOther": "La del otro administrador",
@@ -738,7 +811,8 @@
       "hint1": "Un perfil es una lista de mods con nombre: cuáles tiene, cuáles están prendidos y en qué orden cargan. Ponele un nombre que te diga para qué es (por ejemplo \"Partida con amigos\" o \"Solo mapas\"). La descripción es para vos.",
       "hint2": "Elegí con qué mods arranca. \"Los que están activos ahora\" copia tu lista de este momento; \"Todo lo instalado\" prende todo; \"Elegirlos\" te deja marcar cuáles; \"Ninguno todavía\" arranca vacío (cambiar a él apaga todos los mods). Después podés cambiar todo en la Lista de mods.",
       "hint3": "Al crearlo, el perfil se activa al momento: el juego va a cargar estos mods, en el orden que ya tiene tu lista. Los demás perfiles quedan guardados como están y volvés a cualquiera con un clic.",
-      "modsOn": "{{count}} prendidos de {{total}} instalados",
+      "modsOn_one": "{{count}} prendido de {{total}} instalados",
+      "modsOn_other": "{{count}} prendidos de {{total}} instalados",
       "back": "Atrás",
       "next": "Siguiente",
       "create": "Crear y activar"
@@ -748,7 +822,8 @@
     "newProfile": "Nuevo perfil",
     "title": "Perfiles de mods",
     "blurb": "Un perfil por cada forma de jugar, por ejemplo <i>Con amigos</i> o <i>Solo mapas</i>. Cambiá con un clic; cada uno guarda su propio orden de mods.",
-    "saved": "{{count}} perfiles guardados",
+    "saved_one": "{{count}} perfil guardado",
+    "saved_other": "{{count}} perfiles guardados",
     "close": "Cerrar",
     "createTitle": "Crear perfil nuevo",
     "createBlurb": "Un perfil independiente para organizar y guardar una combinación de mods.",
@@ -763,7 +838,8 @@
     "pickThem": "Elegirlos",
     "nothingYet": "Ninguno todavía",
     "startEmpty": "empezar vacío",
-    "modsCount": "{{count}} mods",
+    "modsCount_one": "{{count}} mod",
+    "modsCount_other": "{{count}} mods",
     "searchMods": "Buscar entre tus mods...",
     "all": "Todos",
     "none": "Ninguno",
@@ -772,10 +848,11 @@
     "active": "Activo",
     "inactive": "Inactivo",
     "defaultDescription": "Perfil de mods para Project Zomboid.",
-    "activeMods": "{{count}} mods activos",
-    "activeOf": "{{count}} mods activos de {{total}}",
+    "activeOf_one": "{{count}} mod activo de {{total}}",
+    "activeOf_other": "{{count}} mods activos de {{total}}",
     "activeOfTitle": "Los {{total}} mods de la lista de este perfil, prendidos y apagados, como los muestra la Lista de Mods: cada sub-mod cuenta aparte. Vienen de {{items}} ítems del Workshop.",
-    "notInstalled": "{{count}} faltan en el disco",
+    "notInstalled_one": "{{count}} falta en el disco",
+    "notInstalled_other": "{{count}} faltan en el disco",
     "notInstalledTitle": "Activos en este perfil, pero ninguna carpeta del disco los trae (ni el Workshop ni Zomboid/mods): {{ids}}. Seguramente te desuscribiste o se borraron. El juego los salta; volvé a suscribirte o sacalos del perfil.",
     "buildSet": "Build {{build}}",
     "buildSetTitle": "Fijada a mano (Editar): el chequeo al iniciar y la insignia de Build del encabezado se guían por ella",
@@ -814,7 +891,8 @@
     "nothingToShare": "Este perfil no tiene mods activos, así que no habría nada para compartir.",
     "pzpackFilter": "Perfil de PZ Mod Studio (.pzpack)",
     "savedTo": "Perfil '{{name}}' guardado en {{path}}. Mandale ese archivo a quien quieras.",
-    "savedWithFixes": " Lleva {{count}} arreglo(s) de esta PC (copias arregladas, jars parcheados) como recetas: el Studio del otro los repite sobre sus propias copias.",
+    "savedWithFixes_one": " Lleva {{count}} arreglo de esta PC (una copia arreglada, un jar parcheado) como receta: el Studio del otro lo repite sobre su propia copia.",
+    "savedWithFixes_other": " Lleva {{count}} arreglos de esta PC (copias arregladas, jars parcheados) como recetas: el Studio del otro los repite sobre sus propias copias.",
     "saveError": "No se pudo guardar el perfil: {{error}}",
     "confirmDelete": "¿Borrar el perfil '{{name}}'?",
     "confirmDeletePackages": "Este perfil tiene {{count}} paquete(s) de parche que el Studio hizo para sus mods:\n\n{{list}}\n\n¿Borrarlos también? Van a la papelera del Studio, así que podés devolverlos. El perfil se borra igual.",
@@ -839,10 +917,12 @@
     "deleteDialog": {
       "title": "Borrar el perfil '{{name}}'",
       "blurb": "{{count}} ítem(s) del Workshop de este perfil no los usa ningún otro perfil. Marcá los que querés desuscribir también. Los ítems que usa otro perfil siguen suscriptos, elijas lo que elijas.",
-      "onlyHere": "Solo los usa este perfil ({{count}})",
+      "onlyHere_one": "Solo lo usa este perfil ({{count}})",
+      "onlyHere_other": "Solo los usa este perfil ({{count}})",
       "tickAll": "Marcar todos",
       "tickNone": "Desmarcar todos",
-      "shared": "Se quedan: los usa otro perfil ({{count}})",
+      "shared_one": "Se queda: lo usa otro perfil ({{count}})",
+      "shared_other": "Se quedan: los usa otro perfil ({{count}})",
       "usedBy": "Los usa {{profiles}}",
       "local": "{{count}} mod(s) locales no son del Workshop y quedan como están: {{names}}",
       "steamNotRunning": "Steam no está abierto o no tiene sesión iniciada, así que ahora no se puede desuscribir nada. Igual podés borrar solo el perfil.",
@@ -927,39 +1007,30 @@
     },
     "filters": {
       "all": {
-        "label": "Todos los mods",
         "hint": "Sin filtro"
       },
       "enabled": {
-        "label": "Activos",
         "hint": "Los mods que el juego va a cargar"
       },
       "disabled": {
-        "label": "Apagados",
         "hint": "Instalados, pero fuera de la lista que lee el juego"
       },
       "problems": {
-        "label": "Con un problema",
         "hint": "Requisitos faltantes o apagados, orden de carga, pares incompatibles"
       },
       "maps": {
-        "label": "Mapas",
         "hint": "Mods que agregan tiles de mapa"
       },
       "libraries": {
-        "label": "Librerías",
         "hint": "Mods que otros mods requieren"
       },
       "unloadable": {
-        "label": "No cargan en esta build",
         "hint": "Sin carpeta para la build instalada, o fuera de su rango de versiones"
       },
       "updated": {
-        "label": "Actualizados hace poco",
         "hint": "Cambiaron en el Workshop desde la última vez que jugaste, o esperan descarga"
       },
       "favourites": {
-        "label": "Favoritos",
         "hint": "Los que marcaste con la estrella"
       }
     },
@@ -981,7 +1052,8 @@
     "dragTitle": "Arrastrá para mover este mod en el orden de carga",
     "sortDone": "Orden automático listo",
     "sortNothing": "Tu orden ya cumple todas las reglas: no se movió nada.",
-    "sortMoved": "Se movieron {{count}} mods.",
+    "sortMoved_one": "Se movió {{count}} mod.",
+    "sortMoved_other": "Se movieron {{count}} mods.",
     "sortRule1": "Cada mod carga después de los que requiere y de sus <code>loadModAfter</code>, y antes de sus <code>loadModBefore</code> (leído del mod.info igual que el juego).",
     "sortRule2": "Todo lo demás conserva el orden que elegiste.",
     "sortRule3": "Los paquetes de PZ Mod Studio van al final.",
@@ -1022,8 +1094,7 @@
       "addNote": "Agregar una nota…",
       "editNote": "Editar la nota…",
       "groups": "Grupos…",
-      "order": "Orden…",
-      "listsProfiles": "Listas y perfiles…"
+      "order": "Orden…"
     },
     "rowMenu": {
       "lists": "Listas…",
@@ -1052,10 +1123,14 @@
       "addedToList_one": "Agregado a «{{name}}».",
       "addedToList_other": "{{count}} mods agregados a «{{name}}».",
       "removedFromList": "Fuera de la lista «{{name}}».",
-      "starMany": "Marcar los {{count}} como favoritos",
-      "unstarMany": "Quitar los {{count}} de favoritos",
-      "starred": "{{count}} mods están en Favoritos.",
-      "unstarred": "{{count}} mods salieron de Favoritos.",
+      "starMany_one": "Marcar {{count}} como favorito",
+      "starMany_other": "Marcar los {{count}} como favoritos",
+      "unstarMany_one": "Quitar {{count}} de favoritos",
+      "unstarMany_other": "Quitar los {{count}} de favoritos",
+      "starred_one": "{{count}} mod está en Favoritos.",
+      "starred_other": "{{count}} mods están en Favoritos.",
+      "unstarred_one": "{{count}} mod salió de Favoritos.",
+      "unstarred_other": "{{count}} mods salieron de Favoritos.",
       "addToOtherProfile": "Agregar a otro perfil…",
       "removeFromOtherProfile": "Sacar de otro perfil…",
       "noOtherProfile": "No hay otro perfil",
@@ -1081,11 +1156,8 @@
       "packaged": "EMPAQUETADO",
       "inThisProfile": "En este perfil",
       "andIn": ", y en {{names}}",
-      "inProfile": "en {{name}}",
       "usedBy": "Lo usan: {{names}}",
       "noProfileYet": "Todavía no está en ningún perfil",
-      "noProfile": "sin perfil",
-      "off": "APAGADO",
       "notForBuildTitle": "Este mod no tiene un mod.info que la build instalada lea (solo B41, o solo carpetas para builds más nuevas). El juego no lo va a cargar.",
       "notForBuild": "NO ES PARA ESTA BUILD",
       "notInstalled": "NO INSTALADO",
@@ -1097,9 +1169,9 @@
       "toBottom": "Mover al final",
       "loadsIn": "carga en {{time}}",
       "seconds": "{{n}} segundos",
-      "millis": "{{n}} milisegundos",
       "threw": "{{count}}× error",
-      "warn": "{{count}} aviso(s)",
+      "warn_one": "{{count}} aviso",
+      "warn_other": "{{count}} avisos",
       "errorsTitle": "La última sesión el juego registró {{count}} error(es) de este mod: algo en su código falló, y lo que estaba haciendo en ese momento no se terminó.",
       "warningsTitle": "La última sesión el juego registró {{count}} aviso(s) sobre este mod: el juego notó algo raro y siguió, así que nada se rompió por sí solo.",
       "alsoWarnings": " Además {{count}} aviso(s).",
@@ -1196,7 +1268,6 @@
         "searchWorkshop": "Buscar en el Workshop",
         "openWorkshop": "Abrir página del Workshop",
         "openMerger": "Abrir en el Fusionador",
-        "removeFromPackage": "Quitar del paquete",
         "keepVersion": "Guardar esta versión",
         "shimOn": "Encender el arreglo de compatibilidad",
         "inHealth": "Arreglar en Diagnóstico",
@@ -1356,27 +1427,36 @@
     "undoTitle": "Deshacer el último cambio de la lista (Ctrl+Z)",
     "redoTitle": "Rehacer (Ctrl+Y)",
     "picked": {
-      "count": "{{count}} seleccionados",
+      "count_one": "{{count}} seleccionado",
+      "count_other": "{{count}} seleccionados",
       "clear": "Soltar la selección (Esc)",
-      "switchOn": "Activar {{count}} mods (con lo que necesitan)",
-      "switchOff": "Desactivar {{count}} mods",
+      "switchOn_one": "Activar {{count}} mod (con lo que necesita)",
+      "switchOn_other": "Activar {{count}} mods (con lo que necesitan)",
+      "switchOff_one": "Desactivar {{count}} mod",
+      "switchOff_other": "Desactivar {{count}} mods",
       "allOn": "Ya están todos activos",
       "allOff": "Ya están todos desactivados",
-      "addToProfile": "Agregar {{count}} mods a \"{{name}}\" (apagados)",
-      "removeFromProfile": "Sacar {{count}} mods de \"{{name}}\"",
-      "removed": "{{count}} mods salieron de \"{{name}}\" (y quedaron desactivados).",
-      "unsubscribe": "Desuscribirse de {{count}} ítems del Workshop",
+      "addToProfile_one": "Agregar {{count}} mod a \"{{name}}\" (apagado)",
+      "addToProfile_other": "Agregar {{count}} mods a \"{{name}}\" (apagados)",
+      "removeFromProfile_one": "Sacar {{count}} mod de \"{{name}}\"",
+      "removeFromProfile_other": "Sacar {{count}} mods de \"{{name}}\"",
+      "removed_one": "{{count}} mod salió de \"{{name}}\" (y quedó desactivado).",
+      "removed_other": "{{count}} mods salieron de \"{{name}}\" (y quedaron desactivados).",
+      "unsubscribe_one": "Desuscribirse de {{count}} ítem del Workshop",
+      "unsubscribe_other": "Desuscribirse de {{count}} ítems del Workshop",
       "noneFromWorkshop": "Ninguno de estos mods vino del Workshop",
-      "unsubscribeConfirm": "¿Desuscribirse de {{count}} ítems del Workshop?\n\nSteam los borra del disco. Estos mods se van:\n{{mods}}\n\nUn ítem del Workshop puede traer más de un mod: se van todos los suyos.",
+      "unsubscribeConfirm_one": "¿Desuscribirse de {{count}} ítem del Workshop?\n\nSteam lo borra del disco. Estos mods se van:\n{{mods}}\n\nUn ítem del Workshop puede traer más de un mod: se van todos los suyos.",
+      "unsubscribeConfirm_other": "¿Desuscribirse de {{count}} ítems del Workshop?\n\nSteam los borra del disco. Estos mods se van:\n{{mods}}\n\nUn ítem del Workshop puede traer más de un mod: se van todos los suyos.",
       "andMore": "y {{count}} más",
       "unsubscribeNeededBy": "\n\nOtros mods los necesitan:\n{{mods}}",
       "unsubscribeNeederOn": " [ACTIVO]",
       "unsubscribeNeededByOn_one": "\n\n{{count}} de esos está activo: el juego dejará de cargarlo cuando no encuentre lo que necesita.",
       "unsubscribeNeededByOn_other": "\n\n{{count}} de esos están activos: el juego dejará de cargarlos cuando no encuentren lo que necesitan.",
-      "unsubscribed": "Desuscripto de {{count}} ítems. Ya salieron de todos los perfiles; Steam borra los archivos solo.",
-      "unsubscribedPartly": "Desuscripto de {{done}} de {{count}} ítems. El primero que falló: {{reason}}",
-      "unsubscribeFailed": "No se pudo desuscribir: {{reason}}",
-      "groups": "Agregar {{count}} mods a un grupo…"
+      "unsubscribed_one": "Desuscripto de {{count}} ítem. Ya salió de todos los perfiles; Steam borra los archivos solo.",
+      "unsubscribed_other": "Desuscripto de {{count}} ítems. Ya salieron de todos los perfiles; Steam borra los archivos solo.",
+      "unsubscribedPartly_one": "Desuscripto de {{done}} de {{count}} ítem. El primero que falló: {{reason}}",
+      "unsubscribedPartly_other": "Desuscripto de {{done}} de {{count}} ítems. El primero que falló: {{reason}}",
+      "unsubscribeFailed": "No se pudo desuscribir: {{reason}}"
     },
     "sortWhy": "Por qué:",
     "sortWhyMore": "y {{count}} más",
@@ -1451,14 +1531,14 @@
     "blurb": "Revisa tu orden de carga activo como lo lee el juego: mods que tu build no carga, requisitos faltantes o apagados, librerías que cargan tarde, mods incompatibles activos a la vez.",
     "gameBuild": "Build del juego {{build}}",
     "unknown": "desconocida",
-    "activeCount": "{{count}} activos",
-    "errorsCount": "{{count}} errores",
-    "warningsCount": "{{count}} avisos",
+    "activeCount_one": "{{count}} activo",
+    "activeCount_other": "{{count}} activos",
     "indexUpdated": " (revisadas el {{date}})",
     "communityTitle": "Notas que trae el Studio sobre {{mods}} mod(s) con problemas conocidos y cómo se arreglan{{updated}}. Vienen dentro de la app y se actualizan con cada versión: no se descarga ni se comparte nada. Tus propias reglas de orden son aparte (Lista de mods).",
     "community": "notas del Studio: {{mods}} mods",
     "mergeAllTitle": "Fusiona en tu paquete de parche todos los archivos en conflicto sin cambios superpuestos",
-    "mergeAll": "Fusionar {{count}} archivos automáticamente",
+    "mergeAll_one": "Fusionar {{count}} archivo automáticamente",
+    "mergeAll_other": "Fusionar {{count}} archivos automáticamente",
     "fixAllTitle": "Activa los requisitos faltantes y mueve las librerías antes de los mods que las necesitan",
     "fixAll": "Arreglar {{count}} problema(s) automáticamente",
     "packageUpdated": "{{name}} se rearmó para esta lista.",
@@ -1541,7 +1621,7 @@
       "line_one": "1 mod es una variante de un ítem del Workshop encendida junto con otra que no va con ella (sus mods lo declaran), en {{items}} ítem(s).",
       "line_other": "{{count}} mods son variantes de ítems del Workshop encendidas junto con otras que no van con ellas (sus mods lo declaran), en {{items}} ítem(s).",
       "button": "Dejar una de cada",
-      "confirm": "Se apagan {{count}} mods: de cada ítem queda encendida una variante (la primera que carga en tu build). Quedan en el perfil, apagados, por si preferís otra.\n\n{{list}}",
+      "confirm": "Mods que se apagan: {{count}}. De cada ítem queda encendida una variante (la primera que carga en tu build). Quedan en el perfil, apagados, por si preferís otra.\n\n{{list}}",
       "done_one": "1 variante apagada.",
       "done_other": "{{count}} variantes apagadas."
     },
@@ -1549,7 +1629,7 @@
       "checking": "Revisando:",
       "profile": "Mi perfil «{{name}}»",
       "server": "Server {{name}}",
-      "serverNote": "Esta es la lista del server «{{name}}» ({{count}} mods de su Mods=), la que carga el server y todo juego que se le conecta. Los arreglos de archivos (copia arreglada, paquete de parches) valen igual acá; qué mods van y en qué orden se cambia en Servidores, así que esos botones no aparecen.",
+      "serverNote": "Esta es la lista del server «{{name}}» (mods de su Mods=: {{count}}), la que carga el server y todo juego que se le conecta. Los arreglos de archivos (copia arreglada, paquete de parches) valen igual acá; qué mods van y en qué orden se cambia en Servidores, así que esos botones no aparecen.",
       "same": "Es la misma lista que tu perfil «{{profileName}}».",
       "differs": "No es la misma lista que tu perfil «{{profileName}}»: {{onlyProfile}} mods solo en tu perfil, {{onlyServer}} solo en el server.",
       "onlyServer": "Solo en el server: {{names}}",
@@ -1559,25 +1639,11 @@
       "takeOff": "Sacarlo de la lista del server",
       "takeOffConfirm": "¿Sacar {{mod}} de la lista del server «{{name}}»?\n\nSe reescribe su .ini (Mods=, WorkshopItems=, Map=) con una copia antes. Vale desde el próximo inicio del server.",
       "takenOff": "{{mod}} salió de la lista del server.",
-      "written": "Lista del server «{{name}}» escrita: {{count}} mods (vale desde su próximo inicio)."
+      "written_one": "Lista del server «{{name}}» escrita: {{count}} mod (vale desde su próximo inicio).",
+      "written_other": "Lista del server «{{name}}» escrita: {{count}} mods (vale desde su próximo inicio)."
     },
     "verdict": {
-      "act_one": "Hay 1 cosa que rompe algo: arreglala antes de jugar",
-      "act_other": "Hay {{count}} cosas que rompen algo: arreglalas antes de jugar",
-      "recommended_one": "Tu lista arranca. Hay 1 cosa que conviene hacer",
-      "recommended_other": "Tu lista arranca. Hay {{count}} cosas que conviene hacer",
-      "ok": "Tu lista está en orden: no hay nada que hacer",
-      "countAct_one": "1 para arreglar",
-      "countAct_other": "{{count}} para arreglar",
-      "countRecommended_one": "1 recomendada",
-      "countRecommended_other": "{{count}} recomendadas",
-      "countInfo_one": "1 para saber",
-      "countInfo_other": "{{count}} para saber",
-      "countHandled_one": "1 que el Studio ya resolvió",
-      "countHandled_other": "{{count}} que el Studio ya resolvió",
-      "nothingFound": "La revisión no encontró nada",
       "incomplete": "Falta una parte: las llamadas de cada mod al juego se siguen leyendo en segundo plano (disco lento o lista larga). Sus avisos aparecen solos en unos segundos.",
-      "next": "Lo primero:",
       "go": "Ir"
     },
     "makingCopy": "Creando una copia arreglada...",
@@ -1591,20 +1657,14 @@
     "mayBreak": "Puede fallar igual en el juego:",
     "noLeftovers": "No se encontraron restos conocidos de la Build 41.",
     "startFromStudio": "Iniciá el juego desde PZ Mod Studio para que use la copia (desde Steam, agregá la opción de inicio <code class=\"mx-1\">-modfolders mods,workshop,steam</code>). Probala primero en una partida nueva o con copia de seguridad.",
-    "savedToList": "Guardado en tu lista de mods.",
-    "noProblems": "No se encontraron problemas en tus {{count}} mods activos.",
-    "severity": {
-      "error": "Errores",
-      "warning": "Avisos",
-      "info": "Información"
-    },
+    "noProblems_one": "No se encontraron problemas en tu {{count}} mod activo.",
+    "noProblems_other": "No se encontraron problemas en tus {{count}} mods activos.",
     "byFile": "Por archivo ({{count}} archivo(s))",
     "thingMerged": "fusionado en tu paquete",
     "thingStale": "fusionado, pero un mod cambió después",
     "thingPending": "sin resolver todavía",
     "thingClick": ". Clic: abrir el bloque fusionado en el Fusionador",
     "useVersionInstead": "Usar la versión de {{name}}",
-    "configureFirst": "Fijá las carpetas del juego y de Zomboid en Configuración para revisar tus mods.",
     "fix": {
       "enable": "Activar {{id}}",
       "disable": "Apagar {{id}}",
@@ -1619,7 +1679,6 @@
       "mergeAuto": "Fusionar automáticamente",
       "openMerger": "Abrir en el Fusionador",
       "shimOn": "Encender el arreglo de compatibilidad {{name}}",
-      "removeCopyTitle": "Opcional. Quita la copia arreglada para que el juego vuelva a usar el original del Workshop: para cuando su autor lo actualice para Build 42.",
       "removeFromPackage": "Quitar del paquete",
       "replace": "Usar {{id}} en lugar de {{entry}}",
       "replaceNamed": "Usar {{name}}",
@@ -1628,9 +1687,9 @@
       "dismissKnown": "Ya no pasa",
       "adoptCopy": "Que el Studio la guarde",
       "recopy": "Copiar de nuevo",
-      "updatePackage": "Actualizar el paquete para esta lista",
-      "useStudioScreen": "Usar la pantalla de PZ Mod Studio"
+      "updatePackage": "Actualizar el paquete para esta lista"
     },
+    "confirmRequireRewrite": "La copia arreglada de {{mod}} también reescribe rutas de require que Build 42 movió, en {{files}}.\n\nLa falla es del mod, y solo su autor puede arreglarla del todo. La copia es del Studio, en Zomboid/mods; el original queda como está, y sacar la copia vuelve a él. ¿Hacer la copia?",
     "freshCopy": "{{mod}} ya tiene una copia arreglada. ¿Crear una nueva? La actual se mueve a Zomboid/PZModStudio_Backups/mods.",
     "removeFromPackageConfirm": "¿Sacar {{file}} de {{package}}?\n\nEl paquete se publica de nuevo sin él y el juego vuelve a leer el archivo propio del mod en su próximo inicio. Si editaste la copia, esas ediciones se pierden.",
     "removeCopyConfirm": "¿Quitar la copia arreglada de {{folder}}? El juego vuelve al original (que tu build quizá no cargue). La copia se mueve a Zomboid/PZModStudio_Backups/mods.",
@@ -1641,6 +1700,8 @@
     "nowLoadsBefore": "{{moved}} ahora carga antes de {{anchor}}.",
     "switchedOn": "{{name}} quedó activo.",
     "switchedOff": "{{name}} quedó apagado.",
+    "confirmDisableWithUsers": "¿Apagar {{name}}?\n\n{{users}} lo necesitan, así que se apagan con él. Todos quedan instalados, y podés volver a activarlos en la Lista de mods.",
+    "switchedOffWithUsers": "{{name}} quedó apagado, y con él {{users}}, que lo necesitan.",
     "outOfList": "{{entry}} salió de la lista.",
     "nothingChanged": "No cambió nada: esos arreglos ya estaban hechos.",
     "changesMade": "{{count}} cambio(s) en tu lista de mods.",
@@ -1669,20 +1730,6 @@
       "securityIntro": "Lo que un mod podría hacer más allá de modificar el juego, leído de sus archivos: programas que trae, Java que puede ejecutar programas o conectarse a internet, Lua que llama a lo que los scripts del juego nunca llaman. Nada de esto es un veredicto: muchos mods lo hacen por buenas razones. Un aviso marca un patrón para el que ningún mod tiene una buena razón.",
       "securityEmpty": "Nada que señalar sobre lo que pueden hacer estos mods.",
       "disk": "Disco"
-    },
-    "perfTabs": {
-      "memory": "Memoria",
-      "boot": "Arranque",
-      "time": "Tiempo por mod",
-      "frames": "Frames"
-    },
-    "conflictState": {
-      "open": "Sin resolver",
-      "openTag": "Sin resolver",
-      "stale": "Resueltos antes de un cambio",
-      "staleTag": "Revisar",
-      "settled": "Resueltos",
-      "settledTag": "Resuelto"
     },
     "replaced": "{{name}} quedó en el lugar de {{entry}}, activo.",
     "dismissedDone": "Listo: ese aviso de {{name}} ya no se muestra. Si vuelve a pasar, arriba podés volver a mostrar los avisos que marcaste.",
@@ -1824,7 +1871,7 @@
     "changesMade_other": "{{count}} cambios en tu lista de mods.",
     "firstCheck": {
       "title": "Revisando tus mods…",
-      "body": "La primera revisión de una lista lee cada uno de sus {{count}} mods: con unas decenas tarda segundos, con cientos unos minutos. Lo que encuentre aparece acá."
+      "body": "La primera revisión de una lista lee cada uno de sus mods ({{count}}): con unas decenas tarda segundos, con cientos unos minutos. Lo que encuentre aparece acá."
     }
   },
   "dialogs": {
@@ -1871,15 +1918,20 @@
       "title": "Tu lista de mods, antes",
       "blurb": "Esto es deshacer para la lista. Cada vez que el Studio la escribió — un mod activado o apagado, un perfil, un orden, un paquete publicado — guardó la anterior. Elegí una versión y se repone como tu lista; la que tenés ahora también queda guardada acá.",
       "none": "Todavía no hay versiones anteriores. Se guarda una cada vez que tu lista cambia.",
-      "mods": "{{count}} mods",
+      "mods_one": "{{count}} mod",
+      "mods_other": "{{count}} mods",
       "same": " · igual a tu lista de ahora",
-      "backOn": " · {{count}} vuelven a activarse",
-      "off": " · {{count}} se apagan",
+      "backOn_one": " · {{count}} vuelve a activarse",
+      "backOn_other": " · {{count}} vuelven a activarse",
+      "off_one": " · {{count}} se apaga",
+      "off_other": " · {{count}} se apagan",
       "goingBack": "Volviendo...",
       "goBack": "Volver a esta",
-      "willOn": "volver a activar {{count}}",
-      "willOff": "apagar {{count}}",
-      "confirm": "¿Volver a la lista guardada el {{when}} ({{count}} mods)?{{changes}}\n\nTu lista de ahora también queda guardada como versión, así que podés volver enseguida.",
+      "willOn_one": "volver a activar {{count}}",
+      "willOn_other": "volver a activar {{count}}",
+      "willOff_one": "apagar {{count}}",
+      "willOff_other": "apagar {{count}}",
+      "confirm": "¿Volver a la lista guardada el {{when}} (mods: {{count}})?{{changes}}\n\nTu lista de ahora también queda guardada como versión, así que podés volver enseguida.",
       "confirmChanges": "\n\nEsto va a {{what}}.",
       "confirmSame": "\n\nCoincide con tu lista de ahora.",
       "and": " y ",
@@ -1922,7 +1974,8 @@
       "newList": "Lista nueva",
       "profileDialogTitle": "Agregar {{name}} a un perfil",
       "profileDialogBlurb": "Activado al final del orden del perfil; Ordenar ahí lo pone en su lugar.",
-      "profileHint": "{{count}} mods",
+      "profileHint_one": "{{count}} mod",
+      "profileHint_other": "{{count}} mods",
       "activeHint": " · activo",
       "onInProfile": "{{name}} está activo en {{profile}}{{note}}.",
       "refreshNote": "; la Lista de mods lo muestra tras actualizar",
@@ -1995,8 +2048,10 @@
       "nexusSource": "El nombre/resumen en Nexus",
       "collection": "Colección",
       "allInstalled": "Todo instalado",
-      "missing": "{{count}} faltan",
-      "modsUpdated": "{{count}} mods · actualizada {{date}}",
+      "missing_one": "{{count}} faltante",
+      "missing_other": "{{count}} faltantes",
+      "modsUpdated_one": "{{count}} mod · actualizada {{date}}",
+      "modsUpdated_other": "{{count}} mods · actualizada {{date}}",
       "by": "por {{author}}",
       "unknown": "desconocido",
       "downloads": "Descargas",
@@ -2022,12 +2077,12 @@
       "newest": "Más nuevos"
     },
     "steamKey": {
-      "blurb": " Igual podés pegar enlaces del Workshop o una colección arriba. Para buscar de todos modos, agregá una <b>clave de la Steam Web API</b> personal (gratis; cualquier nombre de dominio sirve, por ejemplo <code>localhost</code>): se verifica con Steam y se guarda en el Administrador de credenciales de Windows, solo en esta PC.",
+      "blurb": " Podés pegar enlaces del Workshop sin clave. Para búsquedas compatibles, Studio puede usar tu <b>clave personal de Steam Web API</b>. La verifica con Steam y la guarda localmente.",
       "get": "Conseguir una clave",
       "paste": "Pegá tu clave de la Steam Web API",
       "label": "Clave de la Steam Web API",
       "save": "Verificar y guardar",
-      "saved": "Hay una clave de la Steam Web API guardada en esta PC. Explorar no la necesita; es solo un respaldo.",
+      "saved": "Clave de Steam Web API guardada. Las búsquedas compatibles usan la API. Otros filtros usan páginas públicas del Workshop.",
       "removeIt": "Quitarla",
       "removeConfirm": "¿Quitar la clave de la Steam Web API guardada en esta PC?"
     },
@@ -2048,11 +2103,14 @@
       "whatToList": "Qué listar",
       "mods": "Mods",
       "collections": "Colecciones",
-      "collectionLine": "Colección <b>{{title}}</b>: {{count}} ítems, ",
-      "notInstalled": "{{count}} sin instalar",
+      "collectionLine_one": "Colección <b>{{title}}</b>: {{count}} ítem, ",
+      "collectionLine_other": "Colección <b>{{title}}</b>: {{count}} ítems, ",
+      "notInstalled_one": "{{count}} sin instalar",
+      "notInstalled_other": "{{count}} sin instalar",
       "openCollection": "Ver la colección",
       "openCollectionTitle": "Abre la página de la colección acá: sus mods, «Perfil nuevo con esta colección» y su página en Steam",
-      "itemsNotInstalled": "{{count}} ítems, {{missing}} sin instalar",
+      "itemsNotInstalled_one": "{{count}} ítem, sin instalar: {{missing}}",
+      "itemsNotInstalled_other": "{{count}} ítems, {{missing}} sin instalar",
       "searching": "Buscando...",
       "results": "{{total}} {{what}}{{text}}{{category}}",
       "forText": " para \"{{text}}\"",
@@ -2066,7 +2124,8 @@
       "copyId": "Copiar el id del Workshop",
       "subscribeMissing": "Suscribirse a los que faltan ({{count}})",
       "collectionToProfile": "Perfil nuevo con esta colección",
-      "collectionToProfileMissing": "Perfil nuevo con esta colección (y suscribirse a los {{count}} que faltan)",
+      "collectionToProfileMissing_one": "Perfil nuevo con esta colección (y suscribirse a {{count}} que falta)",
+      "collectionToProfileMissing_other": "Perfil nuevo con esta colección (y suscribirse a los {{count}} que faltan)",
       "showCollection": "Ver la colección",
       "tryAgain": "Probar de nuevo",
       "viaSteam": "Buscar con Steam",
@@ -2085,7 +2144,8 @@
       "loading": "Cargando...",
       "results": "{{total}} mods{{text}}{{category}}{{adult}}",
       "matching": " con \"{{text}}\"",
-      "adultHidden": " ({{count}} adultos ocultos en esta página)"
+      "adultHidden_one": " ({{count}} adulto oculto en esta página)",
+      "adultHidden_other": " ({{count}} adultos ocultos en esta página)"
     },
     "mine": {
       "noProfile": "Sin perfil",
@@ -2095,7 +2155,8 @@
       "allProfiles": "Todos los perfiles",
       "activeMark": "activo",
       "readingMods": "Leyendo tus mods instalados… (la primera revisión de la app tarda unos segundos)",
-      "loadingSteam": "Pidiéndole a Steam las imágenes y los datos de tus {{count}} ítems del Workshop…",
+      "loadingSteam_one": "Pidiéndole a Steam las imágenes y los datos de tu {{count}} ítem del Workshop…",
+      "loadingSteam_other": "Pidiéndole a Steam las imágenes y los datos de tus {{count}} ítems del Workshop…",
       "filterPlaceholder": "Filtrar por nombre, id del mod o id del Workshop",
       "filterLabel": "Filtrar tus mods",
       "source": "Origen",
@@ -2189,7 +2250,8 @@
       "workshopId": "Id del Workshop",
       "categories": "Categorías",
       "requiredItems": "Ítems requeridos ({{count}}{{missing}})",
-      "missingCount": ", {{count}} faltan",
+      "missingCount_one": ", {{count}} faltante",
+      "missingCount_other": ", {{count}} faltantes",
       "missing": "Falta",
       "otherGame": "Este ítem es de otro juego.",
       "banned": "Steam bloqueó este ítem.",
@@ -2212,12 +2274,15 @@
       "external": "externo",
       "files": "Archivos ({{count}})",
       "adult": "Marcado como contenido adulto en Nexus.",
-      "modsInstalled": "{{count}} mods · {{installed}} instalados",
+      "modsInstalled_one": "{{count}} mod · instalados: {{installed}}",
+      "modsInstalled_other": "{{count}} mods · {{installed}} instalados",
       "collectionChip": "Colección",
       "allInstalled": "Todo instalado",
-      "missingChip": "{{count}} faltan",
+      "missingChip_one": "{{count}} faltante",
+      "missingChip_other": "{{count}} faltantes",
       "noItems": "Esta colección no tiene ítems.",
-      "subscribeMissing": "Suscribirse a los {{count}} que faltan",
+      "subscribeMissing_one": "Suscribirse al {{count}} que falta",
+      "subscribeMissing_other": "Suscribirse a los {{count}} que faltan",
       "all": "todo",
       "makeProfile": "Perfil nuevo con esta colección",
       "makeProfileTitle": "Crea un perfil solo para esta colección: lo que ya tenés va encendido y lo que falta se suscribe y se suma encendido a medida que Steam lo baja. Tu perfil activo no cambia",
@@ -2226,14 +2291,16 @@
       "steamDownloads": "Steam descarga lo que te suscribís; los mods aparecen acá tras la próxima actualización.",
       "mods": "Mods",
       "missingLabel": "Faltan",
-      "missingSection": "Faltan ({{count}})"
+      "missingSection_one": "Falta ({{count}})",
+      "missingSection_other": "Faltan ({{count}})"
     },
     "lists": {
       "newPlaceholder": "Lista nueva…",
       "newLabel": "Nombre de la lista nueva",
       "newTitle": "Crea una lista tuya",
       "count": "{{count}} mod(s)",
-      "notInstalled": " · {{count}} sin instalar",
+      "notInstalled_one": " · {{count}} sin instalar",
+      "notInstalled_other": " · {{count}} sin instalar",
       "subscribeMissingTitle": "Se suscribe a los {{count}} ítem(s) del Workshop de esta lista que no tenés",
       "steamNotRunning": "Steam no está abierto",
       "subscribeMissing": "Suscribirse a todo lo que falta",
@@ -2249,7 +2316,6 @@
       "updated": "actualizado {{date}}",
       "loading": "Cargando…",
       "workshopItem": "Ítem del Workshop {{id}}",
-      "installed": "Instalado",
       "notInstalledChip": "Sin instalar",
       "unsubscribe": "Desuscribirse",
       "subscribe": "Suscribirse",
@@ -2261,9 +2327,11 @@
       "title": "Índice del Studio",
       "build": "Build {{build}}",
       "notForBuild": "No es para la Build {{build}}, según el índice",
-      "incompatible": "{{count}} incompatible(s)",
+      "incompatible_one": "{{count}} incompatible",
+      "incompatible_other": "{{count}} incompatibles",
       "issues": "{{count}} problema(s) conocido(s){{fixable}}",
-      "fixable": ", {{count}} los arregla el Studio",
+      "fixable_one": ", {{count}} lo arregla el Studio",
+      "fixable_other": ", {{count}} los arregla el Studio",
       "successor": "Hay una versión para la Build {{build}}: {{name}}",
       "doesNotGoWith": "No va con",
       "loadsAfter": "Carga después de",
@@ -2289,9 +2357,11 @@
       "unread": "Steam no dejó leer la página de {{count}} de ellos (frena cuando se le piden muchas seguidas), así que de esos no se sabe si necesitan algo más. Podés suscribirte igual: si después falta algo, Diagnóstico te lo avisa.",
       "cutShort": "La cadena de requisitos es muy larga; solo se lista la primera parte.",
       "retry": "Volver a leerlas",
-      "retrying": "Leyendo {{count}} páginas, a paso de Steam…",
+      "retrying_one": "Leyendo {{count}} página, a paso de Steam…",
+      "retrying_other": "Leyendo {{count}} páginas, a paso de Steam…",
       "onlyThis": "Sin los requisitos: solo {{name}}",
-      "subscribeAll": "Suscribirme a {{name}} y a {{count}} requisitos {{size}}",
+      "subscribeAll_one": "Suscribirme a {{name}} y a {{count}} requisito {{size}}",
+      "subscribeAll_other": "Suscribirme a {{name}} y a {{count}} requisitos {{size}}",
       "subscribeAsked": "Suscribirme a {{name}}"
     }
   },
@@ -2307,7 +2377,8 @@
     "waiting_other": "{{count}} archivos quedaron fuera del paquete porque dos mods cambian las mismas líneas y todavía no elegiste:\n\n{{list}}\n\nMientras tanto el juego usa el del último mod que carga. Abrilos en el Fusionador y elegí con cuál te quedás.",
     "panels": {
       "vanilla": "Juego base (vanilla)",
-      "lines": "{{count}} líneas",
+      "lines_one": "{{count}} línea",
+      "lines_other": "{{count}} líneas",
       "baseRestored": "Código base vanilla restaurado en el editor.",
       "loadBaseTitle": "Carga el código base vanilla original en el editor de abajo",
       "noBaseTitle": "El juego base no tiene este archivo, así que no hay a qué volver",
@@ -2381,7 +2452,6 @@
       "importTitle": "Importa un paquete guardado (.pzmerge) desde el disco",
       "import": "Cargar paquete (.pzmerge)",
       "new": "Paquete nuevo",
-      "publishDisabledTitle": "Primero tenés que abrir / entrar a un paquete para poder escanear y empaquetar",
       "publish": "📦 Empaquetar y publicar",
       "none": "No hay paquetes de fusión creados",
       "noneBlurb": "Para escanear conflictos y fusionar mods, primero creá un paquete de fusión o cargá un archivo .pzmerge existente.",
@@ -2486,7 +2556,6 @@
       "scanDone": "¡Escaneo completo! Mods analizados e integrados.",
       "unsaved": "Tenés ediciones sin guardar acá. ¿Dejarlas atrás?",
       "noLongerConflict": "{{path}} ya no es un conflicto.",
-      "notReadFile": "{{file}} no es un archivo que esta build lea del mod; elegí uno.",
       "jsonUnreadable": "El texto en el editor o el del mod no es JSON válido, así que no se pueden juntar sus claves. Elegí una de las versiones de arriba o arreglalo en el editor.",
       "deletedToBin": "El paquete \"{{name}}\" está en la papelera del Studio: lo podés devolver desde Diagnóstico > Disco > Las copias del Studio.",
       "deletedToRecycle": "El paquete \"{{name}}\" está en la Papelera de reciclaje: lo podés restaurar desde ahí."
@@ -2577,6 +2646,8 @@
     "somethingWrong": "Algo salió mal.",
     "actions": {
       "Reading the notes and groups": "Leer las notas y los grupos",
+      "A background task": "Una tarea en segundo plano",
+      "Showing the app": "Mostrar la app",
       "Adding the load-order rule": "Agregar la regla de orden de carga",
       "Adding to a list": "Agregar a una lista",
       "Checking mod health": "Revisar la salud de los mods",
@@ -2847,16 +2918,20 @@
     "buttonActive": "Preset: {{name}}",
     "buttonCount": "Presets ({{count}})",
     "menuTitle": "Presets de mods",
-    "savedCount": "{{count}} guardados",
+    "savedCount_one": "{{count}} guardado",
+    "savedCount_other": "{{count}} guardados",
     "saveCurrent": "Guardar la lista actual como preset",
     "importFile": "Importar archivo .pzpack",
     "exportCurrent": "Exportar la lista actual (.pzpack)",
     "loadSaved": "Cargar un preset guardado",
-    "loadTitle": "Cargar {{name}} ({{count}} mods)",
-    "activeMods": "{{count}} mods activos",
+    "loadTitle_one": "Cargar {{name}} ({{count}} mod)",
+    "loadTitle_other": "Cargar {{name}} ({{count}} mods)",
+    "activeMods_one": "{{count}} mod activo",
+    "activeMods_other": "{{count}} mods activos",
     "exportAs": "Exportar como .pzpack",
     "delete": "Borrar el preset",
-    "saveBlurb": "Guarda la configuración actual de <b class=\"text-emerald-400\">{{count}} mods activos</b> y su orden de carga para restaurarla cuando quieras.",
+    "saveBlurb_one": "Guarda la configuración actual de <b class=\"text-emerald-400\">{{count}} mod activo</b> y su orden de carga para restaurarla cuando quieras.",
+    "saveBlurb_other": "Guarda la configuración actual de <b class=\"text-emerald-400\">{{count}} mods activos</b> y su orden de carga para restaurarla cuando quieras.",
     "nameLabel": "Nombre del preset *",
     "namePlaceholder": "p. ej. Supervivencia extrema 1993, Vanilla Plus...",
     "descLabel": "Descripción (opcional)",
@@ -2872,7 +2947,8 @@
     "subscribing": "Suscribiendo…",
     "checkAgain": "Revisar de nuevo",
     "subscribed": "Steam tomó {{count}} suscripción(es) y las está descargando. Cuando termine, \"Revisar de nuevo\".",
-    "subscribeFailed": "{{count}} no se pudieron: {{reason}}",
+    "subscribeFailed_one": "{{count}} no se pudo: {{reason}}",
+    "subscribeFailed_other": "{{count}} no se pudieron: {{reason}}",
     "steamLink": "Steam (#{{id}})",
     "localMod": "Mod local",
     "allInstalled": "¡Todos los mods de la colección están instalados!",
@@ -2888,7 +2964,7 @@
     "newer": "la tuya es más nueva",
     "differs": "la versión difiere",
     "apply": "Usar este preset en mi perfil",
-    "applyConfirm": "¿Usar el preset '{{name}}' ({{count}} mods activados)? Reemplaza qué mods están activados y su orden en tu perfil actual. Se puede deshacer desde Listas anteriores."
+    "applyConfirm": "¿Usar el preset '{{name}}' (mods activados: {{count}})? Reemplaza qué mods están activados y su orden en tu perfil actual. Se puede deshacer desde Listas anteriores."
   },
   "inspector": {
     "workshop": {
@@ -2906,8 +2982,7 @@
       "picturesShow": "Mostrar"
     },
     "tabs": {
-      "studio": "Studio",
-      "mod": "Mod"
+      "studio": "Studio"
     },
     "posterZoom": "Clic para ver la imagen grande",
     "onWithPlace": "Activado · carga #{{n}}",
@@ -2921,7 +2996,6 @@
       "todo": "Qué hacer ({{count}})",
       "allGood": "La revisión no encontró nada que hacer con este mod.",
       "notes": "Notas",
-      "yours": "Tuyo",
       "addNote": "Agregar una nota (solo para vos)",
       "editNote": "Editar nota",
       "groups": "Grupos",
@@ -2940,14 +3014,14 @@
       "none": "ninguno",
       "more": "Ver todo",
       "less": "Ver menos",
-      "javaShared": "· {{count}} clase(s) que también cambia otro mod"
+      "javaShared_one": "· {{count}} clase que también cambia otro mod",
+      "javaShared_other": "· {{count}} clases que también cambia otro mod"
     },
     "java": {
       "title": "Clases que cambia su Java ({{count}})",
       "how": "Declaradas en su jar ({{jar}}, paquete {{package}}) como parches de ZombieBuddy; leídas sin ejecutarlo.",
       "none": "Su jar no declara ningún parche de ZombieBuddy en el paquete que ZombieBuddy revisa.",
       "wholeClass": "(sin método indicado)",
-      "more": "y {{count}} más",
       "notApplied": "{{count}} más en el jar que ZombieBuddy no aplica: {{why}}.",
       "why": {
         "outside_package": "fuera del paquete que revisa",
@@ -2974,11 +3048,8 @@
     "scriptMod": "MOD DE SCRIPTS",
     "multiPackage": "Paquete multi-mod",
     "openInBrowserTitle": "Abre este mod en Explorar mods: descripción, imágenes y la página del Workshop",
-    "openInBrowser": "Abrir en Explorar mods (#{{id}})",
     "centerTitle": "Clic para centrar y resaltar este mod en la lista de la izquierda",
-    "id": "ID:",
     "orderTitle": "Aviso: orden de carga incorrecto",
-    "position": "Posición #{{n}}",
     "orderBody": "Este mod carga <b>ANTES</b> que su dependencia requerida <b class=\"text-orange-300\">[{{name}}]</b> (posición #{{n}}). Tiene que ir <b>DESPUÉS</b> en la lista para evitar errores.",
     "moveAfter": "Mover después de {{name}}",
     "jumpToDependency": "Ir a la dependencia requerida",
@@ -2994,36 +3065,22 @@
     "deactivateTitle": "Desactivar la variante en conflicto",
     "deactivate": "Desactivar",
     "overview": "Descripción del mod",
-    "poster": "Imagen del mod",
-    "mapTile": "Mapa",
-    "framework": "Framework",
-    "scriptModShort": "Mod de scripts",
     "metadata": "Datos del mod",
-    "manifest": "Manifiesto PZ Build 42",
-    "status": "Estado",
-    "enabled": "Activado",
-    "disabled": "Desactivado",
     "version": "Versión",
     "author": "Autor",
     "unknown": "Desconocido",
     "homepage": "Página",
-    "modId": "ID del mod",
     "workshopId": "ID del Workshop",
-    "builtIn": "Integrado / local",
     "source": "Origen",
     "steamWorkshop": "Steam Workshop",
     "localDirectory": "Carpeta local",
     "zomboidVersion": "Versión de Zomboid",
     "incompatibleWith": "Incompatible con",
-    "libraryRequired": "Librerías que requiere este mod ({{count}})",
     "parentTitle": "Clic para centrar e ir a la librería [{{name}}] ({{state}})",
     "notInstalledTitle": "Librería no instalada: {{name}} (clic para buscarla en el Steam Workshop)",
     "active": "ACTIVA",
     "disabledUpper": "DESACTIVADA",
-    "noLibrary": "Este mod no requiere ninguna librería base",
-    "modsRequiring": "Mods que requieren esta librería ({{count}})",
     "childTitle": "Clic para centrar e ir al mod [{{name}}] ({{state}})",
-    "noDependents": "Ningún mod instalado requiere esta librería",
     "movedOne": "{{other}} ahora carga antes que {{name}}. Revisando el orden…",
     "movedMany": "{{count}} mods ahora cargan antes que {{name}}. Revisando el orden…"
   },
@@ -3035,19 +3092,19 @@
       "start": "Iniciando PZ Mod Studio...",
       "paths": "Revisando las carpetas de Project Zomboid y del Workshop de Steam...",
       "counted": "Leyendo mods: {{done}} de {{total}}",
-      "loaded": "{{count}} mods leídos.",
-      "opening": "Abriendo el Studio...",
+      "loaded_one": "{{count}} mod leído.",
+      "loaded_other": "{{count}} mods leídos.",
       "done": "Listo."
     },
     "collection": {
-      "noneInstalled": "Ninguno de los {{count}} mods de \"{{name}}\" está instalado todavía.\n\nSuscribite primero (el botón de arriba), dejá que Steam los descargue y después creá el perfil.",
+      "noneInstalled": "Ninguno de los mods de \"{{name}}\" está instalado todavía (mods: {{count}}).\n\nSuscribite primero (el botón de arriba), dejá que Steam los descargue y después creá el perfil.",
       "confirm": "¿Crear un perfil \"{{name}}\" con {{count}} mod(s)?{{missing}}\n\nTu lista actual no se toca: a un perfil se cambia cuando vos querés.",
       "missing": "\n\n{{count}} mods de la colección no están instalados, así que quedan afuera. Suscribite y creá el perfil de nuevo para incluirlos.",
       "description": "De la colección de Steam",
-      "resume": "Ya tenés un perfil de esta colección: «{{name}}». Le faltan {{count}} ítems.\n\n¿Suscribirse a esos ahora? Entran encendidos en «{{name}}» a medida que Steam los baja.",
+      "resume": "Ya tenés un perfil de esta colección: «{{name}}». Ítems que le faltan: {{count}}.\n\n¿Suscribirse a esos ahora? Entran encendidos en «{{name}}» a medida que Steam los baja.",
       "allThere": "Ya tenés un perfil de esta colección, «{{name}}», y todos sus ítems están instalados.",
       "confirmNew": "Perfil nuevo para esta colección.\n\n{{installed}} mods que ya tenés entran encendidos{{missing}}.\n\nTu perfil activo («{{active}}») no cambia: este lo activás desde Perfiles cuando quieras.\n\nNombre del perfil:",
-      "missingNew": "; los {{count}} ítems que faltan se suscriben ahora y entran encendidos a medida que Steam los baja (con muchos, puede tardar horas; dejá el Studio abierto)",
+      "missingNew": "; los ítems que faltan ({{count}}) se suscriben ahora y entran encendidos a medida que Steam los baja (con muchos, puede tardar horas; dejá el Studio abierto)",
       "alternatives_one": "1 ítem de la colección trae variantes que no van juntas (sus mods lo declaran): se encendió una y las otras quedaron en el perfil, apagadas. Si preferís otra, cambiala en la Lista de mods.\n\n{{list}}",
       "alternatives_other": "{{count}} ítems de la colección traen variantes que no van juntas (sus mods lo declaran): se encendió una de cada uno y las otras quedaron en el perfil, apagadas. Si preferís otra, cambiala en la Lista de mods.\n\n{{list}}",
       "alternativeLine": "• {{picked}} (apagadas: {{left}})"
@@ -3095,6 +3152,10 @@
       "anyway": "Iniciar igual",
       "mustAct_one": "Diagnóstico encontró algo que impide que esta lista funcione:",
       "mustAct_other": "Diagnóstico encontró {{count}} cosas que impiden que esta lista funcione:",
+      "memoryShort": "A Windows le quedan {{free}} GB de memoria para los programas y este juego puede llegar a usar {{need}} GB ({{xmx}} GB de Java más unos 4 GB propios). Podría cerrarse sin ningún error. Cerrá programas pesados o poné un archivo de paginación fijo más grande (Configuración > Sistema > Acerca de > Configuración avanzada del sistema > Rendimiento > Memoria virtual).",
+      "memoryShortPeak": "A Windows le quedan {{free}} GB de memoria para los programas y, con esta lista de mods, el juego llegó a usar por lo menos {{need}} GB en sus últimas partidas. Podría cerrarse sin ningún error. Cerrá programas pesados o poné un archivo de paginación fijo más grande (Configuración > Sistema > Acerca de > Configuración avanzada del sistema > Rendimiento > Memoria virtual).",
+      "memoryStep": "Revisando la memoria…",
+      "memorySlow": "Revisar la memoria del juego tardó demasiado, así que Play siguió sin el pico de las partidas anteriores.",
       "mustActMore": "y {{count}} más, en Diagnóstico."
     }
   },
@@ -3217,7 +3278,8 @@
     },
     "list": {
       "title": "Configuraciones de servidor (.ini)",
-      "found": "{{count}} encontradas",
+      "found_one": "{{count}} encontrada",
+      "found_other": "{{count}} encontradas",
       "placeholder": "p. ej. servertest o Coop_B42",
       "create": "Crear",
       "mods": "Mods: {{count}}",
@@ -3266,10 +3328,13 @@
     },
     "mods": {
       "clientState": "Estado actual del cliente",
-      "activeMods": "{{count}} mods activos",
-      "workshopIds": "{{count}} IDs de Workshop",
+      "activeMods_one": "{{count}} mod activo",
+      "activeMods_other": "{{count}} mods activos",
+      "workshopIds_one": "{{count}} ID de Workshop",
+      "workshopIds_other": "{{count}} IDs de Workshop",
       "iniState": "Configurado en el .ini del servidor",
-      "registeredMods": "{{count}} mods registrados",
+      "registeredMods_one": "{{count}} mod registrado",
+      "registeredMods_other": "{{count}} mods registrados",
       "workshopItems": "{{count}} WorkshopItems",
       "thisIni": "Este .ini: {{mods}} Mods, {{workshop}} WorkshopItems, {{maps}} Map",
       "nothingToFix": "nada que arreglar",
@@ -3329,13 +3394,10 @@
     "mpTest": {
       "title": "Prueba multijugador en esta PC",
       "what": "Arranca este servidor y abre uno o dos juegos conectados a él, para probar mods en multijugador sin otra PC. Con 1 jugador va con Steam, como un servidor real (baja los mods del Workshop); con 2 va sin Steam, porque dos juegos en una PC no pueden usar la misma cuenta de Steam. Cada juego muestra la ventana de conexión del servidor: escribí un nombre de cuenta y una contraseña (un nombre nuevo crea la cuenta).",
-      "touches": "El jugador 2 usa una carpeta Zomboid propia ({{dir}}): sus opciones, partidas y logs no se mezclan con los tuyos. \"Preparar jugador 2\" copia ahí los mods del servidor (con la marca del Studio, se recopian cuando cambian); la primera vez puede ocupar varios GB.",
       "player2List": "No tiene lista de mods ni Diagnóstico propios: al conectarse carga la lista del server. Sus archivos son copias de los tuyos, así que lo que arreglás en tus mods (copia arreglada, paquete de parches) le llega cuando lo actualizás.",
       "openSecondDir": "Abrir la carpeta del jugador 2",
       "players": "Jugadores",
       "serverMemory": "Memoria del servidor",
-      "prepare": "Preparar jugador 2",
-      "prepareAgain": "Actualizar mods del jugador 2",
       "prepareProgress": "{{done}} / {{total}} · copiando {{name}}",
       "prepareProgressEnd": "{{done}} / {{total}}",
       "prepareFirst": "Primero preparalo: el jugador 2 necesita los mods del servidor en su carpeta.",
@@ -3414,8 +3476,6 @@
         "launching": "Abriendo"
       },
       "secondReady": "Jugador 2 al día ✓ (volver a revisar)",
-      "secondOutdated_one": "Actualizar jugador 2 ({{count}} cosa desactualizada)",
-      "secondOutdated_other": "Actualizar jugador 2 ({{count}} cosas desactualizadas)",
       "restart": "Reiniciar",
       "restartTitle": "Cierra este juego y lo abre de nuevo con la misma cuenta y lo mismo automatizado; el servidor y el otro juego siguen.",
       "whatOne": "Inicia este servidor y abre un juego conectado a él, para probar mods en multijugador sin otra PC. Corre con Steam, como un servidor real (se descargan los mods del Workshop). El juego muestra la ventana de conexión del servidor: escribí un nombre de cuenta y una contraseña (un nombre nuevo crea la cuenta). La prueba con dos jugadores necesita el interruptor Dev (Columna › Vista, en Completo).",
@@ -3492,7 +3552,8 @@
       "next": "Próximo reinicio programado: {{when}}.",
       "noneScheduled": "No hay reinicio programado.",
       "updatedMods": "Actualizados: {{list}}",
-      "gaveUp": "A las {{when}} el servidor se volvió a cerrar solo: ya se había arrancado de nuevo {{count}} veces en {{minutes}} minutos, así que quedó apagado. Mirá su registro (Ver cómo anda) antes de arrancarlo otra vez.",
+      "gaveUp_one": "A las {{when}} el servidor se volvió a cerrar solo: ya se había arrancado de nuevo {{count}} vez en {{minutes}} minutos, así que quedó apagado. Mirá su registro (Ver cómo anda) antes de arrancarlo otra vez.",
+      "gaveUp_other": "A las {{when}} el servidor se volvió a cerrar solo: ya se había arrancado de nuevo {{count}} veces en {{minutes}} minutos, así que quedó apagado. Mirá su registro (Ver cómo anda) antes de arrancarlo otra vez.",
       "warnFor": "Avisar a los jugadores con",
       "noWarning": "sin aviso (ahora)",
       "minutes_one": "{{count}} min",
@@ -3519,7 +3580,8 @@
       "onModUpdate": "Reiniciar cuando se actualiza un mod del Workshop de este servidor",
       "onModUpdateHelp": "Cada {{minutes}} minutos el Studio le pregunta a Steam cuándo se actualizó cada ítem de WorkshopItems=; uno actualizado después de que arrancó el servidor trae un reinicio con los avisos de arriba, y el servidor baja la actualización al arrancar.",
       "onCrash": "Volver a arrancarlo si se cierra solo",
-      "onCrashHelp": "Después de un cierre inesperado, si ya había arrancado. Como mucho {{count}} veces en {{minutes}} minutos; después queda apagado y esta pantalla lo dice. Un servidor que falla mientras arranca no se vuelve a arrancar: pasaría lo mismo.",
+      "onCrashHelp_one": "Después de un cierre inesperado, si ya había arrancado. Como mucho {{count}} vez en {{minutes}} minutos; después queda apagado y esta pantalla lo dice. Un servidor que falla mientras arranca no se vuelve a arrancar: pasaría lo mismo.",
+      "onCrashHelp_other": "Después de un cierre inesperado, si ya había arrancado. Como mucho {{count}} veces en {{minutes}} minutos; después queda apagado y esta pantalla lo dice. Un servidor que falla mientras arranca no se vuelve a arrancar: pasaría lo mismo.",
       "save": "Guardar",
       "saved": "Guardado.",
       "unsaved": "Sin guardar",
@@ -3555,7 +3617,6 @@
       "alsoFound": "También encontrado: {{dir}}",
       "branch": "Rama",
       "branchPublic": "Estable (public)",
-      "branchUnstable": "Inestable (beta)",
       "branchHelp": "Tiene que coincidir con el juego de quien se conecte. Si la cambiás acá y apretás Actualizar, la carpeta cambia de rama.",
       "branchGame": "Tu juego está en {{branch}}.",
       "branchMismatch": "Esa no es la rama de tu juego: un juego de esta PC no podría entrar a ese servidor.",
@@ -3643,7 +3704,6 @@
       "description": "Descripción (una línea por párrafo)",
       "also41": "También Build 41 (un mod.info y media/ en la raíz, junto a la carpeta 42/)",
       "make": "Crearlo",
-      "cancel": "Cancelar",
       "made": "Se creó <b>{{id}}</b> en <span class=\"font-mono\">{{folder}}</span>.",
       "openFolder": "Abrir la carpeta",
       "next": "Activalo en la Lista de mods cuando esté listo; \"Iniciar el juego solo con este mod\" acá funciona apenas el escaneo lo lista."
@@ -3678,7 +3738,6 @@
       "all": "Recargar todos los Lua de este mod ahora",
       "watching": "Vigilando {{name}}: un .lua guardado se recarga en una fracción de segundo.",
       "notRunning": "El juego no está corriendo: no hay dónde recargar. Inicialo primero (con el puente activo).",
-      "asked": "Se le pidió al juego recargar {{count}} archivo(s)…",
       "noAnswer": "Sin respuesta del juego en 6 s: ¿está activo el mod puente (Z_PZModStudio_Bridge) en esta partida? El Monitor muestra la consola.",
       "changed": "cambió: {{path}}",
       "syntax": "no se mandó, no parsea: {{path}} línea {{line}}, columna {{col}}: {{message}}",
@@ -3733,7 +3792,8 @@
       },
       "tags": "Tags (separados por ;)",
       "description": "Descripción (BBCode de Steam, una línea por línea)",
-      "descriptionNote": "{{count}} caracteres; Steam acepta hasta 8000.",
+      "descriptionNote_one": "{{count}} carácter; Steam acepta hasta 8000.",
+      "descriptionNote_other": "{{count}} caracteres; Steam acepta hasta 8000.",
       "save": "Guardar workshop.txt",
       "saved": "workshop.txt guardado",
       "preview": "Ver los archivos",
@@ -3742,7 +3802,8 @@
       "filesSummary": "{{count}} archivo(s), {{size}}",
       "sinceLast": "desde la última subida desde acá ({{date}}):",
       "noLast": "todavía no hubo subidas desde el Studio (las del juego no se registran)",
-      "ignored": "{{count}} afuera",
+      "ignored_one": "{{count}} afuera",
+      "ignored_other": "{{count}} afuera",
       "noIgnoreFile": "sin .workshopignore (solo quedan afuera los restos de siempre)",
       "showFiles": "ver los archivos",
       "hideFiles": "ocultar los archivos",
@@ -3775,8 +3836,8 @@
       "title": "Borradores de traducción",
       "lead": "Escribe borradores automáticos de los textos que le faltan a tu mod en otros idiomas. Los textos que ya están no se tocan; revisá los borradores antes de publicar.",
       "intro": "Tu mod muestra sus textos en el idioma en que los escribiste. Marcá los idiomas que quieras agregar y apretá el botón: el Studio escribe un borrador de cada texto que a ese idioma le falta, traducido por el mismo servicio que traduce las descripciones de mods (Configuración > La app > Traducción), en la carpeta <code>Translate/&lt;LANG&gt;/</code> del propio mod. Lo que ya está se deja como está. Un borrador es un punto de partida para un traductor, no una traducción: leelo antes de publicar.",
-      "pickFirst": "Elegí un mod arriba.",
-      "source": "Escrito en {{lang}} ({{name}}): {{keys}} textos en {{count}} archivos.",
+      "source_one": "Escrito en {{lang}} ({{name}}): {{keys}} textos en {{count}} archivo.",
+      "source_other": "Escrito en {{lang}} ({{name}}): {{keys}} textos en {{count}} archivos.",
       "b41": "tablas .txt de Build 41: los borradores se escriben igual",
       "unsupported": "{{lang}} es una carpeta del mod, no un idioma del juego: no se toca.",
       "full": "{{name}} ya tiene todos los textos.",
@@ -3851,8 +3912,10 @@
   "mpCheck": {
     "list": {
       "no": "{{count}} mod(s) de esta lista no van a funcionar en multijugador.",
-      "partial": "Ningún mod se declara solo para un jugador, pero {{count}} pueden no sincronizar algunas acciones en multijugador.",
-      "ok": "Nada en contra del multijugador en los {{count}} mods revisados.",
+      "partial_one": "Ningún mod se declara solo para un jugador, pero {{count}} puede no sincronizar algunas acciones en multijugador.",
+      "partial_other": "Ningún mod se declara solo para un jugador, pero {{count}} pueden no sincronizar algunas acciones en multijugador.",
+      "ok_one": "Nada en contra del multijugador en el {{count}} mod revisado.",
+      "ok_other": "Nada en contra del multijugador en los {{count}} mods revisados.",
       "scope": "Solo importa en un servidor o en cooperativo; en solo nada de esto aplica. El chequeo lee el Lua y las descripciones de los mods; no puede ver todas las formas en que un mod falla en un servidor."
     },
     "verdict": {
@@ -4007,32 +4070,30 @@
       "serverListElsewhere": "Para sacarlo del server {{server}}: Servidores → su lista de mods",
       "noFileAsks": "Ningún archivo de un mod activo pide {{module}} de una forma que el Studio pueda reescribir, así que no hay nada que cambiar.",
       "doneItem": "{{file}} de {{mod}} (línea {{line}})",
+      "fileOfMod": "{{file}} de {{mod}}",
+      "confirmPathFix": "¿Reescribir el require \"{{module}}\" a \"{{to}}\" en {{files}}?\n\nLa falla es del mod, y solo su autor puede arreglarla del todo. El Studio escribe una copia arreglada de cada archivo en tu paquete de parches; los archivos del mod quedan como están, y sacar la copia lo deshace.",
       "nothingToRewrite": "Nada que reescribir para {{module}}.",
       "pathFixedOne": "{{files}} ahora pide {{to}}, publicado en {{package}}. Relanzá el juego; este aviso no debería volver.",
       "pathFixedMany": "{{files}} ahora piden {{to}}, publicados en {{package}}. Relanzá el juego; este aviso no debería volver.",
       "removeCopyConfirm": "¿Sacar {{file}} de {{package}}?\n\nEl paquete se publica de nuevo sin él y el juego vuelve a leer el {{file}} propio del mod en su próximo inicio. Si editaste la copia, esas ediciones se pierden.",
-      "copyRemoved": "{{file}} ya no está en {{package}} (quedan {{count}} archivos). Relanzá el juego: vuelve a leer la copia propia del mod, y si la línea del mod sigue avisando, la tarjeta nombra el mod.",
+      "copyRemoved": "{{file}} ya no está en {{package}} (archivos que quedan: {{count}}). Relanzá el juego: vuelve a leer la copia propia del mod, y si la línea del mod sigue avisando, la tarjeta nombra el mod.",
       "removeCopyTitle": "Saca {{file}} de {{package}}, publicado en el lugar. El juego vuelve a leer la copia propia del mod en su próximo inicio. Cualquier edición que hayas hecho en la copia se va con ella.",
       "removing": "Quitando…",
       "removeCopy": "Quitar la copia de {{file}}",
       "packageCopyStale": "{{mod}} cambió este archivo el {{modDate}}; la copia del paquete es del {{copyDate}}. El juego lee la copia, así que el cambio del mod nunca corre, y la copia puede llamar a cosas que la versión nueva ya no tiene. Quitá la copia, o parcheá la versión nueva.",
       "packageCopyOrphan": "Hoy ningún mod de tu lista trae este archivo (la copia es del {{copyDate}}): vino de un mod apagado o que ya no está. Quitá la copia salvo que sea un parche tuyo.",
       "rewriteTitle": "Reescribe el require en todos los archivos de este mod que piden {{module}}, a la ruta que el módulo tiene ahora, y los publica en el paquete en el lugar. El mod sigue activo; relanzá el juego después.",
-      "patchFileTitle": "Abre {{file}} de este mod en el Fusionador para que corrijas el código vos. El Studio no sabe arreglar este error solo: sin un cambio en el código, Guardar no guarda nada. Lo que guardes va al paquete, que carga último; el mod sigue activo.",
-      "patchAnyTitle": "Abre este mod en el Fusionador para que elijas un archivo y corrijas el código vos. El Studio no sabe arreglar este error solo. El mod sigue activo; el paquete carga último.",
       "fixing": "Arreglando…",
       "fixPathIn": "Arreglar la ruta en {{file}}",
       "fixPath": "Arreglar la ruta",
-      "patchFile": "Editar {{file}} (avanzado)",
-      "patchAFile": "Editar un archivo suyo (avanzado)",
       "switchOffTitle": "Apaga {{mod}} en la Lista de mods, para ver si es la causa",
       "switchOff": "Apagarlo",
       "openMergerTitle": "El parche de compatibilidad de Build 42 viaja dentro de un paquete de parches: armá uno en el Merger",
       "shimLive": "El parche de compatibilidad ya está en el juego: viaja en tu paquete \"{{package}}\", publicado y activo. Si este aviso es de una sesión en la que el paquete no estaba, reiniciá el juego; si vuelve a salir, el parche de compatibilidad no lo cubre.",
+      "shimPublish": "Publicá {{package}} en el Merger",
+      "shimMake": "Armá un paquete de parches en el Merger",
       "shimDraft": "Tu paquete \"{{package}}\" está abierto (borrador), así que el parche de compatibilidad no está en el juego. Publicalo en el Merger (Empaquetar y publicar) y reiniciá el juego.",
-      "openMerger": "Un paquete de merge puede arreglar esto — abrir el Merger",
       "shimCovers": "Nada que hacer con este.",
-      "fixPathQuiet": "Corregir la ruta (solo silencia el aviso)",
       "closeGameFirst": "Cerrá el juego primero: tiene tomada la carpeta del paquete",
       "openOwnFile": "Abrir {{file}} en la línea {{line}}",
       "openedOwnFile": "Abierto en {{where}}."
@@ -4047,23 +4108,23 @@
       "trial": "<b class=\"text-cyan-300\">{{trial}}</b> de <b class=\"text-slate-200\">{{candidates}}</b> sospechosos están activos, más los {{alwaysOn}} mods que otro mod requiere. Jugá como cuando pasó y después respondé.",
       "owns": "La búsqueda es dueña de la lista de mods hasta que termina: mientras corre, la Lista de mods no se puede cambiar ni se puede activar otro perfil, y Jugar lanza la prueba. Detené la búsqueda para cambiarlos.",
       "saveOwnList": "Una partida guardada carga con su propia lista de mods, no con la de la prueba: para cada prueba empezá una partida nueva. Si cargás una vieja, el Studio Link avisa qué mods trae que la prueba apagó; sacarlos cambia esa partida (queda una copia de seguridad).",
-      "showTrial": "Mostrar los {{count}} mods en prueba",
-      "hideTrial": "Ocultar los {{count}} mods en prueba",
+      "showTrial_one": "Mostrar el {{count}} mod en prueba",
+      "showTrial_other": "Mostrar los {{count}} mods en prueba",
+      "hideTrial_one": "Ocultar el {{count}} mod en prueba",
+      "hideTrial_other": "Ocultar los {{count}} mods en prueba",
       "launch": "Lanzar el juego",
       "stillHappens": "Sigue pasando",
       "gone": "Ya no pasa",
       "giveUp": "Parar y restaurar mi lista",
       "culprit": "Es <b class=\"text-emerald-300\">{{mod}}</b>. Era el único sospechoso activo y siguió pasando, en {{launches}} inicios. Tu lista está restaurada.",
       "logNamesOnce": "El log lo nombra una vez:",
-      "logNamesTimes": "El log lo nombra {{count}} veces:",
+      "logNamesTimes_one": "El log lo nombra {{count}} vez:",
+      "logNamesTimes_other": "El log lo nombra {{count}} veces:",
       "warning": "aviso",
       "exception": "excepción",
-      "patchFileTitle": "Abre {{file}} en el Merger para parchearlo",
-      "patchFile": "Parchear {{file}}",
-      "logNeverNames": "El log nunca lo nombra, que es justamente para lo que existe la búsqueda. No hay una línea a la que apuntar, así que qué parchear queda en tus manos: sus archivos se pueden abrir igual.",
+      "neverNamedWords": "El log nunca lo nombra, que es justo para lo que sirve la búsqueda. Nada de acá lo arregla: apagalo, o dejalo y contale a su autor lo que encontró la búsqueda.",
+      "tellAuthor": "Desde acá no se conoce ningún arreglo: avisale a su autor, con Guardar informe en su tarjeta de la lista de abajo.",
       "showLines": "Mostrar sus líneas en la consola",
-      "patchAnyTitle": "Abre sus archivos en el Merger. El mod sigue activo; el paquete carga último, así que el juego lee tu copia del archivo que parchees.",
-      "patchAFile": "Parchear un archivo suyo",
       "switchOff": "Apagarlo",
       "keepOn": "Dejarlo activo",
       "close": "Cerrar",
@@ -4123,7 +4184,6 @@
       "heap": "Memoria de Java",
       "heapValue": "{{used}} GB usados de {{max}} GB (su límite)",
       "heapNoLimit": "{{used}} GB usados",
-      "heapUnknown": "la dice el Studio Link 1.20 o más nuevo, en una partida",
       "process": "Proceso entero",
       "processValue": "{{gb}} GB (la PC tiene {{free}} GB libres)",
       "cpu": "CPU",
@@ -4181,8 +4241,10 @@
       "compatible_copy": "{{mod}} usa tu copia arreglada ({{changes}}) en lugar del original del Workshop, que en tu versión no carga. No hay nada que hacer. Sirve cuando el juego se inicia desde el Studio (desde Steam hace falta la opción de lanzamiento -modfolders mods,workshop,steam). Cuando el autor lo actualice, \"Volver al original\" quita la copia.",
       "compatible_copy_unneeded": "{{mod}} corre desde una copia arreglada que hizo el Studio en Zomboid/mods, pero el original del Workshop ya carga tal cual en la {{build}}. La copia mantiene los archivos viejos y esconde las actualizaciones del autor: volvé al original.",
       "shadowed_copy": "Otra copia de {{mod}} en {{ignored}} se ignora: el juego usa la de {{used}}. No hay nada que hacer.",
-      "security_executable": "{{mod}} trae {{count}} archivo(s) de programa: {{files}}{{more}}. Un programa dentro de un mod corre con tus permisos, fuera del Lua del juego; dejá el mod solo si confiás en su autor. Nada de esto dice que el archivo sea dañino.",
-      "security_script": "{{mod}} trae {{count}} script(s): {{files}}{{more}}. Un script dentro de la carpeta de un mod corre solo si lo ejecutás vos (suelen ser ayudas de compilación del autor); no hay nada que hacer salvo que los abras.",
+      "security_executable_one": "{{mod}} trae {{count}} archivo de programa: {{files}}{{more}}. Un programa dentro de un mod corre con tus permisos, fuera del Lua del juego; dejá el mod solo si confiás en su autor. Nada de esto dice que el archivo sea dañino.",
+      "security_executable_other": "{{mod}} trae {{count}} archivos de programa: {{files}}{{more}}. Un programa dentro de un mod corre con tus permisos, fuera del Lua del juego; dejá el mod solo si confiás en su autor. Nada de esto dice que el archivo sea dañino.",
+      "security_script_one": "{{mod}} trae {{count}} script: {{files}}{{more}}. Un script dentro de la carpeta de un mod corre solo si lo ejecutás vos (suele ser una ayuda de compilación del autor); no hay nada que hacer salvo que lo abras.",
+      "security_script_other": "{{mod}} trae {{count}} scripts: {{files}}{{more}}. Un script dentro de la carpeta de un mod corre solo si lo ejecutás vos (suelen ser ayudas de compilación del autor); no hay nada que hacer salvo que los abras.",
       "security_java": "{{mod}} trae código Java que puede {{rules}} ({{where}}{{more}}). Build 42 ejecuta el Java de un mod con tus permisos, a través de ZombieBuddy, que pregunta antes de cargar un jar nuevo. Muchos mods lo hacen por buenas razones; dejá el mod solo si confiás en su autor.",
       "security_java_unreadable": "No se pudo leer el Java de {{mod}} ({{files}}), así que no se revisó: sin revisar no es lo mismo que limpio. No hay nada que hacer.",
       "java_patch_overlap_method": "{{mods}} traen Java que cambia el método {{methods}} de {{class}}. Si chocan o no depende de lo que hace cada parche, y eso el Studio no lo puede saber mirando el jar: los parches que agregan código a un método se apilan, uno después del otro.{{replace}}{{byCode}} No hay nada que hacer, salvo que esa parte del juego ande mal; en ese caso probá sin uno de ellos.",
@@ -4200,7 +4262,8 @@
       "community_successor": "{{mod}} tiene una versión para esta build, según las notas que trae el Studio: {{successor}}{{note}}",
       "package_built_for_other_list": "{{package}} se armó con otra lista: {{missing}}{{sep}}{{extra}}. Un paquete es un mod en sí mismo, así que aparece en todos los perfiles; sus fusiones solo resuelven los mods con los que se armó. El botón azul lo rearma para esta lista (lo mismo que Actualizar parche en el Fusionador); apagarlo en este perfil es la otra opción.",
       "definition": "{{losers}} y {{winner}} {{all}} definen {{properties}} en {{what}}, en archivos distintos ({{files}}). El juego aplica {{each}} a {{things}}, así que se conserva todo lo demás que define cada uno; solo {{props}} el orden de carga, y {{winner}} carga último.{{example}}{{settled}}",
-      "definition_nested": "{{losers}} y {{winner}} declaran {{what}}, en archivos distintos ({{files}}), y su contenido difiere. Lo que difiere está dentro de bloques anidados, que el Studio no compara, así que no puede decir qué está en juego: solo que {{winner}} carga último.{{settled}}",
+      "definition_skin": "{{losers}} y {{winner}} declaran {{what}}, en archivos distintos ({{files}}), y escriben el mismo bloque de forma distinta. Los bloques con nombres distintos se suman, así que solo ese bloque está en juego, y {{winner}} carga último.{{settled}}",
+      "definition_nested":"{{losers}} y {{winner}} declaran {{what}}, en archivos distintos ({{files}}), y su contenido difiere. Lo que difiere está dentro de bloques anidados, que el Studio no compara, así que no puede decir qué está en juego: solo que {{winner}} carga último.{{settled}}",
       "script_definition_conflict_more": "{{left}} cosas más, en otros {{pairs}} pares de mods, tienen una propiedad que dos mods definen distinto. En cada una decide el mod que carga último.",
       "translation": "{{losers}} y {{winner}} nombran {{what}} de forma distinta en {{lang}} ({{category}}).{{example}} El juego lee las traducciones de todos los mods y se queda con la última cargada, así que hoy se ven las palabras de {{winner}}.{{settled}}",
       "file_conflict": "{{others}} y {{winner}} traen {{path}}. Sin una fusión el juego solo usa la copia de {{winner}}, así que la versión de {{others}} se ignora. {{how}}{{checked}}",
@@ -4234,6 +4297,13 @@
       "server_mod_workshop_only_required": "{{mod}} está solo en la carpeta del Workshop de Steam. Un servidor iniciado sin Steam (NoSteam) solo lee Zomboid/mods, así que lo reporta \"not found\" y además descarta {{dropped}}, que lo requieren. Copialo en Zomboid/mods.",
       "server_mod_workshop_linked": "{{mod}} está en Zomboid/mods como un enlace a su carpeta del Workshop, no como una copia. Con algunos mods enlazados, un servidor iniciado sin Steam se cae mientras crea el mundo (\"absPath:null\", después \"Server Terminated\"). Reemplazá el enlace por una copia.",
       "server_mod_copy_stale": "{{mod}}: su copia en Zomboid/mods es más vieja que su ítem del Workshop ({{item}}), que se actualizó después. El servidor, y el juego en esta PC, siguen cargando la copia vieja. Copialo de nuevo.",
+      "two_mod_managers_both": "{{mod}} también dibuja la pantalla Mods del juego. Los dos pueden quedar activados: el juego pregunta una vez cuál dibuja esa pantalla, y las copias de las partidas y el chequeo antes de cargar una partida siguen siendo del Studio. No hay nada que hacer.",
+      "community_rule_order_rules_guess": "Las reglas del Studio dicen que {{mod}} carga después de {{after}}{{note}}{{sourceText}}, y en la lista viene antes. Nadie lo comprobó en el juego y no se sabe de nada que se rompa sin eso: no hay nada que hacer salvo que veas problemas.",
+      "community_rule_order_index_guess": "Las notas que trae el Studio dicen que {{mod}} carga después de {{after}} ({{note}}{{seen}}), y en la lista viene antes. Lo reportaron otros; no se sabe de nada que se rompa sin eso: no hay nada que hacer salvo que veas problemas.",
+      "community_incompatible_rules_guess": "Las reglas del Studio dicen que {{mod}} y {{other}} no van juntos{{note}}{{sourceText}}, y los dos están activados. Nadie lo comprobó en el juego: si ves problemas, dejá activado uno solo.",
+      "community_incompatible_index_guess": "Las notas que trae el Studio dicen que {{mod}} y {{other}} no van juntos ({{note}}{{seen}}), y los dos están activados. Lo reportaron otros, sin comprobar: si ves problemas, dejá activado uno solo.",
+      "learned_issue_required": "Aprendido en esta PC: {{mod}} dio el mismo error en {{seen}} de {{on}} de tus sesiones con esta versión (la última el {{last}}): {{what}}{{evidence}}. {{requiredBy}} lo necesitan, así que el juego lo carga igual: esperá la actualización de su autor y reportalo",
+      "floods_console_required": "{{mod}} llenó la consola en la última sesión: {{lines}} líneas de errores ({{share}}% del total), de {{exceptions}} excepciones y {{warnings}} advertencias. Escribirlas hace más lento el juego, y los errores de otros mods se pierden entre ellas. {{requiredBy}} lo necesitan, así que el juego lo carga igual: miralos en el Monitor y avisale a su autor.",
       "two_mod_managers": "{{mod}} también dibuja la pantalla de Mods del juego. Mientras esté activo, el Studio le deja esa pantalla (las copias de partidas y el aviso antes de cargar siguen siendo del Studio). Desactivalo en este perfil para usar la pantalla del Studio.",
       "floods_console": "{{mod}} llenó la consola en la última sesión: {{lines}} líneas de errores ({{share}}% del total), de {{exceptions}} excepciones y {{warnings}} advertencias. Escribirlas hace más lento el juego, y los errores de otros mods se pierden entre ellas. Miralas en el Monitor, o desactivalo en este perfil.",
       "missing_mod_renamed": "{{mod}} no está instalado: el mismo mod del Workshop ahora se llama {{renamed}} ({{name}}). El autor le cambió el id en una actualización.",
@@ -4277,11 +4347,16 @@
       "function_seen_other": "En el juego abierto, la versión de {{function}} que corre es la de {{actual}} ({{place}}), no la de {{expected}} como dicen sus archivos: un mod la pone más tarde de lo que muestran sus archivos (desde una función o un evento suyo). No hay nada que hacer salvo que notes que falta algo de {{expected}} en el juego.",
       "function_overridden_mod_many": "{{winner}} reemplaza {{count}} funciones de {{owner}} ({{examples}}...) después de que {{cut}} las cambió, así que esos cambios nunca corren. {{how}}",
       "function_overridden_own_many": "{{winner}} vuelve a definir {{count}} funciones propias ({{examples}}...) después de que {{cut}} las cambió, así que esos cambios nunca corren. {{how}}",
-      "java_link_broken": "El Java de {{mod}} usa {{count}} cosa(s) que esta build del juego ya no tiene: {{examples}}{{more}}. Ese código falla cuando corre, muchas veces al arrancar el juego o al cargar una partida.{{patch}} Si el Monitor lo muestra fallando, buscá una actualización de {{mod}} o apagalo. Si el juego anda bien con él, esa parte no se usa (o el mod se fija antes de usarla) y no hay nada que hacer.{{clean}}",
-      "java_link_broken_failed": "El Java de {{mod}} usa {{count}} cosa(s) que esta build del juego ya no tiene: {{examples}}{{more}}, y falló en {{failed}} de tus {{on}} sesión(es) con esta versión, la última el {{when}}: {{error}}. Buscá una actualización de {{mod}} o apagalo.",
-      "java_link_broken_fixed": "El Java de {{mod}} usa {{count}} cosa(s) que esta build del juego ya no tiene ({{examples}}{{more}}), pero {{fixers}} parchea las clases que las usan mientras el juego carga: tu última sesión con él ({{when}}) registró ese arreglo y ningún fallo. No hay nada que hacer mientras {{fixers}} siga activo.",
-      "java_link_broken_failed_before": "El Java de {{mod}} usa {{count}} cosa(s) que esta build del juego ya no tiene: {{examples}}{{more}}. Falló en {{failed}} de tus sesiones con esta versión, la última el {{when}} ({{error}}), y no en las {{quiet}} sesiones dentro de una partida desde entonces. No hay nada que hacer salvo que el Monitor lo muestre fallando de nuevo.",
-      "game_folder_changed": "Mientras el juego estuvo abierto (partida que terminó el {{when}}), cambiaron {{count}} archivo(s) de la propia carpeta del juego: {{files}}. El juego casi nunca escribe ahí: lo más probable es que lo hiciera un mod Java, un programa de algún mod u otra herramienta. Si no instalaste ni actualizaste nada ahí vos, fijate qué mod pudo haber sido.",
+      "java_link_broken_one": "El Java de {{mod}} usa {{count}} cosa que esta build del juego ya no tiene: {{examples}}{{more}}. Ese código falla cuando corre, muchas veces al arrancar el juego o al cargar una partida.{{patch}} Si el Monitor lo muestra fallando, buscá una actualización de {{mod}} o apagalo. Si el juego anda bien con él, esa parte no se usa (o el mod se fija antes de usarla) y no hay nada que hacer.{{clean}}",
+      "java_link_broken_other": "El Java de {{mod}} usa {{count}} cosas que esta build del juego ya no tiene: {{examples}}{{more}}. Ese código falla cuando corre, muchas veces al arrancar el juego o al cargar una partida.{{patch}} Si el Monitor lo muestra fallando, buscá una actualización de {{mod}} o apagalo. Si el juego anda bien con él, esa parte no se usa (o el mod se fija antes de usarla) y no hay nada que hacer.{{clean}}",
+      "java_link_broken_failed_one": "El Java de {{mod}} usa {{count}} cosa que esta build del juego ya no tiene: {{examples}}{{more}}, y falló en {{failed}} de tus {{on}} sesión(es) con esta versión, la última el {{when}}: {{error}}. Buscá una actualización de {{mod}} o apagalo.",
+      "java_link_broken_failed_other": "El Java de {{mod}} usa {{count}} cosas que esta build del juego ya no tiene: {{examples}}{{more}}, y falló en {{failed}} de tus {{on}} sesión(es) con esta versión, la última el {{when}}: {{error}}. Buscá una actualización de {{mod}} o apagalo.",
+      "java_link_broken_fixed_one": "El Java de {{mod}} usa {{count}} cosa que esta build del juego ya no tiene ({{examples}}{{more}}), pero {{fixers}} parchea las clases que la usan mientras el juego carga: tu última sesión con él ({{when}}) registró ese arreglo y ningún fallo. No hay nada que hacer mientras {{fixers}} siga activo.",
+      "java_link_broken_fixed_other": "El Java de {{mod}} usa {{count}} cosas que esta build del juego ya no tiene ({{examples}}{{more}}), pero {{fixers}} parchea las clases que las usan mientras el juego carga: tu última sesión con él ({{when}}) registró ese arreglo y ningún fallo. No hay nada que hacer mientras {{fixers}} siga activo.",
+      "java_link_broken_failed_before_one": "El Java de {{mod}} usa {{count}} cosa que esta build del juego ya no tiene: {{examples}}{{more}}. Falló en {{failed}} de tus sesiones con esta versión, la última el {{when}} ({{error}}), y no en las {{quiet}} sesiones dentro de una partida desde entonces. No hay nada que hacer salvo que el Monitor lo muestre fallando de nuevo.",
+      "java_link_broken_failed_before_other": "El Java de {{mod}} usa {{count}} cosas que esta build del juego ya no tiene: {{examples}}{{more}}. Falló en {{failed}} de tus sesiones con esta versión, la última el {{when}} ({{error}}), y no en las {{quiet}} sesiones dentro de una partida desde entonces. No hay nada que hacer salvo que el Monitor lo muestre fallando de nuevo.",
+      "game_folder_changed_one": "Mientras el juego estuvo abierto (partida que terminó el {{when}}), cambió {{count}} archivo de la propia carpeta del juego: {{files}}. El juego casi nunca escribe ahí: lo más probable es que lo hiciera un mod Java, un programa de algún mod u otra herramienta. Si no instalaste ni actualizaste nada ahí vos, fijate qué mod pudo haber sido.",
+      "game_folder_changed_other": "Mientras el juego estuvo abierto (partida que terminó el {{when}}), cambiaron {{count}} archivos de la propia carpeta del juego: {{files}}. El juego casi nunca escribe ahí: lo más probable es que lo hiciera un mod Java, un programa de algún mod u otra herramienta. Si no instalaste ni actualizaste nada ahí vos, fijate qué mod pudo haber sido.",
       "kept_version_in_use": "{{mod}} usa la versión guardada el {{kept}} que repusiste en Zomboid/mods; mientras tanto se ignora la del Workshop. Sirve cuando el juego se inicia desde el Studio (desde Steam hace falta la opción de lanzamiento -modfolders mods,workshop,steam). No hay nada que hacer mientras la nueva dé problemas; cuando su autor la arregle, \"Volver a la versión del Workshop\" quita la copia.",
       "kept_version_in_use_newer": "{{mod}} usa la versión guardada el {{kept}} que repusiste en Zomboid/mods; mientras tanto se ignora la del Workshop (modversion {{workshop}}). Sirve cuando el juego se inicia desde el Studio (desde Steam hace falta la opción de lanzamiento -modfolders mods,workshop,steam). No hay nada que hacer mientras la nueva dé problemas; cuando su autor la arregle, \"Volver a la versión del Workshop\" quita la copia.",
       "require_spaced_copy": "{{mod}} no carga: su mod.info nombra un mod requerido con un espacio alrededor ({{written}}). El juego busca un mod que se llame exactamente así, con el espacio, no encuentra ninguno y lo deja afuera, aunque su pantalla de mods lo muestre prendido. Una copia arreglada arregla la línea en una copia; los archivos originales quedan como están, y su autor lo arregla sacando los espacios.",
@@ -4358,7 +4433,13 @@
       "copy_fixes": "; una copia arreglada lo arregla",
       "disable_fixes": "; apagalo hasta que su autor lo actualice",
       "replace_fixes": "; usá {{to}} en su lugar",
-      "none_known": ". No hay nada que hacer salvo que lo veas pasar acá; cuando ya no pase, el botón lo oculta",
+      "none_known_words": ". No hay nada que hacer salvo que lo veas pasar acá",
+      "require_path_guess": "; pide \"{{from}}\", que Build 42 tiene en \"{{to}}\" (reportado, sin comprobar: esperá la actualización de su autor)",
+      "copy_fixes_guess": "; reportado, sin comprobar: esperá la actualización de su autor",
+      "disable_wait": "; esperá la actualización de su autor: {{requiredBy}} lo necesitan, así que el juego lo carga igual",
+      "wait_author": "; esperá la actualización de su autor",
+      "fc_incompatible": "Están marcados como que no van juntos, así que no se ofrece mezclarlos: no se rompe nada, y el juego usa el archivo de {{winner}}.",
+      "none_known":". No hay nada que hacer salvo que lo veas pasar acá; cuando ya no pase, el botón lo oculta",
       "pkg_missing_one": "{{missingN}} mod está activado en este perfil y el paquete nunca lo vio ({{missingList}}{{missingMore}})",
       "pkg_missing_other": "{{missingN}} mods están activados en este perfil y el paquete nunca los vio ({{missingList}}{{missingMore}})",
       "pkg_extra_one": "{{extraN}} mod que fusionó está apagado acá, y sus archivos fusionados siguen en el paquete ({{extraList}}{{extraMore}})",
@@ -4393,7 +4474,7 @@
       "api_more_names": " y {{moreNames}} más",
       "api_tail_java": " Este mod trae Java, que puede darle a Lua nombres que esta revisión no ve: puede que no sea nada. No hay nada que hacer salvo que veas fallar este mod en el juego.",
       "api_tail_none": " No hay nada que hacer ahora: el log no tiene errores de este mod. Si algo de este mod deja de andar, apagalo o avisale a su autor; el arreglo va en el archivo del propio mod, el Studio no puede hacerlo.",
-      "api_tail_errors": " El log de la última sesión tiene {{exceptions}} errores de este mod: el Monitor los muestra. Qué hacer: apagá el mod, o dejalo y esperá que su autor lo actualice; el Studio no puede arreglarlo.",
+      "api_tail_errors": " El log de la última sesión tiene {{exceptions}} errores de este mod: el Monitor los muestra. No hay nada que apretar: lo tiene que actualizar su autor; el Studio no puede arreglarlo, y el Monitor te avisa si falla mientras jugás.",
       "api_tail_other": " El log de la última sesión tiene {{exceptions}} errores de este mod, ninguno en estos nombres o lugares: son otra cosa (el Monitor los muestra). No hay nada que hacer por esta fila salvo que algo de este mod deje de andar.",
       "text_whose_mod_one": "Está en los archivos de traducción de {{mod}}.",
       "text_whose_mod_many": "Están en los archivos de traducción de {{mod}}.",
@@ -4561,22 +4642,29 @@
       },
       "option_text_one": {
         "title": "{{mod}}: etiquetas de opciones con un % que el juego no puede formatear",
-        "explanation": "La página Opciones > Mods del juego escribe cada etiqueta de las opciones de los mods con el formateo de textos de Java, donde % empieza un hueco para un valor. {{mod}} da {{labelCount}} etiquetas como texto plano con un % suelto ({{labels}}{{more}}). Cada una hizo fallar al juego en {{where}}, en su propio código, por eso el log no nombra ningún mod ahí: {{count}} errores ({{seen}}), los mismos que dan estas etiquetas. El juego anotó cada uno y siguió.",
+        "explanation_one": "La página Opciones > Mods del juego escribe cada etiqueta de las opciones de los mods con el formateo de textos de Java, donde % empieza un hueco para un valor. {{mod}} da {{labelCount}} etiquetas como texto plano con un % suelto ({{labels}}{{more}}). Cada una hizo fallar al juego en {{where}}, en su propio código, por eso el log no nombra ningún mod ahí: {{count}} error ({{seen}}), el mismo que dan estas etiquetas. El juego anotó cada uno y siguió.",
+        "explanation_other": "La página Opciones > Mods del juego escribe cada etiqueta de las opciones de los mods con el formateo de textos de Java, donde % empieza un hueco para un valor. {{mod}} da {{labelCount}} etiquetas como texto plano con un % suelto ({{labels}}{{more}}). Cada una hizo fallar al juego en {{where}}, en su propio código, por eso el log no nombra ningún mod ahí: {{count}} errores ({{seen}}), los mismos que dan estas etiquetas. El juego anotó cada uno y siguió.",
         "action": "No hay que hacer nada para jugar. El arreglo le toca a su autor: escribir %% por cada signo de porcentaje en esas etiquetas (también en el texto de traducción, si una etiqueta pasa a ser una clave de traducción). \"Guardar informe\" trae las líneas del log y cada etiqueta con su archivo y su línea."
       },
       "option_text_many": {
-        "title": "{{count}} errores de etiquetas de opciones de mods con un % que el juego no puede formatear",
-        "explanation": "La página Opciones > Mods del juego escribe cada etiqueta de las opciones de los mods con el formateo de textos de Java, donde % empieza un hueco para un valor. Estos mods dan etiquetas como texto plano con un % suelto: {{mod}}. Sus {{labelCount}} etiquetas ({{labels}}{{more}}) hicieron fallar al juego en {{where}}, en su propio código, por eso el log no nombra ningún mod ahí: {{count}} errores ({{seen}}), los mismos que dan estas etiquetas. El juego anotó cada uno y siguió.",
+        "title_one": "{{count}} error de etiquetas de opciones de mods con un % que el juego no puede formatear",
+        "title_other": "{{count}} errores de etiquetas de opciones de mods con un % que el juego no puede formatear",
+        "explanation_one": "La página Opciones > Mods del juego escribe cada etiqueta de las opciones de los mods con el formateo de textos de Java, donde % empieza un hueco para un valor. Estos mods dan etiquetas como texto plano con un % suelto: {{mod}}. Sus {{labelCount}} etiquetas ({{labels}}{{more}}) hicieron fallar al juego en {{where}}, en su propio código, por eso el log no nombra ningún mod ahí: {{count}} error ({{seen}}), el mismo que dan estas etiquetas. El juego anotó cada uno y siguió.",
+        "explanation_other": "La página Opciones > Mods del juego escribe cada etiqueta de las opciones de los mods con el formateo de textos de Java, donde % empieza un hueco para un valor. Estos mods dan etiquetas como texto plano con un % suelto: {{mod}}. Sus {{labelCount}} etiquetas ({{labels}}{{more}}) hicieron fallar al juego en {{where}}, en su propio código, por eso el log no nombra ningún mod ahí: {{count}} errores ({{seen}}), los mismos que dan estas etiquetas. El juego anotó cada uno y siguió.",
         "action": "No hay que hacer nada para jugar. El arreglo les toca a sus autores: escribir %% por cada signo de porcentaje en esas etiquetas (también en el texto de traducción, si una etiqueta pasa a ser una clave de traducción). \"Guardar informe\" trae las líneas del log y cada etiqueta con su archivo y su línea."
       },
       "option_text_unnamed": {
-        "title": "{{count}} errores de una etiqueta de opciones de un mod con un % (sin mod nombrado)",
-        "explanation": "El juego falló {{count}} veces en {{where}} al escribir una etiqueta de las opciones de un mod con el formateo de textos de Java ({{seen}}): una etiqueta dada como texto plano con un % que no está escrito %%. El log no nombra ningún mod. Hay etiquetas así en {{mod}} ({{labels}}{{more}}), pero no dan estos errores uno por uno, así que el Studio no nombra ningún mod. El juego anotó cada uno y siguió.",
+        "title_one": "{{count}} error de una etiqueta de opciones de un mod con un % (sin mod nombrado)",
+        "title_other": "{{count}} errores de una etiqueta de opciones de un mod con un % (sin mod nombrado)",
+        "explanation_one": "El juego falló {{count}} vez en {{where}} al escribir una etiqueta de las opciones de un mod con el formateo de textos de Java ({{seen}}): una etiqueta dada como texto plano con un % que no está escrito %%. El log no nombra ningún mod. Hay etiquetas así en {{mod}} ({{labels}}{{more}}), pero no dan estos errores uno por uno, así que el Studio no nombra ningún mod. El juego lo anotó y siguió.",
+        "explanation_other": "El juego falló {{count}} veces en {{where}} al escribir una etiqueta de las opciones de un mod con el formateo de textos de Java ({{seen}}): una etiqueta dada como texto plano con un % que no está escrito %%. El log no nombra ningún mod. Hay etiquetas así en {{mod}} ({{labels}}{{more}}), pero no dan estos errores uno por uno, así que el Studio no nombra ningún mod. El juego anotó cada uno y siguió.",
         "action": "No hay que hacer nada para jugar. \"Guardar informe\" trae las líneas del log, para el autor del mod que esté detrás."
       },
       "option_text_none": {
-        "title": "{{count}} errores de una etiqueta de opciones de un mod con un % (sin mod nombrado)",
-        "explanation": "El juego falló {{count}} veces en {{where}} al escribir una etiqueta de las opciones de un mod con el formateo de textos de Java ({{seen}}): una etiqueta dada como texto plano con un % que no está escrito %%. El log no nombra ningún mod, y el Studio no encontró una etiqueta así en el Lua de los mods que tenés activados (una etiqueta armada en código no se puede leer sin ejecutarlo). El juego anotó cada uno y siguió.",
+        "title_one": "{{count}} error de una etiqueta de opciones de un mod con un % (sin mod nombrado)",
+        "title_other": "{{count}} errores de una etiqueta de opciones de un mod con un % (sin mod nombrado)",
+        "explanation_one": "El juego falló {{count}} vez en {{where}} al escribir una etiqueta de las opciones de un mod con el formateo de textos de Java ({{seen}}): una etiqueta dada como texto plano con un % que no está escrito %%. El log no nombra ningún mod, y el Studio no encontró una etiqueta así en el Lua de los mods que tenés activados (una etiqueta armada en código no se puede leer sin ejecutarlo). El juego lo anotó y siguió.",
+        "explanation_other": "El juego falló {{count}} veces en {{where}} al escribir una etiqueta de las opciones de un mod con el formateo de textos de Java ({{seen}}): una etiqueta dada como texto plano con un % que no está escrito %%. El log no nombra ningún mod, y el Studio no encontró una etiqueta así en el Lua de los mods que tenés activados (una etiqueta armada en código no se puede leer sin ejecutarlo). El juego anotó cada uno y siguió.",
         "action": "No hay que hacer nada para jugar. \"Guardar informe\" trae las líneas del log, para el autor del mod que esté detrás."
       },
       "java_patch_failed": {
@@ -4744,9 +4832,12 @@
     },
     "session": {
       "line": "Desde su última sesión ({{when}}): {{what}}",
-      "added": "{{count}} agregados",
-      "removed": "{{count}} sacados",
-      "updated": "{{count}} actualizados",
+      "added_one": "{{count}} agregado",
+      "added_other": "{{count}} agregados",
+      "removed_one": "{{count}} sacado",
+      "removed_other": "{{count}} sacados",
+      "updated_one": "{{count}} actualizado",
+      "updated_other": "{{count}} actualizados",
       "reordered": "cambió el orden",
       "addedList": "Agregados",
       "removedList": "Sacados",
@@ -5192,8 +5283,7 @@
         }
       },
       "section": {
-        "title": "Actualización del juego",
-        "blurb": "Los pasos para la versión nueva del juego. Cada uno dice si tenés que hacer algo o si es opcional."
+        "title": "Actualización del juego"
       },
       "line": {
         "todo": "{{title}}: {{done}} de {{total}} pasos hechos. El próximo paso te espera en Diagnóstico.",
@@ -5224,7 +5314,8 @@
     "sharedCell": "Más de un mapa acá",
     "legendVanilla": "El mundo del juego",
     "legendClash": "Celdas que comparten dos mapas",
-    "cells": "{{count}} celdas",
+    "cells_one": "{{count}} celda",
+    "cells_other": "{{count}} celdas",
     "overVanilla": "{{count}} sobre el mundo del juego",
     "outsideVanilla": "fuera del mundo del juego",
     "buildsOn": "se apoya en {{maps}}",
@@ -5255,7 +5346,8 @@
     "search": "Buscar servidores",
     "searchAgain": "Buscar de nuevo",
     "stop": "Detener",
-    "found": "{{count}} servidores",
+    "found_one": "{{count}} servidor",
+    "found_other": "{{count}} servidores",
     "stillAnswering": "— todavía están respondiendo más",
     "searchBlurb": "Le pide a Steam todos los servidores de Project Zomboid, como el buscador del propio juego, a través del cliente de Steam que ya está abierto en esta PC (no hace falta clave; mientras pregunta, Steam te muestra jugando a Project Zomboid). Los servidores aparecen a medida que responden; todos tardan alrededor de un minuto y medio.",
     "filterPlaceholder": "Nombre o mapa",
@@ -5286,7 +5378,8 @@
     "recent": "Entraste desde acá",
     "noneSaved": "Acá aparecen los servidores que marques con estrella o a los que entres desde acá.",
     "lastJoined": "entraste {{date}}",
-    "modsKnown": "{{count}} mods conocidos",
+    "modsKnown_one": "{{count}} mod conocido",
+    "modsKnown_other": "{{count}} mods conocidos",
     "pickOne": "Elegí un servidor para ver lo que dice de sí mismo y sus mods.",
     "star": "Marcar con estrella",
     "unstar": "Quitar la estrella",
@@ -5298,23 +5391,22 @@
     "asking": "Preguntándole al servidor…",
     "noAnswer": "El servidor no respondió la consulta ({{error}}). Igual podés intentar entrar.",
     "buildDiffers": "El servidor usa {{server}} y vos tenés {{mine}}: el juego no te deja entrar hasta que coincidan (rama beta de Steam).",
-    "modsFull": "Los {{count}} mods que cargó cuando entraste",
+    "modsFull_one": "El {{count}} mod que cargó cuando entraste",
+    "modsFull_other": "Los {{count}} mods que cargó cuando entraste",
     "modsPartial": "Mods: {{shown}} de {{count}} anunciados",
     "missing": "{{count}} que no tenés",
     "partialBlurb": "Un servidor solo anuncia sus primeros mods (Steam corta la lista en 127 caracteres). La lista completa se conoce cuando entrás desde acá.",
-    "notInstalled": "No instalado: el juego lo descarga al entrar",
-    "legendOn": "Instalado y activo",
-    "legendInstalled": "Instalado",
-    "legendDownload": "Lo descarga el juego",
     "remember": "Recordar la contraseña del servidor",
     "join": "Entrar",
     "joinBlurb": "Abre el juego en la ventana de conexión de este servidor (cerrá el juego antes), con la contraseña del servidor y tu usuario ya puestos. Ahí escribís la contraseña de tu cuenta y tocás Conectar; el botón no se activa sin usuario. Un usuario nuevo crea una cuenta nueva en ese servidor. El juego carga los mods del servidor solo ahí; tu lista de mods queda como está.",
     "started": "El juego está abriendo y entrando a {{name}}. Cuando vuelvas después de jugar, vas a ver la lista completa de sus mods.",
-    "makeProfile": "Crear un perfil con estos {{count}} mods",
+    "makeProfile_one": "Crear un perfil con este {{count}} mod",
+    "makeProfile_other": "Crear un perfil con estos {{count}} mods",
     "profileAfterJoin": "Entrá una vez desde acá y vas a poder crear un perfil con todos los mods que usa.",
     "profileName": "Servidor: {{name}}",
     "profileDescription": "Los mods que cargó un servidor, en su orden.",
-    "profileConfirm": "¿Crear el perfil \"{{name}}\" con los {{count}} mods que cargó este servidor?{{missing}}",
+    "profileConfirm_one": "¿Crear el perfil \"{{name}}\" con el {{count}} mod que cargó este servidor?{{missing}}",
+    "profileConfirm_other": "¿Crear el perfil \"{{name}}\" con los {{count}} mods que cargó este servidor?{{missing}}",
     "profileMissing": "\n\n{{count}} de ellos no están instalados ahora (el juego los tuvo solo para esa partida, o se quitaron).",
     "prevPage": "Página anterior",
     "nextPage": "Página siguiente",
@@ -5323,9 +5415,11 @@
     "menuCopy": "Copiar la dirección",
     "copied": "{{address}} copiada.",
     "menuProfileAnnounced": "Crear un perfil con sus mods",
-    "makeProfileAnnounced": "Crear un perfil con los {{count}} mods que anuncia",
+    "makeProfileAnnounced_one": "Crear un perfil con el {{count}} mod que anuncia",
+    "makeProfileAnnounced_other": "Crear un perfil con los {{count}} mods que anuncia",
     "noModsToProfile": "Este servidor no anuncia mods: no hay nada para poner en un perfil.",
-    "profileConfirmAnnounced": "¿Crear el perfil \"{{name}}\" con los {{count}} mods que anuncia este servidor?{{missing}}",
+    "profileConfirmAnnounced_one": "¿Crear el perfil \"{{name}}\" con el {{count}} mod que anuncia este servidor?{{missing}}",
+    "profileConfirmAnnounced_other": "¿Crear el perfil \"{{name}}\" con los {{count}} mods que anuncia este servidor?{{missing}}",
     "profilePartial": "\n\nEl servidor anuncia solo {{count}} de sus {{total}} mods. Entrá una vez desde acá y creá el perfil de nuevo para tenerlos todos.",
     "usernamePlaceholder": "Tu usuario en este servidor",
     "usernameTitle": "El nombre de tu cuenta en este servidor. El Studio lo guarda y el juego lo trae escrito en su ventana de conexión; la contraseña de la cuenta la escribís ahí.",
@@ -5348,7 +5442,8 @@
     "reading": "Leyendo la consola",
     "needsMod": "Todavía no hay nada que mostrar. Apretá Medir arriba y jugá unos minutos: el medidor cuenta cada frame y lo que el juego cargó.",
     "needsPlay": "El medidor está prendido, pero todavía no contó ningún frame: abrí el juego y jugá unos minutos.",
-    "ownFrames": "{{count}} frames en {{min}} min de juego",
+    "ownFrames_one": "{{count}} frame en {{min}} min de juego",
+    "ownFrames_other": "{{count}} frames en {{min}} min de juego",
     "percentiles": "p50 {{p50}} · p95 {{p95}} · p99 {{p99}} · máx {{max}} ms",
     "ownChunks": "cargados: {{chunks}} chunks, {{squares}} casillas",
     "ownNote": "Contado por el medidor del Studio. La tabla lista los mods en los que un handler retuvo un frame 25 ms o más; el recolector de basura y el tiempo propio del motor no son Lua y no se atribuyen.",
@@ -5450,6 +5545,7 @@
     "recommended_other": "recomendado para {{count}} mods activos: {{gb}} GB",
     "windowsLog_one": "Windows cerró el juego por falta de memoria {{count}} vez en los últimos 14 días:",
     "windowsLog_other": "Windows cerró el juego por falta de memoria {{count}} veces en los últimos 14 días:",
+    "windowsNoRaise": "Se quedó sin memoria Windows, no solo el juego: darle más memoria al juego se la saca a Windows y lo empeora. Cerrá otros programas antes de jugar, o agrandá el archivo de paginación; la sugerencia de arriba no la sube.",
     "windowsLogGame": "juego {{game}} GB, {{charge}} de {{limit}} GB en total",
     "windowsAdvice": "No es el heap de Java del juego (el -Xmx de arriba): la parte nativa del juego y los mods Java crecen más allá de eso. Lo que ayuda: un archivo de paginación más grande (Windows > Sistema > Acerca de > Configuración avanzada del sistema > Rendimiento > Memoria virtual: administrado por el sistema, o 16 a 32 GB), cerrar navegadores y otros programas grandes antes de jugar, y menos mods Java pesados.",
     "ranOut_one": "El juego se quedó sin memoria en {{count}} de las últimas sesiones ({{logs}}): dale más.",
@@ -5596,7 +5692,9 @@
       "modules": {
         "title": "Todo lo demás, a un clic",
         "body": "Mods, partidas, el Workshop, servidores: todo vive en esta columna. ¿Perdido? Tocá ? o F1 y la ayuda te guía.",
-        "body_simple": "Tus mods, perfiles, partidas y el Workshop: todo vive en esta columna. ¿Perdido? Tocá ? o F1 y la ayuda te guía."
+        "body_simple": "Tus mods, perfiles, partidas y el Workshop: todo vive en esta columna. ¿Perdido? Tocá ? o F1 y la ayuda te guía.",
+        "bodyWiki": "Mods, partidas, el Workshop, servidores: todo vive en esta columna. ¿Perdido? Abrí la wiki (el libro de arriba, o F1) y te guía.",
+        "bodyWiki_simple": "Tus mods, perfiles, partidas y el Workshop: todo vive en esta columna. ¿Perdido? Abrí la wiki (el libro de arriba, o F1) y te guía."
       },
       "look": {
         "title": "Tu Studio, a tu gusto",
@@ -5613,7 +5711,8 @@
       },
       "ready": {
         "title": "Ya estás listo",
-        "body": "Cuando lo necesites, ? o F1 abre la ayuda. Este recorrido también vive ahí."
+        "body": "Cuando lo necesites, ? o F1 abre la ayuda. Este recorrido también vive ahí.",
+        "bodyWiki": "Cuando lo necesites, el libro de arriba o F1 abre la wiki. Este recorrido también vive ahí."
       }
     },
     "changed": {
@@ -5680,7 +5779,8 @@
     "empty": "No se está bajando nada. Los mods a los que te suscribas en Explorar mods, una colección o un perfil aparecen acá mientras Steam los trae.",
     "update": "Actualización",
     "from": "De: {{origin}}",
-    "jobShared": "· Steam lo cuenta junto con {{count}} más",
+    "jobShared_one": "· Steam lo cuenta junto con {{count}} más",
+    "jobShared_other": "· Steam lo cuenta junto con {{count}} más",
     "askedNext": "Pedido para ir después. Steam decide cuándo.",
     "next": "Bajar a continuación",
     "nextTitle": "Le pide a Steam que baje este antes que el resto (el orden real lo decide Steam)",
@@ -5728,8 +5828,6 @@
   },
   "guide": {
     "title": "Qué es esta pantalla",
-    "whatIsThis": "¿Para qué sirve esta pantalla?",
-    "gotIt": "Entendido",
     "what": "Para qué sirve",
     "who": "¿Lo necesitás?",
     "touches": "Qué toca en tu PC",
@@ -5813,10 +5911,7 @@
       "who": "Sí. Mirala al abrir el Studio; cada número abre la pantalla de donde sale.",
       "touches": "Mirar no cambia nada. Medir lee tus carpetas. La disposición de las tarjetas, su aspecto, las notas y el calendario se guardan solo en esta PC.",
       "flow": "Se abre al iniciar el Studio (Configuración, App, puede abrir otra pantalla). Mové una tarjeta arrastrando su título; ⋯ cambia su marco, transparencia y tamaño."
-    },
-    "hintsOff": "No mostrar estas ayudas",
-    "hintsOn": "Mostrar '¿Para qué es esta pantalla?' en pantallas nuevas",
-    "hintsHint": "La burbujita que ofrece la guía de una pantalla la primera vez que la abrís"
+    }
   },
   "fixReach": {
     "packageMods": "El arreglo quedó en tu paquete de parches (Zomboid/mods): vale desde el próximo inicio.",
@@ -5909,8 +6004,6 @@
     }
   },
   "doctor": {
-    "button": "Doctor",
-    "buttonTitle": "¿Algo anda mal? Te guía paso a paso con lo que el Studio sabe de tu lista y del juego.",
     "title": "Doctor",
     "close": "Cerrar",
     "ask": "¿Qué te pasa?",
@@ -5935,8 +6028,15 @@
     "health_one": "Primero esto: tu lista tiene 1 cosa que rompe el juego. Arreglala y probá de nuevo.",
     "health_other": "Primero esto: tu lista tiene {{count}} cosas que rompen el juego. Empezá por esta y probá de nuevo.",
     "goFix": "Ir a arreglarlo",
+    "healthInNext_one": "Primero esto: tu lista tiene 1 cosa que rompe el juego, y la tarjeta Próximo paso de arriba te la muestra. Arreglala ahí y probá de nuevo.",
+    "healthInNext_other": "Primero esto: tu lista tiene {{count}} cosas que rompen el juego, y la tarjeta Próximo paso de arriba te las muestra de a una. Arreglalas ahí y probá de nuevo.",
+    "showNext": "Mostrame el próximo paso",
+    "answerInList": "Jugaste desde ese paso. ¿Funcionó? Contestá en ¿Funcionó?, más arriba, y sigo desde ahí.",
+    "showAsk": "Mostrame la pregunta",
+    "huntInNext": "No conozco otro paso. La tarjeta Próximo paso de arriba te ofrece la búsqueda por mitades, que encuentra el mod apagando la mitad de la lista en cada partida.",
     "alreadyDone": "Ya lo arreglé",
-    "blamed": "El log de tu última sesión nombra a {{mod}} en un error. Probá apagarlo y abrir el juego: si así anda, es él.",
+    "blamedTry": "El log de tu última sesión nombra a {{mod}} en un error. Una sesión con él apagado te dice si tiene que ver: si el juego anda entonces, es él.",
+    "blamedKept": "El log de tu última sesión nombra a {{mod}} en un error. Otros mods activos lo necesitan, así que apagarlo no es la prueba acá: el Monitor muestra las líneas para pasarle a su autor.",
     "switchOffTry": "Apagar {{mod}} y probar",
     "goMonitor": "Ver el log en el Monitor",
     "skip": "Saltear este paso",
@@ -6030,14 +6130,14 @@
       "counts": "{{mods}} mods, {{errors}} error(es)",
       "crashFatal": "se cayó: error fatal de Java ({{reason}} en {{frame}})",
       "crashMemory": "se cayó: Windows no le dio más memoria a Java (la PC se quedó sin memoria)",
+      "windowsMemory": "se cortó sin error y Windows se había quedado sin memoria (no fue un mod)",
       "toMenu": "volvió al menú",
       "save": "partida {{save}}",
       "crashIn": "se cayó dentro de {{what}} ({{frame}})"
     },
     "insight": {
       "load_slower": "Cargar una partida ahora tarda unos {{now}} s; antes eran unos {{before}} s (desde el {{since}}).",
-      "game_update": "Después de la actualización del juego ({{from}} → {{to}}, el {{since}}), {{count}} mods empezaron a fallar sin haberse actualizado: {{mods}}. La causa probable es la actualización del juego; sus propias actualizaciones suelen arreglarlo.",
-      "fixes": "Arreglos: {{worked}} funcionaron, {{notWorked}} no alcanzaron, {{waiting}} esperando partidas."
+      "game_update": "Después de la actualización del juego ({{from}} → {{to}}, el {{since}}), {{count}} mods empezaron a fallar sin haberse actualizado: {{mods}}. La causa probable es la actualización del juego; sus propias actualizaciones suelen arreglarlo."
     },
     "history": {
       "title": "En esta PC",
@@ -6077,7 +6177,8 @@
       "errors_one": "1 error se repite, de {{mod}}.",
       "errors_other": "{{count}} errores se repiten. El primero es de {{mod}}.",
       "fixWorked": "El arreglo de {{mod}} funcionó.",
-      "ok": "Nada que hacer: tus últimas {{count}} partidas salieron bien."
+      "ok_one": "Nada que hacer: tu última partida ({{count}}) salió bien.",
+      "ok_other": "Nada que hacer: tus últimas {{count}} partidas salieron bien."
     },
     "crashCause": {
       "graphics_nvidia": "el driver de video de NVIDIA: actualizar el driver suele arreglarlo",
@@ -6157,6 +6258,7 @@
     "weekNone": "No hay partidas desde el {{since}}.",
     "week": "Desde el {{since}}: {{sessions}} partidas ({{hours}} h jugadas) y {{servers}} de servidor; {{bad}} salieron mal, {{crashes}} caídas de Java y {{errors}} errores nuevos.",
     "weekChanges": "Lo que cambió desde antes: {{changes}}.",
+    "offSaveCaveat": "Una partida guardada que tiene {{mod}} conserva su propia lista de mods: probalo apagado en una partida nueva, o después de una copia de seguridad de la partida.",
     "culpritNone": "No encuentro un mod que aparezca más en las partidas que salieron mal que en las otras: o salieron mal muy pocas, o con casi la misma lista. Si algo pasa y el log no nombra a nadie, lo buscamos por mitades.",
     "culpritLine": "{{mod}}: con él salieron mal {{withBad}} de {{with}} partidas; sin él, {{withoutBad}} de {{without}} ({{sure}}).",
     "culpritLineTied": "{{mods}} (siempre activados juntos, así que el log no puede distinguirlos): con ellos salieron mal {{withBad}} de {{with}} sesiones; sin ellos, {{withoutBad}} de {{without}} ({{sure}}).",
@@ -6220,7 +6322,6 @@
     "next": "Próximo paso",
     "whichMod": "¿Qué mod?"
   },
-  "learnedOnset": " {{onset}}",
   "simple": {
     "nav": {
       "home": "Inicio"
@@ -6230,14 +6331,14 @@
       "simple": "Simple",
       "advanced": "Completo",
       "simpleHint": "Solo lo que necesitás para jugar con mods. Lo demás está a un clic.",
-      "advancedHint": "Todas las pantallas y herramientas del Studio."
+      "advancedHint": "Diagnóstico completo y servidores. Activá Desarrollador aparte."
     },
     "switchToComplete": "Pasar a Completo",
     "settings": {
       "title": "Cuánto del Studio mostrar",
-      "blurb": "Simple muestra lo que necesitás para jugar con mods. Completo muestra todas las pantallas. Al cambiar no se borra ni se apaga nada: podés ir y volver cuando quieras.",
+      "blurb": "Elegí cuánto mostrar. Cambiar la vista conserva tus perfiles y mods.",
       "simple": "Inicio con Jugar, tus mods (prender/apagar, orden, Ordenar automáticamente), perfiles, Explorar, partidas, y en Diagnóstico solo lo que tenés que arreglar, con un botón cada cosa.",
-      "advanced": "Todo: Monitoreo, Novedades, Mapas, Fusionador, Servidores, Desarrollador, todas las pestañas de Diagnóstico y las herramientas de IA.",
+      "advanced": "Monitoreo, Novedades, Mapas, Fusionador, Servidores y todas las pestañas de Diagnóstico. Las herramientas de desarrollo tienen su propio interruptor.",
       "headerBlurb": "Dónde están tu juego y tus mods, qué avisos ves y la app."
     },
     "home": {
@@ -6296,9 +6397,7 @@
       "copyNext": "Jugá con el botón Jugar del Studio para que el juego use la copia (el original del Workshop queda como estaba). Probala primero en una partida nueva.",
       "copyMayBreak_one": "Ojo: hay 1 cosa que la copia no pudo arreglar sola; si el mod falla en el juego, apagalo.",
       "copyMayBreak_other": "Ojo: hay {{count}} cosas que la copia no pudo arreglar solas; si el mod falla en el juego, apagalo.",
-      "copyDetails": "Qué cambió en la copia",
-      "homeOptional_one": "Nada para arreglar. Hay 1 sugerencia opcional (el juego anda sin ella) en el modo Completo.",
-      "homeOptional_other": "Nada para arreglar. Hay {{count}} sugerencias opcionales (el juego anda sin ellas) en el modo Completo."
+      "copyDetails": "Qué cambió en la copia"
     },
     "offer": {
       "title": "Hay una vista Simple con lo justo para jugar: probala.",
@@ -6332,7 +6431,8 @@
         "index": "{{mod}} va después de {{other}}: el Studio sabe que así andan bien.",
         "package": "{{mod}} va al final: es un arreglo del Studio y carga después de los mods que arregla."
       },
-      "orphans": "{{count}} mods que tenés instalados (por ejemplo, suscriptos desde la web de Steam) no están en ningún perfil. «Agregar al perfil» los suma apagados a «{{name}}»; «Mostrarlos» te deja verlos antes."
+      "orphans_one": "{{count}} mod que tenés instalado (por ejemplo, suscripto desde la web de Steam) no está en ningún perfil. «Agregar al perfil» lo suma apagado a «{{name}}»; «Mostrarlos» te deja verlo antes.",
+      "orphans_other": "{{count}} mods que tenés instalados (por ejemplo, suscriptos desde la web de Steam) no están en ningún perfil. «Agregar al perfil» los suma apagados a «{{name}}»; «Mostrarlos» te deja verlos antes."
     },
     "profiles": {
       "launchFile": "Algunos mods (los que traen código Java y usan ZombieBuddy) no se cargan desde la lista sino desde el arranque del juego. El Studio ajusta ese arranque para que siga a este perfil; antes guarda una copia. No tenés que hacer nada más.",
@@ -6343,7 +6443,8 @@
       "backNote": "está prendido en este perfil",
       "everythingHint": "¿Querés prender todos los mods que tenés instalados ({{count}} mods)? Casi nunca conviene: tantos mods juntos tardan en cargar y algunos no van juntos.",
       "everythingButton": "Prender los {{count}}",
-      "everythingChosen": "Este perfil va a prender los {{count}} mods que tenés instalados, todos a la vez.",
+      "everythingChosen_one": "Este perfil va a prender el {{count}} mod que tenés instalado.",
+      "everythingChosen_other": "Este perfil va a prender los {{count}} mods que tenés instalados, todos a la vez.",
       "everythingUndo": "Mejor no"
     },
     "header": {
@@ -6481,14 +6582,7 @@
     "textDefault": "Por defecto",
     "textReset": "Texto como al principio",
     "textSize": "Tamaño del texto",
-    "textSizeFit": "En esta ventana entra hasta {{pct}}%: más haría las pantallas más chicas que la ventana mínima de la app ({{size}}). Agrandá la ventana para más.",
     "textLine": "Interlineado",
-    "textWeight": "Grosor",
-    "textWeight_normal": "Normal",
-    "textWeight_bold": "Negrita",
-    "textContrast": "Contraste",
-    "textContrast_normal": "Normal",
-    "textContrast_high": "Alto: texto más claro, paneles más oscuros",
     "textColor": "Color del texto",
     "textColor_default": "El del tema",
     "textColor_white": "Blanco",
@@ -6589,6 +6683,13 @@
     "textSizeKeys": "También desde cualquier lado: Ctrl + más la agranda, Ctrl + menos la achica, Ctrl + 0 vuelve a lo normal."
   },
   "hub": {
+    "layout": {
+      "lock": "Bloquear distribución",
+      "unlock": "Desbloquear distribución",
+      "reset": "Restablecer diseño",
+      "confirm": "Restablecer posiciones y tamaños",
+      "hint": "Arrastrá el título para mover y los bordes para ajustar el tamaño. Alt para precisión de un píxel. Esc cancela."
+    },
     "card": {
       "collection": "Tu colección",
       "accounts": "Cuentas",
@@ -6601,7 +6702,6 @@
       "live": "En vivo",
       "notes": "Notas",
       "calendar": "Calendario",
-      "calculator": "Calculadora",
       "mcp": "Servidor MCP",
       "console": "Últimas líneas de la consola",
       "news": "Novedades del juego",
@@ -6619,7 +6719,6 @@
       "live": "EN VIVO",
       "notes": "NOTAS",
       "calendar": "DÍAS",
-      "calculator": "NÚMEROS",
       "mcp": "AGENTES",
       "console": "REGISTRO"
     },
@@ -6672,7 +6771,8 @@
     "hello": {
       "title": "Así está tu Zomboid hoy",
       "welcome": "Bienvenido a PZ Mod Studio",
-      "profile": "Perfil activo \"{{name}}\" · {{count}} mods prendidos",
+      "profile_one": "Perfil activo \"{{name}}\" · {{count}} mod prendido",
+      "profile_other": "Perfil activo \"{{name}}\" · {{count}} mods prendidos",
       "act_one": "{{count}} hallazgo te necesita",
       "act_other": "{{count}} hallazgos te necesitan",
       "noAct": "nada que te necesite",
@@ -6729,18 +6829,17 @@
       "disk": "Disco {{disk}}: {{free}} libres de {{total}}"
     },
     "accounts": {
+      "items": "Artículos instalados del Workshop · {{n}}",
       "steamOn": "abierto",
       "steamOff": "cerrado",
       "steamHow": "Abrí Steam e iniciá sesión para bajar y actualizar mods.",
-      "checking": "revisando…",
-      "ai": "Asistente con IA",
-      "aiShort": "IA",
-      "aiComing": "Llega en una versión próxima del Studio."
+      "checking": "revisando…"
     },
     "week": {
       "reading": "Leyendo las sesiones de esta PC…",
       "none": "No hubo partidas en los últimos 7 días.",
-      "tape": "Últimos 7 días · {{count}} partidas · {{hours}} jugadas",
+      "tape_one": "Últimos 7 días · {{count}} partida · {{hours}} jugadas",
+      "tape_other": "Últimos 7 días · {{count}} partidas · {{hours}} jugadas",
       "sentence_one": "En los últimos 7 días jugaste {{count}} partida ({{hours}}).",
       "sentence_other": "En los últimos 7 días jugaste {{count}} partidas ({{hours}}).",
       "sentenceErrors_one": "El Studio vio {{count}} error nuevo.",
@@ -6835,10 +6934,6 @@
       "noneSoon": "Nada planeado. Hacé clic en un día para agregar un evento.",
       "next1": "Próximo: {{title}}, {{day}}",
       "hint": "Hacé clic en un día para planear algo: una actualización de mod, un reinicio del servidor, una noche de juego."
-    },
-    "calculator": {
-      "title": "Calculadora",
-      "invalid": "Solo números y + − × ÷ % ( )"
     },
     "mcp": {
       "how": "Tu app de IA abre este programa cuando lo necesita (por stdio), así que el Studio no puede ver si hay una conectada ahora.",
@@ -6951,7 +7046,7 @@
     },
     "desc": {
       "collection": "Cuántos mods tenés y cuánto lugar ocupan.",
-      "accounts": "Si Steam está abierto y con sesión.",
+      "accounts": "Estado de Steam, artículos instalados del Workshop y accesos para explorar mods y abrir la carpeta del Workshop.",
       "week": "Lo que jugaste y arreglaste esta semana.",
       "profiles": "Tus listas de mods y la que está en uso.",
       "favorites": "Los mods que marcaste con estrella, a un clic.",
@@ -6961,7 +7056,6 @@
       "live": "El juego en marcha: cuadros, memoria, errores.",
       "notes": "Un anotador propio.",
       "calendar": "Los días que jugaste y tus propios eventos.",
-      "calculator": "Una calculadora chica.",
       "mcp": "La ruta del servidor MCP para un asistente.",
       "console": "Las últimas líneas de la consola del juego.",
       "news": "Las noticias y versiones del juego desde Steam.",
@@ -6972,7 +7066,6 @@
     "label": "Acciones",
     "more": "Más…",
     "back": "Volver",
-    "all": "El resto ({{count}})",
     "unavailable": "No disponible ahora",
     "kind": {
       "button": "Botón",
@@ -7245,12 +7338,10 @@
       "empty": "Existe y está vacía.",
       "willTake": "Crearla ocupa {{size}} (los mods que se copian; las partidas vienen después, al jugar).",
       "free": "Libre en ese disco: {{free}}.",
-      "list": "Su lista de mods: {{count}} mods de tu perfil activo.",
-      "leftOut": "Quedan afuera ({{count}}), la pre-release no los cargaría: {{names}}",
-      "link": "Enlazados (tus mods en desarrollo, no se copia nada): {{names}}",
-      "copy": "Copiados de tu Zomboid/mods ({{count}}, {{size}}): {{names}}",
-      "skipCompat": "No se llevan: copias arregladas hechas para la estable ({{names}}). La pre-release lee los originales del Workshop.",
-      "kept": "{{count}} ya están ahí y se dejan como están.",
+      "list_one": "Su lista de mods: {{count}} mod de tu perfil activo.",
+      "list_other": "Su lista de mods: {{count}} mods de tu perfil activo.",
+      "kept_one": "{{count}} ya está ahí y se deja como está.",
+      "kept_other": "{{count}} ya están ahí y se dejan como están.",
       "saves": "Los mods del Workshop se leen de la carpeta de Steam como siempre. No se cambia nada de tu carpeta Zomboid.",
       "update": "Ponerla al día",
       "make": "Crear la carpeta",
@@ -7268,7 +7359,8 @@
       "cancel": "Cancelar",
       "failed": "La copia falló y se borró: {{error}}",
       "cancelled": "Cancelada: se borró la copia a medio hacer.",
-      "fallbacks": "{{count}} archivos no se pudieron compartir con la instalación de Steam y se copiaron.",
+      "fallbacks_one": "{{count}} archivo no se pudo compartir con la instalación de Steam y se copió.",
+      "fallbacks_other": "{{count}} archivos no se pudieron compartir con la instalación de Steam y se copiaron.",
       "start": "Copiar mi juego estable ({{version}})…",
       "startOther": "Congelar esta build ({{version}})…",
       "where": "Dónde:",
@@ -7297,7 +7389,8 @@
       "check": "Verificar la copia",
       "checking": "Verificando…",
       "checkOk": "La copia está como cuando se congeló.",
-      "checkChanged": "{{count}} archivos cambiaron desde que se congeló (el primero: {{first}}). Congelala de nuevo desde Steam cuando tenga esta build, o borrá esta copia.",
+      "checkChanged_one": "{{count}} archivo cambió desde que se congeló (el primero: {{first}}). Congelala de nuevo desde Steam cuando tenga esta build, o borrá esta copia.",
+      "checkChanged_other": "{{count}} archivos cambiaron desde que se congeló (el primero: {{first}}). Congelala de nuevo desde Steam cuando tenga esta build, o borrá esta copia.",
       "remove": "Borrar",
       "removeConfirm": "¿Quitar la {{version}} congelada ({{dir}})? Va a la Papelera de reciclaje, o a la papelera del Studio en el mismo disco cuando la de Windows no la acepta: nada se borra para siempre, y sus {{size}} se liberan cuando la borres de ahí. La instalación de Steam y tus partidas no se tocan."
     },
@@ -7398,7 +7491,9 @@
       "no_target": "Todavía no se sabe la versión de la pre-release: escribila (por ejemplo 42.23).",
       "no_build": "No se sabe la build instalada.",
       "check_failed": "Un archivo quedó distinto del original al copiarlo: la copia se borró.",
-      "data_not_empty": "Esa carpeta ya tiene otros archivos, y la carpeta de la pre-release solo puede tener los suyos. Elegí una carpeta nueva o vacía, o usá una nueva dentro de esa."
+      "data_not_empty": "Esa carpeta ya tiene otros archivos, y la carpeta de la pre-release solo puede tener los suyos. Elegí una carpeta nueva o vacía, o usá una nueva dentro de esa.",
+      "zomboid_missing": "La carpeta Zomboid que elegiste en Configuración, o su lista de mods, no está. Elegí la carpeta de nuevo en Configuración.",
+      "zomboid_not_chosen": "No elegiste ninguna carpeta Zomboid. Elegila en Configuración."
     }
   },
   "shortcuts": {
@@ -7464,6 +7559,8 @@
       "helpClose": "Cerrar la ayuda.",
       "helpMove": "Ayuda flotante, con su botón de mover enfocado: mover la ventana.",
       "helpResize": "Ayuda flotante, con su esquina enfocada: cambiar el tamaño de la ventana.",
+      "helpBack": "Wiki, con el foco adentro: volver a la página anterior.",
+      "helpForward": "Wiki, con el foco adentro: ir otra vez hacia adelante.",
       "tourStep": "Recorrido: paso siguiente o anterior.",
       "tourClose": "Recorrido: cerrarlo.",
       "splashSkip": "Pantalla de inicio: saltarla.",
@@ -7507,6 +7604,11 @@
       }
     }
   },
+  "crash": {
+    "title": "Algo salió mal al mostrar la app",
+    "body": "Los detalles quedaron en el registro del Studio. Recargá para empezar de nuevo.",
+    "reload": "Recargar"
+  },
   "windows": {
     "title": "Ventanas abiertas",
     "back": "Atrás",
@@ -7521,8 +7623,6 @@
     "profileGone": "El perfil \"{{name}}\" ya no está.",
     "showInProfiles": "Ver en Perfiles",
     "profileMods": "Sus mods, en orden de carga ({{count}})",
-    "modOff": "Apagado en este perfil",
-    "modMissing": "No está en el disco",
     "assistTitle": "Llená la otra mitad con:",
     "assistSkip": "Dejarla vacía",
     "switcher": "Ventanas abiertas",
@@ -7561,7 +7661,8 @@
     "menuTitle": "Lo que el Studio sabe de este mod, en una ventana; para un mod sin instalar, si te puede funcionar en tu perfil",
     "gone": "{{id}} ya no está entre tus mods.",
     "reading": "Leyendo…",
-    "itemMods": "Este ítem del Workshop tiene {{count}} mods:",
+    "itemMods_one": "Este ítem del Workshop tiene {{count}} mod:",
+    "itemMods_other": "Este ítem del Workshop tiene {{count}} mods:",
     "go": {
       "modList": "Lista de mods",
       "diagnostics": "Diagnóstico",
@@ -7592,8 +7693,7 @@
     },
     "findings": {
       "notYet": "Diagnóstico todavía no revisó.",
-      "none": "Diagnóstico no encontró nada sobre él.",
-      "more": "…y {{count}} más en Diagnóstico."
+      "none": "Diagnóstico no encontró nada sobre él."
     },
     "index": {
       "none": "El índice del Studio no tiene una entrada para él: no hay problemas conocidos, pero tampoco nada revisado."
@@ -7605,13 +7705,11 @@
     "api": {
       "none": "No hay carpeta para revisar.",
       "clean": "Cada nombre de Lua que llama ({{calls}} llamadas en {{files}} archivos) está en la build instalada.",
-      "missing": "{{count}} nombres de Lua que llama no están en la build instalada (leídos solo por nombre: ese código puede no ejecutarse nunca):",
       "java": "Trae Java: los nombres que su Java le da a Lua no se ven en este chequeo."
     },
     "ready": {
       "none": "El Studio no conoce ninguna pre-release ahora: no hay nada para comparar.",
-      "notInList": "No está en la lista activa: el chequeo de {{to}} cubre los mods del perfil activo.",
-      "line": "En {{to}}: {{why}}"
+      "notInList": "No está en la lista activa: el chequeo de {{to}} cubre los mods del perfil activo."
     },
     "kept": {
       "none": "No hay versiones anteriores guardadas en esta PC.",
@@ -7669,7 +7767,8 @@
     },
     "head": {
       "index": "Problemas conocidos en el índice: {{count}}",
-      "apiMissing": "No están en la build instalada: {{count}} nombres de Lua",
+      "apiMissing_one": "No está en la build instalada: {{count}} nombre de Lua",
+      "apiMissing_other": "No están en la build instalada: {{count}} nombres de Lua",
       "apiNote": "Leídos solo por nombre: ese código puede no ejecutarse nunca.",
       "ready": "En {{to}}: {{state}}",
       "readyState": {
@@ -7734,7 +7833,15 @@
       "studio_home": "Moviendo las cosas del Studio a {{title}}",
       "zomboid_bridge": "Moviendo la carpeta Zomboid del juego a {{title}}",
       "studio_home_standard": "Devolviendo las cosas del Studio a los lugares de siempre",
-      "doctor_update": "Poniendo al Doctor al día con {{title}}"
+      "doctor_update": "Poniendo al Doctor al día con {{title}}",
+      "mod_check": "Revisando los mods instalados",
+      "security_scan": "Revisando la seguridad de los mods",
+      "api_check": "Comprobando las llamadas de un mod contra el juego",
+      "map_images": "Dibujando las imágenes del mapa",
+      "merger_package": "Armando el paquete de combinaciones",
+      "bisect_start": "Preparando la búsqueda del mod culpable",
+      "performance_measure": "Preparando la medición del juego solo",
+      "workshop_upload": "Subiendo {{title}} al Workshop"
     },
     "fromTo": "De {{from}} a {{to}}",
     "steps": "mod {{done}} de {{total}}",
@@ -7771,12 +7878,35 @@
       "read_new": "Leyendo el código de la versión nueva",
       "compare": "Comparando los archivos",
       "mod_calls": "Revisando las llamadas de cada mod",
-      "rules": "Apagando las reglas hechas para la versión anterior"
+      "rules": "Apagando las reglas hechas para la versión anterior",
+      "listing": "Listando los mods",
+      "scanning": "Mirando los archivos de cada mod",
+      "reading_game": "Leyendo el código del juego",
+      "checking": "Revisando las llamadas del mod",
+      "finding_maps": "Buscando los mapas",
+      "drawing": "Dibujando las imágenes del mapa",
+      "staging": "Copiando el paquete aparte",
+      "writing": "Escribiendo los archivos combinados",
+      "activating": "Poniendo el paquete en la lista",
+      "weighing": "Pesando a los sospechosos",
+      "first_trial": "Prendiendo la primera mitad",
+      "getting_ready": "Preparando la carpeta",
+      "launching": "Abriendo el juego",
+      "copying_files": "Copiando los archivos del ítem",
+      "creating_item": "Creando el ítem en Steam",
+      "preparing_upload": "Preparando la subida",
+      "uploading": "Subiendo a Steam",
+      "uploading_preview": "Subiendo la imagen de vista previa",
+      "committing": "Steam está guardando el ítem"
     },
     "pill": {
       "active": "{{count}} en curso",
       "open": "Abrir Descargas",
-      "working": "Trabajando…"
+      "working": "Trabajando…",
+      "expand": "Mostrar lo que está en marcha",
+      "collapse": "Ocultar la lista",
+      "more": "y {{count}} más",
+      "seeAll": "Ver todo en Descargas"
     },
     "phases": "paso {{done}} de {{total}}",
     "items": "{{done}} de {{total}}",
@@ -7992,7 +8122,7 @@
       "why": "Para saber qué es culpa de tus mods y qué es del juego o de tu PC, el Studio necesita ver el juego una vez sin mods.",
       "whatLabel": "Qué pasa:",
       "what": "El juego se abre con la lista de mods vacía (solo el Studio Link, que cuenta los fotogramas) en una carpeta de prueba aparte: {{dir}}. Tu perfil, tu lista de mods y tus partidas no se tocan, y tus ajustes se copian para que se vea igual. Al cerrar el juego todo queda como estaba.",
-      "size": "La carpeta de prueba ocupa ahora {{mb}} MB.",
+      "size": "La carpeta de prueba ocupa ahora {{size}}.",
       "howLabel": "Cuánto tarda:",
       "how": "Unos 5 minutos. En el juego empezá una Partida nueva (cualquier ajuste), caminá o conducí al menos {{min}} minutos y luego salí del juego. Dejá el Studio abierto mientras tanto.",
       "start": "Medir el juego sin mods",
@@ -8104,7 +8234,6 @@
     "title_move": "Mover las cosas del Studio a una carpeta",
     "blurb_move": "Hoy están repartidas entre %APPDATA%, tu carpeta Zomboid y los datos de aplicaciones de Windows. Acá van a una carpeta que elegís. Nada de lo que el juego necesita se mueve.",
     "close": "Cerrar",
-    "where": "Dónde",
     "free": "{{size}} libres en {{drive}}",
     "recommended": "sugerida",
     "pick": "Elegir otra carpeta…",
@@ -8115,7 +8244,8 @@
     "outsideText": "El juego, Steam y su Workshop, y las herramientas de mapas quedan donde están. Tu carpeta Zomboid guarda solo lo que el propio juego lee: mods (con el Link y las copias en uso), los archivos del Link en Lua, default.txt, partidas y ajustes de servidor, además de los sitios donde el Studio aparta cosas y las devuelve renombrando (mods apartados, partidas quitadas, la papelera), para que eso siga siendo instantáneo y seguro.",
     "frozenText": "Las versiones congeladas del juego quedan en la unidad de Steam: allí comparten archivos con la instalación de Steam; en otro sitio serían copias completas.",
     "webviewText": "Los datos propios de la ventana se mueven la próxima vez que se abra el Studio (no se pueden copiar con la ventana abierta).",
-    "movesTitle": "Qué se mueve: {{size}} en {{count}} archivos",
+    "movesTitle_one": "Qué se mueve: {{size}} en {{count}} archivo",
+    "movesTitle_other": "Qué se mueve: {{size}} en {{count}} archivos",
     "group_settings": "Configuración",
     "group_media": "Medios (imágenes y sonidos)",
     "group_webview": "Datos propios de la ventana",
@@ -8171,7 +8301,8 @@
     "place_stays": "Queda en Zomboid",
     "open": "Abrir carpeta",
     "cardStays": "Queda en Zomboid elijas lo que elijas: mods, los archivos del Link, default.txt, partidas, ajustes de servidor y lo que el Studio aparta allí renombrando. Las versiones congeladas quedan en la unidad de Steam.",
-    "cardLeft": "{{count}} archivos cambiaron después de copiarlos y quedaron donde estaban",
+    "cardLeft_one": "{{count}} archivo cambió después de copiarlo y quedó donde estaba",
+    "cardLeft_other": "{{count}} archivos cambiaron después de copiarlos y quedaron donde estaban",
     "cardDeclined": "Elegiste dejar los sitios de siempre; podés cambiar de idea acá.",
     "lead_welcome": "Elegí una carpeta para todo lo que el Studio guarda de lo suyo.",
     "lead_move": "Juntá todo lo que el Studio guarda de lo suyo en una carpeta que elijas. No se mueve nada que el juego necesite.",
@@ -8213,7 +8344,8 @@
       "ticker": "Cambiar sola",
       "tickerBlurb": "Pasa a la siguiente cada pocos segundos. Nunca con menos efectos o si Windows pide menos movimiento.",
       "restore": "Volver a mostrar noticias y consejos cerrados",
-      "restoreBlurb": "{{count}} cerrados con su X. Vuelven a la línea bajo la barra superior."
+      "restoreBlurb_one": "{{count}} cerrado con su X. Vuelve a la línea bajo la barra superior.",
+      "restoreBlurb_other": "{{count}} cerrados con su X. Vuelven a la línea bajo la barra superior."
     }
   },
   "music": {
@@ -8341,12 +8473,7 @@
     "followUp": {
       "ask": "El Doctor pregunta: ¿funcionó {{doing}} (el {{when}})?",
       "later": "Preguntar después",
-      "thanks": "Anotado. Así el Doctor aprende de esta PC.",
-      "hint": {
-        "worked": "Los registros dicen que sí: {{n}} partidas sin el error.",
-        "not_worked": "Los registros dicen que el error siguió en {{bad}} de {{n}} partidas.",
-        "unknown": "Los registros todavía no alcanzan para saberlo (partidas: {{n}})."
-      }
+      "thanks": "Anotado. Así el Doctor aprende de esta PC."
     },
     "away": {
       "line": "Mientras no estabas (desde el {{when}}): {{what}}.",
@@ -8497,11 +8624,13 @@
     "useHome": "La carpeta de Studio",
     "pick": "Elegir un lugar…",
     "measuring": "Midiendo la carpeta del juego…",
-    "size": "Se mueven {{size}} en {{count}} archivos.",
+    "size_one": "Se mueven {{size}} en {{count}} archivo.",
+    "size_other": "Se mueven {{size}} en {{count}} archivos.",
     "sameDrive": "Mismo disco: se renombra en un momento; no se copia nada.",
     "otherDrive": "Otro disco: Studio la copia mostrando el avance, revisa la copia y recién ahí borra la vieja.",
     "room": "{{free}} libres en {{drive}}",
-    "links": "{{count}} mods enlazados siguen siendo enlaces a los mismos lugares.",
+    "links_one": "{{count}} mod enlazado sigue siendo un enlace al mismo lugar.",
+    "links_other": "{{count}} mods enlazados siguen siendo enlaces a los mismos lugares.",
     "go": "Mover y dejar un puente",
     "moving": "Moviendo la carpeta del juego… Dejá el juego cerrado.",
     "done": "Listo. La carpeta del juego está en su lugar nuevo y el puente está puesto. No tenés que hacer nada más.",
@@ -8536,7 +8665,8 @@
       "lead": "Opcional. Studio devuelve los datos del juego a su lugar original y pone la carpeta real donde está el puente. Mismo disco: se renombra en un momento. Otro disco: se copia, se verifica y recién ahí se borra. Solo se quita el puente, nunca lo que hay del otro lado.",
       "lead_simple": "Opcional. La carpeta del juego vuelve a donde la creó el juego y el puente desaparece.",
       "go": "Traerla de vuelta",
-      "links": "{{count}} mods enlazados siguen siendo enlaces a los mismos lugares; nunca se siguen.",
+      "links_one": "{{count}} mod enlazado sigue siendo un enlace al mismo lugar; nunca se sigue.",
+      "links_other": "{{count}} mods enlazados siguen siendo enlaces a los mismos lugares; nunca se siguen.",
       "after": "Las notas y los perfiles de Studio siguen a la carpeta solos. No tenés que hacer nada.",
       "moving": "Trayendo de vuelta la carpeta del juego… Dejá el juego cerrado.",
       "done": "Listo. La carpeta del juego volvió a su lugar original. No hay nada más que hacer.",
@@ -8593,7 +8723,8 @@
     "closeFirst": "Hacé esto: cerrá el juego y pará el servidor de Studio primero. Studio revisa las dos cosas.",
     "pick": "Elegí una carpeta…",
     "measuring": "Midiendo lo que se mueve…",
-    "size": "Se mueven {{size}} en {{count}} archivos.",
+    "size_one": "Se mueven {{size}} en {{count}} archivo.",
+    "size_other": "Se mueven {{size}} en {{count}} archivos.",
     "sameDrive": "Mismo disco: se renombra en un momento; no se copia nada.",
     "otherDrive": "{{size}} van a otro disco: se copian, se verifican y recién ahí se borran.",
     "room": "{{free}} libres en {{drive}}",
@@ -8617,7 +8748,8 @@
     "state_switched": "Movido. Abrí Studio de nuevo para terminar de ordenar. No hay nada más que hacer.",
     "state_done_folder": "La carpeta de Studio se movió acá. No tenés que hacer nada; Deshacer la devuelve (opcional).",
     "state_done_standard": "Las cosas de Studio volvieron a los lugares de siempre. No tenés que hacer nada; Deshacer las vuelve a poner en la carpeta (opcional).",
-    "leftAfter": "{{count}} partes quedaron atrás porque su carpeta Zomboid ya no está. Se guardan, nunca se borran. No tenés que hacer nada.",
+    "leftAfter_one": "{{count}} parte quedó atrás porque su carpeta Zomboid ya no está. Se guarda, nunca se borra. No tenés que hacer nada.",
+    "leftAfter_other": "{{count}} partes quedaron atrás porque su carpeta Zomboid ya no está. Se guardan, nunca se borran. No tenés que hacer nada.",
     "problem": {
       "game_running": "Hacé esto: el juego está abierto. Cerralo y probá de nuevo.",
       "server_running": "Hacé esto: pará primero el servidor de Studio.",
@@ -8641,7 +8773,17 @@
     "title": "El Studio todavía no encontró tu juego",
     "body": "Necesita tu carpeta de Project Zomboid y tu carpeta Zomboid. Tocá el botón: las busca en esta PC.",
     "button": "Buscar mi juego",
-    "found": "Juego encontrado: {{count}} mods. Esta es tu página de inicio."
+    "found_one": "Juego encontrado: {{count}} mod. Esta es tu página de inicio.",
+    "found_other": "Juego encontrado: {{count}} mods. Esta es tu página de inicio."
+  },
+  "zomboidFolder": {
+    "missingTitle": "La carpeta Zomboid que elegiste en Configuración no está",
+    "missingBody": "El Studio buscó {{path}} y no la encontró. No lee ni escribe nada hasta que esa carpeta vuelva o elijas otra. Si está en un disco que no está conectado, conectalo y tocá Buscar de nuevo.",
+    "severalTitle": "Hay más de una carpeta Zomboid en esta PC",
+    "severalBody": "Elegí la que usa tu juego. El Studio lee y escribe solo en esa.",
+    "useThis": "Usar {{path}}",
+    "choose": "Elegir carpeta…",
+    "lookAgain": "Buscar de nuevo"
   },
   "symptom": {
     "tag": {
@@ -8686,6 +8828,9 @@
   "wiki": {
     "title": "Wiki",
     "search": "Buscá en la wiki y los ajustes",
+    "back": "Atrás",
+    "forward": "Adelante",
+    "crumbSearch": "Resultados de la búsqueda",
     "noResults": "No encontré nada. Probá con otras palabras.",
     "seeAlso": "Mirá también",
     "showMe": "Mostrame",

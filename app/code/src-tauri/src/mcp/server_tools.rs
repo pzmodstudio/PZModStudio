@@ -173,13 +173,13 @@ pub fn tools() -> Vec<McpTool> {
 fn mp_prepare(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> {
     let server = args.get("server").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).ok_or("server is required.")?;
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    let r = server_manager::mp_test::prepare_second(&catalog, &zomboid_dir(paths), server)?;
+    let r = server_manager::mp_test::prepare_second(&catalog, &super::tools::zomboid_of(paths)?, server)?;
     serde_json::to_value(r).map_err(|e| e.to_string())
 }
 
 fn mp_start(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> {
     let server = args.get("server").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).ok_or("server is required.")?.to_string();
-    let zomboid = zomboid_dir(paths);
+    let zomboid = super::tools::zomboid_of(paths)?;
     if let Some(pid) = crate::sandbox::find_running_pz_pid() {
         return Err(format!("The game is already running (PID {}): close it first, the test opens its own.", pid));
     }
@@ -203,7 +203,7 @@ fn mp_start(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, Stri
 
 fn mp_restart(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> {
     let slot = args.get("player").and_then(Value::as_u64).ok_or("player (1 or 2) is required.")? as u32;
-    let zomboid = zomboid_dir(paths);
+    let zomboid = super::tools::zomboid_of(paths)?;
     let server = server_manager::get_dedicated_server_status(zomboid.to_string_lossy().to_string()).ok().and_then(|s| s.server_name).unwrap_or_default();
     let (password, _) = admin_password(&server, None)?;
     crate::claude_agent::keep_std_handles_private();
@@ -215,9 +215,9 @@ pub fn execute(name: &str, args: &Value, paths: &crate::vfs::StudioPaths) -> Opt
     Some(match name {
         "mp_test_prepare" => result(mp_prepare(args, paths)),
         "mp_test_start" => result(mp_start(args, paths)),
-        "mp_test_status" => result(serde_json::to_value(server_manager::mp_test::status(&zomboid_dir(paths), Path::new(&paths.pz_install_dir))).map_err(|e| e.to_string())),
+        "mp_test_status" => result(super::tools::zomboid_of(paths).and_then(|z| serde_json::to_value(server_manager::mp_test::status(&z, Path::new(&paths.pz_install_dir))).map_err(|e| e.to_string()))),
         "mp_test_restart_player" => result(mp_restart(args, paths)),
-        "mp_test_stop" => result(server_manager::mp_test::stop(&zomboid_dir(paths)).map(|closed| json!({ "games_closed": closed }))),
+        "mp_test_stop" => result(super::tools::zomboid_of(paths).and_then(|z| server_manager::mp_test::stop(&z)).map(|closed| json!({ "games_closed": closed }))),
         "server_start" => result(start(args, paths)),
         "server_stop" => result(server_manager::stop_dedicated_server(paths.user_zomboid_dir.clone(), None).map(|stopped| json!({ "stopped": stopped }))),
         "server_status" => result(status(args, paths)),
@@ -237,14 +237,6 @@ fn result(r: Result<Value, String>) -> ToolCallResult {
             is_error: false,
         },
         Err(e) => ToolCallResult { content: vec![ToolContent { content_type: "text".to_string(), text: e }], is_error: true },
-    }
-}
-
-fn zomboid_dir(paths: &crate::vfs::StudioPaths) -> PathBuf {
-    if paths.user_zomboid_dir.is_empty() {
-        dirs_next::home_dir().unwrap_or_default().join("Zomboid")
-    } else {
-        PathBuf::from(&paths.user_zomboid_dir)
     }
 }
 
@@ -269,7 +261,7 @@ fn start(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String>
     if !server_manager::is_valid_server_name(&name) {
         return Err("name is required: a config in Zomboid/Server/<name>.ini, letters, digits, '_' and '-' only.".to_string());
     }
-    let zomboid = zomboid_dir(paths);
+    let zomboid = super::tools::zomboid_of(paths)?;
     let ini = zomboid.join("Server").join(format!("{}.ini", name));
     let content = std::fs::read_to_string(&ini).map_err(|e| format!("Cannot read {}: {}", ini.display(), e))?;
     let memory = args.get("memory_gb").and_then(Value::as_u64).map(|m| m as u32);
@@ -353,7 +345,7 @@ fn console(zomboid: &Path, n: usize, since: Option<u64>) -> (Vec<String>, bool) 
 }
 
 fn status(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> {
-    let zomboid = zomboid_dir(paths);
+    let zomboid = super::tools::zomboid_of(paths)?;
     let st = server_manager::get_dedicated_server_status(zomboid.to_string_lossy().to_string())?;
     let n = args.get("log_lines").and_then(Value::as_u64).unwrap_or(20).min(200) as usize;
     let (tail, started) = if st.is_running { console(&zomboid, n, st.start_timestamp) } else { (console(&zomboid, n, None).0, false) };
@@ -382,7 +374,7 @@ fn status(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String
 
 fn schedule(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> {
     use server_manager::restarts;
-    let zomboid = zomboid_dir(paths);
+    let zomboid = super::tools::zomboid_of(paths)?;
     let running = server_manager::get_dedicated_server_status(zomboid.to_string_lossy().to_string()).ok().filter(|s| s.is_running).and_then(|s| s.server_name);
     let server = args.get("server").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).or(running).ok_or("server is required (no Studio server is running).")?;
     if !server_manager::is_valid_server_name(&server) {
@@ -408,7 +400,7 @@ fn schedule(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, Stri
 
 fn restart(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> {
     use server_manager::restarts;
-    let zomboid = zomboid_dir(paths);
+    let zomboid = super::tools::zomboid_of(paths)?;
     let st = server_manager::get_dedicated_server_status(zomboid.to_string_lossy().to_string())?;
     let cancel = args.get("cancel").and_then(Value::as_bool).unwrap_or(false);
     let warn = args.get("warn_minutes").and_then(Value::as_u64).unwrap_or(5).min(120) as u32;
@@ -465,7 +457,7 @@ fn dedicated(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, Str
                 validate: args.get("validate").and_then(Value::as_bool).unwrap_or_else(|| dedicated::validate_by_default(Path::new(dir.trim()))),
                 allow_download: args.get("allow_download").and_then(Value::as_bool).unwrap_or(false),
             };
-            let zomboid = zomboid_dir(paths);
+            let zomboid = super::tools::zomboid_of(paths)?;
             let st = server_manager::get_dedicated_server_status(zomboid.to_string_lossy().to_string()).ok().filter(|s| s.is_running);
             let from = st.and_then(|s| s.program_dir).map(PathBuf::from);
             crate::claude_agent::keep_std_handles_private();
@@ -497,7 +489,7 @@ fn join(args: &Value, paths: &crate::vfs::StudioPaths) -> Result<Value, String> 
     if let Some(pid) = crate::sandbox::find_running_pz_pid() {
         return Err(format!("The game is already running (PID {}): close it first (terminate_game), then join.", pid));
     }
-    let zomboid = zomboid_dir(paths);
+    let zomboid = super::tools::zomboid_of(paths)?;
     let st = server_manager::get_dedicated_server_status(zomboid.to_string_lossy().to_string()).ok();
     let running = st.as_ref().filter(|s| s.is_running);
     let nosteam = args
@@ -590,6 +582,7 @@ mod tests {
 
     #[test]
     fn the_tools_are_listed_and_dispatched() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let paths = crate::vfs::studio_paths();
         for t in tools() {
             assert!(t.description.len() > 40, "{} explains itself", t.name);

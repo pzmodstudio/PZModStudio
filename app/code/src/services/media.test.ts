@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GALLERY_KINDS, MEDIA_KINDS, canRemoveMedia, mediaSize, mediaUse, type MediaFile } from './media';
+import { GALLERY_KINDS, MEDIA_KINDS, canRemoveMedia, mediaUse, type MediaFile } from './media';
 import { OWN_SOUND_MAX_MS, UI_SOUNDS, dataUrlBytes, ownSounds, setOwnSounds } from './uiSound';
 import en from '../locales/en.json';
 
@@ -20,13 +20,6 @@ describe('the media folder in the settings', () => {
     expect(mediaUse('group:?')).toEqual({ what: 'group', name: '' });
     expect(mediaUse('sounds/click').what).toBe('sound');
     expect(mediaUse('nope/x').what).toBe('unknown');
-  });
-  it('sizes read plainly', () => {
-    expect(mediaSize(0)).toBe('0 KB');
-    expect(mediaSize(10)).toBe('1 KB');
-    expect(mediaSize(3 * 1024 * 1024 + 300 * 1024)).toBe('3.3 MB');
-    expect(mediaSize(250 * 1024 * 1024)).toBe('250 MB');
-    expect(mediaSize(3 * 1024 * 1024 * 1024)).toBe('3.0 GB');
   });
   it('every kind and every sound has its words', () => {
     const m = (en as unknown as { media: Record<string, string> }).media;

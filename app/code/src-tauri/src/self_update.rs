@@ -209,7 +209,48 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Live: `cargo test --lib -- --ignored live_release_checks_out --nocapture` (downloads, writes nothing).
+    #[test]
+    #[ignore]
+    fn local_signed_upgrade_rehearsal() {
+        let release = PathBuf::from(std::env::var("PZMS_PREVIOUS_PACKAGE").unwrap());
+        let fixture = PathBuf::from(std::env::var("PZMS_UPGRADE_FIXTURE").unwrap());
+        let dest = fixture.join("upgraded");
+        std::fs::create_dir(&dest).unwrap();
+        let old = std::fs::read(release.join(SUMS)).unwrap();
+        let signature = std::fs::read_to_string(release.join(format!("{SUMS}.sig"))).unwrap();
+        verify_sums(&old, &signature, &public_key().unwrap()).unwrap();
+        let name = "PZ-Mod-Studio-Portable-v2.1.1.zip";
+        let zip = std::fs::read(release.join(name)).unwrap();
+        assert_eq!(listed_hash(&String::from_utf8_lossy(&old), name), Some(sha256_hex(&zip)));
+        let files = from_zip(&zip, &[ZIP_APP_EXE, MCP_EXE]).unwrap();
+        assert_eq!(files.len(), 2);
+        for (file, bytes) in files { std::fs::write(dest.join(file), bytes).unwrap(); }
+        let marker = dest.join("PZModStudio.home.json");
+        let pointer = serde_json::json!({"home": fixture.join("home")}).to_string();
+        std::fs::write(&marker, &pointer).unwrap();
+        let name = "PZ-Mod-Studio-Portable-v2.2.0.zip";
+        let zip = std::fs::read(fixture.join(name)).unwrap();
+        assert!(zip.len() <= MAX_DOWNLOAD as usize);
+        let signer = ed25519_dalek::SigningKey::from_bytes(&[38; 32]);
+        let sums = format!("{}  {}\n", sha256_hex(&zip), name);
+        let sig = base64::engine::general_purpose::STANDARD.encode(signer.sign(sums.as_bytes()).to_bytes());
+        assert!(verify_sums(sums.as_bytes(), &sig, &public_key().unwrap()).is_err());
+        verify_sums(sums.as_bytes(), &sig, &signer.verifying_key().to_bytes()).unwrap();
+        assert_eq!(listed_hash(&sums, name), Some(sha256_hex(&zip)));
+        let files = from_zip(&zip, &[ZIP_APP_EXE, MCP_EXE]).unwrap();
+        assert_eq!(files.len(), 2);
+        for (file, bytes) in files {
+            let target = dest.join(file);
+            let backup = aside_name(&target);
+            let previous = std::fs::read(&target).unwrap();
+            assert!(bytes.starts_with(b"MZ"));
+            replace(&target, &bytes).unwrap();
+            assert_eq!(sha256_hex(&std::fs::read(&target).unwrap()), sha256_hex(&bytes));
+            assert_eq!(sha256_hex(&std::fs::read(backup).unwrap()), sha256_hex(&previous));
+        }
+        assert_eq!(std::fs::read_to_string(marker).unwrap(), pointer);
+    }
+
     #[test]
     #[ignore]
     fn live_release_checks_out() {

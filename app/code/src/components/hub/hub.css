@@ -34,10 +34,27 @@
   min-height: 120px;
   padding: 14px 16px 16px;
 }
-.hub-slot.hub-dragging { opacity: 0.45; }
-.hub-slot.hub-drop-before { box-shadow: -4px 0 0 0 var(--color-amber-400); border-radius: 12px; }
-.hub-slot.hub-drop-after { box-shadow: 4px 0 0 0 var(--color-amber-400); border-radius: 12px; }
 
+.hub-slot .cursor-grab, .hub-grip { user-select: none; touch-action: none; }
+.hub-slot[style*="absolute"] > .hub-card { display: flex; flex-direction: column; min-height: 0; }
+.hub-slot[style*="absolute"] .hub-body { overflow: auto; flex: 1; min-height: 0; }
+.hub-grip { position: absolute; z-index: 4; }
+.hub-grip:is([data-edge=n],[data-edge=s]) { left: 9px; right: 9px; height: 9px; }
+.hub-grip:is([data-edge=w],[data-edge=e]) { top: 9px; bottom: 9px; width: 9px; }
+.hub-grip[data-edge^=n] { top: -4px; }
+.hub-grip[data-edge^=s] { bottom: -4px; }
+.hub-grip[data-edge$=w] { left: -4px; }
+.hub-grip[data-edge$=e] { right: -4px; }
+.hub-grip:is([data-edge=ne],[data-edge=nw],[data-edge=se],[data-edge=sw]) { width: 14px; height: 14px; z-index: 5; }
+.hub-slot:hover > .hub-grip[data-edge=se] { border-right: 3px solid #fbbf24; border-bottom: 3px solid #fbbf24; border-radius: 0 0 5px; }
+.hub-target {
+  position: absolute; pointer-events: none; z-index: 45; display: grid; place-items: center;
+  border: 2px dashed #fbbf24; background: rgb(251 191 36 / 0.13); border-radius: 10px;
+}
+.hub-target span { padding: 5px 10px; border-radius: 6px; background: #161c26; color: white; font-size: 13px; }
+.hub-target.hub-blocked { border-color: #fb7185; background: rgb(244 63 94 / 0.12); }
+.hub-target.hub-blocked span { background: #881337; }
+.hub-board:has(.hub-target) { user-select: none; cursor: grabbing; }
 /* The theme's own panel, its transparency changed per card. */
 .hub-frame-glass {
   background: color-mix(in srgb, var(--pz-glass-bg) calc(var(--hub-alpha) * 100%), transparent);

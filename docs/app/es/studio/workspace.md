@@ -50,7 +50,7 @@ Los detalles de un mod, una página del Workshop, una colección y un perfil pue
 
 Teclas: **Ctrl+Tab** recorre las ventanas abiertas (la última primero, con Shift hacia atrás; soltá Ctrl para elegir una), **Ctrl+W** cierra la de adelante (**Esc** también, cuando la ventana misma tiene el foco), **Ctrl+↑** maximiza, **Ctrl+↓** restaura y después minimiza, **Ctrl+←** / **Ctrl+→** la ponen en una mitad.
 
-La ayuda también es una de estas ventanas: "?" o F1 la abre y la cierra; puede quedar acoplada a la derecha, flotar como ventana o minimizarse.
+La wiki también es una de estas ventanas: [el botón del libro](ui:shell.wiki) de arriba o F1 la abre y la cierra; flota, se mueve y cambia de tamaño como las otras y se puede minimizar a la barra de tareas. Atrás y adelante (o Alt+Izquierda y Alt+Derecha) guardan las páginas que leíste.
 
 ## Disposiciones de trabajo
 
@@ -65,7 +65,7 @@ Cambiá con el botón al principio de la barra de tareas o con **Ctrl+Shift+L** 
 
 ## Búsqueda rápida
 
-**Ctrl+F**, o [el campo Buscar](ui:shell.search) de arriba, encuentra mods, perfiles, partidas, servidores, tus listas, pantallas, opciones y ayuda en una sola caja. Escribí un nombre, un id o una palabra como "idioma" o "texto grande"; los errores de tipeo y las tildes que faltan no importan. Las flechas se mueven, **Enter** abre (una opción se ilumina donde está), **Tab** salta al grupo siguiente, **Esc** cierra. **/** va a la caja de búsqueda de la pantalla de adelante. Más en [el índice de la ayuda](help:index).
+**Ctrl+F**, o [el campo Buscar](ui:shell.search) de arriba, encuentra mods, perfiles, partidas, servidores, tus listas, pantallas, opciones y ayuda en una sola caja. Escribí un nombre, un id o una palabra como "idioma" o "texto grande"; los errores de tipeo y las tildes que faltan no importan. Las flechas se mueven, **Enter** abre (una opción se ilumina donde está), **Tab** salta al grupo siguiente, **Esc** cierra. **/** va a la caja de búsqueda de la pantalla de adelante. Con la caja vacía te muestra lo último que abriste. Solo lo seguro se hace al toque (Jugar, Revisar de nuevo); lo que cambiaría tu lista solo abre su pantalla. En los editores de código del Fusionador y de Desarrollador, Ctrl+F es la búsqueda del propio editor; en el registro del Monitor va a la caja de búsqueda del registro. Más en [el índice de la ayuda](help:index).
 
 ## El menú del clic derecho
 

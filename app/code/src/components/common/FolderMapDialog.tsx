@@ -7,7 +7,7 @@ import { StudioHomePlace, StudioHomeService, StudioHomeStatus } from '../../serv
 import { BridgeStatus, ZomboidBridgeService } from '../../services/zomboidBridge';
 import type { KeptVersionsSummary } from '../../types';
 import type { StudioPathsUI } from '../settings/SettingsModule';
-import { formatBytes } from '../browse/common';
+import { formatBytes } from '../../utils/bytes';
 import { MapNode, folderMap } from '../../utils/folderMap';
 import { MoreDetails } from './MoreDetails';
 import { openWikiPage } from '../../wiki/wikiEvents';
@@ -23,7 +23,7 @@ const Node: React.FC<{ n: MapNode; tm: Tm; dev: boolean; depth: number }> = ({ n
     <li className={depth ? 'ml-4 pl-3 border-l border-slate-800' : ''}>
       <div className="py-1 text-[11px]">
         <span className="font-bold text-slate-100">{label}</span>
-        <span className="text-slate-400"> · {n.bytes == null ? tm('folderMap.notMeasured') : formatBytes(n.bytes) || '0 B'}</span>
+        <span className="text-slate-400"> · {n.bytes == null ? tm('folderMap.notMeasured') : formatBytes(n.bytes)}</span>
         <span className="text-slate-400"> · {tm(`folderMap.who.${n.who}`)}</span>
         <span className="text-slate-400"> · {tm(n.loads ? 'folderMap.loads' : 'folderMap.notLoads')}</span>
         {n.link && (

@@ -27,7 +27,7 @@ interface RowChipsProps {
 
 const Chip: React.FC<{ tint: string; tip?: React.ReactNode; title?: string; icon?: React.ReactNode; children: React.ReactNode }> = ({ tint, tip, title, icon, children }) => {
   const chip = (
-    <span className="pz-row-chip" data-tint={tint} title={title}>
+    <span className="pz-row-chip" data-chip="stat" data-tint={tint} title={title}>
       {icon}
       <span>{children}</span>
     </span>

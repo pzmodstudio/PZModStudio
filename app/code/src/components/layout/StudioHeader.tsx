@@ -2,7 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { busyAttr } from '../../theme/stateAttrs';
 import { ResourceMeter } from '../common/ResourceMeter';
 import { QuickSearchButton } from '../quick/QuickSearchButton';
+import { WikiButton } from '../common/WikiButton';
 import { withKeys } from '../../utils/shortcuts';
+import { runOnce } from '../../utils/playMemory';
 import { useTaskbar } from '../../services/taskbar';
 import { openModDiagnosis, useModFocus } from '../../services/modFocus';
 import { diagnosisButton } from '../diagnosis/modDiagnosis';
@@ -40,6 +42,7 @@ interface StudioHeaderProps {
   onRunSandbox: (mode: GameLaunchMode, target: LaunchTarget) => void | Promise<void>;
   /** For the Custom launch's lists of saves and servers. */
   paths?: StudioPathsUI;
+  playStep?: string | null;
   activeProfileId?: string | null;
   /** The resource meter's click: Mod Health's Performance tab. */
   onOpenPerformance?: () => void;
@@ -67,6 +70,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   onNavigateToProfiles,
   onRunSandbox,
   paths,
+  playStep,
   activeProfileId = null,
   onOpenPerformance,
   onOpenDoctor,
@@ -87,11 +91,9 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   });
   // The launch mode last used, when the player wants it remembered (Settings; on by default).
   // Without it every start of the Studio went back to Debug and the player changed it each time.
-  // A player who never chose one gets the default of the view: a normal game in Simple, Debug in
-  // Complete; it follows a switch between the two until the player picks a mode.
   const [chosenMode, setChosenMode] = useState<GameLaunchMode | null>(() => chosenLaunchMode());
   // Simple has no Debug modes: a Debug pick from Complete starts the same game without -debug.
-  const pickedMode = chosenMode ?? defaultLaunchMode(uiMode);
+  const pickedMode = chosenMode ?? defaultLaunchMode();
   const selectedMode = simple ? simpleLaunchMode(pickedMode) : pickedMode;
   const shownModes = simple ? LAUNCH_MODES.filter((m) => m.category === 'NORMAL') : LAUNCH_MODES;
   const setSelectedMode = (mode: GameLaunchMode) => {
@@ -187,11 +189,16 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
 
   /** Play is doing its work (checks, saving the list, starting the game): data-busy on its button. */
   const [launching, setLaunching] = useState(false);
+  const launchingRef = useRef(false);
   const run = (mode: GameLaunchMode, next: LaunchTarget) => {
-    setLaunching(true);
-    void Promise.resolve(onRunSandbox(mode, next))
-      .catch(() => undefined)
-      .finally(() => setLaunching(false));
+    void runOnce(launchingRef, async () => {
+      setLaunching(true);
+      try {
+        await onRunSandbox(mode, next);
+      } finally {
+        setLaunching(false);
+      }
+    }).catch(() => undefined);
   };
 
   const handleSelectMode = (mode: GameLaunchMode, executeImmediately = false) => {
@@ -222,6 +229,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
 
       {/* Center Status Indicators */}
       <div className="pz-top-mid hidden md:flex min-w-0 flex-1 justify-center items-center gap-3 mx-3 text-xs">
+        <WikiButton />
         <QuickSearchButton />
         {/* Active Profile Badge */}
         <button data-tone="go"
@@ -310,6 +318,11 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
       {/* Right Actions: Launch Sandbox */}
       <div className="shrink-0 flex items-center gap-2.5">
         <GameRunChip />
+        {playStep && (
+          <span role="status" className="pz-quiet max-w-[220px] truncate text-[11px] text-ink-4">
+            {playStep}
+          </span>
+        )}
         {wrongLaunch && (
           <button data-tone="neutral" type="button" onClick={() => setDismissedWrong(wrongLaunch.started_at)} title={t('builds.launch.wrong', { seen: wrongLaunch.seen ?? '?', expected: wrongLaunch.expected_dir })}
             className="pz-btn max-w-[260px] truncate px-3 py-1 rounded-full border border-red-700/70 bg-red-950/60 text-red-200 text-[11px] font-bold cursor-pointer">
@@ -322,6 +335,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
             {/* Main Action Button */}
             <button
               onClick={() => run(selectedMode, target)}
+              disabled={launching}
               {...busyAttr(launching)}
               data-shortcut="play"
               aria-keyshortcuts="Control+Enter"

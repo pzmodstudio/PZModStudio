@@ -1,6 +1,6 @@
 import { freshProfile } from '../../utils/profiles';
 import { goTo } from '../common/goTo';
-import { isOnPurpose, needsChoice } from '../../utils/publishPlan';
+import { choiceSavesAtOnce, isOnPurpose } from '../../utils/publishPlan';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { VfsConflict, ModInfo, AppInstance, MissingModsReport, profileMembers } from '../../types';
 import { ImportCheck, importCheckHasNews } from './ImportCheck';
@@ -12,6 +12,8 @@ import { PatchFilePicker } from './PatchFilePicker';
 import { PackageList } from './PackageList';
 import { CodePanels } from './CodePanels';
 import { Choice, EditorPanel } from './EditorPanel';
+import { choicesFor, hasGameBase } from './fileChoices';
+import { useDeveloper } from '../../hooks/useDeveloper';
 import { CreatePackageModal, RenamePackageModal, UnpackageModal } from './PackageModals';
 import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -72,12 +74,6 @@ interface MergerModuleProps {
   /** Open a package and select this conflicting file (from Mod Health). */
   focusRelativePath?: string | null;
   onFocusHandled?: () => void;
-  /**
-   * Open a package and this mod's files to patch (from the Monitor: a card that names the mod, or
-   * the hunt that ended on it). With a file name from the log, that file opens straight away.
-   */
-  patchFocus?: { modId: string; fileHint?: string | null; fix?: RequireFix | null } | null;
-  onPatchFocusHandled?: () => void;
   /** Profiles, to show the active one's packages and say whose the others are. */
   profiles?: AppInstance[];
   activeProfileId?: string | null;
@@ -106,8 +102,6 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   onPackageClosed,
   focusRelativePath,
   onFocusHandled,
-  patchFocus,
-  onPatchFocusHandled,
   profiles = [],
   activeProfileId = null,
   onProfilesChanged,
@@ -248,7 +242,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
     const pick = packageForPatch(packages, activeProfileId, activeProfileName);
     setSelectedPackageFolder(pick);
     if (isPackageOpened) onPackageOpened?.(pick);
-  }, [activeProfileId, packages, packagesLoaded, selectedPackageFolder, isPackageOpened, onPackageOpened]);
+  }, [activeProfileId, activeProfileName, packages, packagesLoaded, selectedPackageFolder, isPackageOpened, onPackageOpened]);
 
   const handleOpenPackage = async (folderName: string) => {
     const switchId = ++packageSwitchIdRef.current;
@@ -452,6 +446,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
       setEditorContent(startingContent(currentConflict));
       setIsManuallyEdited(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentConflict?.id, currentConflict?.merged_output]);
 
   const hasAnyMergedConflicts = useMemo(() => {
@@ -745,60 +740,9 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   };
 
   // Step 4: Reset to Automatic AST Merge
-  /**
-   * What this file will contain. The editor is still there for anything else, but the four
-   * answers people actually want are one click each, and the active one is obvious.
-   */
-  /** False when the scan put a note in place of a file the base game does not have. */
-  const hasVanillaBase =
-    !!currentConflict &&
-    !currentConflict.base_content.startsWith('-- vanilla file not present') &&
-    !currentConflict.base_content.startsWith('-- vanilla file unreadable');
-
-  const fileChoices = useMemo<Choice[]>(() => {
-    if (!currentConflict) return [];
-    const vanillaMissing = !hasVanillaBase;
-    const merged = currentConflict.auto_ast_output || currentConflict.merged_output || '';
-    const isDefinition = currentConflict.file_type === 'SCRIPT_DEFINITION' || currentConflict.file_type === 'TRANSLATION';
-    const choices: Choice[] = [];
-    // Two mods change the same lines (or set one value differently): one of them is the answer,
-    // so the mods come first and merging both is the last, advanced choice. Merging what needs no
-    // decision (different lines, a list that adds up) stays first, as the obvious thing to do.
-    const askFirst = needsChoice(currentConflict);
-    if (merged && !askFirst) {
-      choices.push({
-        key: 'merged',
-        label: isDefinition ? i18next.t('merger.choices.mergeThem') : i18next.t('merger.choices.keepBoth'),
-        help: isDefinition ? i18next.t('merger.choices.mergeThemHelp') : i18next.t('merger.choices.keepBothHelp'),
-        content: merged,
-      });
-    }
-    for (const mod of currentConflict.competing_mods) {
-      choices.push({
-        key: `mod:${mod.mod_id}`,
-        label: i18next.t('merger.choices.only', { mod: mod.mod_name }),
-        help: isDefinition ? i18next.t('merger.choices.onlyDefinitionHelp', { mod: mod.mod_name }) : i18next.t('merger.choices.onlyFileHelp', { mod: mod.mod_name }),
-        content: mod.content,
-      });
-    }
-    if (merged && askFirst) {
-      choices.push({
-        key: 'merged',
-        label: i18next.t('merger.choices.mergeAnyway'),
-        help: i18next.t('merger.choices.mergeAnywayHelp'),
-        content: merged,
-      });
-    }
-    if (!vanillaMissing) {
-      choices.push({
-        key: 'vanilla',
-        label: i18next.t('merger.choices.vanilla'),
-        help: i18next.t('merger.choices.vanillaHelp'),
-        content: currentConflict.base_content,
-      });
-    }
-    return choices;
-  }, [currentConflict]);
+  const hasVanillaBase = !!currentConflict && hasGameBase(currentConflict);
+  const dev = useDeveloper();
+  const fileChoices = useMemo<Choice[]>(() => (currentConflict ? choicesFor(currentConflict, dev) : []), [currentConflict, dev]);
 
   /** Which of them the editor is showing right now, if any. */
   const activeChoice = useMemo(() => {
@@ -806,8 +750,17 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
     return fileChoices.find((c) => same(c.content, editorContent))?.key ?? 'custom';
   }, [fileChoices, editorContent]);
 
-  const chooseForFile = (choice: Choice) => {
+  const chooseForFile = async (choice: Choice) => {
     setEditorContent(choice.content);
+    if (currentConflict && !isCurrentlyPackaged && !isPatchTarget(currentConflict) && choiceSavesAtOnce(currentConflict, choice.key)) {
+      if (!(await onResolveConflict(currentConflict.id, choice.content, selectedPackageFolder, currentConflict.relative_path))) {
+        setIsManuallyEdited(true);
+        return;
+      }
+      setIsManuallyEdited(false);
+      showToast(i18next.t('merger.toasts.mergeSaved', { path: currentConflict.relative_path }));
+      return;
+    }
     setIsManuallyEdited(true);
     showToast(i18next.t('merger.toasts.chosen', { choice: choice.label, path: currentConflict?.relative_path ?? '' }));
   };
@@ -963,55 +916,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRelativePath, conflicts, isPackageOpened, focusScanDone, packagesLoaded]);
-
-  /**
-   * The Monitor sends a mod to patch: the package it goes into is opened (the same choice as a
-   * conflict sent from Mod Health), then either the file the log named opens in the editor, or
-   * the mod's files are listed to pick from.
-   */
-  const patchFocusStartedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!patchFocus) {
-      patchFocusStartedRef.current = null;
-      return;
-    }
-    const key = `${patchFocus.modId}|${patchFocus.fileHint ?? ''}`;
-    if (patchFocusStartedRef.current === key) return;
-    if (!packagesLoaded) return;
-    patchFocusStartedRef.current = key;
-    (async () => {
-      try {
-        // The package is opened at once and the file right after; the scan that an opened
-        // package starts runs behind them, so the editor is in front of you before it ends.
-        const folder = packageForPatch(packages, activeProfileId, activeProfileName);
-        if (!isPackageOpened) {
-          setSelectedPackageFolder(folder);
-          setIsPackageOpened(true);
-          onPackageOpened?.(folder);
-          void handleOpenPackage(folder);
-        }
-        const files = await TauriService.modFiles(paths, patchFocus.modId);
-        const hint = (patchFocus.fileHint ?? '').toLowerCase();
-        const named = hint
-          ? files.find((f) => {
-              const p = f.relative_path.toLowerCase();
-              return p === hint || p.endsWith('/' + hint);
-            })
-          : undefined;
-        if (named) {
-          await openModFileToPatch(patchFocus.modId, named.relative_path, patchFocus.fix);
-        } else {
-          setPatchPicker({ open: true, modId: patchFocus.modId });
-          if (hint) showToast(i18next.t('merger.toasts.notReadFile', { file: patchFocus.fileHint }));
-        }
-      } catch (err) {
-        void tell(explainError(err));
-      } finally {
-        onPatchFocusHandled?.();
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patchFocus, packagesLoaded, isPackageOpened]);
+  const [peekConflictId, setPeekConflictId] = useState<string | null>(null);
 
   if (!paths.is_valid) {
     return (
@@ -1045,7 +950,6 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   // edited and published in place, since unpacking for it would empty the package in the game.
   // A packaged package hides its files until unpacked -- except the one Mod Health or the Monitor
   // sent the player to, which is shown read-only, with Save publishing in place like a patch.
-  const [peekConflictId, setPeekConflictId] = useState<string | null>(null);
   const editorLocked = isCurrentlyPackaged && !isPatchTarget(currentConflict) && currentConflict?.id !== peekConflictId;
 
   return (

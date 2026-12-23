@@ -2,23 +2,6 @@ import { ModGroup, STUDIO_LINK_MOD_ID } from '../types';
 import type { Slot } from '../components/common/radialRules';
 import { isStudioGroup } from './studioMods';
 
-/**
- * The Mod List's selection: one mod (its detail on the right) or one of the player's groups (the
- * group panel), never both.
- */
-export interface ListSelection {
-  mod: string | null;
-  group: string | null;
-}
-
-export const NO_SELECTION: ListSelection = { mod: null, group: null };
-
-/** A mod row picked: its detail replaces the group panel. */
-export const selectMod = (id: string | null): ListSelection => ({ mod: id, group: null });
-
-/** A group heading clicked: the group panel replaces the mod detail. */
-export const selectGroup = (name: string): ListSelection => ({ mod: null, group: name });
-
 /** The group still selected after the groups changed (renamed, deleted, another profile): null when it is gone. */
 export const groupStillThere = (name: string | null, groups: Pick<ModGroup, 'name'>[]): string | null =>
   name !== null && groups.some((g) => g.name === name) ? name : null;
@@ -33,10 +16,6 @@ export const GROUP_COLORS: Record<string, { swatch: string; edge: string; tag: s
   slate: { swatch: 'bg-slate-400', edge: 'border-l-slate-400', tag: 'bg-slate-800/70 text-slate-200 border-slate-600/60', hex: '#94a3b8' },
 };
 export const GROUP_COLOR_KEYS = Object.keys(GROUP_COLORS);
-
-/** The classes of a group's tag on a mod row (its colour, else the usual violet). */
-export const groupTagClass = (color: string | null | undefined): string =>
-  (color && GROUP_COLORS[color]?.tag) || 'bg-violet-900/50 text-violet-200 border-violet-700/50';
 
 /** The group's members as mods of the list, in load order (the list's order); ids not in the list left out. */
 export const groupMembers = <M extends { mod_id: string }>(group: Pick<ModGroup, 'mods'>, mods: M[]): M[] => {

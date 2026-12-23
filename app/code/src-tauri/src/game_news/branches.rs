@@ -3,7 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+const STEAMCMD_LIMIT: Duration = Duration::from_secs(150);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Branch {
@@ -68,17 +70,7 @@ pub fn read_with_steamcmd(steamcmd: &Path, out_file: &Path) -> Result<String, St
         .stderr(err);
     crate::platform::no_window(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| format!("SteamCMD could not start: {}", e))?;
-    let started = Instant::now();
-    loop {
-        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
-            break;
-        }
-        if started.elapsed() > Duration::from_secs(150) {
-            let _ = child.kill();
-            return Err("SteamCMD did not answer in 150 seconds.".into());
-        }
-        std::thread::sleep(Duration::from_millis(500));
-    }
+    crate::child_process::wait_with_deadline(&mut child, "SteamCMD", STEAMCMD_LIMIT)?;
     let text = std::fs::read_to_string(out_file).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(out_file);
     Ok(text)

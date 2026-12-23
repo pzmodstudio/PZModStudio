@@ -53,7 +53,7 @@ A mod's details, a Workshop page, a collection and a profile can open as windows
 
 Keys: **Ctrl+Tab** goes through the open windows (latest first, with Shift backwards; let go of Ctrl to pick one), **Ctrl+W** closes the one in front (**Esc** too, when the window itself has focus), **Ctrl+↑** maximises, **Ctrl+↓** restores and then minimises, **Ctrl+←** / **Ctrl+→** put it on a half.
 
-The help is one of these windows too: "?" or F1 opens and closes it; it can stay docked on the right, float as a window or be minimised.
+The wiki is one of these windows too: [the book button](ui:shell.wiki) at the top or F1 opens and closes it; it floats, moves and resizes like the others and can be minimised to the taskbar. Back and forward (or Alt+Left and Alt+Right) keep the pages you read.
 
 ## Work layouts
 
@@ -68,7 +68,7 @@ Switch with the button at the start of the taskbar or **Ctrl+Shift+L** (the next
 
 ## Quick search
 
-**Ctrl+F**, or [the Search field](ui:shell.search) at the top, finds mods, profiles, saves, servers, your lists, screens, settings and help in one box. Type a name, an id or a word like "language" or "bigger text"; typos and missing accents are fine. Arrows move, **Enter** opens (a setting lights up where it is), **Tab** jumps to the next group, **Esc** closes. **/** goes to the search box of the screen in front. More in [the help index](help:index).
+**Ctrl+F**, or [the Search field](ui:shell.search) at the top, finds mods, profiles, saves, servers, your lists, screens, settings and help in one box. Type a name, an id or a word like "language" or "bigger text"; typos and missing accents are fine. Arrows move, **Enter** opens (a setting lights up where it is), **Tab** jumps to the next group, **Esc** closes. **/** goes to the search box of the screen in front. With the box empty it shows what you opened lately. Only safe things run at once (Play, Check again); anything that would change your list only opens its screen. In the code editors of the Merger and Developer, Ctrl+F is the editor's own find; in the Monitor's log it goes to the log's search box. More in [the help index](help:index).
 
 ## The right-click menu
 

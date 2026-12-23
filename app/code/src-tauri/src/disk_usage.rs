@@ -107,6 +107,17 @@ pub(crate) fn disk_name(path: &Path) -> String {
     if name.is_empty() { root } else { name.to_string() }
 }
 
+pub(crate) fn size_text(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut v = bytes as f64;
+    let mut unit = 0;
+    while v >= 1024.0 && unit < UNITS.len() - 1 {
+        v /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 { format!("{} B", bytes) } else { format!("{:.1} {}", v, UNITS[unit]) }
+}
+
 /// Bytes and files under `dir`.
 pub(crate) fn size_of(dir: &Path) -> (u64, u64) {
     let mut bytes = 0;
@@ -354,10 +365,10 @@ pub fn recycle(report: &DiskReport, folder: &str, game_running: bool) -> Result<
 /// A folder that is a link, or holds one: a junction to a mod in development must never be
 /// followed by the shell's delete. Refused, the link and its target left as they are.
 fn refuse_links(path: &Path) -> Result<(), String> {
-    if is_link(path) {
+    if crate::platform::is_reparse_point(path) {
         return Err(format!("{} is a link to a folder elsewhere (a mod in development?): the Studio does not remove it. Remove the link by hand if you mean to.", path.display()));
     }
-    if let Some(inner) = walkdir::WalkDir::new(path).follow_links(false).into_iter().flatten().map(|e| e.into_path()).find(|p| is_link(p)) {
+    if let Some(inner) = walkdir::WalkDir::new(path).follow_links(false).into_iter().flatten().map(|e| e.into_path()).find(|p| crate::platform::is_reparse_point(p)) {
         return Err(format!("{} holds a link to a folder elsewhere ({}): the Studio does not remove it.", path.display(), inner.display()));
     }
     Ok(())
@@ -481,6 +492,13 @@ pub(crate) fn to_recycle_bin(path: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_size_is_written_in_the_largest_unit_under_1024_with_one_decimal() {
+        for (bytes, text) in [(0, "0 B"), (1023, "1023 B"), (1024, "1.0 KB"), (1536, "1.5 KB"), (10 << 20, "10.0 MB"), (5 << 30, "5.0 GB"), (3 << 40, "3.0 TB"), (u64::MAX, "16777216.0 TB")] {
+            assert_eq!(size_text(bytes), text, "{}", bytes);
+        }
+    }
+
     fn temp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("pzms-disk-{}-{}", name, std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -497,6 +515,7 @@ mod tests {
 
     #[test]
     fn a_mod_nothing_uses_is_unused_and_one_a_save_or_profile_names_is_not() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = temp("uses");
         let workshop = z.join("steamapps").join("workshop").join("content").join("108600");
         for (item, id) in [("111", "Used"), ("222", "Spare"), ("333", "InSave"), ("555", "KeptOff")] {
@@ -556,7 +575,7 @@ mod tests {
     #[ignore]
     fn live_disk_report() {
         let paths = crate::vfs::studio_paths();
-        let z = PathBuf::from(&paths.user_zomboid_dir);
+        let z = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).unwrap();
         let started = std::time::Instant::now();
         let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
         let r = report(&paths.pz_install_dir, &paths.workshop_dir, &z, &catalog);
@@ -613,21 +632,6 @@ pub fn clear_cache(user_zomboid_dir: &Path) -> Result<u64, String> {
     Ok(freed)
 }
 
-/// A link (symlink or junction) rather than a folder of its own.
-fn is_link(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|m| {
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            m.file_type().is_symlink() || m.file_attributes() & 0x400 != 0
-        }
-        #[cfg(not(windows))]
-        {
-            m.file_type().is_symlink()
-        }
-    })
-}
-
 /// The second player's Zomboid folder to the Recycle Bin (it can be restored from there). The
 /// links to mods in development in its `mods` folder are taken out first, so emptying the bin can
 /// never reach a mod's real folder. Refused while a game or server uses the folder.
@@ -646,7 +650,7 @@ pub fn remove_second_player(user_zomboid_dir: &Path, in_use: bool) -> Result<(),
     if let Ok(entries) = std::fs::read_dir(second.join("mods")) {
         for entry in entries.flatten() {
             let p = entry.path();
-            if is_link(&p) {
+            if crate::platform::is_reparse_point(&p) {
                 // remove_dir takes a junction or directory symlink away without touching its target.
                 std::fs::remove_dir(&p).or_else(|_| std::fs::remove_file(&p)).map_err(|e| format!("Could not unlink {}: {}", p.display(), e))?;
             }
@@ -674,6 +678,23 @@ mod cleanup_tests {
         let _ = std::fs::remove_dir(mods.join("MyMod"));
         let _ = std::fs::remove_dir(mods.join("Holder").join("inner"));
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_cache_size_counts_nested_clearable_folders_only() {
+        let z = std::env::temp_dir().join(format!("pzms_cache_size_{}", std::process::id())).join("Zomboid");
+        let cache = z.join("PZModStudio_Cache");
+        std::fs::create_dir_all(cache.join("mods").join("scan").join("deep")).unwrap();
+        std::fs::write(cache.join("mods").join("scan").join("deep").join("a.json"), "12345").unwrap();
+        std::fs::write(cache.join("mods").join("b.json"), "123").unwrap();
+        std::fs::create_dir_all(cache.join("copying")).unwrap();
+        std::fs::write(cache.join("copying").join("c.bin"), "1234567890").unwrap();
+        assert_eq!(super::cleanup_info(&z).cache_bytes, 8);
+        assert_eq!(super::clear_cache(&z).unwrap(), 8);
+        assert_eq!(super::cleanup_info(&z).cache_bytes, 0);
+        assert!(cache.join("copying").join("c.bin").is_file());
+        assert!(cache.is_dir());
+        let _ = std::fs::remove_dir_all(z.parent().unwrap());
     }
 
     #[test]

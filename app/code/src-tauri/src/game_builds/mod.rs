@@ -109,8 +109,7 @@ pub struct GameBuildsView {
 }
 
 pub fn primary_dir(paths: &crate::vfs::StudioPaths) -> Result<PathBuf, String> {
-    // Only a full path: everything beside it (the pre-release's folder) is placed from it.
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().find(|d| d.is_absolute()).ok_or_else(|| "Zomboid folder not found".to_string())
+    Ok(crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?)
 }
 
 /// The game's folder as the Studio trusts it (the window's paths only when it has none).

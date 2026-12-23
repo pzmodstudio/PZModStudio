@@ -14,8 +14,19 @@ const lines: string[] = [];
 const listeners = new Set<() => void>();
 let started = false;
 
+export const FLUSH_MS = 100;
+let flushing: ReturnType<typeof setTimeout> | null = null;
+
 function notify() {
   for (const l of listeners) l();
+}
+
+function notifySoon() {
+  if (flushing !== null) return;
+  flushing = setTimeout(() => {
+    flushing = null;
+    notify();
+  }, FLUSH_MS);
 }
 
 export function startLiveConsole() {
@@ -24,7 +35,11 @@ export function startLiveConsole() {
   void TauriService.listenSandboxLogs((payload: SandboxLogPayload) => {
     lines.push(payload.line);
     if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
-    notify();
+    notifySoon();
+  }).then(() => TauriService.sandboxReadLineSoFar().catch(() => null)).then((line) => {
+    if (!line || lines.includes(line)) return;
+    lines.unshift(line);
+    notifySoon();
   });
 }
 

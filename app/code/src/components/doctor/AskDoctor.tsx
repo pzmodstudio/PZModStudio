@@ -62,7 +62,7 @@ export const AskDoctor: React.FC<{ paths: StudioPathsUI; mods: ModInfo[] } & Doc
   );
 
   return (
-    <Panel data-object="doctor" className="p-4 flex flex-col gap-3">
+    <Panel data-object="ask-doctor" className="p-4 flex flex-col gap-3">
       <div className="flex items-start gap-2">
         <Stethoscope className="w-5 h-5 text-teal-300 shrink-0" aria-hidden="true" />
         <div>

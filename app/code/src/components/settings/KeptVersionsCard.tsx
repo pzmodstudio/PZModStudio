@@ -6,14 +6,13 @@ import { TauriService } from '../../services/tauri';
 import { useChangeRevision } from '../../services/changes';
 import type { StudioPathsUI } from './SettingsModule';
 import { ask } from '../common/ask';
+import { formatBytes } from '../../utils/bytes';
 
 const GB = 1024 * 1024 * 1024;
 /** The caps offered, in GB. */
 const CAPS = [1, 2, 5, 10, 20, 50];
 /** The default cap (the backend's DEFAULT_CAP_BYTES). */
 const DEFAULT_CAP = 10 * GB;
-
-const gb = (bytes: number) => (bytes >= GB ? `${(bytes / GB).toFixed(1)} GB` : `${Math.round(bytes / (1024 * 1024))} MB`);
 
 /**
  * Settings: the versions the Studio keeps by itself so a Workshop update can be undone. Its switch,
@@ -60,7 +59,7 @@ export const KeptVersionsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) 
   const chooseFolder = async () => {
     const folder = await TauriService.pickFolder(summary?.folder);
     if (!folder) return;
-    if (used > 0 && !(await ask(t('settings.keptVersions.moveConfirm', { size: gb(used), folder })))) return;
+    if (used > 0 && !(await ask(t('settings.keptVersions.moveConfirm', { size: formatBytes(used), folder })))) return;
     setMoving(true);
     setNotice(null);
     try {
@@ -69,7 +68,7 @@ export const KeptVersionsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) 
       const m = out.moved;
       if (m.unchanged) setNotice({ ok: true, text: t('settings.keptVersions.movedSame', { folder: m.to }) });
       else if (m.old_left) setNotice({ ok: false, text: t('settings.keptVersions.movedOldLeft', { folder: m.to, why: m.old_left }) });
-      else setNotice({ ok: true, text: t('settings.keptVersions.moved', { folder: m.to, size: gb(m.bytes) }) });
+      else setNotice({ ok: true, text: t('settings.keptVersions.moved', { folder: m.to, size: formatBytes(m.bytes) }) });
     } catch (err) {
       setNotice({ ok: false, text: String(err) });
     } finally {
@@ -93,7 +92,7 @@ export const KeptVersionsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) 
               disabled={!enabled}
               className="pz-input pz-field px-2 py-1 text-xs text-slate-200 cursor-pointer disabled:opacity-50"
             >
-              {!CAPS.includes(Math.round(cap / GB)) && <option value="">{gb(cap)}</option>}
+              {!CAPS.includes(Math.round(cap / GB)) && <option value="">{formatBytes(cap)}</option>}
               {CAPS.map((c) => (
                 <option key={c} value={c}>
                   {c} GB
@@ -112,7 +111,7 @@ export const KeptVersionsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) 
             <span className="text-slate-400">{t('settings.keptVersions.folder')}</span>
             <span className="font-mono text-slate-200 break-all">{summary.folder}</span>
             <span className="text-slate-500">
-              {t('settings.keptVersions.folderUse', { used: gb(used) })}
+              {t('settings.keptVersions.folderUse', { used: formatBytes(used) })}
               {!summary.folder_chosen && ` ${t('settings.keptVersions.folderDefault')}`}
             </span>
             <button type="button" disabled={busy || moving || summary.moving} onClick={() => void chooseFolder()}
@@ -132,16 +131,16 @@ export const KeptVersionsCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) 
         {guard && (
           <div className={`text-[11px] ${guard.limited ? 'text-amber-300/90' : 'text-slate-500'}`}>
             {guard.limited
-              ? t('settings.keptVersions.limited', { disk: guard.disk, cap: gb(guard.cap_effective), free: gb(guard.free_bytes), reserve: gb(guard.reserve_bytes) })
-              : t('settings.keptVersions.drive', { disk: guard.disk, free: gb(guard.free_bytes), reserve: gb(guard.reserve_bytes) })}
+              ? t('settings.keptVersions.limited', { disk: guard.disk, cap: formatBytes(guard.cap_effective), free: formatBytes(guard.free_bytes), reserve: formatBytes(guard.reserve_bytes) })
+              : t('settings.keptVersions.drive', { disk: guard.disk, free: formatBytes(guard.free_bytes), reserve: formatBytes(guard.reserve_bytes) })}
           </div>
         )}
         {status ? (
           <div className="pz-quiet text-[11px] text-slate-400 space-y-0.5">
             <div>
               {t('settings.keptVersions.status', {
-                used: gb(status.bytes),
-                cap: gb(status.limited_by_disk && status.cap_effective ? status.cap_effective : cap),
+                used: formatBytes(status.bytes),
+                cap: formatBytes(status.limited_by_disk && status.cap_effective ? status.cap_effective : cap),
                 kept: status.items_kept,
                 items: status.items_used,
                 earlier: status.earlier_versions,

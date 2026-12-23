@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AppWin, HalfZone, Rect, SnapZone, assistCandidates, frontWin, mruOrder, oppositeHalf, stackIndex, switchStep, winKeyAction } from '../../utils/windows';
 import {
   appArea, getWins, setWindowLayer, useWins, winById, winClose, winFocus, winKeyDown, winOutside, winRefit, winSnap, winToggleMax,
 } from '../../services/windows';
 import { AppWindow } from './AppWindow';
 import { ExploreHost, ExploreViewer } from './ExploreViewer';
+import { NewsViewer } from './NewsViewer';
 import { ModViewer } from './ModViewer';
 import { DiagnosisViewer } from '../diagnosis/DiagnosisViewer';
 import { ProfileViewer } from './ProfileViewer';
 import { SnapAssist } from './SnapAssist';
 import { WindowErrorBoundary } from './WindowErrorBoundary';
-import { WindowSwitcher } from './WindowSwitcher';
+import { WinCard } from './WinCard';
 import { KEEP_SELECTOR, keyScope } from './focusScope';
 import { useTaskbar } from '../../services/taskbar';
 import { TaskbarWindows } from '../layout/taskbar/TaskbarWindows';
@@ -19,7 +21,7 @@ import { publishModItemEnv } from '../mods/modItemEnv';
 import './windows.css';
 
 const Body: React.FC<{ win: AppWin }> = ({ win }) =>
-  win.kind === 'mod' ? <ModViewer win={win} /> : win.kind === 'profile' ? <ProfileViewer win={win} /> : win.kind === 'diagnosis' ? <DiagnosisViewer win={win} /> : <ExploreViewer win={win} />;
+  win.kind === 'news' ? <NewsViewer win={win} /> : win.kind === 'mod' ? <ModViewer win={win} /> : win.kind === 'profile' ? <ProfileViewer win={win} /> : win.kind === 'diagnosis' ? <DiagnosisViewer win={win} /> : <ExploreViewer win={win} />;
 
 const sameRect = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
@@ -28,6 +30,31 @@ const focusFrame = (w: AppWin | null | undefined, frames: Map<string, HTMLElemen
   if (!w) return;
   const el = w.external ? document.querySelector<HTMLElement>('[data-help-panel]') : frames.get(w.id);
   el?.focus({ preventScroll: true });
+};
+
+const WindowSwitcher: React.FC<{ wins: AppWin[]; index: number; z: number; onPick: (index: number) => void }> = ({ wins, index, z, onPick }) => {
+  const { t } = useTranslation();
+  return (
+    <div data-window-keep className="fixed inset-0 flex items-center justify-center pointer-events-none" style={{ zIndex: z }}>
+      <div role="listbox" aria-label={t('windows.switcher')} aria-activedescendant={wins[index] ? `pz-switch-${wins[index].id}` : undefined} className="pz-win-switcher pointer-events-auto flex flex-wrap justify-center gap-2 p-3 rounded-2xl max-w-[min(90vw,900px)]">
+        {wins.map((w, n) => (
+          <div
+            key={w.id}
+            id={`pz-switch-${w.id}`}
+            role="option"
+            aria-selected={n === index}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              onPick(n);
+            }}
+            className="pz-win-card w-44 rounded-lg cursor-pointer"
+          >
+            <WinCard win={w} compact />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 };
 
 /** The session's windows over the screens, with the keys, the background click and Snap Assist. */

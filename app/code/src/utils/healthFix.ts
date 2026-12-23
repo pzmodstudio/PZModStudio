@@ -1,4 +1,30 @@
-import { HealthFix, ModInfo } from '../types';
+import { HealthFix, HealthIssue, ModInfo, STUDIO_LINK_MOD_ID } from '../types';
+import { AGENT_MOD_ID } from './studioMods';
+import { applyPlan, planToggle } from './planner';
+
+const ALLOW_FIRST = /^(denied|unapproved)/;
+const NEVER_OFF = new Set<string>([STUDIO_LINK_MOD_ID, AGENT_MOD_ID]);
+
+export const offerable = (fix: HealthFix): boolean => fix.action !== 'disable_mod' || !NEVER_OFF.has(fix.mod_id);
+
+export const mayLead = (issue: HealthIssue, fix: HealthFix): boolean =>
+  fix.action !== 'disable_mod' || !(issue.own_mod || (issue.code === 'zb_excluded' && ALLOW_FIRST.test(issue.params?.variant ?? '')));
+
+export const switchOffOffered = (card: { severity: string }, mod: ModInfo | undefined, mods: ModInfo[]): boolean =>
+  card.severity !== 'WARNING' && !!mod && disableWithUsers(mods, mod.mod_id)?.users.length === 0;
+
+export interface OffWithUsers {
+  next: ModInfo[];
+  users: string[];
+}
+
+export function disableWithUsers(mods: ModInfo[], modId: string): OffWithUsers | null {
+  const target = mods.find((m) => m.mod_id === modId);
+  if (!target || !target.enabled || NEVER_OFF.has(modId)) return null;
+  const plan = planToggle(mods, modId);
+  if (!plan || plan.turnOff.some((s) => NEVER_OFF.has(s.mod_id))) return null;
+  return { next: applyPlan(mods, plan, true), users: plan.turnOff.map((s) => s.name) };
+}
 
 const isStudioDraftPackage = (m: ModInfo) =>
   m.mod_id.startsWith('Z_PZModStudio_') && m.mod_id !== 'Z_PZModStudio_Bridge' && m.is_packaged === false;

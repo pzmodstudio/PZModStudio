@@ -20,7 +20,7 @@ Cada una es una lista de pasos leída de tu PC, con un sello por paso (**Listo**
 
 Para una pre-release nueva:
 
-1. **Congelar la estable**: una copia de la build estable al lado de la de Steam, para que puedas seguir jugando tus partidas en ella instale lo que instale Steam. Recomendado primero. Mirá [Estable y pre-release](help:builds).
+1. **Congelar la estable**: una copia de la build estable al lado de la de Steam, para que puedas seguir jugando tus partidas en ella instale lo que instale Steam. Recomendado primero. Mirá [Cambiar de build](help:play-builds).
 2. **¿Qué mods están listos?**: cada mod activo leído con las reglas de la build nueva. **Revisar mis mods**; si lo volvés a leer más tarde, dice qué cambió ("3 → 7 de 40 mods listos") y qué mods pasaron a estar listos o dejaron de estarlo.
 3. **Guardar las versiones de hoy**: la versión de hoy de cada mod activo del Workshop va al almacén de versiones. Antes dice cuántos, más o menos cuánto espacio y en qué carpeta; los archivos ya guardados no se vuelven a copiar.
 4. **Cambiar de rama en Steam**: **Mostrame cómo en Steam**, y la descarga de Steam seguida desde acá.

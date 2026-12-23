@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ModInfo, WorkshopItemDetails } from '../../types';
 import { TauriService } from '../../services/tauri';
 import { Comments, Description, Gallery } from '../browse/ModDetail';
-import { formatBytes, formatCount, formatUnixDate } from '../browse/common';
+import { formatCount, formatUnixDate } from '../browse/common';
+import { formatBytes } from '../../utils/bytes';
 
 interface ModWorkshopPageProps {
   /** The inspector's tab: the page, or its comment thread. */
@@ -70,9 +71,9 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
   const installedOf = (id: string) => mods.find((m) => m.workshop_id === id);
   const stat = (label: string, value: React.ReactNode) =>
     value ? (
-      <div className="pz-card flex flex-col gap-0.5 px-2.5 py-1.5 bg-slate-950/60 border border-slate-800 min-w-0">
-        <span className="pz-label text-[10px] uppercase tracking-wider text-slate-500">{label}</span>
-        <span className="pz-body text-[12px] text-slate-200 truncate">{value}</span>
+      <div className="pz-card flex flex-col gap-0.5 px-2.5 py-1.5 bg-surface-deep/60 border border-line-soft min-w-0">
+        <span className="pz-label text-[10px] uppercase tracking-wider text-ink-5">{label}</span>
+        <span className="pz-body text-[12px] text-ink-2 truncate">{value}</span>
       </div>
     ) : null;
 
@@ -81,7 +82,7 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-700 text-[10.5px] text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer transition"
+      className="flex items-center gap-1 px-1.5 py-0.5 rounded border border-line-strong text-[10.5px] text-ink-3 hover:text-white hover:border-line-top cursor-pointer transition"
     >
       <Icon className="w-3 h-3" />
       {label}
@@ -92,7 +93,7 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
     pictureCount > 0 ? (
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-1.5">
-          <span className="pz-label flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold text-slate-400 mr-auto">
+          <span className="pz-label flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold text-ink-4 mr-auto">
             <Images className="w-3 h-3" />
             {t('inspector.workshop.pictures', { count: pictureCount })}
           </span>
@@ -115,17 +116,17 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
       ) : (
         <>
           {state === 'loading' && (
-            <span className="pz-quiet flex items-center gap-1.5 text-[11px] text-slate-500">
+            <span className="pz-quiet flex items-center gap-1.5 text-[11px] text-ink-5">
               <Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('browse.detail.loadingWorkshop')}
             </span>
           )}
-          {state === 'failed' && <p className="text-[11px] text-amber-300/90">{t('inspector.workshop.failed')}</p>}
+          {state === 'failed' && <p className="text-[11px] text-warn-300/90">{t('inspector.workshop.failed')}</p>}
           {galleryPlace !== 'bottom' && gallery}
           {item && (
             <div className="grid grid-cols-3 gap-1.5">
               {stat(t('browse.detail.subscribers'), <span className="inline-flex items-center gap-1"><Users className="w-3 h-3" />{formatCount(item.subscriptions)}</span>)}
               {stat(t('browse.detail.favorites'), <span className="inline-flex items-center gap-1"><Heart className="w-3 h-3" />{formatCount(item.favorited)}</span>)}
-              {stat(t('browse.detail.size'), formatBytes(item.file_size))}
+              {stat(t('browse.detail.size'), item.file_size > 0 ? formatBytes(item.file_size) : '')}
               {stat(t('browse.detail.created'), formatUnixDate(data?.time_created))}
               {stat(t('browse.detail.updated'), formatUnixDate(item.time_updated))}
               {stat(t('inspector.workshop.author'), data?.author)}
@@ -134,13 +135,13 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
           {categories.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {categories.map((c) => (
-                <span key={c} className="text-[10.5px] px-1.5 py-0.5 rounded border border-slate-700 text-slate-300">{c}</span>
+                <span key={c} className="text-[10.5px] px-1.5 py-0.5 rounded border border-line-strong text-ink-3">{c}</span>
               ))}
             </div>
           )}
           {data && data.required_items.length > 0 && (
             <div className="flex flex-col gap-1">
-              <span className="pz-label text-[10px] uppercase tracking-wider font-bold text-slate-500">{t('inspector.workshop.required', { count: data.required_items.length })}</span>
+              <span className="pz-label text-[10px] uppercase tracking-wider font-bold text-ink-5">{t('inspector.workshop.required', { count: data.required_items.length })}</span>
               <div className="flex flex-wrap gap-1">
                 {data.required_items.map((r) => {
                   const have = installedOf(r.workshop_id);
@@ -151,10 +152,10 @@ export const ModWorkshopPage: React.FC<ModWorkshopPageProps> = ({ view, workshop
                       onClick={() => (have ? onJumpToMod(have.mod_id) : onOpenInBrowser?.(r.workshop_id))}
                       title={have ? t('inspector.workshop.requiredHave') : t('inspector.workshop.requiredMissing')}
                       className={`pz-btn flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition ${
-                        have ? 'border-emerald-800 text-emerald-200 bg-emerald-950/40 hover:border-emerald-500' : 'border-amber-700 text-amber-200 bg-amber-950/40 hover:border-amber-400'
+                        have ? 'border-good-800 text-good-200 bg-good-950/40 hover:border-good-500' : 'border-warn-700 text-warn-200 bg-warn-950/40 hover:border-warn'
                       }`}
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${have ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${have ? 'bg-good' : 'bg-warn'}`} />
                       {r.title || r.workshop_id}
                     </button>
                   );

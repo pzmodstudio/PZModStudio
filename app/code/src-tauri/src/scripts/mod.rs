@@ -13,7 +13,7 @@
 //! can appear anywhere. Nothing is rewritten here; this only reads.
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use walkdir::WalkDir;
@@ -465,7 +465,14 @@ pub fn as_merger_conflicts(
                 })
                 .collect();
             let undecided = c.clashing.iter().filter(|p| union_of(&p.values).is_none()).count();
-            let strategy = if c.clashing.is_empty() {
+            let strategy = if c.clashing.is_empty() && is_added_up(&c.kind) {
+                format!(
+                    "{} write the same block of {} differently. Blocks with different names add up; \
+                     this one is the choice to make.",
+                    c.mods.join(" and "),
+                    c.definition
+                )
+            } else if c.clashing.is_empty() {
                 format!(
                     "{} declare {} with different contents, and what differs is inside nested \
                      blocks. Decide by hand what the package should say.",
@@ -594,13 +601,166 @@ fn mod_declarations(m: &crate::catalog::CatalogMod, game: Option<u32>) -> std::s
     out
 }
 
+type Declaration = (usize, String, String, String, String, BTreeMap<String, String>, String);
+
+const ADDED_UP_KINDS: [&str; 1] = ["xuiSkin"];
+
+pub fn is_added_up(kind: &str) -> bool {
+    ADDED_UP_KINDS.iter().any(|k| k.eq_ignore_ascii_case(kind))
+}
+
+pub fn nested_blocks(body: &str) -> Vec<(String, String, String)> {
+    let mut blocks = Vec::new();
+    let mut depth = 0usize;
+    let mut statement = String::new();
+    let mut open: Option<(String, String)> = None;
+    let mut inner = String::new();
+    for c in body.chars() {
+        match c {
+            '{' => {
+                if depth == 0 {
+                    let head = collapse(&statement);
+                    let mut words = head.split_whitespace();
+                    let kind = words.next().unwrap_or_default().to_lowercase();
+                    let id = words.collect::<Vec<_>>().join(" ");
+                    open = Some((kind, id));
+                    inner.clear();
+                } else {
+                    inner.push(c);
+                }
+                statement.clear();
+                depth += 1;
+            }
+            '}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    if let Some((kind, id)) = open.take() {
+                        blocks.push((kind, id, collapse(&inner)));
+                    }
+                } else {
+                    inner.push(c);
+                }
+                statement.clear();
+            }
+            ',' if depth == 0 => statement.clear(),
+            _ if depth == 0 => statement.push(c),
+            _ => inner.push(c),
+        }
+    }
+    blocks
+}
+
+fn added_up_disagreeing(bodies: &[String]) -> BTreeSet<usize> {
+    let mut said: HashMap<(bool, String, String), BTreeMap<String, Vec<usize>>> = HashMap::new();
+    for (i, body) in bodies.iter().enumerate() {
+        for (key, value) in top_level_props(body) {
+            said.entry((false, key, String::new())).or_default().entry(value).or_default().push(i);
+        }
+        let mut own: HashMap<(String, String), String> = HashMap::new();
+        for (kind, id, text) in nested_blocks(body) {
+            let entry = own.entry((kind, id)).or_default();
+            if !entry.is_empty() {
+                entry.push(' ');
+            }
+            entry.push_str(&text);
+        }
+        for ((kind, id), text) in own {
+            said.entry((true, kind, id)).or_default().entry(text).or_default().push(i);
+        }
+    }
+    said.into_values().filter(|texts| texts.len() > 1).flat_map(|texts| texts.into_values().flatten()).collect()
+}
+
+fn joined_per_mod(owners: Vec<Declaration>) -> Vec<(Declaration, Vec<String>)> {
+    let mut joined: Vec<(Declaration, Vec<String>)> = Vec::new();
+    for o in owners {
+        match joined.iter().position(|(j, _)| j.1 == o.1) {
+            Some(i) => {
+                let (j, extra) = &mut joined[i];
+                j.0 = j.0.min(o.0);
+                j.3 = format!("{} + {}", j.3, o.3);
+                j.4 = format!("{}\n{}", j.4, o.4);
+                j.5 = top_level_props(&j.4);
+                extra.push(o.6);
+            }
+            None => joined.push((o, Vec::new())),
+        }
+    }
+    joined
+}
+
+fn judge(definition: String, owners: Vec<Declaration>) -> Option<ScriptDefConflict> {
+    let added_up = definition.split_whitespace().next().is_some_and(is_added_up);
+    let mut owners = owners;
+    let mut extra_files = Vec::new();
+    if added_up {
+        let joined = joined_per_mod(owners);
+        let bodies: Vec<String> = joined.iter().map(|(o, _)| o.4.clone()).collect();
+        let disagreeing = added_up_disagreeing(&bodies);
+        owners = Vec::new();
+        for (i, (o, extra)) in joined.into_iter().enumerate() {
+            if disagreeing.contains(&i) {
+                owners.push(o);
+                extra_files.extend(extra);
+            }
+        }
+    } else {
+        owners.dedup_by(|a, b| a.1 == b.1);
+    }
+    if owners.len() < 2 {
+        return None;
+    }
+    owners.sort_by_key(|o| o.0);
+
+    let mut clashing: Vec<ClashingProperty> = Vec::new();
+    let mut keys: Vec<&String> = owners.iter().flat_map(|o| o.5.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    for key in keys {
+        let values: Vec<Option<String>> = owners.iter().map(|o| o.5.get(key).cloned()).collect();
+        let set: Vec<&String> = values.iter().flatten().collect();
+        if set.len() > 1 && set.iter().any(|v| *v != set[0]) {
+            clashing.push(ClashingProperty { key: key.clone(), values });
+        }
+    }
+
+    if !added_up {
+        let comparable = owners.iter().any(|o| !o.5.is_empty());
+        if clashing.is_empty() {
+            let first_body = collapse(&owners[0].4);
+            if comparable || owners.iter().all(|o| collapse(&o.4) == first_body) {
+                return None;
+            }
+        }
+    }
+
+    let mut words = definition.split_whitespace();
+    let kind = words.next().unwrap_or_default().to_string();
+    let rest = words.collect::<Vec<_>>().join(" ");
+    let (module, name) = match rest.split_once('.') {
+        Some((module, name)) => (module.to_string(), name.to_string()),
+        None => (String::new(), rest.clone()),
+    };
+    Some(ScriptDefConflict {
+        kind,
+        module,
+        name,
+        bodies: owners.iter().map(|o| o.4.clone()).collect(),
+        definition,
+        mod_ids: owners.iter().map(|o| o.1.clone()).collect(),
+        mods: owners.iter().map(|o| o.2.clone()).collect(),
+        files: owners.iter().map(|o| o.3.clone()).collect(),
+        absolute_files: owners.iter().map(|o| o.6.clone()).chain(extra_files).collect(),
+        clashing,
+    })
+}
+
 pub fn script_definition_conflicts(
     catalog: &crate::catalog::ModCatalog,
     active: &[String],
 ) -> Vec<ScriptDefConflict> {
     let game = catalog.game_version_int();
     // definition -> the mods declaring it, in load order.
-    type Declaration = (usize, String, String, String, String, BTreeMap<String, String>, String);
     let mut by_def: HashMap<String, Vec<Declaration>> = HashMap::new();
     let mut seen_mods = std::collections::HashSet::new();
 
@@ -619,63 +779,7 @@ pub fn script_definition_conflicts(
         }
     }
 
-    let mut out: Vec<ScriptDefConflict> = Vec::new();
-    for (definition, mut owners) in by_def {
-        // One mod declaring something twice in its own files is its own business.
-        owners.dedup_by(|a, b| a.1 == b.1);
-        if owners.len() < 2 {
-            continue;
-        }
-        owners.sort_by_key(|o| o.0);
-
-        // The game applies each declaration to the same thing in turn, which is how a mod can
-        // ship a three-line `item` block that only adds a model to someone else's item. So what
-        // matters is not who declared it last, but which single properties two of them set to
-        // different values: those are decided by the order, and nothing else is.
-        let mut clashing: Vec<ClashingProperty> = Vec::new();
-        let mut keys: Vec<&String> = owners.iter().flat_map(|o| o.5.keys()).collect();
-        keys.sort();
-        keys.dedup();
-        for key in keys {
-            let values: Vec<Option<String>> = owners.iter().map(|o| o.5.get(key).cloned()).collect();
-            let set: Vec<&String> = values.iter().flatten().collect();
-            if set.len() > 1 && set.iter().any(|v| *v != set[0]) {
-                clashing.push(ClashingProperty { key: key.clone(), values });
-            }
-        }
-
-        // Blocks with no properties at all (a recipe's ingredient lines, a model's own nesting)
-        // cannot be compared this way: fall back to whether the text differs at all.
-        let comparable = owners.iter().any(|o| !o.5.is_empty());
-        if clashing.is_empty() {
-            let first_body = collapse(&owners[0].4);
-            if comparable || owners.iter().all(|o| collapse(&o.4) == first_body) {
-                continue;
-            }
-        }
-
-        // "item Base.ModernTire1" -> item / Base / ModernTire1; a name may hold a colon
-        // ("base:burglar"), and a module-less declaration has no dot at all.
-        let mut words = definition.split_whitespace();
-        let kind = words.next().unwrap_or_default().to_string();
-        let rest = words.collect::<Vec<_>>().join(" ");
-        let (module, name) = match rest.split_once('.') {
-            Some((module, name)) => (module.to_string(), name.to_string()),
-            None => (String::new(), rest.clone()),
-        };
-        out.push(ScriptDefConflict {
-            kind,
-            module,
-            name,
-            bodies: owners.iter().map(|o| o.4.clone()).collect(),
-            definition,
-            mod_ids: owners.iter().map(|o| o.1.clone()).collect(),
-            mods: owners.iter().map(|o| o.2.clone()).collect(),
-            files: owners.iter().map(|o| o.3.clone()).collect(),
-            absolute_files: owners.iter().map(|o| o.6.clone()).collect(),
-            clashing,
-        });
-    }
+    let mut out: Vec<ScriptDefConflict> = by_def.into_iter().filter_map(|(definition, owners)| judge(definition, owners)).collect();
     // Stable and readable: by what is declared.
     out.sort_by(|a, b| a.definition.cmp(&b.definition));
     out
@@ -1101,5 +1205,179 @@ mod live_merger_tests {
             println!("    {}", c.strategy);
             println!("--- what the Studio proposes ---\n{}", c.merged_output);
         }
+    }
+}
+
+#[cfg(test)]
+mod verdict_tests {
+    use super::*;
+
+    fn declared(position: usize, mod_id: &str, file: &str, body: &str) -> Declaration {
+        (
+            position,
+            mod_id.to_string(),
+            format!("Mod {}", mod_id),
+            format!("media/scripts/{}", file),
+            body.to_string(),
+            top_level_props(body),
+            format!("/mods/{}/media/scripts/{}", mod_id, file),
+        )
+    }
+
+    fn verdict(definition: &str, owners: Vec<Declaration>) -> Option<ScriptDefConflict> {
+        judge(definition.to_string(), owners)
+    }
+
+    const SKIN: &str = "xuiSkin Base.default";
+
+    #[test]
+    fn three_mods_adding_different_entities_to_one_skin_do_not_conflict() {
+        let owners = vec![
+            declared(0, "A", "a_skin.txt", " entity Alpha_Bench { LuaWindowClass = ISEntityUI, DisplayName = Bench, } "),
+            declared(1, "B", "b_skin.txt", " entity Beta_Stove { LuaWindowClass = ISEntityUI, DisplayName = Stove, } "),
+            declared(2, "C", "c_skin.txt", " entity Gamma_Loom { DisplayName = Loom, Icon = Loom, } "),
+        ];
+        assert!(verdict(SKIN, owners).is_none());
+    }
+
+    #[test]
+    fn the_same_entity_written_differently_still_needs_a_choice() {
+        let owners = vec![
+            declared(0, "A", "a_skin.txt", " entity Shared_Bench { DisplayName = Bench, } entity Alpha_Only { Icon = A, } "),
+            declared(1, "B", "b_skin.txt", " entity Shared_Bench { DisplayName = Workbench, } "),
+        ];
+        let c = verdict(SKIN, owners).expect("the same entity differs");
+        assert_eq!(c.mod_ids, vec!["A", "B"]);
+        assert!(c.clashing.is_empty());
+        let raw = as_merger_conflicts(&[c], &HashMap::new()).remove(0);
+        assert!(!raw.auto_mergeable);
+    }
+
+    #[test]
+    fn a_mod_adding_only_its_own_entity_is_not_part_of_the_choice() {
+        let owners = vec![
+            declared(0, "A", "a_skin.txt", " entity Shared_Bench { DisplayName = Bench, } "),
+            declared(1, "C", "c_skin.txt", " entity Gamma_Loom { DisplayName = Loom, } "),
+            declared(2, "B", "b_one.txt", " entity Beta_Stove { DisplayName = Stove, } "),
+            declared(2, "B", "b_two.txt", " entity Shared_Bench { DisplayName = Workbench, } "),
+            declared(3, "D", "d_skin.txt", " entity Shared_Bench { DisplayName = Bench, } "),
+        ];
+        let c = verdict(SKIN, owners).expect("A, B and D disagree about the bench");
+        assert_eq!(c.mod_ids, vec!["A", "B", "D"]);
+        assert_eq!(c.absolute_files.len(), 4);
+        assert_eq!(c.absolute_files[3], "/mods/B/media/scripts/b_two.txt");
+    }
+
+    #[test]
+    fn the_same_entity_written_the_same_way_is_nothing_to_decide() {
+        let owners = vec![
+            declared(0, "A", "a_skin.txt", " entity Shared_Bench { DisplayName = Bench, } "),
+            declared(1, "B", "b_skin.txt", "\n    entity   Shared_Bench\n    {\n        DisplayName = Bench,\n    }\n"),
+        ];
+        assert!(verdict(SKIN, owners).is_none());
+    }
+
+    #[test]
+    fn the_entity_id_is_exact_and_the_block_type_is_not() {
+        let owners = vec![
+            declared(0, "A", "a_skin.txt", " Entity Bench { DisplayName = One, } "),
+            declared(1, "B", "b_skin.txt", " entity bench { DisplayName = Two, } "),
+        ];
+        assert!(verdict(SKIN, owners).is_none());
+        let owners = vec![
+            declared(0, "A", "a_skin.txt", " Entity Bench { DisplayName = One, } "),
+            declared(1, "B", "b_skin.txt", " entity Bench { DisplayName = Two, } "),
+        ];
+        assert!(verdict(SKIN, owners).is_some());
+    }
+
+    #[test]
+    fn the_default_entity_without_an_id_is_one_key() {
+        let owners = vec![
+            declared(0, "A", "a_skin.txt", " entity { DisplayName = One, } "),
+            declared(1, "B", "b_skin.txt", " entity { DisplayName = Two, } "),
+        ];
+        assert!(verdict(SKIN, owners).is_some());
+    }
+
+    #[test]
+    fn a_skin_property_set_two_ways_is_a_conflict() {
+        let owners = vec![
+            declared(0, "A", "a_skin.txt", " Shade = dark, entity Alpha { Icon = A, } "),
+            declared(1, "B", "b_skin.txt", " Shade = light, entity Beta { Icon = B, } "),
+        ];
+        let c = verdict(SKIN, owners).expect("a property clashes");
+        assert_eq!(c.clashing.len(), 1);
+    }
+
+    #[test]
+    fn every_file_of_a_mod_counts_toward_its_skin() {
+        let owners = vec![
+            declared(0, "A", "a_one.txt", " entity Alpha { Icon = A, } "),
+            declared(0, "A", "a_two.txt", " entity Shared { DisplayName = Mine, } "),
+            declared(1, "B", "b_skin.txt", " entity Shared { DisplayName = Theirs, } "),
+        ];
+        let c = verdict(SKIN, owners).expect("the second file of A collides with B");
+        assert_eq!(c.mod_ids, vec!["A", "B"]);
+        assert_eq!(c.bodies.len(), 2);
+        assert!(c.bodies[0].contains("Alpha") && c.bodies[0].contains("Mine"));
+        assert_eq!(c.files[0], "media/scripts/a_one.txt + media/scripts/a_two.txt");
+        assert_eq!(c.absolute_files.len(), 3);
+        assert_eq!(c.absolute_files[1], "/mods/B/media/scripts/b_skin.txt");
+
+        let owners = vec![
+            declared(0, "A", "a_one.txt", " entity Alpha { Icon = A, } "),
+            declared(0, "A", "a_two.txt", " entity Shared { DisplayName = Same, } "),
+            declared(1, "B", "b_skin.txt", " entity Shared { DisplayName = Same, } "),
+        ];
+        assert!(verdict(SKIN, owners).is_none());
+    }
+
+    #[test]
+    fn other_kinds_keep_the_verdict_they_had() {
+        let clash = vec![
+            declared(0, "A", "a.txt", " Weight = 3, DisplayName = Axe, "),
+            declared(1, "B", "b.txt", " Weight = 4, "),
+        ];
+        let c = verdict("item Base.Axe", clash).expect("a clashing property");
+        assert_eq!(c.clashing.len(), 1);
+        assert_eq!(c.clashing[0].key, "Weight");
+
+        let nested_only = vec![
+            declared(0, "A", "a.txt", " part Engine { category = engine, } "),
+            declared(1, "B", "b.txt", " part Wheel { category = wheel, } "),
+        ];
+        let c = verdict("vehicle Base.Van", nested_only).expect("text differs, nested only");
+        assert!(c.clashing.is_empty());
+        assert!(!as_merger_conflicts(&[c], &HashMap::new()).remove(0).auto_mergeable);
+
+        let props_agree_nested_differ = vec![
+            declared(0, "A", "a.txt", " mechanicType = 2, part Engine { category = engine, } "),
+            declared(1, "B", "b.txt", " mechanicType = 2, part Wheel { category = wheel, } "),
+        ];
+        assert!(verdict("vehicle Base.Van", props_agree_nested_differ).is_none());
+
+        let first_file_only = vec![
+            declared(0, "A", "a_one.txt", " Weight = 3, "),
+            declared(0, "A", "a_two.txt", " Weight = 9, "),
+            declared(1, "B", "b.txt", " Weight = 3, "),
+        ];
+        assert!(verdict("item Base.Axe", first_file_only).is_none());
+
+        let order = vec![
+            declared(5, "B", "b.txt", " Weight = 4, "),
+            declared(2, "A", "a.txt", " Weight = 3, "),
+        ];
+        let c = verdict("item Base.Axe", order).expect("a clash");
+        assert_eq!(c.mod_ids, vec!["A", "B"]);
+        assert_eq!(c.files, vec!["media/scripts/a.txt", "media/scripts/b.txt"]);
+    }
+
+    #[test]
+    fn nested_blocks_are_read_one_level_deep() {
+        let blocks = nested_blocks(" Shade = dark, entity Alpha { DisplayName = A, components { CraftBench { x = 1, } } } colors { Red = 1, } ");
+        let keys: Vec<(&str, &str)> = blocks.iter().map(|(k, i, _)| (k.as_str(), i.as_str())).collect();
+        assert_eq!(keys, vec![("entity", "Alpha"), ("colors", "")]);
+        assert!(blocks[0].2.contains("CraftBench { x = 1, }"));
     }
 }

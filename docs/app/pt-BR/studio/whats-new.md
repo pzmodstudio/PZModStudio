@@ -20,7 +20,7 @@ Cada um é uma lista de passos lida do seu PC, com um selo por passo (**Pronto**
 
 Para uma pre-release nova:
 
-1. **Congelar a estável**: uma cópia da build estável ao lado da da Steam, para você continuar jogando seus saves nela, instale a Steam o que instalar. Recomendado primeiro. Veja [Estável e pre-release](help:builds).
+1. **Congelar a estável**: uma cópia da build estável ao lado da da Steam, para você continuar jogando seus saves nela, instale a Steam o que instalar. Recomendado primeiro. Veja [Trocar de build](help:play-builds).
 2. **Quais mods estão prontos?**: cada mod ativo lido com as regras da própria build nova. **Conferir meus mods**; lido de novo depois, ele diz o que mudou ("3 → 7 de 40 mods prontos") e quais mods ficaram prontos ou deixaram de estar.
 3. **Guardar as versões de hoje**: a versão de hoje de cada mod ativo da Oficina vai para o depósito de versões. Antes ele diz quantos, mais ou menos quanto espaço e em qual pasta; arquivos já guardados não são copiados de novo.
 4. **Trocar de branch na Steam**: **Mostre como na Steam**, e o download da Steam acompanhado aqui.

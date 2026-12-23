@@ -4,16 +4,17 @@ import { AlertCircle, CheckCircle2, HelpCircle, Layers, Loader2 } from 'lucide-r
 import type { TopVerdict } from '../../utils/diagNext';
 
 const LOOK: Record<TopVerdict['kind'], { icon: React.ElementType; color: string }> = {
-  play: { icon: CheckCircle2, color: 'text-emerald-400' },
-  todo: { icon: AlertCircle, color: 'text-red-400' },
+  clear: { icon: CheckCircle2, color: 'text-emerald-400' },
+  stops: { icon: AlertCircle, color: 'text-red-400' },
   cycle: { icon: Layers, color: 'text-amber-300' },
   checking: { icon: Loader2, color: 'text-sky-300 animate-spin' },
   unknown: { icon: HelpCircle, color: 'text-slate-400' },
 };
 
 export const verdictText = (v: TopVerdict, t: (k: string, o?: Record<string, unknown>) => string): string =>
-  v.kind === 'todo' ? t('diag.verdict.todo', { count: v.count })
-    : v.kind === 'cycle' ? t(`diag.verdict.cycle.${v.cycle.kind === 'pre_release' ? 'pre' : 'update'}`, { count: v.left })
+  v.kind === 'stops' ? t('diag.verdict.modsStop', { count: v.count })
+    : v.kind === 'clear' ? (v.todo > 0 ? t('diag.verdict.modsClearTodo', { count: v.todo }) : t('diag.verdict.modsClear'))
+    : v.kind === 'cycle' ? t('diag.verdict.cycle.update', { count: v.left })
     : t(`diag.verdict.${v.kind}`);
 
 export const DiagVerdict: React.FC<{ verdict: TopVerdict; sub?: React.ReactNode }> = ({ verdict, sub }) => {

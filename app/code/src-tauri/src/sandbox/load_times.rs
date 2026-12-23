@@ -82,10 +82,10 @@ pub fn newest_debug_log(user_zomboid_dir: &str) -> Option<PathBuf> {
 
 /// Every DebugLog under `Zomboid/Logs`, newest first.
 fn debug_logs_newest_first(user_zomboid_dir: &str) -> Vec<PathBuf> {
-    let Some(logs) = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
+    let Some(logs) = crate::zomboid_folder::resolve(user_zomboid_dir)
+        .ok()
         .map(|d| d.join("Logs"))
-        .find(|p| p.is_dir())
+        .filter(|p| p.is_dir())
     else {
         return Vec::new();
     };

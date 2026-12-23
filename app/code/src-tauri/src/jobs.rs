@@ -45,6 +45,7 @@ pub struct Job {
     pub started: u64,
     pub ended: Option<u64>,
     pub current: String,
+    pub quiet: bool,
 }
 
 impl Job {
@@ -180,12 +181,19 @@ impl Spec {
         self.job.steps_total = total;
         self
     }
+
+    pub fn quiet(mut self) -> Spec {
+        self.job.quiet = true;
+        self.job.no_cancel = None;
+        self
+    }
 }
 
 /// A running job, to report to. Cheap to clone; worker threads take a clone.
 #[derive(Clone)]
 pub struct JobHandle {
     pub id: String,
+    kind: String,
     cancel: Arc<AtomicBool>,
 }
 
@@ -218,7 +226,7 @@ pub fn start(spec: Spec) -> JobHandle {
         persist(&list);
     }
     emit(&job);
-    JobHandle { id: job.id, cancel }
+    JobHandle { id: job.id, kind: job.kind, cancel }
 }
 
 impl JobHandle {
@@ -246,6 +254,10 @@ impl JobHandle {
 
     pub fn note(&self, current: &str) {
         with(&self.id, true, |j| j.current = current.to_string());
+    }
+
+    pub fn looking_at(&self, current: &str) {
+        with(&self.id, false, |j| j.current = current.to_string());
     }
 
     pub fn step(&self, done: u64, current: &str) {
@@ -283,6 +295,14 @@ impl JobHandle {
                 }
             }
         });
+        retire_if_quiet(&self.id);
+    }
+}
+
+fn retire_if_quiet(id: &str) {
+    if let Ok(mut list) = JOBS.lock() {
+        list.retain(|e| !(e.job.id == id && e.job.quiet));
+        persist(&list);
     }
 }
 
@@ -311,6 +331,45 @@ pub fn tick(bytes: u64, files: u64) {
 pub fn note(current: &str) {
     if let Some(h) = self::current() {
         h.note(current);
+    }
+}
+
+fn current_of(kind: &str) -> Option<JobHandle> {
+    current().filter(|h| h.kind == kind)
+}
+
+pub fn note_for(kind: &str, step: &str) {
+    let Some(h) = current_of(kind) else { return };
+    let already = JOBS.lock().is_ok_and(|list| list.iter().any(|e| e.job.id == h.id && e.job.current == step));
+    if !already {
+        h.note(step);
+    }
+}
+
+pub fn totals_for(kind: &str, bytes: u64, files: u64) {
+    if let Some(h) = current_of(kind) {
+        h.set_totals(bytes, files);
+    }
+}
+
+pub fn bytes_for(kind: &str, done: u64, total: u64) {
+    if let Some(h) = current_of(kind) {
+        with(&h.id, false, |j| {
+            j.bytes_done = done;
+            j.bytes_total = total;
+        });
+    }
+}
+
+pub fn tick_for(kind: &str, bytes: u64, files: u64) {
+    if let Some(h) = current_of(kind) {
+        h.add(bytes, files);
+    }
+}
+
+pub fn looking_at(current: &str) {
+    if let Some(h) = self::current() {
+        h.looking_at(current);
     }
 }
 
@@ -370,6 +429,26 @@ pub fn hide(ids: Option<Vec<String>>) {
         list.retain(|e| e.job.running() || ids.as_ref().is_some_and(|ids| !ids.contains(&e.job.id)));
         persist(&list);
     }
+}
+
+#[cfg(test)]
+pub(crate) fn steps_of_run<T>(kind: &str, f: impl FnOnce() -> T) -> (T, Vec<String>, Job) {
+    let mut id = String::new();
+    let mut out = None;
+    let _ = run(Spec::new(kind, "probe").quiet(), |h| {
+        id = h.id.clone();
+        out = Some(f());
+        Ok(())
+    });
+    let events: Vec<Job> = SEEN.lock().unwrap().iter().filter(|j| j.id == id).cloned().collect();
+    let mut steps: Vec<String> = Vec::new();
+    for e in &events {
+        if !e.current.is_empty() && steps.last() != Some(&e.current) {
+            steps.push(e.current.clone());
+        }
+    }
+    let last = events.last().cloned().unwrap();
+    (out.unwrap(), steps, last)
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2, Copy, EyeOff, FolderOpen, Loader2, X } from 'lucide-react';
 import { JobsApi, reloadJobs, useJobs } from '../../services/jobs';
-import { canOpenFolder, cancelView, jobAmount, jobCurrent, jobHeading, jobProgress } from '../../utils/jobs';
+import { canOpenFolder, cancelView, jobAmount, jobCurrent, jobHeading, jobProgress, listedJobs } from '../../utils/jobs';
 
 const btn = 'pz-btn pz-pill-s flex items-center gap-1 px-2 py-1 rounded-md border border-slate-700 text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-50';
 const tone: Record<string, string> = {
@@ -16,7 +16,7 @@ const tone: Record<string, string> = {
 /** The Studio's own copies beside Steam's downloads: what, from where to where, how far, stop when it can. */
 export const JobRows: React.FC = () => {
   const { t } = useTranslation();
-  const jobs = useJobs();
+  const jobs = listedJobs(useJobs());
   const [error, setError] = useState<string | null>(null);
   if (jobs.length === 0) return null;
   const ended = jobs.filter((j) => j.state !== 'running');
@@ -51,7 +51,7 @@ export const JobRows: React.FC = () => {
                   <span className="font-semibold text-sm text-slate-100 truncate">{jobHeading(j, t)}</span>
                   <span className="pz-quiet text-[10px] px-1.5 rounded border border-slate-700 text-slate-400 shrink-0">{t('jobs.kindLabel')}</span>
                 </div>
-                <div className="pz-quiet text-[11px] text-slate-400 truncate" title={`${j.from}\n${j.to}`}>{t('jobs.fromTo', { from: j.from, to: j.to })}</div>
+                {(j.from || j.to) && <div className="pz-quiet text-[11px] text-slate-400 truncate" title={`${j.from}\n${j.to}`}>{t('jobs.fromTo', { from: j.from, to: j.to })}</div>}
                 {j.state === 'running' && (
                   <div className="space-y-0.5">
                     <div className="h-1.5 rounded bg-slate-800 overflow-hidden">
@@ -63,7 +63,7 @@ export const JobRows: React.FC = () => {
                 {j.state !== 'running' && amount && <div className="text-[10px] font-mono text-slate-500">{amount}</div>}
                 {j.state === 'failed' && j.error && <div className="text-[11px] text-red-300">{j.error}</div>}
                 {j.state === 'interrupted' && <div className="text-[11px] text-amber-200">{t('jobs.interrupted')}</div>}
-                {stop === 'cannot' && <div className="pz-quiet text-[11px] text-slate-500">{t(`jobs.noCancelWhy.${j.no_cancel ?? 'half_copy'}`)}</div>}
+                {stop === 'cannot' && j.no_cancel && <div className="pz-quiet text-[11px] text-slate-500">{t(`jobs.noCancelWhy.${j.no_cancel ?? 'half_copy'}`)}</div>}
                 {stop === 'button' && j.cancel_note && <div className="pz-quiet text-[11px] text-slate-500">{t(`jobs.cancelNote.${j.cancel_note}`, { defaultValue: j.cancel_note })}</div>}
               </div>
               <span className={`pz-chip pz-stamp-s inline-flex items-center gap-1 px-2 py-0.5 border text-[10.5px] font-semibold shrink-0 ${tone[j.state] ?? tone.cancelled}`}>

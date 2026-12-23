@@ -2,6 +2,8 @@ import type { SteamDownloads } from '../types';
 import type { StudioJob } from './jobs';
 
 export const FLASH_S = 5;
+export const MIN_SHOW_S = 2;
+export const MAX_ROWS = 4;
 
 export type PillTone = 'running' | 'done' | 'failed';
 
@@ -21,13 +23,14 @@ export interface PillView {
 
 export const jobTone = (state: StudioJob['state']): PillTone => (state === 'running' ? 'running' : state === 'done' ? 'done' : 'failed');
 
+export const worthShowing = (j: StudioJob, nowS: number): boolean => nowS - j.started >= MIN_SHOW_S;
+
+export const shownRunning = (jobs: StudioJob[], nowS: number): StudioJob[] => jobs.filter((j) => j.state === 'running' && worthShowing(j, nowS));
+
 export const recentEnded = (jobs: StudioJob[], nowS: number, flashS = FLASH_S): StudioJob | null =>
   jobs
-    .filter((j) => j.state !== 'running' && j.ended != null && nowS - j.ended >= -2 && nowS - j.ended < flashS)
+    .filter((j) => j.state !== 'running' && j.ended != null && j.ended - j.started >= MIN_SHOW_S && nowS - j.ended >= -2 && nowS - j.ended < flashS)
     .sort((a, b) => (b.ended ?? 0) - (a.ended ?? 0))[0] ?? null;
-
-export const flashLeftMs = (job: StudioJob | null, nowS: number, flashS = FLASH_S): number | null =>
-  job?.ended != null ? Math.max(0, Math.round((job.ended + flashS - nowS) * 1000)) : null;
 
 export const steamProgress = (s: SteamDownloads): number | null => {
   if (s.phase === 'installing') return 1;
@@ -39,6 +42,19 @@ export const pillView = (running: PillItem[], ended: PillItem[]): PillView | nul
   if (running.length > 0) return { count: running.length, main: running[0] };
   if (ended.length > 0) return { count: 0, main: ended[0] };
   return null;
+};
+
+export interface PillExpansion {
+  expandable: boolean;
+  open: boolean;
+  rows: PillItem[];
+  hidden: number;
+}
+
+export const pillExpansion = (running: PillItem[], expanded: boolean, max = MAX_ROWS): PillExpansion => {
+  const expandable = running.length >= 2;
+  const open = expandable && expanded;
+  return { expandable, open, rows: open ? running.slice(0, max) : [], hidden: open ? Math.max(0, running.length - max) : 0 };
 };
 
 export const elapsedText = (startedS: number | null, nowS: number): string => {

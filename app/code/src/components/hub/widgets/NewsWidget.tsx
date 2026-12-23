@@ -2,7 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { restoreDismissed, useDismissedCount } from '../../../services/noticeStrip';
-import { TauriService } from '../../../services/tauri';
+import { SteamReader } from '../../windows/SteamReader';
+import { openNewsWindow } from '../../windows/open';
 import { Button } from '../../../theme/ui';
 import { GameNews, branchText, eventLine, freshness, installedText, recentEvents } from '../gameNews';
 import { GoTo, Muted, ago } from './common';
@@ -60,10 +61,11 @@ export const NewsWidget: React.FC<{ data: GameNews | null; busy: boolean; failed
       {data.builds_source === 'news' && <Muted>{t('hub.news.fromNewsOnly')}</Muted>}
       </div>
       <div className="flex flex-col gap-3 min-w-0">
+      <SteamReader />
       <ul className="flex flex-col gap-2">
         {data.news.slice(0, max).map((n) => (
           <li key={n.gid} className="flex flex-col gap-0.5">
-            <button type="button" className="hub-link text-left text-[13px] font-medium" onClick={() => void TauriService.openExternalUrl(n.url)} title={t('hub.news.readMore')}>
+            <button type="button" className="hub-link text-left text-[13px] font-medium" onClick={() => openNewsWindow(n.gid, n.title)} title={t('rights.readInside')}>
               {n.title}
             </button>
             <span className="pz-quiet text-[11px] text-slate-400">{day(n.date, lang)}</span>

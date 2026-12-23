@@ -261,6 +261,7 @@ mod tests {
 mod off_tests {
     #[test]
     fn a_module_of_a_mod_that_is_off_is_found_only_at_the_exact_path() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let base = std::env::temp_dir().join(format!("pzms-requires-off-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let workshop = base.join("workshop");

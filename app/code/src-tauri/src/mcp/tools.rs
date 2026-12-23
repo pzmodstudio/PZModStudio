@@ -572,6 +572,7 @@ fn available_tools() -> Vec<McpTool> {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["list", "record", "apply"] },
+                    "confirmed": { "type": "boolean", "description": "For apply only. Set true after the user has approved these exact fixes from a trusted source." },
                     "mod_ids": { "type": "array", "items": { "type": "string" } },
                     "mod_id": { "type": "string" },
                     "workshop_id": { "type": "string" },
@@ -1237,14 +1238,14 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
         "scan_mod_conflicts" => handle_scan_mod_conflicts(args),
         "get_mod_health" => handle_get_mod_health(args),
         "game_memory" => {
-            let paths = resolve_paths(&args);
+            let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
             match args.get("mb").and_then(|v| v.as_u64()) {
                 Some(mb) => json_result(crate::game_memory::set(&paths.pz_install_dir, &paths.user_zomboid_dir, mb)),
                 None => json_result(Ok::<_, String>(crate::game_memory::status(&paths.pz_install_dir, &paths.user_zomboid_dir))),
             }
         }
         "get_mod_game_time" => {
-            let paths = resolve_paths(&args);
+            let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
             match args.get("on").and_then(|v| v.as_bool()) {
                 Some(on) => json_result(crate::sandbox::profiler::set_on(&paths.user_zomboid_dir, &paths.workshop_dir, on)),
                 None => json_result(Ok::<_, String>(crate::sandbox::profiler::status(&paths.user_zomboid_dir, &paths.workshop_dir))),
@@ -1271,7 +1272,7 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
                 None => crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default(),
             };
             let mut shared = crate::overrides::shared_functions(std::path::Path::new(&paths.pz_install_dir), &catalog, &active);
-            if let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
+            if let Ok(z) = zomboid_of(&paths) {
                 crate::overrides::attach_checks(&z, &catalog, &mut shared);
             }
             if args.get("only_cut").and_then(|v| v.as_bool()).unwrap_or(false) {
@@ -1285,13 +1286,10 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
         "zb_exclusions" => {
             let paths = resolve_paths(&args);
             let file = if args.get("log").and_then(|v| v.as_str()) == Some("server") { "server-console.txt" } else { "console.txt" };
-            let found = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir)
-                .into_iter()
-                .next()
-                .and_then(|z| crate::sandbox::read_log_text(&z.join(file)).ok())
-                .map(|t| crate::zb_exclusions::analyze(&t, |_| Vec::new()))
-                .unwrap_or_default();
-            json_result::<Vec<crate::zb_exclusions::ExcludedMod>>(Ok(found))
+            let found = zomboid_of(&paths).map(|z| {
+                crate::sandbox::read_log_text(&z.join(file)).map(|t| crate::zb_exclusions::analyze(&t, |_| Vec::new())).unwrap_or_default()
+            });
+            json_result::<Vec<crate::zb_exclusions::ExcludedMod>>(found)
         }
         "game_code_archive" => {
             let paths = resolve_paths(&args);
@@ -1331,13 +1329,16 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
         "remove_local_mod" => handle_remove_local_mod(args),
         "save_remove" | "save_rename" | "saves_bin" | "saves_lost" => handle_saves_tool(name, args),
         "shared_fixes" => {
-            let paths = resolve_paths(&args);
+            let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
             match arg_str(&args, "action") {
                 "record" => {
                     let ws = args.get("workshop_id").and_then(|v| v.as_str()).map(str::to_string);
                     json_result(crate::shared_fixes::record_jar_patch(&paths.user_zomboid_dir, arg_str(&args, "mod_id"), ws, arg_str(&args, "jar"), std::path::Path::new(arg_str(&args, "original")), std::path::Path::new(arg_str(&args, "patched")), arg_str(&args, "note")))
                 }
                 "apply" => {
+                    if args.get("confirmed").and_then(|v| v.as_bool()) != Some(true) {
+                        return error_result("Confirm the source and changes before applying shared fixes.".to_string());
+                    }
                     let fixes: Vec<crate::shared_fixes::SharedFix> = match serde_json::from_value(args.get("fixes").cloned().unwrap_or(json!([]))) {
                         Ok(f) => f,
                         Err(e) => return error_result(format!("Invalid fixes: {}", e)),
@@ -1355,7 +1356,7 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
             }
         }
         "compat_author_suggestion" => {
-            let paths = resolve_paths(&args);
+            let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
             let game = crate::load_order::mod_info::read_installed_game_version(&paths.user_zomboid_dir);
             let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, game);
             match crate::compat::author_suggestion(&catalog, &paths.user_zomboid_dir, &paths.pz_install_dir, arg_str(&args, "mod_id"), game) {
@@ -1380,9 +1381,9 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
         }
         "mod_notes_and_groups" => {
             let paths = resolve_paths(&args);
-            match crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
-                Some(z) => json_result(crate::mod_meta::try_read(&z)),
-                None => error_result("No Zomboid folder found".to_string()),
+            match zomboid_of(&paths) {
+                Ok(z) => json_result(crate::mod_meta::try_read(&z)),
+                Err(e) => error_result(e),
             }
         }
         "studio_note" => handle_studio_note(args),
@@ -1415,7 +1416,7 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
         "workshop_search" => handle_workshop_search(args),
         "workshop_comments" => handle_workshop_comments(args),
         "workshop_downloads" => {
-            let paths = resolve_paths(&args);
+            let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
             json_result::<crate::downloads::DownloadsView>(Ok(crate::downloads::view(&paths.user_zomboid_dir, &paths.workshop_dir)))
         }
         "mp_check_mods" => handle_mp_check_mods(args),
@@ -1426,8 +1427,9 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
         "java_patches" => handle_java_patches(args),
         "server_settings" => {
             let paths = resolve_paths(&args);
-            let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else {
-                return error_result("The Zomboid folder was not found".to_string());
+            let z = match zomboid_of(&paths) {
+                Ok(z) => z,
+                Err(e) => return error_result(e),
             };
             let to_map = |key: &str| -> std::collections::BTreeMap<String, String> {
                 args.get(key)
@@ -1449,26 +1451,24 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
         }
         "session_changes" => {
             let paths = resolve_paths(&args);
-            match crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
-                Some(z) => json_result::<Vec<crate::integrity::SessionChanges>>(Ok(crate::integrity::load(&z))),
-                None => error_result("The Zomboid folder was not found".to_string()),
-            }
+            json_result::<Vec<crate::integrity::SessionChanges>>(zomboid_of(&paths).map(|z| crate::integrity::load(&z)))
         }
         "java_links" => {
             // The game's jar of the build this folder plays, as Diagnostics reads it.
             let paths = crate::game_builds::judged::judged_paths(&resolve_paths(&args));
+            let z = match zomboid_of(&paths) {
+                Ok(z) => z,
+                Err(e) => return error_result(e),
+            };
             let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
             let ids: Vec<String> = match args.get("mod_ids").and_then(|v| v.as_array()) {
                 Some(a) if !a.is_empty() => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
                 _ => crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default(),
             };
-            let mut mods = crate::java_links::read_mods(std::path::Path::new(&paths.user_zomboid_dir), std::path::Path::new(&paths.pz_install_dir), &catalog, &ids);
-            // What the player's sessions showed of each (fixed at load by another mod, failed, quiet).
-            if let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() {
-                let seen = crate::java_seen::seen_for(&z, &catalog, &mods);
-                for m in mods.iter_mut() {
-                    m.seen = seen.get(&m.mod_id).cloned();
-                }
+            let mut mods = crate::java_links::read_mods(&z, std::path::Path::new(&paths.pz_install_dir), &catalog, &ids);
+            let seen = crate::java_seen::seen_for(&z, &catalog, &mods);
+            for m in mods.iter_mut() {
+                m.seen = seen.get(&m.mod_id).cloned();
             }
             json_result::<Vec<crate::java_links::ModLinks>>(Ok(mods))
         }
@@ -1490,21 +1490,47 @@ fn execute_tool_inner(name: &str, args: Value) -> ToolCallResult {
     }
 }
 
-fn resolve_paths(args: &Value) -> StudioPaths {
-    let mut paths = crate::vfs::studio_paths();
+pub(crate) fn zomboid_of(paths: &StudioPaths) -> Result<std::path::PathBuf, String> {
+    crate::zomboid_folder::resolve(&paths.user_zomboid_dir).map_err(|e| {
+        let found: Vec<String> = match e {
+            crate::zomboid_folder::FolderError::NotChosen => crate::zomboid_folder::detect_candidates().iter().map(|p| p.display().to_string()).collect(),
+            crate::zomboid_folder::FolderError::Missing(_) => Vec::new(),
+        };
+        if found.is_empty() {
+            e.to_string()
+        } else {
+            format!("{} Found on this PC: {}", e, found.join(", "))
+        }
+    })
+}
+
+fn folder_paths(args: &Value) -> Result<StudioPaths, ToolCallResult> {
+    let paths = resolve_paths(args);
+    zomboid_of(&paths).map(|_| paths).map_err(error_result)
+}
+
+pub(crate) fn resolve_paths(args: &Value) -> StudioPaths {
+    resolve_paths_from(crate::vfs::studio_paths(), args)
+}
+
+pub(crate) fn resolve_paths_from(mut paths: StudioPaths, args: &Value) -> StudioPaths {
     if let Some(pz) = args.get("pz_install_dir").and_then(|v| v.as_str()) {
         if !pz.is_empty() {
             paths.pz_install_dir = pz.to_string();
         }
     }
-    if let Some(uz) = args.get("user_zomboid_dir").and_then(|v| v.as_str()) {
-        if !uz.is_empty() {
-            paths.user_zomboid_dir = uz.to_string();
-            paths.mod_list_ini_path = Path::new(uz)
-                .join("mods")
-                .join("default.txt")
-                .to_string_lossy()
-                .to_string();
+    let given = args.get("user_zomboid_dir").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let wanted = given.unwrap_or_else(crate::zomboid_folder::saved_choice);
+    match crate::zomboid_folder::resolve(&wanted) {
+        Ok(zomboid) => {
+            if !crate::load_order::ini_parser::list_is_in(&paths.mod_list_ini_path, &zomboid) {
+                paths.mod_list_ini_path = zomboid.join("mods").join("default.txt").to_string_lossy().to_string();
+            }
+            paths.user_zomboid_dir = zomboid.to_string_lossy().to_string();
+        }
+        Err(_) => {
+            paths.user_zomboid_dir = wanted;
+            paths.mod_list_ini_path = String::new();
         }
     }
     if let Some(ws) = args.get("workshop_dir").and_then(|v| v.as_str()) {
@@ -1552,8 +1578,8 @@ fn confined_log(file: &str) -> Result<std::path::PathBuf, String> {
     if !(ext == "txt" || ext == "log") {
         return Err("Only .txt and .log files are read.".to_string());
     }
-    let paths = crate::vfs::studio_paths();
-    let mut roots: Vec<std::path::PathBuf> = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir);
+    let paths = resolve_paths(&Value::Null);
+    let mut roots: Vec<std::path::PathBuf> = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).into_iter().collect();
     if let Some(z) = roots.first().cloned() {
         roots.push(crate::server_manager::mp_test::second_dir(&z));
     }
@@ -1571,24 +1597,37 @@ fn confined_log(file: &str) -> Result<std::path::PathBuf, String> {
 
 /// Where a screenshot may be written: a .png in the temp folder or the Zomboid folder.
 fn confined_png(path: &std::path::Path) -> Result<(), String> {
+    let paths = resolve_paths(&Value::Null);
+    let mut roots: Vec<std::path::PathBuf> = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).into_iter().collect();
+    roots.push(std::env::temp_dir());
+    png_place(path, &roots)
+}
+
+pub(crate) fn png_place(path: &std::path::Path, roots: &[std::path::PathBuf]) -> Result<(), String> {
     if !path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("png")) {
         return Err("The screenshot path must end in .png.".to_string());
     }
     let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).ok_or("The screenshot path needs a folder.")?;
-    let _ = std::fs::create_dir_all(parent);
+    let roots: Vec<std::path::PathBuf> = roots.iter().filter_map(|r| std::fs::canonicalize(r).ok()).collect();
+    let inside = |dir: &std::path::Path| roots.iter().any(|r| dir.starts_with(r));
+    let refused = || "Screenshots are written only in the temp folder or the Zomboid folder.".to_string();
+    let existing = parent.ancestors().find(|a| a.is_dir()).ok_or_else(refused)?;
+    let existing = std::fs::canonicalize(existing).map_err(|e| format!("Cannot use {}: {}", existing.display(), e))?;
+    if !inside(&existing) {
+        return Err(refused());
+    }
+    std::fs::create_dir_all(parent).map_err(|e| format!("Cannot use {}: {}", parent.display(), e))?;
     let parent = std::fs::canonicalize(parent).map_err(|e| format!("Cannot use {}: {}", parent.display(), e))?;
-    let paths = crate::vfs::studio_paths();
-    let mut roots = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir);
-    roots.push(std::env::temp_dir());
-    if path.is_dir() || !roots.iter().filter_map(|r| std::fs::canonicalize(r).ok()).any(|r| parent.starts_with(r)) {
-        return Err("Screenshots are written only in the temp folder or the Zomboid folder.".to_string());
+    if path.is_dir() || !inside(&parent) {
+        return Err(refused());
     }
     Ok(())
 }
 
 fn handle_get_studio_paths() -> ToolCallResult {
-    let mut paths = serde_json::to_value(crate::vfs::studio_paths()).unwrap_or_default();
+    let mut paths = serde_json::to_value(resolve_paths(&Value::Null)).unwrap_or_default();
     if let Some(o) = paths.as_object_mut() {
+        o.insert("zomboid_folder".into(), serde_json::to_value(crate::zomboid_folder::state_of(&crate::zomboid_folder::saved_choice())).unwrap_or_default());
         o.insert("studio_home".into(), super::studio_home_report());
     }
     ToolCallResult {
@@ -1627,7 +1666,10 @@ fn handle_get_monitor_logs(args: Value) -> ToolCallResult {
     let max_lines = args.get("max_lines").and_then(|v| v.as_u64()).unwrap_or(100) as usize;
     let errors_only = args.get("errors_only").and_then(|v| v.as_bool()).unwrap_or(false);
 
-    let console_path = Path::new(&paths.user_zomboid_dir).join("console.txt");
+    let console_path = match zomboid_of(&paths) {
+        Ok(z) => z.join("console.txt"),
+        Err(e) => return error_result(e),
+    };
     if !console_path.exists() {
         return ToolCallResult {
             content: vec![ToolContent {
@@ -1688,11 +1730,11 @@ fn handle_get_monitor_logs(args: Value) -> ToolCallResult {
 /// One error, with everything around it, written for whoever has to fix it.
 fn handle_get_error_report(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let Some(console_path) = crate::load_order::mod_info::get_all_user_zomboid_dirs(&paths.user_zomboid_dir)
-        .into_iter()
-        .map(|d| d.join("console.txt"))
-        .find(|p| p.is_file())
-    else {
+    let zomboid = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return error_result(e),
+    };
+    let Some(console_path) = Some(zomboid.join("console.txt")).filter(|p| p.is_file()) else {
         return error_result(
             "No console.txt yet. Start Project Zomboid once; the game writes its log there.".to_string(),
         );
@@ -1780,7 +1822,10 @@ fn handle_get_error_report(args: Value) -> ToolCallResult {
 
 fn handle_get_crash_diagnostics(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let console_path = Path::new(&paths.user_zomboid_dir).join("console.txt");
+    let console_path = match zomboid_of(&paths) {
+        Ok(z) => z.join("console.txt"),
+        Err(e) => return error_result(e),
+    };
     if !console_path.exists() {
         return error_result(format!("console.txt not found at: {}", console_path.display()));
     }
@@ -1798,7 +1843,7 @@ fn handle_get_crash_diagnostics(args: Value) -> ToolCallResult {
 
 
 fn handle_list_installed_mods(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let manifests = scan_all_installed_mods(&paths);
 
     ToolCallResult {
@@ -1815,7 +1860,7 @@ fn handle_list_installed_mods(args: Value) -> ToolCallResult {
 }
 
 fn handle_sort_mod_load_order(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let order: Vec<String> = match args.get("order").and_then(|v| v.as_array()) {
         Some(list) => list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
         None => crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default(),
@@ -1834,7 +1879,7 @@ fn handle_sort_mod_load_order(args: Value) -> ToolCallResult {
 }
 
 fn handle_get_mod_health(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let active: Vec<String> = match args.get("active_mod_ids").and_then(|v| v.as_array()) {
         Some(list) => list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
         None => crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default(),
@@ -1855,7 +1900,7 @@ fn handle_get_mod_health(args: Value) -> ToolCallResult {
 }
 
 fn handle_scan_mod_conflicts(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     // As Diagnostics counts them: byte-identical copies, translations (the game reads every mod's)
     // and script definitions (get_mod_health says what the mods disagree about) are no file conflict.
     let raw = scan_conflicts(&paths);
@@ -1919,7 +1964,7 @@ fn handle_merge_lua_scripts(args: Value) -> ToolCallResult {
 }
 
 fn handle_get_master_patch_status(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let pkg_name = args.get("package_folder_name").and_then(|v| v.as_str()).map(|s| s.to_string());
 
     let status = get_master_patch_status(&paths.user_zomboid_dir, &paths.mod_list_ini_path, pkg_name);
@@ -1933,7 +1978,7 @@ fn handle_get_master_patch_status(args: Value) -> ToolCallResult {
 }
 
 fn handle_save_draft_resolution(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let pkg_name = args.get("package_folder_name").and_then(|v| v.as_str()).unwrap_or("MasterPatch");
     let relative_path = args.get("relative_path").and_then(|v| v.as_str()).unwrap_or("");
     let resolved_content = args.get("resolved_content").and_then(|v| v.as_str()).unwrap_or("");
@@ -1982,6 +2027,9 @@ fn handle_save_draft_resolution(args: Value) -> ToolCallResult {
 
 fn handle_launch_game(args: Value) -> ToolCallResult {
     let paths = exec_paths(&args);
+    if let Err(why) = zomboid_of(&paths) {
+        return error_result(why);
+    }
     let agent_mode = args.get("agent_mode").and_then(|v| v.as_bool()).unwrap_or(false);
     let debug_mode = args.get("debug_mode").and_then(|v| v.as_bool()).unwrap_or(!agent_mode);
     let windowed = args.get("windowed").and_then(|v| v.as_bool()).unwrap_or(true);
@@ -2083,7 +2131,7 @@ fn handle_terminate_game(args: Value) -> ToolCallResult {
 }
 
 fn handle_send_game_ipc_command(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let command = match args.get("command") {
         Some(cmd) => cmd.clone(),
         None => return ToolCallResult {
@@ -2117,7 +2165,7 @@ fn handle_send_game_ipc_command(args: Value) -> ToolCallResult {
 }
 
 fn handle_get_game_ipc_response(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
 
     match read_game_ipc_response(&paths.user_zomboid_dir) {
         Ok(resp) => ToolCallResult {
@@ -2141,7 +2189,7 @@ fn handle_get_game_ipc_response(args: Value) -> ToolCallResult {
 }
 
 fn handle_install_bridge_companion_mod(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
 
     let include_claude_agent = args.get("include_claude_agent").and_then(|v| v.as_bool()).unwrap_or(false);
 
@@ -2211,7 +2259,7 @@ fn error_result(message: String) -> ToolCallResult {
 }
 
 fn handle_install_claude_agent_mod(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     match claude_agent::install_claude_agent_mod(&paths.user_zomboid_dir) {
         Ok(msg) => text_result(&json!({ "status": "installed", "mod_id": claude_agent::MOD_ID, "message": msg }), false),
         Err(e) => error_result(format!("Failed to install the Agent mod (PZ Mod Studio - Agent): {}", e)),
@@ -2220,7 +2268,7 @@ fn handle_install_claude_agent_mod(args: Value) -> ToolCallResult {
 
 /// Sends Lua to the Z_ClaudeAgent mod and formats the answer. `status` err/timeout => is_error.
 fn run_agent_lua(args: &Value, code: &str) -> ToolCallResult {
-    let paths = resolve_paths(args);
+    let paths = match folder_paths(args) { Ok(p) => p, Err(r) => return r };
     let timeout_ms = args.get("timeout_ms").and_then(|v| v.as_u64()).unwrap_or(15000);
 
     match claude_agent::eval_lua(&paths.user_zomboid_dir, code, timeout_ms) {
@@ -2253,7 +2301,7 @@ fn handle_agent_eval_lua(args: Value) -> ToolCallResult {
     }
 
     // Poll CA.busy().actions until the timed-action queue is empty or wait_idle_ms passes.
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let start = std::time::Instant::now();
     let deadline = start + std::time::Duration::from_millis(wait_idle_ms);
     let mut idle = json!({ "waited_ms": 0, "idle": false });
@@ -2363,7 +2411,7 @@ fn handle_game_click_window(args: Value) -> ToolCallResult {
 }
 
 fn handle_agent_enter_game(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let timeout_ms = args.get("timeout_ms").and_then(|v| v.as_u64()).unwrap_or(300000);
     let outcome = claude_agent::enter_game(&paths.user_zomboid_dir, timeout_ms);
     let state = outcome.last_state.as_deref().map(|s| {
@@ -2434,7 +2482,7 @@ fn handle_game_window(args: Value) -> ToolCallResult {
 }
 
 fn handle_list_mod_profiles(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     match list_instances(paths.user_zomboid_dir) {
         Ok(list) => ToolCallResult {
             content: vec![ToolContent {
@@ -2457,7 +2505,7 @@ fn handle_list_mod_profiles(args: Value) -> ToolCallResult {
 }
 
 fn handle_create_mod_profile(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let name = match args.get("name").and_then(|v| v.as_str()) {
         Some(n) => n.to_string(),
         None => return ToolCallResult {
@@ -2498,7 +2546,7 @@ fn handle_create_mod_profile(args: Value) -> ToolCallResult {
 }
 
 fn handle_activate_mod_profile(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let profile_id = match args.get("profile_id").and_then(|v| v.as_str()) {
         Some(id) => id.to_string(),
         None => return ToolCallResult {
@@ -2532,7 +2580,7 @@ fn handle_activate_mod_profile(args: Value) -> ToolCallResult {
 }
 
 fn handle_list_available_logs(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let list = list_available_log_files(&paths.user_zomboid_dir);
     ToolCallResult {
         content: vec![ToolContent {
@@ -2621,7 +2669,7 @@ fn arg_str<'a>(args: &'a Value, key: &str) -> &'a str {
 }
 
 fn handle_publish_file_into_package(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     // Without one: the active profile's package (never one built for another profile).
     let package = args.get("package_folder_name").and_then(|v| v.as_str()).unwrap_or("");
     let (relative_path, content) = (arg_str(&args, "relative_path"), arg_str(&args, "content"));
@@ -2635,12 +2683,12 @@ fn handle_publish_file_into_package(args: Value) -> ToolCallResult {
 }
 
 fn handle_get_frame_report(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     json_result::<Option<crate::sandbox::smooth_frames::SmoothFramesReport>>(Ok(crate::sandbox::smooth_frames::read(&paths.user_zomboid_dir)))
 }
 
 fn handle_remove_file_from_package(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let package = args.get("package_folder_name").and_then(|v| v.as_str()).unwrap_or("Z_PZModStudio_MergedPatch");
     let file = arg_str(&args, "file");
     if file.is_empty() {
@@ -2653,7 +2701,7 @@ fn handle_remove_file_from_package(args: Value) -> ToolCallResult {
 }
 
 fn handle_keep_mod_version(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let mod_id = arg_str(&args, "mod_id");
     if mod_id.is_empty() {
         return json_result::<()>(Err("'mod_id' is required.".to_string()));
@@ -2663,7 +2711,7 @@ fn handle_keep_mod_version(args: Value) -> ToolCallResult {
 }
 
 fn handle_list_mod_versions(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let mut round = Value::Null;
     if args.get("keep_now").and_then(|v| v.as_bool()).unwrap_or(false) {
         round = match crate::snapshots::keep_round(&paths, true) {
@@ -2681,7 +2729,7 @@ fn handle_list_mod_versions(args: Value) -> ToolCallResult {
 }
 
 fn handle_mod_versions_settings(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let mut moved = Value::Null;
     let store_dir = arg_str(&args, "store_dir");
     if !store_dir.is_empty() {
@@ -2706,7 +2754,7 @@ fn handle_mod_versions_settings(args: Value) -> ToolCallResult {
 }
 
 fn handle_use_mod_version(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let path = arg_str(&args, "path");
     if path.is_empty() {
         return json_result::<()>(Err("'path' is required (from list_mod_versions).".to_string()));
@@ -2718,7 +2766,7 @@ fn handle_use_mod_version(args: Value) -> ToolCallResult {
 }
 
 fn handle_back_to_workshop_version(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let mod_id = arg_str(&args, "mod_id");
     if mod_id.is_empty() {
         return json_result::<()>(Err("'mod_id' is required.".to_string()));
@@ -2735,7 +2783,7 @@ fn handle_back_to_workshop_version(args: Value) -> ToolCallResult {
 
 /// The Diagnostics fix "make_compatible_copy", as the app's button does it.
 fn handle_make_compatible_copy(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let mod_id = arg_str(&args, "mod_id");
     if mod_id.is_empty() {
         return json_result::<()>(Err("'mod_id' is required.".to_string()));
@@ -2767,8 +2815,9 @@ fn handle_make_compatible_copy(args: Value) -> ToolCallResult {
 /// The Saves screen's remove, rename and bin, for agents.
 fn handle_saves_tool(name: &str, args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else {
-        return error_result("Zomboid folder not found.".to_string());
+    let z = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return error_result(e),
     };
     let game = find_running_pz_pid().is_some();
     let save_id = arg_str(&args, "save_id");
@@ -2827,7 +2876,7 @@ fn handle_saves_tool(name: &str, args: Value) -> ToolCallResult {
 }
 
 fn handle_remove_local_mod(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let mod_id = arg_str(&args, "mod_id");
     if mod_id.is_empty() {
         return json_result::<()>(Err("'mod_id' is required.".to_string()));
@@ -2841,7 +2890,7 @@ fn handle_remove_local_mod(args: Value) -> ToolCallResult {
 }
 
 fn handle_remove_compatible_copy(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let folder = arg_str(&args, "folder");
     if folder.is_empty() {
         return json_result::<()>(Err("'folder' is required.".to_string()));
@@ -2860,7 +2909,7 @@ fn handle_remove_compatible_copy(args: Value) -> ToolCallResult {
 }
 
 fn handle_mp_check_mods(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let ids: Vec<String> = match args.get("mod_ids").and_then(|v| v.as_array()) {
         Some(list) if !list.is_empty() => list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
         _ => crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path).map(|d| d.active_mods).unwrap_or_default(),
@@ -2894,7 +2943,11 @@ fn handle_mp_check_mods(args: Value) -> ToolCallResult {
 
 fn handle_scan_mod_security(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let z = std::path::Path::new(&paths.user_zomboid_dir);
+    let zomboid = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return error_result(e),
+    };
+    let z = zomboid.as_path();
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
     let ids: Vec<String> = match args.get("mod_ids").and_then(|v| v.as_array()) {
         Some(a) if !a.is_empty() => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
@@ -2905,7 +2958,11 @@ fn handle_scan_mod_security(args: Value) -> ToolCallResult {
 
 fn handle_java_patches(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let z = std::path::Path::new(&paths.user_zomboid_dir);
+    let zomboid = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return error_result(e),
+    };
+    let z = zomboid.as_path();
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
     let ids: Vec<String> = match args.get("mod_ids").and_then(|v| v.as_array()) {
         Some(a) if !a.is_empty() => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
@@ -2970,7 +3027,7 @@ fn handle_java_patches(args: Value) -> ToolCallResult {
 
 fn handle_check_mod_api(args: Value) -> ToolCallResult {
     // The game's files of the build this folder plays, as Diagnostics reads them.
-    let paths = crate::game_builds::judged::judged_paths(&resolve_paths(&args));
+    let paths = match folder_paths(&args) { Ok(p) => crate::game_builds::judged::judged_paths(&p), Err(r) => return r };
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
     // The list whose definitions count as known: `active_mod_ids`, else default.txt.
     let active: Vec<String> = match args.get("active_mod_ids").and_then(|v| v.as_array()) {
@@ -2984,18 +3041,22 @@ fn handle_check_mod_api(args: Value) -> ToolCallResult {
     json_result(crate::api_lint::check_mods(&paths, &catalog, &ids, &active))
 }
 
-fn handle_save_inside(args: Value) -> ToolCallResult {
+pub(crate) fn handle_save_inside(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
     let save_id = arg_str(&args, "save_id");
     if save_id.is_empty() {
         return json_result::<()>(Err("'save_id' is required (<mode>/<world>).".to_string()));
     }
-    json_result(crate::save_backup::inside::read(std::path::Path::new(&paths.user_zomboid_dir), save_id))
+    json_result(zomboid_of(&paths).and_then(|z| crate::save_backup::inside::read(&z, save_id)))
 }
 
-fn handle_save_mod_maps(args: Value) -> ToolCallResult {
+pub(crate) fn handle_save_mod_maps(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let z = std::path::Path::new(&paths.user_zomboid_dir);
+    let zomboid = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return json_result::<Value>(Err(e)),
+    };
+    let z = zomboid.as_path();
     let cells = crate::map_cells::map_cells(&paths.pz_install_dir, &paths.workshop_dir, z);
     let fix = args.get("fix").and_then(|v| v.as_bool()).unwrap_or(false);
     let save_id = args.get("save_id").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
@@ -3014,9 +3075,13 @@ fn handle_save_mod_maps(args: Value) -> ToolCallResult {
     })))
 }
 
-fn handle_save_profile_mods(args: Value) -> ToolCallResult {
+pub(crate) fn handle_save_profile_mods(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let z = std::path::Path::new(&paths.user_zomboid_dir);
+    let zomboid = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return json_result::<Value>(Err(e)),
+    };
+    let z = zomboid.as_path();
     let save_id = args.get("save_id").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     if args.get("add").and_then(|v| v.as_bool()).unwrap_or(false) {
         let Some(id) = save_id else { return json_result::<Value>(Err("add needs save_id (<mode>/<world>).".to_string())) };
@@ -3034,11 +3099,11 @@ fn handle_save_profile_mods(args: Value) -> ToolCallResult {
 }
 
 fn handle_workshop_item(args: Value) -> ToolCallResult {
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let ids = crate::workshop::parse_ids(arg_str(&args, "id"));
     let Some(id) = ids.first() else {
         return error_result("id: a Workshop id or its page link".to_string());
     };
-    let paths = resolve_paths(&args);
     // An item the player unsubscribed from is not installed for the app, though Steam keeps its folder a while.
     let unsubscribed = crate::instance_manager::unsubscribed::pending_in(&paths.workshop_dir, &paths.user_zomboid_dir);
     let installed = crate::workshop::local_state(&paths.workshop_dir).and_then(|s| s.items.get(id).cloned()).filter(|_| !unsubscribed.contains(id));
@@ -3075,7 +3140,7 @@ fn handle_workshop_comments(args: Value) -> ToolCallResult {
 }
 
 fn handle_community_index_lookup(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let index = crate::rules::index::current(&paths.user_zomboid_dir);
     let mod_id = arg_str(&args, "mod_id");
     if mod_id.is_empty() {
@@ -3089,8 +3154,9 @@ fn handle_community_index_lookup(args: Value) -> ToolCallResult {
 
 fn handle_learned_on_this_pc(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let Some(zomboid) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else {
-        return error_result("No Zomboid folder found".to_string());
+    let zomboid = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return error_result(e),
     };
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
     let mut learned_now = None;
@@ -3110,8 +3176,9 @@ fn handle_learned_on_this_pc(args: Value) -> ToolCallResult {
 
 fn handle_studio_note(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else {
-        return error_result("No Zomboid folder found".to_string());
+    let z = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return error_result(e),
     };
     let text = arg_str(&args, "text");
     let (mod_id, group) = (arg_str(&args, "mod_id"), arg_str(&args, "group"));
@@ -3126,8 +3193,9 @@ fn handle_studio_note(args: Value) -> ToolCallResult {
 
 fn handle_mod_group(args: Value) -> ToolCallResult {
     let paths = resolve_paths(&args);
-    let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else {
-        return error_result("No Zomboid folder found".to_string());
+    let z = match zomboid_of(&paths) {
+        Ok(z) => z,
+        Err(e) => return error_result(e),
     };
     let group = arg_str(&args, "group");
     let ids: Vec<String> = args.get("mod_ids").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
@@ -3162,7 +3230,7 @@ pub const DOCTOR_READ_TOOLS: &[&str] = &[
 pub const DOCTOR_CONFIRM_TOOLS: &[&str] = &["studio_note", "mod_group", "add_load_rule", "remove_load_rule", "dismiss_index_issue"];
 
 fn handle_dismiss_index_issue(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let (mod_id, title) = (arg_str(&args, "mod_id"), arg_str(&args, "title"));
     if mod_id.is_empty() || title.is_empty() {
         return error_result("mod_id and title are required".to_string());
@@ -3172,23 +3240,23 @@ fn handle_dismiss_index_issue(args: Value) -> ToolCallResult {
 }
 
 fn handle_list_load_rules(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     json_result::<Vec<crate::rules::UserRule>>(Ok(crate::rules::load_rules(&paths.user_zomboid_dir)))
 }
 
 fn handle_add_load_rule(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let note = args.get("note").and_then(|v| v.as_str()).map(str::to_string).filter(|n| !n.trim().is_empty());
     json_result(crate::rules::add_rule(&paths.user_zomboid_dir, arg_str(&args, "mod_id"), arg_str(&args, "after"), note))
 }
 
 fn handle_remove_load_rule(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     json_result(crate::rules::remove_rule(&paths.user_zomboid_dir, arg_str(&args, "mod_id"), arg_str(&args, "after")))
 }
 
 fn handle_list_merged_packages(args: Value) -> ToolCallResult {
-    let paths = resolve_paths(&args);
+    let paths = match folder_paths(&args) { Ok(p) => p, Err(r) => return r };
     let list = list_merged_packages(&paths.user_zomboid_dir, &paths.mod_list_ini_path);
     ToolCallResult {
         content: vec![ToolContent {
@@ -3230,6 +3298,7 @@ mod hardening_tests {
 
     #[test]
     fn logs_and_screenshots_stay_in_their_folders() {
+        let _home = crate::zomboid_folder::empty_test_home();
         assert!(confined_log("C:/Windows/win.ini").is_err());
         let outside = std::env::temp_dir().join(format!("pzms-confined-{}.txt", std::process::id()));
         std::fs::write(&outside, "x").unwrap();
@@ -3241,7 +3310,35 @@ mod hardening_tests {
     }
 
     #[test]
+    fn get_mod_health_offers_no_fix_on_a_row_with_nothing_to_do() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let root = std::env::temp_dir().join(format!("pzms-mcp-health-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let tool = root.join("workshop").join("777").join("mods").join("Tool");
+        std::fs::create_dir_all(tool.join("42")).unwrap();
+        std::fs::write(tool.join("mod.info"), "id=Tool\nname=Tool\n").unwrap();
+        std::fs::write(tool.join("helper.exe"), b"x").unwrap();
+        let z = root.join("Zomboid");
+        std::fs::create_dir_all(z.join("mods")).unwrap();
+        std::fs::create_dir_all(root.join("game")).unwrap();
+        let r = execute_tool("get_mod_health", json!({
+            "user_zomboid_dir": z.to_string_lossy(),
+            "workshop_dir": root.join("workshop").to_string_lossy(),
+            "pz_install_dir": root.join("game").to_string_lossy(),
+            "active_mod_ids": ["Tool"],
+        }));
+        let _ = std::fs::remove_dir_all(&root);
+        let v: Value = serde_json::from_str(&r.content[0].text).unwrap();
+        let issues = v["issues"].as_array().cloned().unwrap_or_default();
+        assert!(issues.iter().any(|i| i["code"] == "security_executable"), "{}", r.content[0].text);
+        for i in issues.iter().filter(|i| i["state"] == "info" || i["code"].as_str().is_some_and(|c| c.starts_with("security_"))) {
+            assert_eq!(i["fixes"], json!([]), "{}", i);
+        }
+    }
+
+    #[test]
     fn a_server_name_cannot_walk_out_of_the_server_folder() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let r = execute_tool("server_start", json!({ "name": "../../secret" }));
         assert!(r.is_error && r.content[0].text.contains("letters"), "{}", r.content[0].text);
     }

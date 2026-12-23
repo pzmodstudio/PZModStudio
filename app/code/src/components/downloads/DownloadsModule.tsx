@@ -8,7 +8,8 @@ import type { DownloadRow, StudioPathsUI } from '../../types';
 import { PageHeader } from '../../theme/ui';
 import { TONE } from '../../theme/ui-browse';
 import { JobRows } from './JobRows';
-import { canMoveUp, downloadCounts, failReason, originLabel, removableIds, rowPercent, sizeText } from '../../utils/downloads';
+import { canMoveUp, downloadCounts, failReason, originLabel, removableIds, rowPercent } from '../../utils/downloads';
+import { formatBytes } from '../../utils/bytes';
 import { ask } from '../common/ask';
 
 interface DownloadsModuleProps {
@@ -154,7 +155,7 @@ export const DownloadsModule: React.FC<DownloadsModuleProps> = ({ paths, onRemov
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-semibold text-sm text-slate-100 truncate" title={row.id}>{item?.title ?? row.id}</span>
-                  {item?.size ? <span className="text-[10px] font-mono text-slate-500 shrink-0">{sizeText(item.size)}</span> : null}
+                  {item?.size ? <span className="text-[10px] font-mono text-slate-500 shrink-0">{formatBytes(item.size)}</span> : null}
                   {row.update && <span className="pz-quiet text-[10px] px-1.5 rounded border border-slate-700 text-slate-400 shrink-0">{t('downloads.update')}</span>}
                 </div>
                 <div className="pz-quiet text-[11px] text-slate-400 truncate">{t('downloads.from', { origin: originLabel(row.origin, t) })}</div>
@@ -164,7 +165,7 @@ export const DownloadsModule: React.FC<DownloadsModuleProps> = ({ paths, onRemov
                       {pct != null ? <div className="h-full bg-sky-500 transition-[width] duration-700" style={{ width: `${pct}%` }} /> : <div className="h-full w-1/3 bg-sky-500/70 animate-pulse" />}
                     </div>
                     <div className="text-[10px] font-mono text-slate-500">
-                      {row.state === 'downloading' && row.total_bytes ? `${sizeText(row.done_bytes ?? 0) || '0 KB'} / ${sizeText(row.total_bytes)}` : ''}
+                      {row.state === 'downloading' && row.total_bytes ? `${formatBytes(row.done_bytes ?? 0)} / ${formatBytes(row.total_bytes)}` : ''}
                       {row.job_others > 0 ? ` ${t('downloads.jobShared', { count: row.job_others })}` : ''}
                     </div>
                   </div>

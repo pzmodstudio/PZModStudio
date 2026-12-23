@@ -1,6 +1,6 @@
 ---
 id: developer
-version: 1
+version: 2
 aliases: 
 ---
 # Desenvolvedor
@@ -13,12 +13,7 @@ A tela só aparece na barra lateral quando o interruptor **Dev** está ligado (v
 
 ## Criando um mod novo
 
-1. Abra a aba **Mod novo**.
-2. Preencha **Nome**, **ID** (a pasta e a entrada na lista: letras, números, `_` e `-`; ele acompanha o nome até você mudá-lo), **Autor** e **Descrição**.
-3. Marque **Build 41 também** se o mod também deve funcionar na Build 41.
-4. Clique em **Criar**.
-
-O Studio cria o mod em `Zomboid/mods` do jeito que a Build 42 o lê: `42/mod.info`, as pastas `42/media/lua/client`, `server` e `shared`, `42/media/scripts`, `common/media/lua`, um pôster para substituir e um arquivo Lua que imprime o nome do mod quando o jogo o carrega. Ele recusa um ID que não seja um nome simples ou uma pasta que já existe. **Abrir a pasta** a abre no Explorador do Windows, e o mod novo é escolhido como aquele em que você está trabalhando. Ative-o na Lista de Mods quando estiver pronto.
+A aba **Mod novo** monta as pastas e os arquivos de um mod novo em `Zomboid/mods` e o escolhe como aquele em que você está trabalhando. Os passos e o que ela cria estão em [Fazendo um mod](wiki:make-a-mod).
 
 ## Escolhendo o mod em que você trabalha
 
@@ -95,3 +90,9 @@ Na aba **Mapas**, o TileZed desenha os tiles de cada célula (prédios, cômodos
 - Recarregar precisa do jogo rodando com o mod da ponte ativado; as outras ferramentas não precisam do jogo.
 - Recarregar no jogo funciona sem reiniciar; uma constante que você mudou numa tabela mantém o valor antigo até um Reset Lua completo.
 - Todas as ferramentas, menos **Oficina**, **Mapas** e **Mod novo**, precisam de um mod escolhido cuja pasta o Studio conheça.
+
+## Continue
+
+- [Oficina · Etiqueta de papel](help:field-lab)
+- [Verificar item e receita em Lua](help:field-check)
+- [Atualizar seu mod](help:field-release)

@@ -4,11 +4,10 @@ import { Check, Download, FolderOpen, HardDrive, Loader2, RefreshCw, X } from 'l
 import { DedicatedView, StudioPathsUI } from '../../types';
 import { TauriService, explainError } from '../../services/tauri';
 import { isWindows } from '../../utils/platform';
+import { formatBytes } from '../../utils/bytes';
 import { BuildsApi } from '../builds/buildsApi';
 import { SteamBranch, branchOptions } from '../builds/gameBuilds';
 
-const gb = (bytes?: number | null) => (bytes ? `${(bytes / 1024 ** 3).toFixed(bytes > 10 * 1024 ** 3 ? 0 : 1)} GB` : '');
-const mb = (bytes?: number | null) => (bytes ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : '');
 
 /**
  * Which program starts the Studio's servers: the game's own files (default), or the official
@@ -108,7 +107,7 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
     }
   };
 
-  const useSource = async (source: 'game' | 'dedicated') => {
+  const pickSource = async (source: 'game' | 'dedicated') => {
     setBusy(true);
     setNote(null);
     try {
@@ -151,7 +150,7 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
             <button
               type="button"
               disabled={busy || serverRunning}
-              onClick={() => void useSource('game')}
+              onClick={() => void pickSource('game')}
               className={`pz-card p-2.5 text-left text-[11px] border cursor-pointer disabled:cursor-not-allowed ${!usingDedicated ? 'bg-purple-950/60 border-purple-500 text-purple-100' : 'bg-slate-900 border-slate-800 text-slate-300'}`}
             >
               <div className="font-bold">{t('servers.dedicated.sourceGame')}</div>
@@ -160,7 +159,7 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
             <button
               type="button"
               disabled={busy || serverRunning || !chosen?.ready}
-              onClick={() => void useSource('dedicated')}
+              onClick={() => void pickSource('dedicated')}
               className={`pz-card p-2.5 text-left text-[11px] border cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${usingDedicated ? 'bg-purple-950/60 border-purple-500 text-purple-100' : 'bg-slate-900 border-slate-800 text-slate-300'}`}
             >
               <div className="font-bold">{t('servers.dedicated.sourceDedicated')}</div>
@@ -184,7 +183,7 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
             </div>
             {chosen ? (
               <p className="text-[11px] text-emerald-300/90">
-                {t('servers.dedicated.found', { build: chosen.build_id ?? '?', branch: branchLabel(chosen.branch), size: gb(chosen.size_on_disk) || '?' })}
+                {t('servers.dedicated.found', { build: chosen.build_id ?? '?', branch: branchLabel(chosen.branch), size: chosen.size_on_disk ? formatBytes(chosen.size_on_disk) : '?' })}
                 {chosen.incomplete && <span className="text-amber-300"> {t('servers.dedicated.incomplete')}</span>}
                 {chosen.version && <span> {t('servers.dedicated.version', { version: chosen.version })}</span>}
                 {chosen.check_due && !chosen.incomplete && <span className="text-amber-300"> {t('servers.dedicated.checkDue')}</span>}
@@ -266,7 +265,7 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
                 {p.running ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : p.phase === 'done' ? <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> : <X className="w-3.5 h-3.5 text-red-400" aria-hidden="true" />}
                 <span>{p.phase === 'done' && p.up_to_date ? t('servers.dedicated.phase.upToDate') : t(`servers.dedicated.phase.${p.phase}`, { defaultValue: p.phase })}</span>
                 {p.percent != null && <span className="font-mono text-purple-300">{p.percent.toFixed(1)}%</span>}
-                {p.total_bytes ? <span className="font-mono text-slate-400">{p.phase === 'download_steamcmd' || p.phase === 'steamcmd_update' ? `${mb(p.done_bytes)} / ${mb(p.total_bytes)}` : `${gb(p.done_bytes)} / ${gb(p.total_bytes)}`}</span> : null}
+                {p.total_bytes ? <span className="font-mono text-slate-400">{`${formatBytes(p.done_bytes)} / ${formatBytes(p.total_bytes)}`}</span> : null}
               </div>
               {p.percent != null && (
                 <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
@@ -275,7 +274,7 @@ export const DedicatedServerPanel: React.FC<{ paths: StudioPathsUI; serverRunnin
               )}
               {/* SteamCMD sets the files' full size before it fills them: while its own bytes are shown, the folder's size says nothing. */}
               {p.disk_bytes && !(p.running && p.total_bytes) ? (
-                <div className="text-slate-400">{t(p.running ? 'servers.dedicated.onDisk' : 'servers.dedicated.folderSize', { size: gb(p.disk_bytes) || mb(p.disk_bytes) })}</div>
+                <div className="text-slate-400">{t(p.running ? 'servers.dedicated.onDisk' : 'servers.dedicated.folderSize', { size: formatBytes(p.disk_bytes) })}</div>
               ) : null}
               {p.line && <div className="font-mono text-slate-500 break-all">{p.line}</div>}
               {p.error && <div className="text-red-300">{explain(p.error)}</div>}

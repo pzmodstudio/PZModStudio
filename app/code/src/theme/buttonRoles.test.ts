@@ -71,7 +71,7 @@ describe('buttons keep their role, so every look draws their words', () => {
 
   it('dim slate text on dark glass is lifted to AA', () => {
     const type = read('./type.css');
-    expect(type).toContain(':where(html) .text-slate-500:where(:not(.hub-ink *, .pz-btn *, html[data-theme="survival"][data-paper="paper"]:not([data-kit-ready]) .pz-surface-paper *))');
+    expect(type).toContain(':where(html) :is(.text-slate-500, .text-ink-5):where(:not(.hub-ink *, .pz-btn *, html[data-theme="survival"][data-paper="paper"]:not([data-kit-ready]) .pz-surface-paper *))');
     expect(contrastRatio('#8698b0', '#172543')).toBeGreaterThanOrEqual(MIN_CONTRAST);
   });
 });

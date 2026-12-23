@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { FolderInput, FolderOpen, ImageIcon, Loader2, Play, Trash2, Undo2 } from 'lucide-react';
 import { Button, Heading, Panel } from '../../theme/ui';
 import { TauriService } from '../../services/tauri';
-import { GALLERY_KINDS, MediaBinFile, MediaFile, MediaInfo, MediaKind, MediaService, canRemoveMedia, mediaSize, mediaUse } from '../../services/media';
+import { GALLERY_KINDS, MediaBinFile, MediaFile, MediaInfo, MediaKind, MediaService, canRemoveMedia, mediaUse } from '../../services/media';
+import { formatBytes } from '../../utils/bytes';
 import { useAppearance } from '../../theme/useAppearance';
 import { ask } from '../common/ask';
 import type { StudioPathsUI } from './SettingsModule';
@@ -38,7 +39,7 @@ const Thumb: React.FC<{ kind: MediaKind; file: MediaFile; onUse?: () => void; on
       ) : (
         <div className="w-full h-14 rounded bg-slate-900" />
       )}
-      <div className="truncate text-slate-300" title={`${file.original || file.name} · ${mediaSize(file.bytes)}`}>
+      <div className="truncate text-slate-300" title={`${file.original || file.name} · ${formatBytes(file.bytes)}`}>
         {file.original || file.name}
       </div>
       {uses.length > 0 ? (
@@ -114,14 +115,14 @@ export const MediaCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) => {
       const plan = await MediaService.movePlan(paths, chosen);
       if (plan.unchanged) return t('media.movedSame', { folder: plan.to });
       if (plan.refused) throw plan.refused;
-      if (!(await ask({ title: t('media.moveTitle'), body: t('media.moveConfirm', { from: plan.from, to: plan.to, size: mediaSize(plan.bytes), files: plan.files }), confirm: t('media.move') }))) return null;
+      if (!(await ask({ title: t('media.moveTitle'), body: t('media.moveConfirm', { from: plan.from, to: plan.to, size: formatBytes(plan.bytes), files: plan.files }), confirm: t('media.move') }))) return null;
       const out = await MediaService.move(paths, chosen);
-      return out.old_left ? t('media.movedOldLeft', { folder: out.to, why: out.old_left }) : t('media.moved', { folder: out.to, size: mediaSize(out.bytes) });
+      return out.old_left ? t('media.movedOldLeft', { folder: out.to, why: out.old_left }) : t('media.moved', { folder: out.to, size: formatBytes(out.bytes) });
     });
     setBusy(false);
   };
 
-  const useBackground = (f: MediaFile) =>
+  const applyBackground = (f: MediaFile) =>
     act(async () => {
       await TauriService.appearanceBackgroundSet(f.path);
       saveLook({ ...look, bgImage: true, bgStamp: Date.now() });
@@ -129,7 +130,7 @@ export const MediaCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) => {
     });
 
   const emptyBin = async () => {
-    if (!(await ask({ title: t('media.emptyBin'), body: t('media.emptyBinConfirm', { files: info?.bin_files ?? 0, size: mediaSize(info?.bin_bytes ?? 0) }), confirm: t('media.emptyBin'), danger: true }))) return;
+    if (!(await ask({ title: t('media.emptyBin'), body: t('media.emptyBinConfirm', { files: info?.bin_files ?? 0, size: formatBytes(info?.bin_bytes ?? 0) }), confirm: t('media.emptyBin'), danger: true }))) return;
     await act(async () => t('media.emptied', { count: await MediaService.emptyBin() }));
   };
 
@@ -144,7 +145,7 @@ export const MediaCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) => {
         <div className="pz-body flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
           <span className="font-mono text-slate-200 break-all">{info.folder}</span>
           <span className="text-slate-500">
-            {t('media.size', { size: mediaSize(info.bytes), files: info.files })}
+            {t('media.size', { size: formatBytes(info.bytes), files: info.files })}
             {!info.chosen && ` ${t('media.defaultFolder')}`}
           </span>
           <Button kind="quiet" size="sm" onClick={() => void MediaService.openFolder()}>
@@ -175,7 +176,7 @@ export const MediaCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) => {
                   {t(`media.kind_${k.kind}`)}
                 </button>
                 <span className="text-slate-400">{t(`media.what_${k.kind}`)}</span>
-                <span className="text-slate-500">{k.files > 0 ? t('media.kindSize', { files: k.files, size: mediaSize(k.bytes) }) : t('media.empty')}</span>
+                <span className="text-slate-500">{k.files > 0 ? t('media.kindSize', { files: k.files, size: formatBytes(k.bytes) }) : t('media.empty')}</span>
                 <button type="button" onClick={() => void MediaService.openFolder(k.kind)} className="text-slate-500 hover:text-slate-200 cursor-pointer" aria-label={t('media.open')} title={k.dir}>
                   <FolderOpen className="w-3 h-3" aria-hidden="true" />
                 </button>
@@ -187,7 +188,7 @@ export const MediaCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) => {
                       key={f.name}
                       kind={k.kind}
                       file={f}
-                      onUse={k.kind === 'backgrounds' ? () => void useBackground(f) : undefined}
+                      onUse={k.kind === 'backgrounds' ? () => void applyBackground(f) : undefined}
                       onRemove={() =>
                         void act(async () => {
                           await MediaService.remove(k.kind, f.name);
@@ -216,7 +217,7 @@ export const MediaCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) => {
             <>
               <button type="button" onClick={() => setShowBin(!showBin)} className="hover:text-slate-200 cursor-pointer" aria-expanded={showBin}>
                 {showBin ? '▾ ' : '▸ '}
-                {t('media.bin', { files: info.bin_files, size: mediaSize(info.bin_bytes) })}
+                {t('media.bin', { files: info.bin_files, size: formatBytes(info.bin_bytes) })}
               </button>
               <Button kind="quiet" size="sm" onClick={() => void emptyBin()}>
                 <Trash2 className="w-3 h-3" aria-hidden="true" /> {t('media.emptyBin')}
@@ -231,7 +232,7 @@ export const MediaCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) => {
             <li key={b.id} className="flex items-center gap-2">
               <span className="text-slate-500">{t(`media.kind_${b.kind}`)}</span>
               <span className="font-mono truncate">{b.name}</span>
-              <span className="text-slate-500">{mediaSize(b.bytes)}</span>
+              <span className="text-slate-500">{formatBytes(b.bytes)}</span>
               <button type="button" onClick={() =>
                   void act(async () => {
                     await MediaService.restore(b.id);

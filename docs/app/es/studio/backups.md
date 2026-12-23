@@ -1,16 +1,18 @@
 ---
 id: backups
-version: 1
+version: 2
 aliases: copia de seguridad, respaldo, backup, restaurar, zip
 ---
 # Copias de seguridad
 
 El Studio hace copias de tus partidas solo, en los momentos en que una partida corre más riesgo, y vos también podés hacer una. Las copias son zips en `Zomboid/PZModStudio_SaveBackups`, revisados después de escribirlos. [Mostrame](show:module.SAVES)
 
-## Guardar y restaurar
+## Copia antes de cargar una partida con cambios de mods
 
-Una copia fijada se guarda para siempre y nunca se borra para hacer lugar. **Restaurar** primero hace una copia de la partida como está ahora, así una restauración se puede deshacer. Mirá [Partidas](help:saves) para cada botón.
+[**La app**](ui:settings.tab.app) · **Automática** / **Preguntarme en el juego** / **Desactivada**
 
-## También las listas
+**Crear una copia al salir de la partida**. La copia al salir es independiente. Se mantienen las copias manuales y las de protección al restaurar.
 
-El Studio también guarda copias de tus listas de mods, en su propia carpeta. Mirá [Carpetas y enlaces](wiki:folders).
+Fijá una copia para conservarla. Antes de restaurar, Studio guarda el estado actual. Las listas tienen copias aparte.
+
+[Partidas](help:saves) · [Zomboid](wiki:folders)

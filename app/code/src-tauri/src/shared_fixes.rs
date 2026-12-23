@@ -23,7 +23,6 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::catalog::{ModCatalog, ModSource};
-use crate::load_order::mod_info::get_existing_user_zomboid_dirs;
 use crate::origins::{self, ModOrigin};
 
 pub const REGISTRY_FILE: &str = "PZModStudio_JarPatches.json";
@@ -106,10 +105,14 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn unhex(text: &str) -> Result<Vec<u8>, String> {
-    if text.len() % 2 != 0 {
+    let bytes = text.as_bytes();
+    if bytes.len() % 2 != 0 || !text.is_ascii() {
         return Err("Invalid patch data.".to_string());
     }
-    (0..text.len()).step_by(2).map(|i| u8::from_str_radix(&text[i..i + 2], 16).map_err(|_| "Invalid patch data.".to_string())).collect()
+    bytes
+        .chunks(2)
+        .map(|pair| std::str::from_utf8(pair).ok().and_then(|s| u8::from_str_radix(s, 16).ok()).ok_or_else(|| "Invalid patch data.".to_string()))
+        .collect()
 }
 
 /// The edits that turn `before` into `after`: positions in `before`, new bytes only.
@@ -246,20 +249,6 @@ fn jar_has_patch(path: &Path, patch: &JarPatch) -> bool {
     patch.entries.iter().all(|p| entries.iter().any(|e| e.name == p.name && sha256_hex(&e.data) == p.after_sha256))
 }
 
-fn is_link(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|m| {
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            m.file_type().is_symlink() || m.file_attributes() & 0x400 != 0
-        }
-        #[cfg(not(windows))]
-        {
-            m.file_type().is_symlink()
-        }
-    })
-}
-
 /// The pack's `jar` as a file inside `root`: a relative `.jar` path with no `..`, drive or link
 /// on the way, so a pack can never name a jar outside the mod folder.
 pub fn resolve_jar(root: &Path, jar: &str) -> Result<PathBuf, String> {
@@ -269,7 +258,7 @@ pub fn resolve_jar(root: &Path, jar: &str) -> Result<PathBuf, String> {
     let mut walk = root.to_path_buf();
     for comp in Path::new(jar.trim()).components() {
         walk.push(comp);
-        if is_link(&walk) {
+        if crate::platform::is_reparse_point(&walk) {
             return Err(refused());
         }
     }
@@ -286,11 +275,11 @@ fn check_jar_name(jar: &str) -> Result<(), String> {
     if !jar.trim().to_ascii_lowercase().ends_with(".jar") || jar.contains(':') || jar.starts_with('/') || jar.starts_with('\\') {
         return Err(refused());
     }
-    crate::patch_generator::safe_join(Path::new("x"), jar).map(|_| ()).map_err(|_| refused())
+    crate::patch_generator::safe_join(Path::new("x"), &jar.replace('\\', "/")).map(|_| ()).map_err(|_| refused())
 }
 
 fn zomboid(user_zomboid_dir: &str) -> Result<PathBuf, String> {
-    get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next().ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?)
 }
 
 pub fn load_registry(zomboid_dir: &Path) -> Vec<JarPatch> {
@@ -299,6 +288,7 @@ pub fn load_registry(zomboid_dir: &Path) -> Vec<JarPatch> {
 
 /// Keeps a jar patch (replacing an older one for the same mod and jar).
 pub fn remember(zomboid_dir: &Path, patch: &JarPatch) -> Result<(), String> {
+    let _held = crate::file_lock::hold_store(zomboid_dir, "jar_patches.lock")?;
     let mut all: Vec<JarPatch> = crate::load_order::ini_parser::read_json_for_write(&zomboid_dir.studio(REGISTRY_FILE))?;
     all.retain(|p| !(p.mod_id == patch.mod_id && p.jar == patch.jar));
     all.push(patch.clone());
@@ -455,7 +445,7 @@ fn apply_patch(paths: &crate::vfs::StudioPaths, z: &Path, catalog: &ModCatalog, 
     };
     let dest_root = PathBuf::from(&copy.destination);
     let in_mods = match (dest_root.canonicalize(), z.join("mods").canonicalize()) {
-        (Ok(d), Ok(m)) => d.starts_with(&m) && !is_link(&dest_root),
+        (Ok(d), Ok(m)) => d.starts_with(&m) && !crate::platform::is_reparse_point(&dest_root),
         _ => false,
     };
     let target = match resolve_jar(&dest_root, &patch.jar) {
@@ -481,6 +471,28 @@ fn apply_patch(paths: &crate::vfs::StudioPaths, z: &Path, catalog: &ModCatalog, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn jar_patches_kept_at_once_are_all_kept() {
+        let z = std::env::temp_dir().join(format!("pzms-jar-race-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        fs::create_dir_all(&z).unwrap();
+        let dir = z.clone();
+        crate::file_lock::race::in_threads(4, 20, move |w, i| {
+            let patch = JarPatch { mod_id: format!("Mod{}_{}", w, i), workshop_id: None, jar: "42/media/java/x.jar".into(), jar_sha256: String::new(), note: String::new(), entries: vec![] };
+            remember(&dir, &patch).unwrap();
+        });
+        assert_eq!(load_registry(&z).len(), 80);
+        let _ = fs::remove_dir_all(&z);
+    }
+
+    #[test]
+    fn patch_data_that_is_not_plain_hex_is_refused_without_a_panic() {
+        assert_eq!(unhex("0aff"), Ok(vec![0x0a, 0xff]));
+        assert!(unhex("aéa").is_err());
+        assert!(unhex("0g").is_err());
+        assert!(unhex("abc").is_err());
+    }
 
     #[test]
     fn edits_turn_before_into_after_and_carry_only_new_bytes() {

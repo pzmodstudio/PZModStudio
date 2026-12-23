@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { ModInfo, BisectSession, TranslatedErrorCard } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, backendSays, explainError } from '../../services/tauri';
-import { Crosshair, Play, ThumbsDown, ThumbsUp, Undo2, ChevronDown, ChevronRight, Search, Wrench } from 'lucide-react';
+import { Crosshair, Play, ThumbsDown, ThumbsUp, Undo2, ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cardText } from '../../i18n/backendText';
 import { tHtml } from '../../i18n/html';
 import { ask } from '../common/ask';
+import { disableWithUsers } from '../../utils/healthFix';
 
 interface BisectPanelProps {
   paths: StudioPathsUI;
@@ -17,8 +18,6 @@ interface BisectPanelProps {
   cards?: TranslatedErrorCard[];
   /** Puts a term in the console search, so the lines about that mod are in front of you. */
   onInspect?: (term: string) => void;
-  /** Opens the Merger on that mod's files, or on the file the log named. */
-  onPatchMod?: (modId: string, fileHint?: string | null) => void;
 }
 
 /**
@@ -32,7 +31,6 @@ export const BisectPanel: React.FC<BisectPanelProps> = ({
   onRefreshMods,
   cards = [],
   onInspect,
-  onPatchMod,
 }) => {
   const { t } = useTranslation();
   const [session, setSession] = useState<BisectSession | null>(null);
@@ -56,6 +54,7 @@ export const BisectPanel: React.FC<BisectPanelProps> = ({
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths.user_zomboid_dir]);
 
   const nameOf = (id: string) => mods.find((m) => m.mod_id === id)?.name ?? id;
@@ -110,8 +109,11 @@ export const BisectPanel: React.FC<BisectPanelProps> = ({
 
   const handleSwitchOffCulprit = (id: string) =>
     run(async () => {
-      const active = mods.filter((m) => m.enabled).map((m) => m.mod_id).filter((m) => m !== id);
-      await TauriService.writeModListIni(paths.mod_list_ini_path, active);
+      const off = disableWithUsers(mods, id);
+      if (!off) return;
+      const name = mods.find((m) => m.mod_id === id)?.name ?? id;
+      if (off.users.length && !(await ask(t('health.confirmDisableWithUsers', { name, users: off.users.join(', ') })))) return;
+      await TauriService.writeModListIni(paths.mod_list_ini_path, off.next.filter((m) => m.enabled).map((m) => m.mod_id));
       setSession(null);
       onRefreshMods();
     });
@@ -128,8 +130,6 @@ export const BisectPanel: React.FC<BisectPanelProps> = ({
   const culpritCards = session?.culprit
     ? cards.filter((c) => c.mod_name && (c.mod_name === culpritMod?.name || c.mod_name === session.culprit))
     : [];
-  const fileNamed = (card: TranslatedErrorCard): string | null =>
-    card.source_file ? card.source_file.split(/[/\\]/).pop() || null : null;
 
   return (
     <div
@@ -323,22 +323,12 @@ export const BisectPanel: React.FC<BisectPanelProps> = ({
                             <span className="text-[10px] text-slate-300 truncate flex-1" title={card.raw_error}>
                               {cardText(card, 'explanation')}
                             </span>
-                            {onPatchMod && fileNamed(card) && (
-                              <button
-                                type="button"
-                                onClick={() => onPatchMod(session!.culprit!, fileNamed(card))}
-                                className="shrink-0 text-[10px] px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-200 hover:bg-amber-950/40 cursor-pointer flex items-center gap-1"
-                                title={t('monitor.bisect.patchFileTitle', { file: fileNamed(card) })}
-                              >
-                                <Wrench className="w-3 h-3" aria-hidden="true" />
-                                {t('monitor.bisect.patchFile', { file: fileNamed(card) })}
-                              </button>
-                            )}
                           </div>
                         ))}
+                        <div className="pz-quiet text-[10px] leading-relaxed">{t('monitor.bisect.tellAuthor')}</div>
                       </>
                     ) : (
-                      <div className="pz-quiet text-[10px] text-slate-400 leading-relaxed">{t('monitor.bisect.logNeverNames')}</div>
+                      <div className="pz-quiet text-[10px] text-slate-400 leading-relaxed">{t('monitor.bisect.neverNamedWords')}</div>
                     )}
                     {onInspect && (
                       <button
@@ -353,24 +343,15 @@ export const BisectPanel: React.FC<BisectPanelProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {onPatchMod && (
+                    {disableWithUsers(mods, session!.culprit!) && (
                       <button data-tone="neutral"
-                        onClick={() => onPatchMod(session!.culprit!, null)}
+                        onClick={() => handleSwitchOffCulprit(session!.culprit!)}
                         disabled={busy}
-                        className="pz-btn flex-1 flex items-center justify-center gap-1.5 py-1.5 bg-amber-950/50 hover:bg-amber-900/50 border border-amber-800/70 text-amber-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
-                        title={t('monitor.bisect.patchAnyTitle')}
+                        className="pz-btn flex-1 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
                       >
-                        <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
-                        {t('monitor.bisect.patchAFile')}
+                        {t('monitor.bisect.switchOff')}
                       </button>
                     )}
-                    <button data-tone="neutral"
-                      onClick={() => handleSwitchOffCulprit(session!.culprit!)}
-                      disabled={busy}
-                      className="pz-btn flex-1 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      {t('monitor.bisect.switchOff')}
-                    </button>
                     <button data-tone="neutral"
                       onClick={() => setSession(null)}
                       className="pz-btn px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-medium transition cursor-pointer"

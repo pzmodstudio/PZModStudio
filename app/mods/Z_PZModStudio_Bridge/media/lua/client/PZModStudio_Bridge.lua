@@ -169,7 +169,7 @@ Bridge.PRIVILEGED_ACTIONS = {
 function Bridge.IsStaff(player)
     local ok, level = pcall(function() return player:getAccessLevel() end)
     local lvl = ok and level and tostring(level):lower() or "none"
-    return lvl ~= "none" and lvl ~= "" and lvl ~= "nil" and lvl ~= "player"
+    return lvl == "admin" or lvl == "moderator" or lvl == "gm" or lvl == "overseer"
 end
 
 function Bridge.ExecuteCommand(jsonStr, player)

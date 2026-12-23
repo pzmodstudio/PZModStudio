@@ -58,37 +58,47 @@ export const goModule = async (page, step) => {
   await page.evaluate(([ev, screen, s]) => window.dispatchEvent(new CustomEvent(ev, { detail: { screen, sub: s } })), [REVEAL_EVENT, tab, sub.toUpperCase()]);
 };
 
-export const shoot = async (opts) => {
-  const { url, rec, kit, theme, fresh, view, language, online, modules, out, video, width, height, settleMs, timeoutMs, storage } = opts;
-  mkdirSync(out, { recursive: true });
+export const launchBrowser = () => chromium.launch({ channel: 'msedge', headless: true, args: ['--disable-component-update', '--disable-background-networking', '--no-first-run'] });
+
+export const openPage = async (browser, opts, report) => {
+  const { url, rec, kit, theme, fresh, view, language, online, out, video, width, height, settleMs, timeoutMs, storage } = opts;
   const label = kit && kit !== 'none' ? kit : theme || 'nokit';
-  const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--disable-component-update', '--disable-background-networking', '--no-first-run'] });
-  const report = { rec, kit: label, url, shots: [], errors: [], missing: [], video: null };
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+  await context.addInitScript(seedStorage, { kit, theme, fresh: !!fresh, view: fresh ? view : view || 'complete', calmKeys: CALM_KEYS, language, storage });
+  for (const { script, arg } of opts.initScripts ?? []) await context.addInitScript(script, arg);
+  if (!online) await context.route((u) => !LOCAL.test(u.href), (r) => r.abort());
+  await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    const st = document.createElement('style');
+    st.textContent = 'vite-error-overlay{display:none!important}';
+    document.head.appendChild(st);
+  }));
+  const page = await context.newPage();
+  page.on('pageerror', (e) => report.errors.push(String(e?.stack ?? e?.message ?? e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') report.errors.push(m.text());
+  });
+  const rec$ = video ? await startVideo(page, out) : null;
+  await page.goto(`${url}?rec=${encodeURIComponent(rec)}`, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+  await page.waitForSelector('[data-nav-order]', { timeout: timeoutMs }).catch(async (e) => {
+    await page.screenshot({ path: join(out, `error-${label}.png`) }).catch(() => undefined);
+    writeFileSync(join(out, `report-${label}.json`), JSON.stringify({ ...report, missing: await page.evaluate(() => window.__pzTestMode?.missing ?? []) }, null, 2));
+    throw e;
+  });
+  if (kit && kit !== 'none') await page.waitForSelector(`html[data-kit-ready="${kit}"]`, { timeout: timeoutMs }).catch(() => report.errors.push(`kit ${kit} did not become ready`));
+  if (!fresh) await page.keyboard.press('Shift');
+  await page.waitForSelector('[data-object="loading"]', { state: 'detached', timeout: timeoutMs }).catch(() => report.errors.push('splash did not leave'));
+  await page.waitForTimeout(settleMs);
+  return { context, page, rec$ };
+};
+
+export const shoot = async (opts) => {
+  const { modules, out, settleMs } = opts;
+  mkdirSync(out, { recursive: true });
+  const label = opts.kit && opts.kit !== 'none' ? opts.kit : opts.theme || 'nokit';
+  const browser = await launchBrowser();
+  const report = { rec: opts.rec, kit: label, url: opts.url, shots: [], errors: [], missing: [], video: null };
   try {
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block' });
-    await context.addInitScript(seedStorage, { kit, theme, fresh: !!fresh, view: fresh ? view : view || 'complete', calmKeys: CALM_KEYS, language, storage });
-    if (!online) await context.route((u) => !LOCAL.test(u.href), (r) => r.abort());
-    await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
-      const st = document.createElement('style');
-      st.textContent = 'vite-error-overlay{display:none!important}';
-      document.head.appendChild(st);
-    }));
-    const page = await context.newPage();
-    page.on('pageerror', (e) => report.errors.push(String(e?.stack ?? e?.message ?? e)));
-    page.on('console', (m) => {
-      if (m.type() === 'error') report.errors.push(m.text());
-    });
-    const rec$ = video ? await startVideo(page, out) : null;
-    await page.goto(`${url}?rec=${encodeURIComponent(rec)}`, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
-    await page.waitForSelector('[data-nav-order]', { timeout: timeoutMs }).catch(async (e) => {
-      await page.screenshot({ path: join(out, `error-${label}.png`) }).catch(() => undefined);
-      writeFileSync(join(out, `report-${label}.json`), JSON.stringify({ ...report, missing: await page.evaluate(() => window.__pzTestMode?.missing ?? []) }, null, 2));
-      throw e;
-    });
-    if (kit && kit !== 'none') await page.waitForSelector(`html[data-kit-ready="${kit}"]`, { timeout: timeoutMs }).catch(() => report.errors.push(`kit ${kit} did not become ready`));
-    if (!fresh) await page.keyboard.press('Shift');
-    await page.waitForSelector('[data-object="loading"]', { state: 'detached', timeout: timeoutMs }).catch(() => report.errors.push('splash did not leave'));
-    await page.waitForTimeout(settleMs);
+    const { context, page, rec$ } = await openPage(browser, opts, report);
     for (const step of modules) {
       await goModule(page, step);
       await page.waitForTimeout(settleMs);

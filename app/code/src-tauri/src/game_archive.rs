@@ -223,10 +223,7 @@ pub struct ArchiveStatus {
 
 /// The archive's state; with `archive_now` the installed build is kept first when it is new.
 pub fn status(paths: &crate::vfs::StudioPaths, archive_now: bool) -> Result<ArchiveStatus, String> {
-    let zomboid = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir)
-        .into_iter()
-        .next()
-        .ok_or("Zomboid folder not found")?;
+    let zomboid = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
     let install = Path::new(&paths.pz_install_dir);
     let made = if archive_now { archive_installed(install, &zomboid)? } else { None };
     Ok(ArchiveStatus {
@@ -240,16 +237,16 @@ pub fn status(paths: &crate::vfs::StudioPaths, archive_now: bool) -> Result<Arch
 /// At the Studio's start, in the background: the installed build is kept if it is new.
 pub fn archive_in_background() {
     std::thread::spawn(|| {
+        let Ok(zomboid) = crate::zomboid_folder::chosen() else { return };
         let paths = crate::vfs::studio_paths();
-        if paths.pz_install_dir.is_empty() || paths.user_zomboid_dir.is_empty() {
+        if paths.pz_install_dir.is_empty() {
             return;
         }
-        let Some(zomboid) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else { return };
         let started = std::time::Instant::now();
         match archive_installed(Path::new(&paths.pz_install_dir), &zomboid) {
             Ok(Some(b)) => crate::diagnostics::log(
                 "INFO",
-                &format!("Kept the game's code of build {} ({} files, {} KB) in {:.1}s", b.build, b.files, b.bytes / 1024, started.elapsed().as_secs_f32()),
+                &format!("Kept the game's code of build {} ({} files, {}) in {:.1}s", b.build, b.files, crate::disk_usage::size_text(b.bytes),started.elapsed().as_secs_f32()),
             ),
             Ok(None) => {}
             Err(e) => crate::diagnostics::log("WARN", &format!("Could not keep the game's code of this build: {}", e)),

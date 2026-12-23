@@ -13,7 +13,6 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-use crate::load_order::mod_info::get_existing_user_zomboid_dirs;
 
 /// One of the player's own sandbox presets.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,11 +64,10 @@ fn count_settings(text: &str) -> (usize, usize) {
     (settings, from_mods)
 }
 
-/// The player's sandbox presets, newest name order, across every Zomboid folder in use.
 pub fn list(user_zomboid_dir: &str) -> Vec<SandboxPresetInfo> {
     let mut found: Vec<SandboxPresetInfo> = Vec::new();
-    for zomboid in get_existing_user_zomboid_dirs(user_zomboid_dir) {
-        let Ok(entries) = std::fs::read_dir(presets_dir(&zomboid)) else { continue };
+    let Ok(zomboid) = crate::zomboid_folder::resolve(user_zomboid_dir) else { return found };
+    if let Ok(entries) = std::fs::read_dir(presets_dir(&zomboid)) {
         for entry in entries.flatten() {
             let path = entry.path();
             if !path.is_file() || !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("cfg")) {
@@ -123,10 +121,7 @@ fn safe_name(raw: &str) -> String {
 /// Writes a pack's preset into `Zomboid/Sandbox Presets`, never over one of the player's own.
 /// Returns the name the game will show.
 pub fn write_from_pack(user_zomboid_dir: &str, sandbox: &PresetSandbox) -> Result<String, String> {
-    let zomboid = get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
     let dir = presets_dir(&zomboid);
     std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot create {}: {}", dir.display(), e))?;
 
@@ -168,6 +163,7 @@ mod tests {
 
     #[test]
     fn importing_never_writes_over_a_preset_of_your_own() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let dir = std::env::temp_dir().join(format!("pzms-sandbox-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Sandbox Presets")).unwrap();

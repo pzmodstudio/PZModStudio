@@ -81,6 +81,19 @@ Each run starts its own Vite on its own free port with its own dep cache
 (`node_modules/.vite-ui/<port>`) and its own browser profile, so runs in parallel do not meet.
 Give each run its own `--out`. Never use port 1420 (the user's `npm run tauri dev`).
 
+## Wiki shots
+
+```powershell
+node app/code/scripts/ui-test/wiki-shots.mjs [--only folder-map,hub] [--lang es,fr]
+```
+
+Makes the wiki's pictures from `docs/app/shots.json` (what to open, which element to crop, which languages)
+into `docs/app/img/<lang>/<id>.webp`, or `docs/app/img/<id>.webp` for a shot marked `shared`. It reuses
+section 3's machinery with the `demo` fixture only (it refuses to run when a private recording of the same
+name exists), on the 1430-1449 ports, in headless Edge with a throwaway profile. Each still is at most 720 px
+wide and 58 KB, encoded with `ffmpeg` from PATH; the guard test in `wiki/wikiTemplate.test.ts` holds the budget.
+What a shot shows comes from the fixture: add data in `fixtures/make-demo.mjs`, not by shooting a real recording.
+
 ## Leftover processes
 
 `npm run procs` lists the test and dev processes (headless Edge, ui:shot Vite, the dev app, ffmpeg) with their

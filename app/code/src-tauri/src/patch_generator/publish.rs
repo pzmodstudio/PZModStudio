@@ -151,12 +151,8 @@ fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsFor
         clean_pkg_name.clone()
     };
 
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(&req.user_zomboid_dir);
-    if user_dirs.is_empty() {
-        return Err("No valid Zomboid directories provided to generate master patch.".to_string());
-    }
-
-    let primary_dir = user_dirs[0].join("mods").join(&clean_pkg_name);
+    let zomboid = crate::zomboid_folder::resolve(&req.user_zomboid_dir)?;
+    let primary_dir = zomboid.join("mods").join(&clean_pkg_name);
     // Built for another profile than the active one (only when written in place): what it was
     // built for stays, and the game's list is left alone.
     let active_profile = crate::instance_manager::active_profile(&req.user_zomboid_dir);
@@ -204,7 +200,8 @@ fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsFor
     // The package is built next to the game's mods folder and swapped in at the end, so the game
     // (or a crash halfway) never sees half a publish. The copy starts from what the package holds
     // now, so files placed in it by hand, its drafts and its pictures come along.
-    let staging_root = user_dirs[0].join("PZModStudio_Staging");
+    crate::jobs::note_for("merger_package", "staging");
+    let staging_root = zomboid.join("PZModStudio_Staging");
     let stage = staging_root.join(format!("{}.new", clean_pkg_name));
     let _ = force_remove_dir_all(&stage); // left by a publish that was interrupted
     fs::create_dir_all(&staging_root).map_err(|e| e.to_string())?;
@@ -236,6 +233,7 @@ fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsFor
     mod_info_content.push_str("versionMin=41.00\r\n");
     mod_info_content.push_str("author=PZ Mod Studio\r\n");
 
+    crate::jobs::note_for("merger_package", "writing");
     let built = (|| -> Result<usize, String> {
         let patch_mod_dir = &stage;
         let mut files_written = 0;
@@ -333,6 +331,7 @@ fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsFor
 
     // 2. The package goes last in the list the game reads, where a patch has to be to win. Its
     //    metadata and drafts are written into the staged copy, so they arrive with the files.
+    crate::jobs::note_for("merger_package", "activating");
     let mod_list = if req.mod_list_ini_path.is_empty() { None } else { read_mod_list_ini(&req.mod_list_ini_path).ok() };
     let previous = fs::read_to_string(stage.join("patch_metadata.json")).ok();
     let previous_meta = previous
@@ -400,11 +399,12 @@ fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsFor
 
     swap_into_place(&stage, &primary_dir, &staging_root.join(format!("{}.old", clean_pkg_name)))?;
 
+    let mut list_error = None;
     if let Some(mod_list) = mod_list.filter(|_| foreign_owner.is_none()) {
         // The Mod List reads the saved order, not default.txt, so put the package there too:
         // without this it comes back as disabled and the next toggle drops it again.
         remember_package_in_saved_order(&req.user_zomboid_dir, &clean_pkg_name, &mod_list.active_mods);
-        let _ = crate::instance_manager::write_game_list(&req.mod_list_ini_path, &mod_list.active_mods);
+        list_error = crate::instance_manager::write_game_list(&req.mod_list_ini_path, &mod_list.active_mods).err();
     }
 
     Ok(MasterPatchResult {
@@ -414,6 +414,7 @@ fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsFor
         polyfill_shim_written: true,
         package_folder: clean_pkg_name,
         instead_of: choice.instead_of,
+        list_error,
     })
 }
 
@@ -666,10 +667,9 @@ pub fn clean_master_patch(req: MasterPatchRequest) -> Result<bool, String> {
 
     let mut target_dirs = Vec::new();
 
-    for user_dir in crate::load_order::mod_info::get_all_user_zomboid_dirs(&req.user_zomboid_dir) {
-        target_dirs.push(user_dir.join("mods").join(&target_folder_name));
-        target_dirs.push(user_dir.join("Lua").join("mods").join(&target_folder_name));
-    }
+    let user_dir = crate::zomboid_folder::resolve(&req.user_zomboid_dir)?;
+    target_dirs.push(user_dir.join("mods").join(&target_folder_name));
+    target_dirs.push(user_dir.join("Lua").join("mods").join(&target_folder_name));
     if let Some(ref install_dir) = req.pz_install_dir {
         if !install_dir.is_empty() {
             target_dirs.push(Path::new(install_dir).join("mods").join(&target_folder_name));
@@ -698,7 +698,8 @@ pub fn clean_master_patch(req: MasterPatchRequest) -> Result<bool, String> {
     if !req.mod_list_ini_path.is_empty() {
         if let Ok(mut mod_list) = read_mod_list_ini(&req.mod_list_ini_path) {
             mod_list.active_mods.retain(|id| id != &target_folder_name);
-            let _ = crate::instance_manager::write_game_list(&req.mod_list_ini_path, &mod_list.active_mods);
+            crate::instance_manager::write_game_list(&req.mod_list_ini_path, &mod_list.active_mods)
+                .map_err(|e| format!("The package was cleaned, but the mod list was not updated: {}", e))?;
         }
     }
 
@@ -721,8 +722,7 @@ pub fn get_master_patch_status(user_zomboid_dir: &str, mod_list_ini_path: &str, 
         format!("Z_PZModStudio_{}", clean_sub.replace(' ', "_")),
     ];
 
-    let all_user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    if all_user_dirs.is_empty() {
+    let Ok(user_dir) = crate::zomboid_folder::resolve(user_zomboid_dir) else {
         return MasterPatchStatusInfo {
             is_packaged: false,
             created_at: None,
@@ -730,19 +730,9 @@ pub fn get_master_patch_status(user_zomboid_dir: &str, mod_list_ini_path: &str, 
             missing_active_mods: Vec::new(),
             merged_files: Vec::new(),
         };
-    }
+    };
 
-    let mut meta_path = None;
-
-    'outer: for user_dir in &all_user_dirs {
-        for cand in &candidates {
-            let p = user_dir.join("mods").join(cand).join("patch_metadata.json");
-            if p.exists() {
-                meta_path = Some(p);
-                break 'outer;
-            }
-        }
-    }
+    let meta_path = candidates.iter().map(|cand| user_dir.join("mods").join(cand).join("patch_metadata.json")).find(|p| p.exists());
 
     let active_mods: Vec<String> = if !mod_list_ini_path.is_empty() {
         read_mod_list_ini(mod_list_ini_path)
@@ -805,6 +795,7 @@ mod live_mod_fix {
             return;
         };
         let content = std::fs::read_to_string(&file).expect("the corrected file");
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid);
         let result = super::generate_master_patch(super::MasterPatchRequest {
             workshop_dir: std::env::var("PZMS_WORKSHOP_DIR").ok(),
             pz_install_dir: std::env::var("PZMS_PZ_DIR").ok(),
@@ -836,6 +827,7 @@ mod live_mod_fix {
             return;
         };
         let content = std::fs::read_to_string(&file).expect("the corrected file");
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid);
         let result = super::publish_file_into_package(
             &zomboid,
             &format!("{}/mods/default.txt", zomboid),
@@ -878,9 +870,45 @@ mod publish_keeps_files {
         .expect("published")
     }
 
-    /// One file into a package that already holds two: three come out, none lost.
+    #[test]
+    fn a_publish_says_a_list_the_studio_refused_to_write() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let mine = package_dir("refused-mine");
+        let other = package_dir("refused-other");
+        let list = |d: &Path| d.join("mods").join("default.txt").to_string_lossy().to_string();
+        fs::write(list(&other), "VERSION = 1,\n\nmods\n{\n    mod = A,\n}\n").unwrap();
+        fs::write(list(&mine), "VERSION = 1,\n\nmods\n{\n    mod = A,\n}\n").unwrap();
+        let _chosen = crate::zomboid_folder::test_chosen(&mine.to_string_lossy());
+        let request = |ini: String| MasterPatchRequest {
+            workshop_dir: None,
+            pz_install_dir: None,
+            user_zomboid_dir: mine.to_string_lossy().to_string(),
+            mod_list_ini_path: ini,
+            merged_files: vec![MergedFilePayload { relative_path: "media/lua/shared/a.lua".to_string(), content: "a".to_string() }],
+            package_folder_name: Some("Z_PZModStudio_Test".to_string()),
+        };
+        let refused = generate_master_patch(request(list(&other))).unwrap();
+        assert!(refused.list_error.as_deref().unwrap_or("").contains("not in the chosen Zomboid folder"), "{:?}", refused.list_error);
+        let written = generate_master_patch(request(list(&mine))).unwrap();
+        assert_eq!(written.list_error, None);
+        let _ = fs::remove_dir_all(&mine);
+        let _ = fs::remove_dir_all(&other);
+    }
+
+    #[test]
+    fn a_publish_in_the_merger_job_names_its_three_steps() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let zomboid = package_dir("job-steps");
+        let (result, steps, last) = crate::jobs::steps_of_run("merger_package", || publish(&zomboid, vec![("media/lua/shared/a.lua", "a")]));
+        assert_eq!(result.files_written, 1);
+        assert_eq!(steps, vec!["staging", "writing", "activating"]);
+        assert_eq!(last.state, "done");
+        let _ = fs::remove_dir_all(&zomboid);
+    }
+
     #[test]
     fn one_more_file_joins_what_the_package_already_holds() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let zomboid = package_dir("joins");
         let ini = zomboid.join("mods").join("default.txt");
         fs::write(&ini, "VERSION = 1,\n\nmods\n{\n    mod = A,\n}\n").unwrap();
@@ -910,6 +938,7 @@ mod publish_keeps_files {
     /// and must not be dropped by it (a translation fix once vanished that way, draft and all).
     #[test]
     fn a_merger_publish_keeps_a_file_put_in_on_its_own() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let zomboid = package_dir("kept");
         let ini = zomboid.join("mods").join("default.txt");
         fs::write(&ini, "VERSION = 1,\n\nmods\n{\n    mod = A,\n}\n").unwrap();
@@ -945,6 +974,7 @@ mod publish_keeps_files {
     /// replaces it: the package writes both layouts itself.
     #[test]
     fn a_mod_layout_path_lands_once() {
+        let _home = crate::zomboid_folder::empty_test_home();
         assert_eq!(package_relative_path("42/media/lua/client/a.lua"), "media/lua/client/a.lua");
         assert_eq!(package_relative_path("42.13/media/lua/client/a.lua"), "media/lua/client/a.lua");
         assert_eq!(package_relative_path("common\\media\\lua\\a.lua"), "media/lua/a.lua");
@@ -970,6 +1000,7 @@ mod publish_keeps_files {
     /// Taking one file out by its bare name leaves the others published and the draft gone.
     #[test]
     fn one_file_leaves_and_the_others_stay() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let zomboid = package_dir("leaves");
         let ini = zomboid.join("mods").join("default.txt");
         fs::write(&ini, "VERSION = 1,\n\nmods\n{\n    mod = A,\n}\n").unwrap();
@@ -1001,6 +1032,7 @@ mod publish_keeps_files {
     /// gone while the file stayed, and the next try said the package held no copy).
     #[test]
     fn a_removal_that_cannot_replace_the_package_changes_no_draft() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let zomboid = package_dir("held");
         let ini = zomboid.join("mods").join("default.txt");
         fs::write(&ini, "VERSION = 1,
@@ -1046,6 +1078,7 @@ mods
 
     #[test]
     fn a_second_publish_keeps_what_it_did_not_write_and_drops_what_it_did() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let zomboid = package_dir("keeps");
         publish(&zomboid, vec![("media/lua/shared/a.lua", "-- first")]);
         let pkg = zomboid.join("mods").join("Z_PZModStudio_Test");
@@ -1069,6 +1102,7 @@ mods
 
     #[test]
     fn re_publishing_the_same_file_replaces_it() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let zomboid = package_dir("replaces");
         publish(&zomboid, vec![("media/lua/shared/a.lua", "-- first")]);
         publish(&zomboid, vec![("media/lua/shared/a.lua", "-- second")]);
@@ -1098,6 +1132,7 @@ mods
 
     #[test]
     fn publishing_keeps_the_description_and_leaves_no_staging_behind() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let zomboid = package_dir("describe");
         let pkg = zomboid.join("mods").join("Z_PZModStudio_Test");
         fs::create_dir_all(&pkg).unwrap();
@@ -1117,7 +1152,9 @@ mods
     /// Unpack takes out what the publish wrote and nothing else.
     #[test]
     fn unpacking_keeps_files_placed_by_hand() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let zomboid = package_dir("unpack");
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid.to_string_lossy());
         let ini = zomboid.join("mods").join("default.txt");
         fs::write(&ini, "VERSION = 1,\n\nmods\n{\n    mod = A,\n}\n").unwrap();
         publish(&zomboid, vec![("media/lua/shared/a.lua", "a")]);
@@ -1202,7 +1239,9 @@ mod package_belongs_to_its_profile {
 
     #[test]
     fn a_publish_into_another_profiles_package_goes_to_this_profiles_own() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (z, ini) = setup("merger");
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
         let result = generate_master_patch(MasterPatchRequest {
             workshop_dir: None,
             pz_install_dir: None,
@@ -1243,6 +1282,7 @@ mod package_belongs_to_its_profile {
 
     #[test]
     fn taking_a_file_out_of_another_profiles_package_leaves_it_theirs_and_off() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (z, ini) = setup("remove");
         remove_file_from_package(&z.to_string_lossy(), &ini, OTHER, "other.lua").expect("removed");
         let meta: serde_json::Value =
@@ -1255,6 +1295,7 @@ mod package_belongs_to_its_profile {
 
     #[test]
     fn the_saved_order_does_not_take_another_profiles_package() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (z, _ini) = setup("order");
         remember_package_in_saved_order(&z.to_string_lossy(), OTHER, &["ModA".to_string(), OTHER.to_string()]);
         let profile = fs::read_to_string(z.join("PZModStudio_Instances").join("vp.json")).unwrap();

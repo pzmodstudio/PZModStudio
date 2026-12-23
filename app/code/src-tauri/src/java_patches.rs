@@ -91,8 +91,6 @@ impl Ann {
 }
 
 struct MethodAnns {
-    #[allow(dead_code)]
-    name: String,
     annotations: Vec<Ann>,
     /// Every annotation on every parameter.
     param_annotations: Vec<Ann>,
@@ -291,12 +289,10 @@ fn parse_class(bytes: &[u8]) -> Option<ClassAnns> {
         let n = u16_at(bytes, i)?;
         i += 2;
         for _ in 0..n {
-            let name_idx = u16_at(bytes, i + 2)?;
             let desc_idx = u16_at(bytes, i + 4)?;
             let attrs = u16_at(bytes, i + 6)?;
             i += 8;
             let mut m = MethodAnns {
-                name: pool.str(name_idx).unwrap_or_default(),
                 annotations: Vec::new(),
                 param_annotations: Vec::new(),
                 descriptor: pool.str(desc_idx).unwrap_or_default(),
@@ -822,11 +818,6 @@ fn read_place(m: &CatalogMod, place: &JarPlace) -> ModPatches {
         Err(e) => out.unknown = Some(format!("unreadable: {}", e)),
     }
     out
-}
-
-/// The mod's patches, read from its jar now (no cache). None when no mod.info of it names a jar.
-pub fn read_mod_uncached(m: &CatalogMod, game_version: Option<u32>) -> Option<ModPatches> {
-    locate(m, game_version).map(|place| read_place(m, &place))
 }
 
 /// The mod's patches, from the cache while its jar and mod.info are the same.
@@ -1560,6 +1551,7 @@ mod tests {
 
     #[test]
     fn a_mods_jar_is_read_once_and_again_when_it_changes() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let base = std::env::temp_dir().join(format!("pzms-javapatches-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let workshop = base.join("108600");
@@ -1611,6 +1603,7 @@ mod tests {
 
     #[test]
     fn a_jar_in_the_version_folder_is_found_from_the_common_mod_info() {
+        let _home = crate::zomboid_folder::empty_test_home();
         // As Viewpoint ships it: common/mod.info names media/java/client/X.jar, which sits in 42/.
         let base = std::env::temp_dir().join(format!("pzms-javapatches-common-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
@@ -1765,7 +1758,7 @@ mod tests {
         }
         // Against the log of the last session, for the jars that session loaded (its list may
         // differ from the active one): every "Found patch class", "patching C.m", "Transformed: C".
-        let log = std::fs::read(Path::new(&paths.user_zomboid_dir).join("console.txt")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        let log = std::fs::read(crate::zomboid_folder::resolve(&paths.user_zomboid_dir).unwrap().join("console.txt")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
         let mut log_packages: BTreeSet<String> = BTreeSet::new();
         let mut log_found: BTreeSet<String> = BTreeSet::new();
         let mut log_patching: BTreeSet<String> = BTreeSet::new();

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./theme/tokens.css";
+@import "./theme/semantic.css";
 @import "./theme/roles.css";
 @import "./theme/components.css";
 @import "./theme/rowChip.css";

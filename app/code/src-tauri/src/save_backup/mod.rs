@@ -17,6 +17,7 @@
 //! backup is not zipped again. The newest `KEEP_AUTOMATIC` automatic backups of a save are kept;
 //! the ones the player made or marked are kept until the player removes them.
 
+pub mod commands;
 pub mod inside;
 pub mod maps;
 pub mod profile_mods;
@@ -253,17 +254,6 @@ pub fn is_busy(save_path: &str) -> bool {
     BUSY.lock().ok().and_then(|g| g.as_ref().map(|s| s.contains(save_path))).unwrap_or(false)
 }
 
-fn human_bytes(n: u64) -> String {
-    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
-    let mut v = n as f64;
-    let mut unit = 0;
-    while v >= 1024.0 && unit < UNITS.len() - 1 {
-        v /= 1024.0;
-        unit += 1;
-    }
-    if unit == 0 { format!("{} B", n) } else { format!("{:.1} {}", v, UNITS[unit]) }
-}
-
 /// Zips the files of `scan` from `src` into `dest`.
 fn write_zip(src: &Path, scan: &Scan, dest: &Path) -> Result<(), String> {
     let file = fs::File::create(dest).map_err(|e| format!("Cannot create {}: {}", dest.display(), e))?;
@@ -397,9 +387,9 @@ pub fn backup_save(user_zomboid_dir: &Path, save_id: &str, reason: &str, kept: b
             return Err(format!(
                 "Not enough free space to back up {} ({}): the disk has {} free and the backup needs up to {}.",
                 save_id,
-                human_bytes(scan.bytes),
-                human_bytes(free),
-                human_bytes(needed)
+                crate::disk_usage::size_text(scan.bytes),
+                crate::disk_usage::size_text(free),
+                crate::disk_usage::size_text(needed)
             ));
         }
     }
@@ -504,7 +494,7 @@ pub fn restore_backup(user_zomboid_dir: &Path, save_id: &str, file: &str, game_r
     };
     if let Some((free, _)) = disk_space(&parent) {
         if free < unpacked + SPARE_BYTES {
-            return Err(format!("Not enough free space to restore: it unpacks to {} and the disk has {} free.", human_bytes(unpacked), human_bytes(free)));
+            return Err(format!("Not enough free space to restore: it unpacks to {} and the disk has {} free.", crate::disk_usage::size_text(unpacked), crate::disk_usage::size_text(free)));
         }
     }
 
@@ -566,20 +556,10 @@ pub fn copy_save(user_zomboid_dir: &Path, save_id: &str) -> Result<String, Strin
     copy_world(user_zomboid_dir, user_zomboid_dir, save_id, false)
 }
 
-fn preview_link(path: &Path) -> bool {
-    let Ok(meta) = std::fs::symlink_metadata(path) else { return true };
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        if meta.file_attributes() & 0x400 != 0 { return true; }
-    }
-    meta.file_type().is_symlink()
-}
-
 pub fn preview_candidate(root: &Path, id: &str) -> bool {
     let Ok((mode, _)) = split_id(id) else { return false };
     let Ok(src) = save_dir(root, id) else { return false };
-    !mode.eq_ignore_ascii_case("Multiplayer") && !preview_link(&src)
+    !mode.eq_ignore_ascii_case("Multiplayer") && !crate::platform::is_link_or_unreadable(&src)
         && maps::read_map_ver(&src).is_some_and(|(version, _)| version > 0)
 }
 
@@ -599,13 +579,13 @@ pub fn copy_world(user_zomboid_dir: &Path, target: &Path, save_id: &str, preview
         if !path.exists() {
             fs::create_dir(path).map_err(|e| e.to_string())?;
         }
-        if preview && preview_link(path) {
+        if preview && crate::platform::is_link_or_unreadable(path) {
             return Err("The destination must not be a link.".into());
         }
     }
     if let Some((free, _)) = disk_space(&parent) {
         if free < scan.bytes + SPARE_BYTES {
-            return Err(format!("Not enough free space to copy {} ({}): the disk has {} free.", save_id, human_bytes(scan.bytes), human_bytes(free)));
+            return Err(format!("Not enough free space to copy {} ({}): the disk has {} free.", save_id, crate::disk_usage::size_text(scan.bytes), crate::disk_usage::size_text(free)));
         }
     }
     let mut name = if preview { world.clone() } else { format!("{}_copy", world) };
@@ -840,7 +820,7 @@ pub fn delete_lost_backups(user_zomboid_dir: &Path, save_id: &str) -> Result<u64
         return Err(format!("{} is not a lost save (another profile may keep it): its backups stay.", save_id));
     }
     let dir = backup_dir_of(user_zomboid_dir, save_id)?;
-    if !dir.is_dir() || fs::symlink_metadata(&dir).map(|m| m.file_type().is_symlink()).unwrap_or(true) {
+    if !dir.is_dir() || crate::platform::is_link_or_unreadable(&dir) {
         return Err(format!("There are no backups of {}.", save_id));
     }
     let freed = walkdir::WalkDir::new(&dir).into_iter().flatten().filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum();
@@ -875,7 +855,7 @@ fn removed_dir(user_zomboid_dir: &Path, mode: &str, folder: &str) -> Result<Path
         return Err(format!("{} is not a removed save.", folder));
     }
     let dir = removed_root(user_zomboid_dir).join(mode).join(folder);
-    if !dir.is_dir() || fs::symlink_metadata(&dir).map(|m| m.file_type().is_symlink()).unwrap_or(true) {
+    if !dir.is_dir() || crate::platform::is_link_or_unreadable(&dir) {
         return Err(format!("There is no removed save {}/{}.", mode, folder));
     }
     Ok(dir)
@@ -1080,6 +1060,23 @@ pub fn overview(user_zomboid_dir: &Path) -> SavesOverview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_or_a_missing_folder_in_the_bin_is_not_a_removed_save() {
+        let base = std::env::temp_dir().join(format!("pzms-saves-bin-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let real = removed_root(&base).join("Apocalypse").join("town-removed-20261112-224551");
+        let linked = removed_root(&base).join("Apocalypse").join("farm-removed-20261112-224551");
+        let outside = base.join("outside");
+        fs::create_dir_all(&real).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        crate::platform::link_dir(&linked, &outside).unwrap();
+        assert!(removed_dir(&base, "Apocalypse", "town-removed-20261112-224551").is_ok());
+        assert!(removed_dir(&base, "Apocalypse", "farm-removed-20261112-224551").is_err());
+        assert!(removed_dir(&base, "Apocalypse", "gone-removed-20261112-224551").is_err());
+        let _ = fs::remove_dir(&linked);
+        let _ = fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn saves_are_told_apart_a_servers_world_a_joined_server_and_a_copy_by_hand() {
@@ -1329,7 +1326,7 @@ mod tests {
         }
         let started = std::time::Instant::now();
         let out = backup_save(&z, &id, REASON_EXIT, false).unwrap();
-        println!("{}: {} files, {} -> {} in {:?}", id, out.entry.files, human_bytes(out.entry.save_bytes), human_bytes(out.entry.zip_bytes), started.elapsed());
+        println!("{}: {} files, {} -> {} in {:?}", id, out.entry.files, crate::disk_usage::size_text(out.entry.save_bytes), crate::disk_usage::size_text(out.entry.zip_bytes), started.elapsed());
         let before = scan(&copy_to).unwrap();
         fs::remove_file(copy_to.join("map.bin")).ok();
         restore_backup(&z, &id, &out.entry.file, false).unwrap();

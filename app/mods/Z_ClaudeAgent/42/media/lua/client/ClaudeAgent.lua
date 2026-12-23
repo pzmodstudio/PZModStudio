@@ -420,11 +420,20 @@ function CA.craft(recipeName, itemName)
     local recipe = getScriptManager():getCraftRecipe(recipeName)
     if not recipe then return "no recipe " .. recipeName end
     local item = itemName and CA.invItem(itemName) or nil
-    local logic = HandcraftLogic.new(p, nil, nil)
+    local needsSurface = recipe:isAnySurfaceCraft()
+    local surface = needsSurface and ISEntityUI.FindCraftSurface(p, 2) or nil
+    if needsSurface and not surface then return "no crafting surface nearby" end
+    local logic = HandcraftLogic.new(p, nil, surface)
+    logic:setManualSelectInputs(true)
     logic:setContainers(ISInventoryPaneContextMenu.getContainers(p))
     if item then logic:setRecipeFromContextClick(recipe, item) else logic:setRecipe(recipe) end
+    if not item then logic:autoPopulateInputs() end
     if not logic:canPerformCurrentRecipe() then return "cannot do " .. recipeName .. " now" end
-    ISTimedActionQueue.add(ISHandcraftAction.FromLogic(logic))
+    if needsSurface then
+        if not ISEntityUI.HandcraftStart(p, logic, false, true) then return "cannot reach crafting surface" end
+    else
+        ISTimedActionQueue.add(ISHandcraftAction.FromLogic(logic))
+    end
     return "crafting " .. recipeName .. (item and (" from " .. item:getDisplayName()) or "")
 end
 
@@ -973,7 +982,7 @@ function CA.refusedInMP()
     if not player then return true end
     local ok, level = pcall(function() return player:getAccessLevel() end)
     level = ok and level and tostring(level):lower() or "none"
-    return level == "none" or level == "" or level == "player"
+    return level ~= "admin" and level ~= "moderator" and level ~= "gm" and level ~= "overseer"
 end
 
 local function hasTasks()
@@ -993,7 +1002,15 @@ function CA.poll()
     CA.lastPollMs = t
     -- the debug toolstrip turns break-on-error back on when it is created
     if CA.debugQuiet ~= false and isDebugEnabled() and UIManager.isShowLuaDebuggerOnError and UIManager.isShowLuaDebuggerOnError() then UIManager.setShowLuaDebuggerOnError(false) end
-    runTasks()
+    local sessionPlayer = getPlayer and getPlayer()
+    local multiplayer = isClient and isClient() or false
+    if CA.refusedInMP() or CA.sessionPlayer ~= sessionPlayer or CA.sessionMP ~= multiplayer then
+        CA.tasks = {}
+    else
+        runTasks()
+    end
+    CA.sessionPlayer = sessionPlayer
+    CA.sessionMP = multiplayer
     local src = readAll(CA.CMD)
     if not src or src == "" then return end
     local id = src:match("^%-%-id:(%S+)")

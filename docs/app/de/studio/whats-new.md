@@ -20,7 +20,7 @@ Jedes davon ist eine Liste von Schritten, von deinem PC gelesen, mit einem Stemp
 
 Bei einer neuen Pre-Release:
 
-1. **Stabile einfrieren**: eine Kopie des stabilen Builds neben der von Steam, damit du deine Spielstände darauf weiterspielen kannst, egal was Steam installiert. Empfohlen als Erstes. Siehe [Stabil und Pre-Release](help:builds).
+1. **Stabile einfrieren**: eine Kopie des stabilen Builds neben der von Steam, damit du deine Spielstände darauf weiterspielen kannst, egal was Steam installiert. Empfohlen als Erstes. Siehe [Build wechseln](help:play-builds).
 2. **Welche Mods sind bereit?**: jede aktive Mod, mit den eigenen Regeln des neuen Builds gelesen. **Meine Mods prüfen**; später noch einmal gelesen, sagt es, was sich geändert hat („3 → 7 von 40 Mods bereit“) und welche Mods bereit wurden oder es nicht mehr sind.
 3. **Heutige Mod-Versionen behalten**: Die heutige Version jeder aktiven Workshop-Mod kommt in den Versionsspeicher. Vorher sagt es, wie viele, wie viel Platz ungefähr und in welchem Ordner; schon aufbewahrte Dateien werden nicht noch einmal kopiert.
 4. **Branch in Steam wechseln**: **Zeig mir, wie es in Steam geht**, und Steams Download wird hier verfolgt.

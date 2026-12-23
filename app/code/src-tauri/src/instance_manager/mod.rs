@@ -1,10 +1,10 @@
+pub mod commands;
 pub mod forget_missing;
 pub mod unsubscribed;
 
 use crate::studio_home::StudioJoin;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use crate::load_order::mod_info::get_all_user_zomboid_dirs;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppInstance {
@@ -129,8 +129,21 @@ fn apply_link(z_dir: &std::path::Path, instance: &AppInstance) {
 /// the outer call: the functions below that take it never call one another while holding it.
 static PROFILE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-pub(crate) fn lock_profiles() -> std::sync::MutexGuard<'static, ()> {
-    PROFILE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+const PROFILE_LOCK_PATIENCE: std::time::Duration = std::time::Duration::from_secs(20);
+
+pub(crate) struct ProfilesHeld {
+    _across_processes: crate::file_lock::Held,
+    _in_process: std::sync::MutexGuard<'static, ()>,
+}
+
+pub(crate) fn lock_profiles(z_dir: &std::path::Path) -> Result<ProfilesHeld, String> {
+    let in_process = PROFILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let across = crate::file_lock::hold_in(z_dir, "profiles.lock", PROFILE_LOCK_PATIENCE)?;
+    Ok(ProfilesHeld { _across_processes: across, _in_process: in_process })
+}
+
+fn lock_profiles_of(user_zomboid_dir: &str) -> Result<ProfilesHeld, String> {
+    lock_profiles(&crate::zomboid_folder::resolve(user_zomboid_dir)?)
 }
 
 /// What a write of the active list says while a search for the guilty mod runs: the game's list
@@ -146,7 +159,7 @@ fn hunt_running(z_dir: &std::path::Path) -> bool {
 
 /// A profile of that id exists in this Zomboid folder.
 pub fn profile_exists(user_zomboid_dir: &str, instance_id: &str) -> bool {
-    instance_file_path(&get_instances_dir(user_zomboid_dir), instance_id).is_ok_and(|p| p.is_file())
+    get_instances_dir(user_zomboid_dir).and_then(|dir| instance_file_path(&dir, instance_id)).is_ok_and(|p| p.is_file())
 }
 
 fn read_instance(path: &std::path::Path) -> Option<AppInstance> {
@@ -209,11 +222,11 @@ fn write_list(z_dir: &std::path::Path, inst: &AppInstance, game_list: bool) -> R
 /// take it at once, as they do when the game writes it, instead of at the next scan. During a
 /// search for the guilty mod only `default.txt` is written: the profile keeps the player's list.
 pub fn write_game_list(mod_list_ini_path: &str, active_mods: &[String]) -> Result<(), String> {
+    let (_, z_dir) = crate::load_order::ini_parser::list_in_chosen_folder(mod_list_ini_path)?;
+    let _held = lock_profiles(&z_dir)?;
     crate::load_order::ini_parser::write_mod_list_ini(mod_list_ini_path, active_mods)?;
-    let Some(z_dir) = crate::load_order::ini_parser::zomboid_dir_of_list(mod_list_ini_path) else { return Ok(()) };
-    // What the game will read, as it reads it.
     let written = crate::load_order::ini_parser::parse_default_txt(&z_dir.join("mods").join("default.txt"));
-    take_mod_list_from_game(&z_dir, &written).map(|_| ())
+    take_mod_list_held(&z_dir, &written).map(|_| ())
 }
 
 /// The game wrote `default.txt` (its Mods screen was accepted): the active profile takes the
@@ -222,7 +235,19 @@ pub fn write_game_list(mod_list_ini_path: &str, active_mods: &[String]) -> Resul
 /// While a search for the guilty mod runs, default.txt is its trial, not the player's list: the
 /// profile does not take it.
 pub fn take_mod_list_from_game(z_dir: &std::path::Path, game_active: &[String]) -> Result<Option<AppInstance>, String> {
-    let _held = lock_profiles();
+    let _held = lock_profiles(z_dir)?;
+    take_mod_list_held(z_dir, game_active)
+}
+
+pub fn take_mod_list_if_current(z_dir: &std::path::Path, game_active: &[String], current: impl FnOnce() -> Option<Vec<String>>) -> Result<Option<AppInstance>, String> {
+    let _held = lock_profiles(z_dir)?;
+    if current().as_deref() != Some(game_active) {
+        return Ok(None);
+    }
+    take_mod_list_held(z_dir, game_active)
+}
+
+fn take_mod_list_held(z_dir: &std::path::Path, game_active: &[String]) -> Result<Option<AppInstance>, String> {
     if hunt_running(z_dir) {
         return Ok(None);
     }
@@ -249,7 +274,7 @@ pub fn take_mod_list_from_game(z_dir: &std::path::Path, game_active: &[String]) 
 /// Mods the game asked to add to the active profile (the Link mod's "add the new ones"): they
 /// join it switched off, at the end of its order. Returns the profile when it changed.
 pub fn add_members_to_active(z_dir: &std::path::Path, ids: &[String]) -> Result<Option<AppInstance>, String> {
-    let _held = lock_profiles();
+    let _held = lock_profiles(z_dir)?;
     let dir = z_dir.studio("PZModStudio_Instances");
     let Some((path, mut inst)) = find_active(&dir) else { return Ok(None) };
     let mut members = inst.member_ids();
@@ -276,7 +301,7 @@ pub fn add_members_to_active(z_dir: &std::path::Path, ids: &[String]) -> Result<
 /// profile" on a save with mods outside the profile): members, load order and the active list,
 /// and the game's list written as on a profile switch, so the profile now matches the save.
 pub fn add_members_to_active_on(z_dir: &std::path::Path, ids: &[String]) -> Result<Option<AppInstance>, String> {
-    let _held = lock_profiles();
+    let _held = lock_profiles(z_dir)?;
     if hunt_running(z_dir) {
         return Err(LIST_HELD_BY_HUNT.to_string());
     }
@@ -318,8 +343,8 @@ pub fn add_members_to_active_on(z_dir: &std::path::Path, ids: &[String]) -> Resu
 /// (ZombieBuddy and its client-only Java mods), which the server does not list and does not need.
 /// None when it already was so.
 pub fn take_server_mods(user_zomboid_dir: &str, instance_id: &str, server_mods: &[String], also_off: &[String], keep_on: &[String]) -> Result<Option<AppInstance>, String> {
-    let _held = lock_profiles();
-    let dir = get_instances_dir(user_zomboid_dir);
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
+    let dir = get_instances_dir(user_zomboid_dir)?;
     let path = instance_file_path(&dir, instance_id)?;
     let Some(mut inst) = read_instance(&path) else { return Ok(None) };
     if inst.is_active && crate::studio_home::zomboid_of(&dir, "PZModStudio_Instances").is_some_and(|z| hunt_running(&z)) {
@@ -358,7 +383,7 @@ pub fn take_server_mods(user_zomboid_dir: &str, instance_id: &str, server_mods: 
     }
     write_instance(&path, &inst)?;
     if inst.is_active {
-        if let Some(z_dir) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() {
+        if let Ok(z_dir) = crate::zomboid_folder::resolve(user_zomboid_dir) {
             write_list(&z_dir, &inst, true)?;
         }
     }
@@ -366,10 +391,10 @@ pub fn take_server_mods(user_zomboid_dir: &str, instance_id: &str, server_mods: 
 }
 
 /// Sets which mods belong to a profile. A mod taken out of it is switched off too.
-#[tauri::command(async)]
+#[tauri::command]
 pub fn set_profile_members(user_zomboid_dir: String, instance_id: String, members: Vec<String>) -> Result<AppInstance, String> {
-    let _held = lock_profiles();
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
+    let dir = get_instances_dir(&user_zomboid_dir)?;
     let path = instance_file_path(&dir, &instance_id)?;
     let mut inst = read_instance(&path).ok_or_else(|| "Selected profile does not exist.".to_string())?;
     if inst.is_active && crate::studio_home::zomboid_of(&dir, "PZModStudio_Instances").is_some_and(|z| hunt_running(&z)) {
@@ -389,7 +414,7 @@ pub fn set_profile_members(user_zomboid_dir: String, instance_id: String, member
     inst.members = Some(members);
     write_instance(&path, &inst)?;
     if inst.is_active {
-        if let Some(z_dir) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&user_zomboid_dir).into_iter().next() {
+        if let Ok(z_dir) = crate::zomboid_folder::resolve(&user_zomboid_dir) {
             write_list(&z_dir, &inst, true)?;
         }
     }
@@ -411,7 +436,7 @@ fn instance_file_path(dir: &std::path::Path, instance_id: &str) -> Result<std::p
 /// Keeps `mb` as the active profile's game memory. Returns the profile's name, or None when no
 /// profile is active.
 pub fn set_active_memory(z_dir: &std::path::Path, mb: u64) -> Result<Option<String>, String> {
-    let _held = lock_profiles();
+    let _held = lock_profiles(z_dir)?;
     let Some((path, mut instance)) = find_active(&z_dir.studio("PZModStudio_Instances")) else { return Ok(None) };
     instance.game_memory_mb = Some(mb);
     write_instance(&path, &instance)?;
@@ -430,17 +455,16 @@ pub fn active_profile_on(z_dir: &std::path::Path) -> Option<(String, String, Vec
 
 /// The active profile's id and name, if one is active.
 pub fn active_profile(user_zomboid_dir: &str) -> Option<(String, String)> {
-    find_active(&get_instances_dir(user_zomboid_dir)).map(|(_, i)| (i.id, i.name))
+    find_active(&get_instances_dir(user_zomboid_dir).ok()?).map(|(_, i)| (i.id, i.name))
 }
 
-fn get_instances_dir(user_zomboid_dir: &str) -> std::path::PathBuf {
-    let user_dirs = get_all_user_zomboid_dirs(user_zomboid_dir);
-    user_dirs[0].studio("PZModStudio_Instances")
+fn get_instances_dir(user_zomboid_dir: &str) -> Result<std::path::PathBuf, String> {
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?.studio("PZModStudio_Instances"))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn list_instances(user_zomboid_dir: String) -> Result<Vec<AppInstance>, String> {
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let Ok(dir) = get_instances_dir(&user_zomboid_dir) else { return Ok(Vec::new()) };
     if !dir.exists() {
         return Ok(Vec::new());
     }
@@ -463,7 +487,29 @@ pub fn list_instances(user_zomboid_dir: String) -> Result<Vec<AppInstance>, Stri
     Ok(instances)
 }
 
-#[tauri::command(async)]
+fn next_profile_id(dir: &std::path::Path, mut stamp: u128) -> Result<String, String> {
+    loop {
+        let id = format!("inst_{}", stamp);
+        match fs::symlink_metadata(dir.join(format!("{}.json", id))) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(id),
+            Err(e) => return Err(e.to_string()),
+            Ok(_) => stamp = stamp.checked_add(1).ok_or("Profile ID unavailable")?,
+        }
+    }
+}
+
+#[test]
+fn profile_ids_skip_occupied_milliseconds() {
+    let dir = std::env::temp_dir().join(format!("pzms-id-check-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    for stamp in [100, 101] {
+        fs::write(dir.join(format!("inst_{}.json", stamp)), "existing").unwrap();
+    }
+    assert_eq!(next_profile_id(&dir, 100).unwrap(), "inst_102");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[tauri::command]
 pub fn create_instance(
     user_zomboid_dir: String,
     name: String,
@@ -471,8 +517,8 @@ pub fn create_instance(
     active_mod_ids: Vec<String>,
     load_order: Vec<String>,
 ) -> Result<AppInstance, String> {
-    let _held = lock_profiles();
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
+    let dir = get_instances_dir(&user_zomboid_dir)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
     let clean_name = name.trim();
@@ -484,8 +530,7 @@ pub fn create_instance(
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
     let timestamp = now.as_secs();
-    // Milliseconds so two profiles created in the same second do not overwrite each other.
-    let id = format!("inst_{}", now.as_millis());
+    let id = next_profile_id(&dir, now.as_millis())?;
     let created_at = format!("{}", timestamp);
 
     // A new profile holds the mods it starts with switched on, and the Studio Link mod.
@@ -512,11 +557,11 @@ pub fn create_instance(
     Ok(instance)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn activate_instance(user_zomboid_dir: String, instance_id: String) -> Result<(), String> {
     // One switch at a time: two at once would both move saves in and out.
-    let _held = lock_profiles();
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
+    let dir = get_instances_dir(&user_zomboid_dir)?;
     let instance_file = instance_file_path(&dir, &instance_id)?;
     if !instance_file.exists() {
         return Err("Selected instance does not exist.".to_string());
@@ -528,10 +573,7 @@ pub fn activate_instance(user_zomboid_dir: String, instance_id: String) -> Resul
     target_instance.is_active = true;
     target_instance.with_link();
 
-    let z_dir = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&user_zomboid_dir)
-        .into_iter()
-        .next()
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
+    let z_dir = crate::zomboid_folder::resolve(&user_zomboid_dir)?;
     // A search for the guilty mod owns the game's list until it ends; only the profile it started
     // on may be switched on again (to answer or stop it).
     if let Some(hunt) = crate::bisect::running(&z_dir) {
@@ -586,14 +628,14 @@ pub fn activate_instance(user_zomboid_dir: String, instance_id: String) -> Resul
     Ok(())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn save_master_load_order(
     user_zomboid_dir: String,
     load_order: Vec<String>,
     active_mod_ids: Vec<String>,
     forget: Option<Vec<String>>,
 ) -> Result<(), String> {
-    let _held = lock_profiles();
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
     save_master_load_order_held(user_zomboid_dir, load_order, active_mod_ids, forget)
 }
 
@@ -606,18 +648,14 @@ fn save_master_load_order_held(
 ) -> Result<(), String> {
     // Not-installed mods the player took out of the list on purpose: the profile lets them go.
     let forget: std::collections::HashSet<String> = forget.unwrap_or_default().into_iter().collect();
-    // Runs on every toggle/reorder: only the Zomboid folder in use, and no Workshop scans.
-    let z_dir = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&user_zomboid_dir)
-        .into_iter()
-        .next()
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
+    let z_dir = crate::zomboid_folder::resolve(&user_zomboid_dir)?;
     // The game's list is the hunt's trial until it ends, and the profile keeps the player's own.
     if hunt_running(&z_dir) {
         return Err(LIST_HELD_BY_HUNT.to_string());
     }
 
     // With a profile active, the Studio Link mod stays on whatever the list says.
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let dir = get_instances_dir(&user_zomboid_dir)?;
     // A Studio package (Z_PZModStudio_*) with no folder any more was deleted or renamed: the
     // profile does not keep it (no screen could show it, so no one could take it out), and an id
     // is in the list once.
@@ -706,10 +744,10 @@ fn save_master_load_order_held(
     Ok(())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn delete_instance(user_zomboid_dir: String, instance_id: String) -> Result<(), String> {
-    let _held = lock_profiles();
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
+    let dir = get_instances_dir(&user_zomboid_dir)?;
     let instance_file = instance_file_path(&dir, &instance_id)?;
     if !instance_file.exists() {
         return Ok(());
@@ -742,13 +780,13 @@ pub fn delete_instance(user_zomboid_dir: String, instance_id: String) -> Result<
     Ok(())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn update_instance(
     user_zomboid_dir: String,
     instance: AppInstance,
 ) -> Result<AppInstance, String> {
-    let _held = lock_profiles();
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
+    let dir = get_instances_dir(&user_zomboid_dir)?;
     let instance_file = instance_file_path(&dir, &instance.id)?;
     if !instance_file.exists() {
         return Err("The instance to update does not exist.".to_string());
@@ -782,10 +820,10 @@ pub fn update_instance(
 /// A profile is isolated (`bring`: shared worlds that go with it; it starts with a copy of the
 /// options and mod settings in place) or stops being so (its worlds become shared, its settings
 /// are kept in the backups).
-#[tauri::command(async)]
+#[tauri::command]
 pub fn set_own_saves(user_zomboid_dir: String, instance_id: String, own: bool, bring: Vec<String>) -> Result<AppInstance, String> {
-    let _held = lock_profiles();
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
+    let dir = get_instances_dir(&user_zomboid_dir)?;
     let instance_file = instance_file_path(&dir, &instance_id)?;
     let mut instance = read_instance(&instance_file).ok_or_else(|| "The profile does not exist.".to_string())?;
     let z = crate::studio_home::zomboid_of(&dir, "PZModStudio_Instances").ok_or_else(|| "Zomboid folder not found".to_string())?.to_path_buf();
@@ -804,8 +842,8 @@ pub fn set_own_saves(user_zomboid_dir: String, instance_id: String, own: bool, b
 
 /// Notes the build a profile was just played on: the one in Zomboid/version.txt now.
 pub fn mark_instance_played(user_zomboid_dir: String, instance_id: String) -> Result<Option<String>, String> {
-    let _held = lock_profiles();
-    let dir = get_instances_dir(&user_zomboid_dir);
+    let _held = lock_profiles_of(&user_zomboid_dir)?;
+    let dir = get_instances_dir(&user_zomboid_dir)?;
     let instance_file = instance_file_path(&dir, &instance_id)?;
     let text = fs::read_to_string(&instance_file).map_err(|e| e.to_string())?;
     let mut instance: AppInstance = serde_json::from_str(&text).map_err(|e| e.to_string())?;
@@ -845,8 +883,75 @@ mod build_tests {
         assert_eq!(p.member_ids(), ids(&["A", "C"]));
     }
 
+    const RACE_ROUNDS: usize = 40;
+
+    #[test]
+    #[ignore]
+    fn child_adds_members_to_the_active_profile() {
+        let Some(z) = crate::file_lock::race::dir() else { return };
+        let _home = crate::zomboid_folder::empty_test_home();
+        crate::file_lock::race::wait_for_go(&z);
+        for i in 0..RACE_ROUNDS {
+            add_members_to_active(&z, &[format!("P{}_{}", std::process::id(), i)]).unwrap();
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn child_writes_the_game_list() {
+        let Some(z) = crate::file_lock::race::dir() else { return };
+        let _home = crate::zomboid_folder::empty_test_home();
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
+        let ini = z.join("ModListData.ini").to_string_lossy().to_string();
+        crate::file_lock::race::wait_for_go(&z);
+        let mut disagreed = 0;
+        for i in 0..RACE_ROUNDS {
+            write_game_list(&ini, &[format!("P{}_{}", std::process::id(), i)]).unwrap();
+            let _held = lock_profiles(&z).unwrap();
+            let game = crate::load_order::ini_parser::parse_default_txt(&z.join("mods").join("default.txt"));
+            if find_active(&z.join("PZModStudio_Instances")).unwrap().1.active_mod_ids != game {
+                disagreed += 1;
+            }
+        }
+        assert_eq!(disagreed, 0, "the game's list and the profile disagreed while no one was writing");
+    }
+
+    #[test]
+    fn two_processes_writing_the_game_list_leave_it_and_the_profile_agreeing() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let z = std::env::temp_dir().join(format!("pzms-list-procs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        let dir = z.join("PZModStudio_Instances");
+        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(z.join("mods")).unwrap();
+        let active: AppInstance = serde_json::from_str(r#"{"id":"a","name":"A","created_at":"","is_active":true,"active_mod_ids":[],"load_order":[],"members":[]}"#).unwrap();
+        write_instance(&dir.join("a.json"), &active).unwrap();
+        crate::file_lock::race::in_processes("instance_manager::build_tests::child_writes_the_game_list", &z, 2);
+        let game = crate::load_order::ini_parser::parse_default_txt(&z.join("mods").join("default.txt"));
+        let after = read_instance(&dir.join("a.json")).unwrap();
+        assert_eq!(after.active_mod_ids, game);
+        assert_eq!(after.member_ids().len(), 2 * RACE_ROUNDS);
+        let _ = fs::remove_dir_all(&z);
+    }
+
+    #[test]
+    fn two_processes_adding_members_lose_none() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let z = std::env::temp_dir().join(format!("pzms-profile-procs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        let dir = z.join("PZModStudio_Instances");
+        fs::create_dir_all(&dir).unwrap();
+        let active: AppInstance = serde_json::from_str(r#"{"id":"a","name":"A","created_at":"","is_active":true,"active_mod_ids":[],"load_order":[],"members":[]}"#).unwrap();
+        write_instance(&dir.join("a.json"), &active).unwrap();
+        crate::file_lock::race::in_processes("instance_manager::build_tests::child_adds_members_to_the_active_profile", &z, 2);
+        let after = read_instance(&dir.join("a.json")).unwrap();
+        assert_eq!(after.member_ids().len(), 2 * RACE_ROUNDS, "{:?}", after.member_ids());
+        let _ = fs::remove_dir_all(&z);
+    }
+
     #[test]
     fn mods_the_game_asks_to_add_join_the_active_profile_switched_off() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-profile-add-{}", std::process::id()));
         let _ = fs::remove_dir_all(&z);
         let dir = z.join("PZModStudio_Instances");
@@ -873,6 +978,7 @@ mod build_tests {
 
     #[test]
     fn the_agent_comes_with_the_link_switched_off() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-profile-agent-{}", std::process::id()));
         let _ = fs::remove_dir_all(&z);
         let dir = z.join("PZModStudio_Instances");
@@ -895,7 +1001,9 @@ mod build_tests {
 
     #[test]
     fn a_saves_mods_added_to_the_profile_come_on_so_it_matches_the_save() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-profile-addon-{}", std::process::id()));
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
         let _ = fs::remove_dir_all(&z);
         let dir = z.join("PZModStudio_Instances");
         fs::create_dir_all(&dir).unwrap();
@@ -917,7 +1025,9 @@ mod build_tests {
 
     #[test]
     fn a_studio_package_with_no_folder_leaves_the_profile_and_ids_are_kept_once() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-profile-ghost-{}", std::process::id()));
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
         let _ = fs::remove_dir_all(&z);
         let dir = z.join("PZModStudio_Instances");
         fs::create_dir_all(&dir).unwrap();
@@ -947,7 +1057,9 @@ mod build_tests {
 
     #[test]
     fn every_write_of_the_list_leaves_profile_game_list_and_saved_list_saying_the_same() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-one-writer-{}", std::process::id()));
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
         let _ = fs::remove_dir_all(&z);
         let dir = z.join("PZModStudio_Instances");
         fs::create_dir_all(&dir).unwrap();
@@ -978,7 +1090,29 @@ mod build_tests {
     }
 
     #[test]
+    fn a_game_list_read_before_another_write_is_not_taken() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let z = std::env::temp_dir().join(format!("pzms-stale-list-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&z);
+        let dir = z.join("PZModStudio_Instances");
+        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(z.join("mods")).unwrap();
+        let p: AppInstance = serde_json::from_str(r#"{"id":"b","name":"B","created_at":"","is_active":true,"active_mod_ids":["B"],"load_order":["B"],"members":["B"]}"#).unwrap();
+        write_instance(&dir.join("b.json"), &p).unwrap();
+        let default_txt = z.join("mods").join("default.txt");
+        fs::write(&default_txt, crate::load_order::ini_parser::build_default_txt(&ids(&["B"]), &[])).unwrap();
+        let now = || crate::load_order::ini_parser::try_parse_default_txt(&default_txt);
+        assert!(take_mod_list_if_current(&z, &ids(&["OldProfileMod"]), now).unwrap().is_none());
+        assert_eq!(read_instance(&dir.join("b.json")).unwrap().active_mod_ids, ids(&["B"]));
+        fs::write(&default_txt, crate::load_order::ini_parser::build_default_txt(&ids(&["B", "N"]), &[])).unwrap();
+        let taken = take_mod_list_if_current(&z, &ids(&["B", "N"]), now).unwrap().expect("the list on disk is taken");
+        assert_eq!(taken.active_mod_ids, ids(&["B", "N"]));
+        let _ = fs::remove_dir_all(&z);
+    }
+
+    #[test]
     fn what_the_game_switches_on_comes_back_to_the_active_profile() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-profile-game-{}", std::process::id()));
         let _ = fs::remove_dir_all(&z);
         let dir = z.join("PZModStudio_Instances");
@@ -1005,6 +1139,7 @@ mod build_tests {
 
     #[test]
     fn a_servers_profile_takes_what_the_server_loaded() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-serverprofile-{}", std::process::id()));
         let _ = fs::remove_dir_all(&z);
         fs::create_dir_all(z.join("mods")).unwrap();
@@ -1026,7 +1161,9 @@ mod build_tests {
     /// delete it. No world is ever lost or duplicated.
     #[test]
     fn a_profile_with_saves_of_its_own_from_start_to_deletion() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-own-saves-flow-{}", std::process::id()));
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
         let _ = fs::remove_dir_all(&z);
         fs::create_dir_all(z.join("mods")).unwrap();
         let user = z.to_string_lossy().to_string();
@@ -1100,7 +1237,9 @@ mod build_tests {
     /// profile that is still on.
     #[test]
     fn a_mod_list_that_cannot_be_written_leaves_the_saves_where_they_were() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-switch-undo-{}", std::process::id()));
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
         let _ = fs::remove_dir_all(&z);
         fs::create_dir_all(z.join("mods")).unwrap();
         fs::create_dir_all(z.join("Saves/Sandbox/Shared World")).unwrap();
@@ -1117,7 +1256,7 @@ mod build_tests {
         assert!(err.contains("not switched") && err.contains("switch again"), "{}", err);
         assert!(z.join("Saves/Sandbox/Shared World").is_dir(), "the shared world is back in place");
         assert_eq!(crate::profile_saves::state(&z).current, crate::profile_saves::SHARED);
-        assert!(find_active(&get_instances_dir(&user)).is_some_and(|(_, i)| i.id == shared.id));
+        assert!(find_active(&get_instances_dir(&user).unwrap()).is_some_and(|(_, i)| i.id == shared.id));
         let _ = fs::remove_dir_all(&z);
     }
 
@@ -1131,7 +1270,7 @@ mod build_tests {
     }
 
     fn file_of(user: &str, id: &str) -> std::path::PathBuf {
-        get_instances_dir(user).join(format!("{}.json", id))
+        get_instances_dir(user).unwrap().join(format!("{}.json", id))
     }
 
     /// A search for the guilty mod started on A: no other profile goes on, the Mod List's writes
@@ -1139,7 +1278,9 @@ mod build_tests {
     /// A has its own list back and B never took A's mods.
     #[test]
     fn a_hunt_holds_the_profiles_until_it_ends() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-hunt-guard-{}", std::process::id()));
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
         let _ = fs::remove_dir_all(&z);
         fs::create_dir_all(z.join("mods")).unwrap();
         let user = z.to_string_lossy().to_string();
@@ -1162,7 +1303,7 @@ mod build_tests {
         // No other profile goes on; the hunt's own may.
         assert_eq!(activate_instance(user.clone(), b.id.clone()).unwrap_err(), SWITCH_HELD_BY_HUNT);
         assert_eq!(game_list(&z), trial, "the trial stays");
-        assert!(find_active(&get_instances_dir(&user)).is_some_and(|(_, i)| i.id == a.id));
+        assert!(find_active(&get_instances_dir(&user).unwrap()).is_some_and(|(_, i)| i.id == a.id));
 
         // The game's list is the trial: the profile does not take it, and the Mod List cannot write.
         assert!(take_mod_list_from_game(&z, &trial).unwrap().is_none());
@@ -1209,7 +1350,9 @@ mod build_tests {
     /// ends up active, with its saves in place and the other's put away.
     #[test]
     fn two_switches_at_once_do_not_mix_saves() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-switch-race-{}", std::process::id()));
+        let _chosen = crate::zomboid_folder::test_chosen(&z.to_string_lossy());
         let _ = fs::remove_dir_all(&z);
         fs::create_dir_all(z.join("mods")).unwrap();
         let user = z.to_string_lossy().to_string();
@@ -1229,8 +1372,17 @@ mod build_tests {
 
         for round in 0..4 {
             let (u1, u2, i1, i2) = (user.clone(), user.clone(), p1.id.clone(), p2.id.clone());
-            let t1 = std::thread::spawn(move || activate_instance(u1, i1));
-            let t2 = std::thread::spawn(move || activate_instance(u2, i2));
+            let (h1, h2) = (crate::zomboid_folder::home().unwrap(), crate::zomboid_folder::home().unwrap());
+            let t1 = std::thread::spawn(move || {
+                let _home = crate::zomboid_folder::test_home(&h1);
+                let _chosen = crate::zomboid_folder::test_chosen(&u1);
+                activate_instance(u1, i1)
+            });
+            let t2 = std::thread::spawn(move || {
+                let _home = crate::zomboid_folder::test_home(&h2);
+                let _chosen = crate::zomboid_folder::test_chosen(&u2);
+                activate_instance(u2, i2)
+            });
             t1.join().unwrap().unwrap();
             t2.join().unwrap().unwrap();
             let active: Vec<AppInstance> = list_instances(user.clone()).unwrap().into_iter().filter(|i| i.is_active).collect();
@@ -1289,14 +1441,10 @@ mod isolation_on_real_data {
         (bytes.len() as u64, h.finish())
     }
 
-    fn is_link(p: &Path) -> bool {
-        fs::symlink_metadata(p).map(|m| m.file_type().is_symlink()).unwrap_or(false)
-    }
-
     /// Every file under each of `rels` (the profile's settings in place), with its fingerprint.
     fn snapshot(z: &Path, rels: &[String]) -> BTreeMap<String, (u64, u64)> {
         fn walk(base: &Path, p: &Path, out: &mut BTreeMap<String, (u64, u64)>) {
-            if is_link(p) {
+            if crate::platform::is_link(p) {
                 return;
             }
             if p.is_dir() {
@@ -1330,7 +1478,7 @@ mod isolation_on_real_data {
     fn files_under(dir: &Path) -> Vec<PathBuf> {
         let mut out = Vec::new();
         for e in fs::read_dir(dir).into_iter().flatten().flatten() {
-            if e.path().is_dir() && !is_link(&e.path()) {
+            if e.path().is_dir() && !crate::platform::is_link(&e.path()) {
                 out.extend(files_under(&e.path()));
             } else {
                 out.push(e.path());
@@ -1347,9 +1495,10 @@ mod isolation_on_real_data {
         assert!(crate::sandbox::find_running_pz_pid().is_none(), "the game runs");
         assert!(crate::server_manager::mp_test::running_servers().is_empty(), "a server runs");
         let user = z.to_string_lossy().to_string();
-        let keep_name = std::env::var("PZMS_ISO_KEEP").expect("PZMS_ISO_KEEP: the profile that must stay as it is");
+        let _chosen = crate::zomboid_folder::test_chosen(&user);
+        let keep_name =std::env::var("PZMS_ISO_KEEP").expect("PZMS_ISO_KEEP: the profile that must stay as it is");
         let keep = by_name(&user, &keep_name);
-        let keep_file = get_instances_dir(&user).join(format!("{}.json", keep.id));
+        let keep_file = get_instances_dir(&user).unwrap().join(format!("{}.json", keep.id));
         let keep_bytes = fs::read(&keep_file).unwrap();
         assert!(keep.is_active && !keep.own_saves, "{} must be active and not isolated", keep_name);
         // Activating it again writes it back: only when that writes the same bytes is it touched.

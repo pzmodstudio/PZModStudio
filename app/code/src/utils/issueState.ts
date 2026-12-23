@@ -59,6 +59,9 @@ const HANDLED_UNDO = new Set<HealthFix['action']>(['remove_compatible_copy', 're
 export const fixesShownFor = (state: IssueState, fixes: HealthFix[]): HealthFix[] =>
   state === 'info' ? [] : state === 'handled' ? fixes.filter((f) => HANDLED_UNDO.has(f.action)) : fixes;
 
+export const dismissShown = (state: IssueState, fixes: HealthFix[]): HealthFix | undefined =>
+  fixesShownFor(state, fixes).find((f) => f.action === 'dismiss_known_issue');
+
 /**
  * Whose problem a finding is. "mod": the mod against the installed game, the same for everyone on
  * this build (worth telling its author). "combo": this mod beside the others on, which changes from

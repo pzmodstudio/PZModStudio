@@ -55,6 +55,7 @@ import { PageHeader } from '../../theme/ui';
 import { MenuItem, menuSubjectProps, offerSubjectItems } from '../common/ContextMenu';
 import { searchSubject } from '../common/subjectMenus';
 import { lineMenuItems } from '../common/lineMenu';
+import { formatBytes } from '../../utils/bytes';
 
 interface SandboxModuleProps {
   paths: StudioPathsUI;
@@ -76,11 +77,6 @@ interface SandboxModuleProps {
   onOpenMerger: () => void;
   /** Switches a mod off by name, for when the game blames it for an error. */
   onSwitchOffMod?: (modName: string) => void;
-  /**
-   * Opens the Merger on this mod's files to patch one; with a file name from the log, that file.
-   * The mod stays on: the package loads last and the game reads the patched copy.
-   */
-  onPatchMod?: (modId: string, fileHint?: string | null, fix?: { from: string; to: string } | null) => void;
   onClearErrorCards?: () => void;
   /** Removes one card, once what it reported has been fixed. */
   onDismissErrorCard?: (cardId: string) => void;
@@ -145,7 +141,6 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
   onFocusDone,
   onOpenMerger,
   onSwitchOffMod,
-  onPatchMod,
   onClearErrorCards,
   onDismissErrorCard,
   onGoToSettings,
@@ -326,6 +321,7 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
       isMounted = false;
       clearInterval(interval);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths.user_zomboid_dir]);
 
   // The live tab mirrors the app-wide console store, which keeps streaming while this tab is away.
@@ -600,6 +596,7 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
     if (activeTab?.isLive && terminalContainerRef.current) {
       terminalContainerRef.current.scrollTop = terminalContainerRef.current.scrollHeight;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredLines.length, activeTabId]);
 
   /** The page's head: title, the Live line (Full mode) and the two buttons, on one line where it fits. */
@@ -778,7 +775,7 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
                               <span className="truncate">{formatLogDisplayName(item)}</span>
                             </div>
                             <span className="text-[10px] text-slate-500 font-mono shrink-0 ml-2">
-                              {(item.size_bytes / 1024).toFixed(0)} KB
+                              {formatBytes(item.size_bytes)}
                             </span>
                           </button>
                         ))
@@ -1022,7 +1019,6 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
           onRefreshMods={onRefreshMods}
           onOpenMerger={onOpenMerger}
           onSwitchOffMod={onSwitchOffMod}
-          onPatchMod={onPatchMod}
           onClearErrorCards={onClearErrorCards}
           onDismissErrorCard={onDismissErrorCard}
           onInspect={(term) => {

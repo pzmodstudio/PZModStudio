@@ -393,6 +393,7 @@ mod tests {
 
     #[test]
     fn a_workshop_mod_linked_into_zomboid_mods_keeps_its_item() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let base = std::env::temp_dir().join(format!("pzms-modsync-link-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let workshop = base.join("108600");

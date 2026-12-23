@@ -1,4 +1,5 @@
 pub mod brain_tools;
+pub mod commands;
 pub mod log_cards;
 pub mod protocol;
 pub mod server;

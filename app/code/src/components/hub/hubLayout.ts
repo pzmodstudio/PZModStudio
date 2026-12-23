@@ -1,3 +1,4 @@
+import type { Canvas } from './hubDrag';
 import { CARD_SIZES, CardSize, FRAMES, FrameId, HubLevel, WIDGETS, WidgetDef, widgetDef } from './hubWidgets';
 import { TextLook, hasTextLook, parseTextLook, withoutText } from './cardLook';
 
@@ -12,6 +13,9 @@ export interface CardLook extends TextLook {
 }
 
 export interface BoardLayout {
+  frozen?: boolean;
+  canvas?: Canvas;
+  narrow?: Canvas;
   order: string[];
   /** Cards on by default that the player took away. */
   hidden: string[];
@@ -41,6 +45,19 @@ const parseLook = (v: unknown): CardLook | null => {
   return look.frame !== undefined || look.alpha !== undefined || hasTextLook(look) ? look : null;
 };
 
+const readCanvas = (v: unknown): Canvas | undefined => {
+  if (!isObj(v) || typeof v.width !== 'number' || !(v.width > 0 && v.width <= 10000) || !isObj(v.boxes)) return;
+  const boxes: Canvas['boxes'] = {};
+  for (const [id, r] of Object.entries(v.boxes)) {
+    if (!widgetDef(id) || !isObj(r)) continue;
+    const { left, top, width, height } = r;
+    if (typeof left === 'number' && left >= 0 && typeof top === 'number' && top >= 0 && top <= 100000 &&
+      typeof width === 'number' && width > 0 && left + width <= v.width + 1 &&
+      typeof height === 'number' && height >= 120 && height <= 10000) boxes[id] = { left, top, width, height };
+  }
+  return { width: v.width, boxes };
+};
+
 const parseBoard = (v: unknown): BoardLayout => {
   if (!isObj(v)) return emptyBoard();
   const sizes: Record<string, CardSize> = {};
@@ -50,7 +67,7 @@ const parseBoard = (v: unknown): BoardLayout => {
     const look = widgetDef(id) ? parseLook(l) : null;
     if (look) looks[id] = look;
   }
-  return { order: known(v.order), hidden: known(v.hidden), shown: known(v.shown), sizes, looks };
+  return { ...(v.frozen === true ? { frozen: true } : {}), canvas: readCanvas(v.canvas), narrow: readCanvas(v.narrow), order: known(v.order), hidden: known(v.hidden), shown: known(v.shown), sizes, looks };
 };
 
 /** A kept value, whatever it holds: unknown cards and broken fields are dropped. */

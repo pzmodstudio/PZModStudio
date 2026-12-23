@@ -7,6 +7,9 @@ aliases:
 
 Explorar Mods é onde você encontra e pega mods novos: busca na Oficina Steam e no Nexus Mods, olha o que você já tem, mantém as suas próprias listas e instala mods que você mesmo baixou.
 
+![Explorar mods na aba Steam Workshop, com a barra de busca, os filtros e os cartões de mods](img:browse)
+*Explorar mods: no topo as abas de cada fonte e depois a busca, os filtros por categoria e os cartões de mods.*
+
 ## O que você vê
 
 - Quatro [abas no topo](ui:browse.tabs): **Oficina Steam**, **Nexus Mods**, **Meus mods** (com quantos você tem) e **Minhas listas**. Cada aba mantém a página e os filtros quando você troca para outra.

@@ -128,8 +128,8 @@ pub fn shim_patch_names() -> Vec<(String, String)> {
 
 /// The switches as the player left them; a patch not in the file is on.
 pub fn read_patch_switches(user_zomboid_dir: &str) -> std::collections::BTreeMap<String, bool> {
-    crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir)
-        .first()
+    crate::zomboid_folder::resolve(user_zomboid_dir)
+        .ok()
         .and_then(|dir| fs::read_to_string(dir.studio(PATCH_SWITCHES_FILE)).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -175,10 +175,7 @@ pub fn set_patch_switch(user_zomboid_dir: &str, name: &str, enabled: bool) -> Re
     if !shim_patch_names().iter().any(|(n, _)| n == name) {
         return Err(format!("The shim has no patch called {}.", name));
     }
-    let dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_dir);
-    let Some(user_dir) = dirs.first() else {
-        return Err("No valid Zomboid user directories found.".to_string());
-    };
+    let user_dir = crate::zomboid_folder::resolve(user_zomboid_dir)?;
     let mut switches = read_patch_switches(user_zomboid_dir);
     switches.insert(name.to_string(), enabled);
     let json = serde_json::to_string_pretty(&switches).map_err(|e| e.to_string())?;

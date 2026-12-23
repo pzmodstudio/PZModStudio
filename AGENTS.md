@@ -2,8 +2,6 @@
 
 This file serves as the **master technical reference guide for AI Agents** (Antigravity, Claude, Cursor, Cline, Windsurf, Roo Code, etc.) working on this repository or connecting to **PZ Mod Studio** via the **Model Context Protocol (MCP)**.
 
----
-
 ## 1. 🏗️ Overall Project Architecture
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Monaco Editor, Lucide Icons.
@@ -175,6 +173,9 @@ Uses the `Z_ClaudeAgent` companion mod, shown as "PZ Mod Studio - Agent" (source
 | `list_mod_profiles` | `user_zomboid_dir` (optional) | Lists all saved mod profiles, active mod IDs, and custom load orders. |
 | `create_mod_profile` | `name` (string required)<br>`description` (string)<br>`active_mod_ids` (array)<br>`load_order` (array) | Creates a new independent mod combination profile. |
 | `activate_mod_profile` | `profile_id` (string required) | Activates a mod profile and writes it directly to `default.txt` / `ModListData.ini`. |
+
+### Steam requests (`workshop_search`, `workshop_comments`, `workshop_item`)
+Steam's site can block a whole connection for a while when it gets many page reads in a short time ("Access Denied"; the browser's Workshop pages fail too). Steam's Web API is not affected. The Studio and this server share one pace through a file: one Workshop page at a time, at least 0.7 s apart, at most 20 pages a minute, answers cached on disk. On 429 or 503 it waits as long as Steam's `Retry-After` says; on 403 it stops asking for 1 min, doubling to 30 min. A refused call returns the wait in its error: "The Studio is pacing its Steam requests" (the Studio's own cap), "Steam is limiting requests (429)", or "Steam is not answering this PC (403)". Do not retry in a loop and never read many Workshop pages in parallel; wait the time given, and prefer tools backed by the Web API.
 
 ### Merge Engine & Patch Generator
 | Tool | Parameters | Description |

@@ -1,7 +1,7 @@
 import { BrainSessionReport, LearnedIssue } from '../../types';
 import { TauriService } from '../../services/tauri';
 import { changesText, crashesText, day, doubtText, fixText, onsetText, prelaunchText, sessionText, sessionWentBadly, when } from '../../utils/brain';
-import { crashAdvice, fixAdvice, loadAdvice, onsetAdvice } from '../../utils/doctorAdvice';
+import { crashAdvice, fixAdvice, loadAdvice, onsetAdvice, suspectOffOffered } from '../../utils/doctorAdvice';
 import { suggestGroups } from '../../utils/doctorPick';
 import { BuildEvent, eventLine } from '../hub/gameNews';
 import { DoctorCard, DoctorCtx, acts, change, learnedLine, openSection, showMod, titleOf, toggle } from './doctorCard';
@@ -148,13 +148,13 @@ const culprit = async (ctx: DoctorCtx): Promise<DoctorCard> => {
     const counts = { withBad: x.with_bad, with: x.with, withoutBad: x.without_bad, without: x.without, sure: t(`brain.confidence.${x.confidence}`) };
     return x.together?.length ? t('doctorChat.culpritLineTied', { ...counts, mods: [x.mod_id, ...x.together].map(nameOf).join(', ') }) : t('doctorChat.culpritLine', { ...counts, mod: nameOf(x.mod_id) });
   };
-  const now = m ? ctx.modsNow().find((x) => x.mod_id === m.mod_id) : undefined;
+  const offer = m && suspectOffOffered(top, m, ctx.modsNow()) ? m : undefined;
   const advice = tied ? 'doctorChat.advice.culpritTied' : top.confidence === 'sure' ? 'doctorChat.advice.culpritStrong' : 'doctorChat.advice.culpritCheck';
   return {
     text: t('doctorChat.culprit', { line: line(top) }),
     advice: t(advice, { mod: nameOf(top.mod_id) }),
-    lines: [...list.slice(1).map(line), ...open],
-    actions: acts(showMod(ctx, m), m && now?.enabled && top.confidence === 'sure' ? toggle(ctx, m, false) : null, huntOffer(ctx)),
+    lines: [...list.slice(1).map(line), ...open, ...(offer ? [t('doctorChat.offSaveCaveat', { mod: offer.name })] : [])],
+    actions: acts(showMod(ctx, m), offer ? toggle(ctx, offer, false) : null, huntOffer(ctx)),
     source: 'brain_suspects',
     judge: { kind: 'suspect', code: 'brain_suspect', mod_id: top.mod_id, extra: { confidence: top.confidence, together: (top.together ?? []).join(',') } },
   };

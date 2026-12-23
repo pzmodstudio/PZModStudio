@@ -1,6 +1,6 @@
 ---
 id: settings
-version: 1
+version: 2
 aliases: 
 ---
 # Configurações do App
@@ -13,11 +13,11 @@ O cartão no topo, [Quanto do Studio mostrar](ui:settings.mode), escolhe uma de 
 
 - [Simples](ui:settings.mode.simple) mostra o que você precisa para jogar com mods:
   - **Início**, o [Hub](help:hub): em cima o perfil em uso, **Jogar**, **Continuar** (o seu último jogo com este perfil, quando você tiver um) e a checagem numa linha só: verde quando não há nada a fazer, vermelha com **Ver o que fazer** quando algo precisa ser consertado antes. Embaixo, um painel menor de cartões.
-  - **Perfis**, **Lista de Mods**, **Explorar Mods**, **Saves** e **Diagnóstico**.
+  - **Perfis**, **Lista de Mods**, **Explorar Mods**, **Saves** e **Diagnóstico**. [**Downloads**](help:downloads)
   - A **Lista de Mods** deixa você ativar e desativar mods, ordená-los (à mão ou com **Ordenar automático**), buscar e filtrar por ativados, desativados e com problema. Cada mod é marcado em vermelho, em palavras simples, só pelo que precisa de conserto, com o botão dele ao lado. Grupos, notas, predefinições, os outros filtros e os tempos de carregamento ficam no Completo.
   - O **Diagnóstico** abre direto no que você precisa resolver, cada um com um botão. As sugestões opcionais (o jogo funciona sem elas) e o que é só bom saber ou já está resolvido são contados abaixo da lista, sem aparecer; **Mostrar tudo (Completo)** os mostra. **Corrigir N problema(s) automaticamente** conta e corrige só as linhas da lista que você vê: as sugestões escondidas não são mexidas.
   - Aqui, as Configurações mantêm as abas [Caminhos das pastas](ui:settings.tab.paths), [Alertas](ui:settings.tab.alerts), [O app](ui:settings.tab.app) e [Aparência](ui:settings.tab.look).
-- [Completo](ui:settings.mode.advanced) é o Studio inteiro: todas as telas na barra lateral (Central de Monitoramento, Novidades, Mapas, Mesclador de Mods, Servidores, Desenvolvedor), todas as abas do Diagnóstico e todas as abas das Configurações.
+- [Completo](ui:settings.mode.advanced) adiciona monitor, notícias, mapas, fusão e servidores. Ative Dev para manter Desenvolvedor na barra e usar MCP. A Wiki pode abri-lo temporariamente.
 
 Uma instalação nova começa no **Simples**, com o tour de boas-vindas (veja [PZ Mod Studio](help:index)). Se o Studio já foi usado neste PC, ele começa no **Completo**, como sempre foi, e na primeira vez uma linha no topo oferece experimentar o Simples: **Experimentar o Simples** ou **Não, obrigado**. Ela aparece uma vez só, e nunca se você já escolheu uma visão. A escolha fica lembrada neste PC.
 

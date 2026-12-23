@@ -8,8 +8,8 @@ fn journal_file() -> PathBuf {
     crate::studio_home::settings_path(JOURNAL).unwrap_or_else(|| std::env::temp_dir().join(JOURNAL))
 }
 
-fn source(paths: &StudioPaths) -> Option<PathBuf> {
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next()
+pub(crate) fn source(paths: &StudioPaths) -> Option<PathBuf> {
+    crate::zomboid_folder::resolve(&paths.user_zomboid_dir).ok()
 }
 
 fn game_running() -> bool {
@@ -41,7 +41,7 @@ fn mods_links(z: &Path) -> Vec<tree::Link> {
     let mut out: Vec<tree::Link> = entries
         .flatten()
         .map(|e| e.path())
-        .filter(|p| tree::is_link(p))
+        .filter(|p| crate::platform::is_reparse_point(p))
         .map(|p| tree::Link { target: tree::link_target(&p).map(|t| s(&t)).unwrap_or_default(), path: s(&p) })
         .collect();
     out.sort_by(|a, b| a.path.cmp(&b.path));
@@ -53,7 +53,7 @@ pub fn status(paths: &StudioPaths) -> Status {
     Status {
         zomboid: z.as_deref().map(s),
         real: z.as_deref().map(|p| s(&crate::snapshots::place::normalized(p))),
-        is_link: z.as_deref().is_some_and(tree::is_link),
+        is_link: z.as_deref().is_some_and(crate::platform::is_reparse_point),
         target: z.as_deref().and_then(tree::link_target).map(|t| s(&t)),
         journal: read_journal(&journal_file()),
         game_running: game_running(),
@@ -118,18 +118,18 @@ pub fn undo(paths: &StudioPaths) -> Result<Journal, String> {
     Ok(out)
 }
 
-pub fn back_plan(paths: &StudioPaths) -> Result<super::back::BackPlan, String> {
+pub fn back_plan(paths: &StudioPaths) -> Result<super::BackPlan, String> {
     let z = source(paths).ok_or("missing: The game's folder was not found.")?;
-    Ok(super::back::plan(&ctx(&|_, _| {}, &quiet), &z))
+    Ok(super::back_plan(&ctx(&|_, _| {}, &quiet), &z))
 }
 
 pub fn bring_back(paths: &StudioPaths) -> Result<Journal, String> {
     let z = source(paths).ok_or("missing: The game's folder was not found.")?;
-    let p = super::back::plan(&ctx(&|_, _| {}, &quiet), &z);
+    let p = super::back_plan(&ctx(&|_, _| {}, &quiet), &z);
     if let Some(problem) = p.problem {
         return Err(problem);
     }
-    let out = as_job(&p.place, Path::new(&p.data), Path::new(&p.place), p.bytes, p.files, |c| super::back::bring_back(c, &z))?;
+    let out = as_job(&p.place, Path::new(&p.data), Path::new(&p.place), p.bytes, p.files, |c| super::bring_back(c, &z))?;
     crate::diagnostics::log("INFO", &format!("Game folder bridge: brought back, {} is a real folder again ({} MB, copied: {})", p.place, p.bytes >> 20, !p.same_drive));
     settle(paths);
     Ok(out)

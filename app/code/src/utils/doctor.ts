@@ -1,15 +1,7 @@
 import type { HealthIssue, TranslatedErrorCard } from '../types';
+import type { Check } from '../services/didItWork';
 import { issueStateOf } from './issueState';
 
-/**
- * The Doctor's next step for "the game crashes or will not start", from what the Studio knows,
- * the surest first, each step tried once:
- * 1. something in the list breaks the game (a Mod Health finding to act on): fix that first;
- * 2. the last session's log names a mod in an exception: that mod, switched off to try;
- * 3. the game ran out of memory (its log, or Windows): the memory;
- * 4. nothing explains it: say so, and offer the hunt (halving the list) and a report to hand on.
- * Never a guess beyond what the findings and the log say.
- */
 export type DoctorStep =
   | { kind: 'health'; id: string; issue: HealthIssue; count: number }
   | { kind: 'blamed'; id: string; mod: string; card: TranslatedErrorCard }
@@ -30,13 +22,27 @@ export const doctorStep = (input: DoctorInput): DoctorStep => {
   const tried = new Set(input.tried);
   const act = input.issues.filter((i) => issueStateOf(i) === 'act');
   if (act.length > 0 && !tried.has('health')) return { kind: 'health', id: 'health', issue: act[0], count: act.length };
+  if ((input.outOfMemory > 0 || input.windowsLow > 0) && !tried.has('memory')) {
+    return { kind: 'memory', id: 'memory', outOfMemory: input.outOfMemory, windowsLow: input.windowsLow };
+  }
   for (const card of input.cards) {
     if (card.log || card.severity !== 'EXCEPTION' || !card.mod_name || card.own_mod) continue;
     const id = `blamed:${card.mod_name}`;
     if (!tried.has(id)) return { kind: 'blamed', id, mod: card.mod_name, card };
   }
-  if ((input.outOfMemory > 0 || input.windowsLow > 0) && !tried.has('memory')) {
-    return { kind: 'memory', id: 'memory', outOfMemory: input.outOfMemory, windowsLow: input.windowsLow };
-  }
   return { kind: 'unknown', id: 'unknown' };
+};
+
+export const pointsToNextStep = (step: DoctorStep, embedded: boolean, nextShowsAct: boolean): boolean => step.kind === 'health' && embedded && nextShowsAct;
+
+export const afterStepAnswer = (answer: Check['answer']): 'startOver' | 'nextStep' | null =>
+  answer === 'yes' ? 'startOver' : answer ? 'nextStep' : null;
+
+export const outOfIdeasFrom = (checks: Check[], input: Omit<DoctorInput, 'tried'>): boolean => {
+  const last = checks
+    .filter((c) => c.target.kind === 'step' && c.answer)
+    .sort((a, b) => b.answered_at - a.answered_at)[0];
+  if (!last || last.answer !== 'no' || last.target.extra?.symptom !== 'crash') return false;
+  const tried = (last.target.extra?.tried ?? '').split(',').filter(Boolean);
+  return tried.length > 0 && doctorStep({ ...input, tried }).kind === 'unknown';
 };

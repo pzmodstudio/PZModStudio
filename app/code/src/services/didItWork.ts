@@ -47,6 +47,7 @@ export const DidItWork = {
     return () => listeners.delete(fn);
   },
   add: (paths: StudioPathsUI, target: FeedbackTarget, ask: boolean) => call('doctor_check_add_cmd', { paths, target, ask }),
+  markGameOpen: (paths: StudioPathsUI, target: FeedbackTarget) => call('doctor_check_game_open_cmd', { paths, target }),
   recheck: (paths: StudioPathsUI, id: string, result: Exclude<Recheck, ''>) => call('doctor_check_recheck_cmd', { paths, id, result }),
   answer: (paths: StudioPathsUI, target: FeedbackTarget, answer: Answer | '') => tryCall('doctor_check_answer_cmd', { paths, target, answer }),
 };

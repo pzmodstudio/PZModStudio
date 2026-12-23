@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FolderOpen, FolderTree } from 'lucide-react';
 import { Button, Heading, Panel } from '../../theme/ui';
-import { mediaSize } from '../../services/media';
+import { formatBytes } from '../../utils/bytes';
 import { STUDIO_HOME_OPEN_EVENT, StudioHomePlace, StudioHomeService, StudioHomeStatus } from '../../services/studioHome';
 import type { StudioPathsUI } from './SettingsModule';
 import { BridgeCard } from '../studioHome/BridgeCard';
@@ -51,7 +51,7 @@ export const StudioHomeCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) =>
               {p.path}
             </span>
             <span className="text-slate-400 shrink-0">{p.drive}</span>
-            <span className="text-slate-300 shrink-0 w-16 text-right">{mediaSize(p.bytes)}</span>
+            <span className="text-slate-300 shrink-0 w-16 text-right">{formatBytes(p.bytes)}</span>
             {p.exists && (
               <button type="button" onClick={() => void StudioHomeService.open(paths, p.path).catch(() => undefined)} className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 cursor-pointer" aria-label={t('studioHome.open')} title={t('studioHome.open')}>
                 <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />

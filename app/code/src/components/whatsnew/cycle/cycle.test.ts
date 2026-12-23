@@ -144,7 +144,9 @@ describe('protect what works, try it only if you want', () => {
     expect(hubLine(view({ cycles: [split()] }))).toMatchObject({ ready: true, done: 3, total: 3 });
     expect(hubLine(view())).toMatchObject({ ready: false });
     expect(openCount(view({ cycles: [split()] }))).toBe(0);
-    expect(openCount(view())).toBe(1);
+    expect(openCount(view())).toBe(0);
+    const stableOpen = cycle({ key: 'stable:42.24', kind: 'stable', phase: 'after' });
+    expect(openCount(view({ cycles: [cycle(), stableOpen] }))).toBe(1);
     const stable = cycle({ key: 'stable:42.24', kind: 'stable', phase: 'after', done: true });
     expect(hubLine(view({ cycles: [stable] }))?.ready).toBe(false);
   });

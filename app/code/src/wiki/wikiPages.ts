@@ -12,8 +12,11 @@ export interface WikiPage {
   help: string[];
   related: string[];
   version: number;
+  order: number;
   body: string;
 }
+
+export const UNORDERED = 1000;
 
 const RAW = import.meta.glob('../../../../docs/app/*/*/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
@@ -45,6 +48,7 @@ export const parsePage = (path: string, text: string): WikiPage | null => {
     help: list(fields.help),
     related: list(fields.related),
     version: Number(fields.version) || 0,
+    order: Number(fields.order) || UNORDERED,
     body,
   };
 };
@@ -78,7 +82,8 @@ export const wikiIds = (): string[] => [...(BY.get('en')?.keys() ?? [])];
 export const wikiPages = (language: string, part?: Part): WikiPage[] =>
   wikiIds()
     .map((id) => wikiPage(id, language)!)
-    .filter((p) => !part || p.part === part);
+    .filter((p) => !part || p.part === part)
+    .sort((a, b) => a.order - b.order);
 
 const claimed = (pattern: string, id: string) => pattern === id || (pattern.endsWith('*') && id.startsWith(pattern.slice(0, -1)));
 

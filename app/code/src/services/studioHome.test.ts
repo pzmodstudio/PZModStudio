@@ -101,7 +101,7 @@ describe('the move as it goes', () => {
 
 describe('the Studio folder’s words', () => {
   const langs = { en, es, 'pt-BR': ptBR, fr, de, ru, 'zh-CN': zh } as unknown as Record<string, { studioHome: Record<string, string> }>;
-  const keys = Object.keys(langs.en.studioHome);
+  const keys = Object.keys(langs.en.studioHome).filter((k) => !/_(zero|one|two|few|many)$/.test(k));
   it('every language has every sentence, with the same blanks', () => {
     for (const [lang, file] of Object.entries(langs)) {
       for (const k of keys) {

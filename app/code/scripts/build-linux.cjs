@@ -76,7 +76,7 @@ runInWsl(
 for tool in cargo node npm rsync pkg-config; do command -v $tool >/dev/null || { echo "$tool is missing in ${distro}: run again with --setup"; exit 1; }; done
 pkg-config --exists webkit2gtk-4.1 || { echo "webkit2gtk-4.1 is missing in ${distro}: run again with --setup"; exit 1; }
 mkdir -p /root/pzms
-rsync -a --delete --exclude node_modules --exclude src-tauri/target --exclude .git --exclude dist --exclude dist-local --exclude publish-repo --exclude private --exclude /app/wsl --exclude /app-data --exclude '*.exe' "${repo}/" /root/pzms/
+rsync -a --delete --exclude node_modules --exclude src-tauri/target --exclude .git --exclude dist --exclude dist-local --exclude publish-repo --exclude private --exclude token.txt --exclude /app/wsl --exclude /app-data --exclude '*.exe' "${repo}/" /root/pzms/
 cd /root/pzms/app/code
 npm ci --no-audit --no-fund
 ${flag('--skip-tests') ? '' : '(cd src-tauri && cargo test --lib --quiet)'}

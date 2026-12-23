@@ -27,7 +27,6 @@ export type WidgetId =
   | 'live'
   | 'notes'
   | 'calendar'
-  | 'calculator'
   | 'mcp'
   | 'console'
   | 'news'
@@ -63,12 +62,13 @@ export const WIDGETS: WidgetDef[] = [
   { id: 'doctor', needsProfile: true, on: BIG, levels: ALL, size: { simple: 'm', full: 's' }, survivalFrame: 'tv', device: 'doctor' },
   { id: 'notes', needsProfile: false, on: BIG, levels: ALL, size: { simple: 'm', full: 's' }, survivalFrame: 'paper' },
   { id: 'calendar', needsProfile: false, on: BIG, levels: ALL, size: { simple: 'm', full: 's' }, survivalFrame: 'clip' },
-  { id: 'calculator', needsProfile: false, on: [], levels: ALL, size: { simple: 'm', full: 's' }, survivalFrame: '' },
   { id: 'mcp', needsProfile: false, on: ['dev'], levels: BIG, size: { simple: 'm', full: 'm' }, survivalFrame: 'tv', device: 'screen' },
   { id: 'console', needsProfile: false, on: ['dev'], levels: BIG, size: { simple: 'm', full: 'm' }, survivalFrame: 'tv', device: 'screen' },
   { id: 'news', needsProfile: false, on: BIG, levels: ALL, size: { simple: 'm', full: 'm' }, survivalFrame: 'paper' },
   { id: 'builds', needsProfile: false, on: BIG, levels: ALL, size: { simple: 'm', full: 'm' }, survivalFrame: 'clip' },
 ];
+
+export const hubCardTarget = (id: string) => `hub.card.${id}`;
 
 export const widgetDef = (id: string): WidgetDef | undefined => WIDGETS.find((w) => w.id === id);
 

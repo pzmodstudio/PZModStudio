@@ -7,6 +7,9 @@ aliases: registro, consola, errores, crasheo, se cerró el juego
 
 El Centro de monitoreo muestra el log del juego a medida que se escribe y convierte cada error en una tarjeta que dice a qué mod culpó el juego y qué podés hacer. Sigue `console.txt` tanto si abriste el juego desde el Studio como desde Steam.
 
+![El Centro de monitoreo con el visor del registro a la izquierda y las tarjetas de error a la derecha](img:monitor)
+*El Centro de monitoreo: el registro a la izquierda y, a la derecha, cada error como una tarjeta que nombra el mod del que vino.*
+
 ## Qué ves
 
 - A la izquierda, el visor de logs, con una pestaña por log.

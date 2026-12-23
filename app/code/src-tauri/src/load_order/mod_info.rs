@@ -99,8 +99,28 @@ pub fn sanitize_mod_id(raw: &str) -> String {
         .to_string()
 }
 
+pub fn identity_of(info: &crate::catalog::modinfo::GameModInfo) -> Option<(String, String)> {
+    let id = sanitize_mod_id(info.id.as_deref()?);
+    if id.is_empty() {
+        return None;
+    }
+    let name = info.name.as_deref().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone());
+    Some((id, name))
+}
+
+pub fn read_identity(text: &str) -> Option<(String, String)> {
+    identity_of(&crate::catalog::modinfo::parse_game_mod_info(text))
+}
+
+pub fn read_identity_file(path: &Path) -> Option<(String, String)> {
+    read_identity(&String::from_utf8_lossy(&fs::read(path).ok()?))
+}
+
 /// Clean text encoding (fixes Windows-1252 / ANSI garbage characters like Ã±, Ã¡, etc.)
 fn clean_text_encoding(text: &str) -> String {
+    if text.is_ascii() && !text.bytes().any(|b| b.is_ascii_control() && b != b'\n' && b != b'\t') {
+        return text.to_owned();
+    }
     let mut cleaned = text.to_string();
     
     // Common UTF-8 misdecoded in Windows-1252 / Latin-1 replacements
@@ -119,214 +139,70 @@ fn clean_text_encoding(text: &str) -> String {
     cleaned.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').collect()
 }
 
-/// Helper to robustly read mod.info content handling UTF-8 with BOM, Latin-1, and Windows-1252
-fn read_text_file_lossy(path: &Path) -> Option<String> {
-    let bytes = fs::read(path).ok()?;
-    
-    // Strip UTF-8 BOM if present
-    let bytes_slice = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        &bytes[3..]
-    } else {
-        &bytes[..]
-    };
-
-    let decoded = match String::from_utf8(bytes_slice.to_vec()) {
-        Ok(s) => s,
-        Err(_) => {
-            // Fallback to ISO-8859-1 / Windows-1252 lossy decoding
-            bytes_slice.iter().map(|&b| b as char).collect()
-        }
-    };
-
-    Some(clean_text_encoding(&decoded))
+fn display_text(bytes: &[u8]) -> String {
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    String::from_utf8(bytes.to_vec()).unwrap_or_else(|_| bytes.iter().map(|&b| b as char).collect())
 }
 
-/// Parses a mod.info file into a structured ModManifest struct.
-pub fn parse_mod_info(path: &Path) -> Option<ModManifest> {
-    if !path.exists() {
-        return None;
-    }
+fn trimmed(value: Option<String>) -> Option<String> {
+    value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
 
-    let content = read_text_file_lossy(path)?;
-    let mut id = String::new();
-    let mut name = String::new();
-    let mut description = None;
-    let mut author = None;
-    let mut category = None;
-    let mut version = None;
-    let mut pzversion = None;
-    let mut url = None;
-    let mut require = Vec::new();
-    let mut load_mod_after = Vec::new();
-    let mut incompatible = Vec::new();
-    let mut poster_file = String::new();
-    let mut icon_file = String::new();
-    let mut pack = false;
-    let mut tiledef = false;
+fn shown(value: Option<String>) -> Option<String> {
+    trimmed(value.map(|v| clean_text_encoding(&v)))
+}
 
-    let parent_dir = path.parent();
-
-    for line in content.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("id=") {
-            id = sanitize_mod_id(&trimmed[3..]);
-        } else if trimmed.starts_with("name=") {
-            name = clean_text_encoding(trimmed[5..].trim());
-        } else if trimmed.starts_with("description=") {
-            let desc_val = clean_text_encoding(trimmed[12..].trim());
-            if !desc_val.is_empty() {
-                description = Some(desc_val);
-            }
-        } else if trimmed.starts_with("author=") {
-            let auth = clean_text_encoding(trimmed[7..].trim());
-            if !auth.is_empty() {
-                author = Some(auth);
-            }
-        } else if let Some(c) = trimmed.strip_prefix("category=") {
-            let c = c.trim().to_lowercase();
-            if !c.is_empty() {
-                category = Some(c);
-            }
-        } else if trimmed.starts_with("modversion=") {
-            let v = trimmed[11..].trim().to_string();
-            if !v.is_empty() {
-                version = Some(v);
-            }
-        } else if trimmed.starts_with("version=") {
-            let v = trimmed[8..].trim().to_string();
-            if !v.is_empty() && version.is_none() {
-                version = Some(v);
-            }
-        } else if trimmed.starts_with("pzversion=") {
-            let v = trimmed[10..].trim().to_string();
-            if !v.is_empty() {
-                pzversion = Some(v);
-            }
-        } else if trimmed.starts_with("versionMin=") {
-            let v = trimmed[11..].trim().to_string();
-            if !v.is_empty() && pzversion.is_none() {
-                pzversion = Some(v);
-            }
-        } else if trimmed.starts_with("url=") {
-            let u = trimmed[4..].trim().to_string();
-            if !u.is_empty() {
-                url = Some(u);
-            }
-        } else if trimmed.starts_with("require=") {
-            let req_str = trimmed[8..].trim();
-            for s in req_str.split(',') {
-                let clean = sanitize_mod_id(s);
-                let lower = clean.to_lowercase();
-                let is_junk = matches!(
-                    lower.as_str(),
-                    "please" | "update" | "to" | "b42" | "version" | "of" | "the" | "game" | "read" | "mod" | "page" | "for" | "help" | "visit" | "steam" | "link" | "download" | "notice" | "warning"
-                );
-                if !clean.is_empty() && !is_junk && !require.contains(&clean) {
-                    require.push(clean);
-                }
-            }
-        } else if let Some(req_str) = trimmed.strip_prefix("loadModAfter=")
-            .or_else(|| trimmed.strip_prefix("load_mod_after="))
-            .or_else(|| trimmed.strip_prefix("loadAfter="))
-            .or_else(|| trimmed.strip_prefix("load_after="))
-            .or_else(|| trimmed.strip_prefix("loadafter="))
-            .or_else(|| trimmed.strip_prefix("loadmodafter="))
-            .or_else(|| trimmed.strip_prefix("LoadAfter="))
-            .or_else(|| trimmed.strip_prefix("LoadModAfter="))
-        {
-            for s in req_str.trim().split(',') {
-                let clean = sanitize_mod_id(s);
-                if !clean.is_empty() && !load_mod_after.contains(&clean) {
-                    load_mod_after.push(clean);
-                }
-            }
-        } else if trimmed.starts_with("incompatible=") {
-            let inc_str = trimmed[13..].trim();
-            incompatible = inc_str
-                .split(',')
-                .map(|s| sanitize_mod_id(s))
-                .filter(|s| !s.is_empty())
-                .collect();
-        } else if trimmed.starts_with("incompatibleWith=") {
-            let inc_str = trimmed[17..].trim();
-            incompatible = inc_str
-                .split(',')
-                .map(|s| sanitize_mod_id(s))
-                .filter(|s| !s.is_empty())
-                .collect();
-        } else if trimmed.starts_with("poster=") {
-            poster_file = trimmed[7..].trim().to_string();
-        } else if trimmed.starts_with("icon=") {
-            icon_file = trimmed[5..].trim().to_string();
-        } else if trimmed.starts_with("pack=") {
-            pack = true;
-        } else if trimmed.starts_with("tiledef=") {
-            tiledef = true;
+fn distinct(ids: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids {
+        if !out.contains(&id) {
+            out.push(id);
         }
     }
+    out
+}
 
-    if id.is_empty() {
-        return None;
-    }
+const PROSE_IN_REQUIRE: &[&str] = &[
+    "please", "update", "to", "b42", "version", "of", "the", "game", "read", "mod", "page", "for", "help", "visit", "steam", "link", "download", "notice",
+    "warning",
+];
+
+fn not_prose(ids: Vec<String>) -> Vec<String> {
+    ids.into_iter().filter(|id| !PROSE_IN_REQUIRE.contains(&id.to_lowercase().as_str())).collect()
+}
+
+pub fn parse_mod_info(path: &Path) -> Option<ModManifest> {
+    let bytes = fs::read(path).ok()?;
+    let raw = String::from_utf8_lossy(&bytes);
+    let info = crate::catalog::modinfo::parse_game_mod_info(&raw);
+    let id = info.id.clone()?;
+    let display = display_text(&bytes);
+    let (title, body, by) = if display == raw {
+        (info.name, info.description, info.author)
+    } else {
+        let words = crate::catalog::modinfo::parse_game_mod_info(&display);
+        (words.name, words.description, words.author)
+    };
+    let mut name = shown(title).unwrap_or_default();
+    let description = shown(Some(body));
+    let author = shown(by);
+    let category = trimmed(info.category).map(|c| c.to_lowercase());
+    let version = trimmed(info.mod_version);
+    let pzversion = info.version_min.map(crate::catalog::modinfo::format_game_version);
+    let url = trimmed(info.url);
+    let require = not_prose(distinct(info.require));
+    let load_mod_after = distinct(info.load_after);
+    let incompatible = info.incompatible;
+    let poster_file = info.poster.unwrap_or_default();
+    let icon_file = info.icon.unwrap_or_default();
+    let has_tiles = !info.packs.is_empty() || !info.tiledefs.is_empty();
+
+    let (poster_url, icon_path) = mod_images(path, &poster_file, &icon_file);
+
 
     // A package's name is the same everywhere (Mod List, Merger, game): "PZ Mod Studio - Merged Package - <name>".
     if crate::studio_mods::is_package(&id) && !id.contains("Carrier") {
         name = crate::studio_mods::package_title(&id["Z_PZModStudio_".len()..].replace('_', " "));
-    }
-
-    // Robust search for poster and icon images in mod directory
-    let mut poster_url = None;
-    let mut icon_path = None;
-
-    if let Some(dir) = parent_dir {
-        let mut dirs_to_check = vec![dir.to_path_buf()];
-        if let Some(p) = dir.parent() {
-            dirs_to_check.push(p.to_path_buf());
-            if let Some(gp) = p.parent() {
-                dirs_to_check.push(gp.to_path_buf());
-            }
-        }
-
-        for search_dir in &dirs_to_check {
-            let poster_candidates = vec![
-                if !poster_file.is_empty() { Some(search_dir.join(&poster_file)) } else { None },
-                Some(search_dir.join("poster.png")),
-                Some(search_dir.join("Poster.png")),
-                Some(search_dir.join("poster.jpg")),
-                Some(search_dir.join("Poster.jpg")),
-                Some(search_dir.join("preview.png")),
-                Some(search_dir.join("preview.jpg")),
-                Some(search_dir.join("icon.png")),
-            ];
-
-            for cand in poster_candidates.into_iter().flatten() {
-                if cand.exists() {
-                    poster_url = Some(cand.to_string_lossy().to_string());
-                    break;
-                }
-            }
-            if poster_url.is_some() {
-                break;
-            }
-        }
-
-        for search_dir in &dirs_to_check {
-            let icon_candidates = vec![
-                if !icon_file.is_empty() { Some(search_dir.join(&icon_file)) } else { None },
-                Some(search_dir.join("icon.png")),
-                Some(search_dir.join("Icon.png")),
-            ];
-
-            for cand in icon_candidates.into_iter().flatten() {
-                if cand.exists() {
-                    icon_path = Some(cand.to_string_lossy().to_string());
-                    break;
-                }
-            }
-            if icon_path.is_some() {
-                break;
-            }
-        }
     }
 
     let lower_id = id.to_lowercase();
@@ -338,7 +214,7 @@ pub fn parse_mod_info(path: &Path) -> Option<ModManifest> {
         lower_id.contains("api") ||
         lower_id.contains("core")
     );
-    let is_map_mod = pack || tiledef || lower_id.contains("map");
+    let is_map_mod = has_tiles || lower_id.contains("map");
 
     let mut workshop_id = extract_workshop_id_from_path(path);
     if workshop_id.is_none() {
@@ -415,39 +291,6 @@ pub fn apply_known_dependency_heuristics(manifest: &mut ModManifest) {
     // A mod with no requirements of its own is usually a library other mods build on.
     manifest.is_library = manifest.require.is_empty()
         && (lower_id.ends_with("lib") || lower_id.contains("library") || lower_id.contains("framework"));
-}
-
-pub fn get_all_user_zomboid_dirs(user_zomboid_dir: &str) -> Vec<std::path::PathBuf> {
-    let mut dirs = Vec::new();
-    let clean = user_zomboid_dir.trim();
-    if !clean.is_empty() {
-        dirs.push(std::path::PathBuf::from(clean));
-    }
-    if let Some(home) = dirs_next::home_dir() {
-        let p1 = home.join("Zomboid");
-        if !dirs.contains(&p1) { dirs.push(p1); }
-        let p2 = home.join("Documents").join("Zomboid");
-        if !dirs.contains(&p2) { dirs.push(p2); }
-    }
-    if let Ok(user_profile) = std::env::var("USERPROFILE") {
-        let p3 = std::path::PathBuf::from(&user_profile).join("Zomboid");
-        if !dirs.contains(&p3) { dirs.push(p3); }
-        let p4 = std::path::PathBuf::from(&user_profile).join("Documents").join("Zomboid");
-        if !dirs.contains(&p4) { dirs.push(p4); }
-    }
-    if dirs.is_empty() {
-        dirs.push(std::path::PathBuf::from("C:\\Zomboid"));
-    }
-    dirs
-}
-
-/// The candidate Zomboid folders that exist on disk. Use this, not
-/// `get_all_user_zomboid_dirs`, for anything that writes, so no phantom Zomboid folders appear.
-pub fn get_existing_user_zomboid_dirs(user_zomboid_dir: &str) -> Vec<std::path::PathBuf> {
-    get_all_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .filter(|d| d.is_dir())
-        .collect()
 }
 
 pub fn get_subscribed_workshop_ids(workshop_dir: &Path) -> Option<HashSet<String>> {
@@ -568,11 +411,10 @@ pub fn version_dir_int(name: &str) -> Option<u32> {
 /// The game writes it when it starts, so after a Steam update it names the old build until the
 /// game is run once: `read_installed_game_version` asks the installed jar first.
 pub fn read_last_run_game_version(user_zomboid_dir: &str) -> Option<u32> {
-    get_existing_user_zomboid_dirs(user_zomboid_dir).iter().find_map(|dir| {
-        fs::read_to_string(dir.join("version.txt"))
-            .ok()
-            .and_then(|text| text.split_whitespace().next().and_then(version_dir_int))
-    })
+    let dir = crate::zomboid_folder::resolve(user_zomboid_dir).ok()?;
+    fs::read_to_string(dir.join("version.txt"))
+        .ok()
+        .and_then(|text| text.split_whitespace().next().and_then(version_dir_int))
 }
 
 /// The build the installed game starts as: what its `projectzomboid.jar` says (right after a
@@ -835,8 +677,85 @@ pub(crate) fn match_installed_key<V>(installed: &std::collections::HashMap<Strin
     unique(installed.keys().filter(|k| alnum(k) == wanted_alnum).collect())
 }
 
+fn mod_images(path: &Path, poster: &str, icon: &str) -> (Option<String>, Option<String>) {
+    let mut cover = None;
+    let mut badge = None;
+    for dir in path.ancestors().skip(1).take(3) {
+        let mut checked: Vec<(PathBuf, bool)> = Vec::with_capacity(10);
+        let mut find = |names: &[&str]| names.iter().filter(|name| !name.is_empty()).find_map(|name| {
+            let candidate = dir.join(name);
+            if let Some((_, exists)) = checked.iter().find(|(p, _)| p.as_os_str() == candidate.as_os_str()) {
+                return exists.then(|| candidate.to_string_lossy().into_owned());
+            }
+            let exists = candidate.exists();
+            let result = exists.then(|| candidate.to_string_lossy().into_owned());
+            checked.push((candidate, exists));
+            result
+        });
+        if cover.is_none() {
+            cover = find(&[poster, "poster.png", "Poster.png", "poster.jpg", "Poster.jpg", "preview.png", "preview.jpg", "icon.png"]);
+        }
+        if badge.is_none() {
+            badge = find(&[icon, "icon.png", "Icon.png"]);
+        }
+        if cover.is_some() && badge.is_some() { break; }
+    }
+    (cover, badge)
+}
+
+fn workshop_manifest(root: &Path, game: Option<u32>) -> Option<(PathBuf, u8, Option<bool>)> {
+    let (path, score) = match select_mod_info_for_build(root, game) {
+        Some(p) => (p, 2),
+        None => {
+            let newer = game.and_then(|_| select_mod_info_for_build(root, None));
+            let path = newer.or_else(|| {
+                let legacy = root.join("mod.info");
+                legacy.is_file().then_some(legacy)
+            })?;
+            (path, 1)
+        }
+    };
+    if path.parent()? != root && !fs::symlink_metadata(path.parent()?).ok()?.is_dir() {
+        return None;
+    }
+    Some((path, score, game.map(|_| score == 2)))
+}
+
 fn count_dirs(dir: &Path) -> usize {
-    fs::read_dir(dir).map(|e| e.flatten().filter(|e| e.path().is_dir()).count()).unwrap_or(0)
+    fs::read_dir(dir).map(|e| e.flatten().filter(|e| e.file_type().map(|t| t.is_dir() || (t.is_symlink() && e.path().is_dir())).unwrap_or(false)).count()).unwrap_or(0)
+}
+
+fn ordered_reads<T: Sync, R: Send>(items: &[T], read: impl Fn(&T) -> R + Sync, mut accept: impl FnMut(R)) {
+    if items.len() < 16 {
+        for item in items {
+            accept(read(item));
+        }
+        return;
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut pending = std::collections::BTreeMap::new();
+        let mut cursor = 0;
+        for _ in 0..4 {
+            let tx = tx.clone();
+            let read = &read;
+            let next = &next;
+            scope.spawn(move || loop {
+                let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(item) = items.get(index) else { break };
+                if tx.send((index, read(item))).is_err() { break; }
+            });
+        }
+        drop(tx);
+        for (index, batch) in rx {
+            pending.insert(index, batch);
+            while let Some(batch) = pending.remove(&cursor) {
+                accept(batch);
+                cursor += 1;
+            }
+        }
+    });
 }
 
 pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
@@ -844,78 +763,52 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
     let mut mod_scores: std::collections::HashMap<String, u8> = std::collections::HashMap::new();
     let game_version = read_installed_game_version(&paths.user_zomboid_dir);
 
-    // 1. Scan Steam Workshop mods (content/108600/) with depth 8
+
     let workshop_path = Path::new(&paths.workshop_dir);
     let subscribed_ids = get_subscribed_workshop_ids(workshop_path);
     // Items the player unsubscribed from whose folders Steam has not deleted yet.
     let unsubscribed = crate::instance_manager::unsubscribed::pending(paths);
 
-    let local_roots = get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().take(1).map(|d| count_dirs(&d.join("mods"))).sum::<usize>();
-    super::scan_progress::add_total(count_dirs(workshop_path) + local_roots);
+    let local_roots = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).into_iter().map(|d| count_dirs(&d.join("mods"))).sum::<usize>();
+    let items: Vec<_> = WalkDir::new(workshop_path).min_depth(1).max_depth(1).into_iter().flatten()
+        .filter(|item| item.file_type().is_dir()).map(|item| item.into_path()).collect();
+    super::scan_progress::add_total(items.len() + local_roots);
 
-    if workshop_path.exists() {
-        // The game reads <item>/mods/<folder>/ with its mod.info there or one folder in (common/,
-        // 42/...): ZomboidFileSystem.getAllModFoldersAux. Only that much is walked; walking every
-        // file of every item (models, textures, resource packs) made a scan take seconds.
-        let walk = WalkDir::new(workshop_path).max_depth(5).into_iter().filter_entry(|e| e.depth() != 2 || e.file_name() == "mods");
-        for entry in walk.filter_map(|e| e.ok()) {
-            if entry.depth() == 1 && entry.file_type().is_dir() {
-                super::scan_progress::step();
+    ordered_reads(&items, |item| {
+        let mut batch = Vec::new();
+        let mut created = None;
+        let roots = WalkDir::new(item).max_depth(2).into_iter()
+            .filter_entry(|e| e.depth() != 1 || e.file_name() == "mods");
+        for entry in roots.flatten().filter(|e| e.depth() == 2 && e.file_type().is_dir()) {
+            let workshop_id = extract_workshop_id_from_path(entry.path());
+            if workshop_id.as_ref().is_some_and(|id| unsubscribed.contains(id) || subscribed_ids.as_ref().is_some_and(|ids| !ids.contains(id))) {
+                continue;
             }
-            if entry.file_name() == "mod.info" && entry.depth() >= 4 {
-                let mod_file_path = entry.path().to_path_buf();
-                let workshop_id = extract_workshop_id_from_path(&mod_file_path);
-
-                // If appworkshop_108600.acf is present, filter out unsubscribed orphaned folders!
-                if let Some(ref subs) = subscribed_ids {
-                    if let Some(ref w_id) = workshop_id {
-                        if !subs.contains(w_id) {
-                            continue; // Skip unsubscribed orphaned workshop mod
-                        }
-                    }
-                }
-                if workshop_id.as_ref().is_some_and(|w| unsubscribed.contains(w)) {
-                    continue;
-                }
-
-                // Steam owns everything under the Workshop folder: never create or copy files here.
-                // Read the same mod.info the game reads on the installed build.
-                let Some((new_score, loadable)) = mod_info_rank(&mod_file_path, game_version) else {
-                    continue;
-                };
-
-                if let Some(mut manifest) = parse_mod_info(&mod_file_path) {
-                    if manifest.id == "PZModStudioCarrier" {
-                        continue;
-                    }
-                    manifest.installed_at = workshop_id.as_ref().and_then(|w| folder_created(&workshop_path.join(w)));
-                    manifest.workshop_id = workshop_id;
-                    manifest.loadable_on_installed_build = loadable;
-                    apply_known_dependency_heuristics(&mut manifest);
-                    super::scan_progress::read(&manifest.name);
-
-                    if let Some(existing_score) = mod_scores.get(&manifest.id) {
-                        if new_score <= *existing_score {
-                            continue; // Same ID twice: keep the first loadable copy
-                        }
-                    }
-                    mod_scores.insert(manifest.id.clone(), new_score);
-                    all_mods_map.insert(manifest.id.clone(), manifest);
-                }
-            }
+            let Some((path, score, loadable)) = workshop_manifest(entry.path(), game_version) else { continue };
+            let Some(mut manifest) = parse_mod_info(&path) else { continue };
+            if manifest.id == "PZModStudioCarrier" { continue; }
+            manifest.installed_at = workshop_id.as_ref().and_then(|id| *created.get_or_insert_with(|| folder_created(&workshop_path.join(id))));
+            manifest.workshop_id = workshop_id;
+            manifest.loadable_on_installed_build = loadable;
+            apply_known_dependency_heuristics(&mut manifest);
+            batch.push((manifest, score));
         }
-    }
-
-    // The Live Bridge companion mod used to be written into Zomboid/mods here, on every scan,
-    // without asking. It lets another program run Lua inside the game, which is not something to
-    // put in a player's mods folder uninvited: it is installed only when the user asks for it
-    // (Settings, or install_bridge_companion_mod over MCP). Existing copies are left alone.
+        batch
+    }, |batch| {
+        super::scan_progress::step();
+        for (manifest, score) in batch {
+            super::scan_progress::read(&manifest.name);
+            if mod_scores.get(&manifest.id).is_some_and(|existing| score <= *existing) { continue; }
+            mod_scores.insert(manifest.id.clone(), score);
+            all_mods_map.insert(manifest.id.clone(), manifest);
+        }
+    });
 
     let active_from_disk = crate::patch_generator::get_active_mod_ids_from_disk(&paths.user_zomboid_dir, &paths.mod_list_ini_path);
 
     // 3. Scan Zomboid/mods of the Zomboid folder the game uses. Other candidate folders (e.g.
     //    Documents/Zomboid) are not read by the game; old Studio versions left stale copies there.
-    let game_user_dirs: Vec<PathBuf> = get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().take(1).collect();
+    let game_user_dirs: Vec<PathBuf> = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).into_iter().collect();
     for user_dir in &game_user_dirs {
         let user_mods_path = user_dir.join("mods");
         if user_mods_path.exists() {
@@ -1027,14 +920,9 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
     let mut saved_active_ids: Option<HashSet<String>> = None;
     let mut saved_in: Option<(std::path::PathBuf, bool)> = None;
 
-    // The Zomboid folder that holds the default.txt being read is the only one whose saved order
-    // counts; the other candidates are for when the list is somewhere else.
     let ini_home = Path::new(&paths.mod_list_ini_path).parent().and_then(|p| p.parent()).map(|p| p.to_string_lossy().to_lowercase().replace('/', "\\"));
     let same_folder = |u: &std::path::PathBuf| ini_home.as_deref() == Some(u.to_string_lossy().to_lowercase().replace('/', "\\").trim_end_matches('\\'));
-    let mut user_dirs = get_all_user_zomboid_dirs(&paths.user_zomboid_dir);
-    if let Some(home) = user_dirs.iter().find(|d| same_folder(d)).cloned() {
-        user_dirs = vec![home];
-    }
+    let user_dirs: Vec<PathBuf> = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).into_iter().collect();
     for u_dir in &user_dirs {
         // A) Check PZModStudio_Instances/ for an active profile
         let inst_dir = u_dir.studio("PZModStudio_Instances");
@@ -1092,8 +980,7 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
     if let (Some(order), Some(active), Some((u_dir, is_profile))) = (&saved_load_order, &saved_active_ids, &saved_in) {
         if !same_folder(u_dir) {
             // Read only: what the other folder saved still orders the rows below.
-        } else if let Ok(ini) = read_mod_list_ini(&paths.mod_list_ini_path) {
-            let game_active: Vec<String> = ini.active_mods.iter().map(|s| sanitize_mod_id(s)).filter(|s| !s.is_empty()).collect();
+        } else if let Some(game_active) = game_list_now(&paths.mod_list_ini_path) {
             let installed = |id: &String| all_mods_map.contains_key(id);
             let in_game: HashSet<&String> = game_active.iter().filter(|id| installed(id)).collect();
             let in_saved: HashSet<&String> = active.iter().filter(|id| installed(id)).collect();
@@ -1104,7 +991,7 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
                     // player's own list, which the search puts back when it ends.
                     saved_active_ids = Some(game_active.into_iter().collect());
                 } else if *is_profile {
-                    if let Ok(Some(inst)) = crate::instance_manager::take_mod_list_from_game(u_dir, &game_active) {
+                    if let Ok(Some(inst)) = crate::instance_manager::take_mod_list_if_current(u_dir, &game_active, || game_list_now(&paths.mod_list_ini_path)) {
                         saved_load_order = Some(inst.load_order);
                         saved_active_ids = Some(inst.active_mod_ids.into_iter().collect());
                     }
@@ -1196,16 +1083,16 @@ pub fn scan_all_installed_mods(paths: &StudioPaths) -> Vec<ModManifest> {
         .collect();
 
     // Sort remaining mods alphabetically by name and id so their position is 100% stable across refreshes!
-    remaining_mods.sort_by(|a, b| {
-        a.name
-            .to_lowercase()
-            .cmp(&b.name.to_lowercase())
-            .then_with(|| a.id.cmp(&b.id))
-    });
+    remaining_mods.sort_by_cached_key(|m| (m.name.to_lowercase(), m.id.clone()));
 
     result_mods.extend(remaining_mods);
 
     result_mods
+}
+
+fn game_list_now(mod_list_ini_path: &str) -> Option<Vec<String>> {
+    let ini = read_mod_list_ini(mod_list_ini_path).ok()?;
+    Some(ini.active_mods.iter().map(|s| sanitize_mod_id(s)).filter(|s| !s.is_empty()).collect())
 }
 
 pub fn extract_workshop_id_from_path(path: &Path) -> Option<String> {
@@ -1309,6 +1196,122 @@ mod tests {
     use super::*;
 
     #[test]
+    fn mod_images_prefer_local_defaults_and_refresh_after_changes() {
+        let dir = std::env::temp_dir().join(format!("studio-image-check-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let sub = dir.join("42");
+        fs::create_dir(&sub).unwrap();
+        let path = sub.join("mod.info");
+        let icon = sub.join("icon.png");
+        let custom = dir.join("custom.png");
+        fs::write(&custom, []).unwrap();
+        fs::write(&icon, []).unwrap();
+        let image = Some(icon.to_string_lossy().into_owned());
+        assert_eq!(mod_images(&path, "custom.png", "icon.png"), (image.clone(), image));
+        fs::remove_file(icon).unwrap();
+        let image = Some(custom.to_string_lossy().into_owned());
+        assert_eq!(mod_images(&path, "custom.png", "custom.png"), (image.clone(), image));
+        fs::remove_file(custom).unwrap();
+        fs::remove_dir(sub).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn reads_keep_scan_order_on_the_calling_thread() {
+        for count in [0, 1, 15, 16, 73] {
+            let inputs: Vec<_> = (0..count).collect();
+            let mut output = Vec::new();
+            let caller = std::thread::current().id();
+            ordered_reads(&inputs, |n| {
+                if *n == 0 { std::thread::sleep(std::time::Duration::from_millis(3)); }
+                *n
+            }, |n| {
+                assert_eq!(caller, std::thread::current().id());
+                output.push(n);
+            });
+            assert_eq!(output, inputs);
+        }
+    }
+
+    #[test]
+    fn workshop_selection_matches_walk_for_multiple_builds() {
+        let root = std::env::temp_dir().join(format!("pzms-fast-{}", std::process::id())).join("mods/Example");
+        for rel in ["mod.info", "common/mod.info", "42/mod.info", "42.23/mod.info", "43/mod.info"] {
+            let file = root.join(rel);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "id=Test").unwrap();
+            for game in [None, Some(41000), Some(42000), Some(42023), Some(43000)] {
+                let old = WalkDir::new(&root).max_depth(2).into_iter().flatten().filter(|e| e.file_name() == "mod.info")
+                    .find_map(|e| mod_info_rank(e.path(), game).map(|(score, ok)| (e.into_path(), score, ok)));
+                assert_eq!(workshop_manifest(&root, game), old);
+            }
+        }
+        fs::remove_dir_all(root.parent().unwrap().parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn compare_workshop_discovery() {
+        let dir = PathBuf::from(std::env::var("PZMS_WORKSHOP_DIR").unwrap());
+        let game = Some(42023);
+        let mut baseline = None;
+        for fast in [false, true, true, false] {
+            let now = std::time::Instant::now();
+            let mut hits = Vec::new();
+            let mut count = 0;
+            for e in WalkDir::new(&dir).max_depth(if fast { 3 } else { 5 }).into_iter()
+                .filter_entry(|e| e.depth() != 2 || e.file_name() == "mods").flatten() {
+                count += 1;
+                if fast && e.depth() == 3 && e.file_type().is_dir() {
+                    hits.extend(workshop_manifest(e.path(), game));
+                } else if !fast && e.depth() >= 4 && e.file_name() == "mod.info" {
+                    hits.extend(mod_info_rank(e.path(), game).map(|(s,l)| (e.into_path(),s,l)));
+                }
+            }
+            println!("fast={fast} entries={count} hits={} elapsed={:?}",hits.len(),now.elapsed());
+            assert_eq!(baseline.get_or_insert_with(|| hits.clone()), &hits);
+        }
+    }
+
+    fn manifest_of(tag: &str, text: &str) -> Option<ModManifest> {
+        let dir = std::env::temp_dir().join(format!("pzms-modinfo-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("mod.info"), text).unwrap();
+        let m = parse_mod_info(&dir.join("mod.info"));
+        let _ = fs::remove_dir_all(&dir);
+        m
+    }
+
+    #[test]
+    fn the_mod_list_reads_mod_info_the_way_the_game_does() {
+        let id = |t: &str, text: &str| manifest_of(t, text).map(|m| m.id);
+        let require = |t: &str, text: &str| manifest_of(t, text).unwrap().require;
+        assert_eq!(id("bom", "\u{feff}id=A\nname=N\n"), None, "a BOM hides id= from startsWith");
+        assert_eq!(id("lead", " id=A\n"), None, "id= must start the line");
+        assert_eq!(id("spaced", "id = A\n"), None);
+        assert_eq!(id("quoted", "id=\"A\"\n").as_deref(), Some("\"A\""));
+        assert_eq!(id("crlf", "id=A\r\nname=N\r\n").as_deref(), Some("A"));
+        assert_eq!(require("crlf-req", "id=A\r\nrequire=B,C\r\n"), ["B", "C"]);
+        assert_eq!(require("cr", "id=A\rrequire=B,C\r"), ["B", "C"], "a lone CR ends a line too");
+        assert_eq!(require("dup", "id=A\nrequire=B\nrequire=C\n"), ["C"], "the last require= line wins");
+        assert_eq!(require("multi", "id=A\nrequire=\\B, C,,D\n"), ["B", "C", "D"]);
+        assert_eq!(require("slash", "id=A\nrequire=Lib\\Sub\n"), ["LibSub"], "every backslash is removed");
+        assert_eq!(require("words", "id=A\nrequire=please,update,Mod,Lib\n"), ["Lib"], "prose words stay out: the window's requirement match takes any mod whose id starts with one of them");
+        let m = manifest_of("after", "id=A\nloadAfter=B\nload_after=X\nloadModAfter=C\nincompatibleWith=D\n").unwrap();
+        assert_eq!(m.load_mod_after, ["C"], "loadAfter= is not a key the game reads");
+        assert!(m.incompatible.is_empty(), "incompatibleWith= is not a key the game reads");
+        assert_eq!(manifest_of("named", "id=A\nname = X\n").unwrap().name, "Unnamed Mod");
+        let bad = manifest_of("invalid", "id=A\nname=N\nversionMin=42\n").expect("a mod.info the game rejects keeps its row");
+        assert_eq!(bad.id, "A");
+        let full = manifest_of("full", "name= My Mod \nid=A\nauthor= Me \ncategory= Map \nmodversion= 1.2 \nversionMin=42.13.0\npack=tiles\nurl=https://x/?id=123\n").unwrap();
+        assert_eq!((full.name.as_str(), full.author.as_deref(), full.category.as_deref(), full.version.as_deref()), ("My Mod", Some("Me"), Some("map"), Some("1.2")));
+        assert_eq!(full.pzversion.as_deref(), Some("42.13"));
+        assert!(full.is_map_mod);
+        assert_eq!(full.workshop_id.as_deref(), Some("123"));
+    }
+
+    #[test]
     fn an_exact_id_wins_and_a_loose_match_must_be_the_only_one() {
         let installed: std::collections::HashMap<String, ()> =
             ["Mod_A", "ModA", "Other"].iter().map(|k| (k.to_string(), ())).collect();
@@ -1323,6 +1326,7 @@ mod tests {
     /// was closed: the Mod List shows that, and the saved order takes it.
     #[test]
     fn the_list_the_game_reads_wins_over_the_saved_one() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-scan-truth-{}", std::process::id()));
         let _ = fs::remove_dir_all(&z);
         for id in ["ModA", "ModB", "ModC"] {
@@ -1357,6 +1361,7 @@ mod tests {
     /// so Mod Health's missing_mod reaches the Mod List. Studio packages that are gone do not.
     #[test]
     fn switched_on_but_not_installed_mods_stay_as_rows() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = std::env::temp_dir().join(format!("pzms-scan-missing-{}", std::process::id()));
         let _ = fs::remove_dir_all(&z);
         let dir = z.join("mods").join("ModA");
@@ -1506,6 +1511,29 @@ mod tests {
         println!("{} mods, {} with a date", mods.len(), dated);
         for m in mods.iter().take(5).chain(mods.iter().rev().take(3)) {
             println!("  {:?} {} {:?}", m.installed_at.map(|t| chrono::DateTime::from_timestamp(t as i64, 0).unwrap().format("%Y-%m-%d %H:%M").to_string()), m.name, m.workshop_id);
+        }
+    }
+
+    #[test]
+    fn the_id_and_name_are_read_the_way_the_game_reads_them() {
+        let table: [(&str, Option<(&str, &str)>); 14] = [
+            ("id=A\nname=N\n", Some(("A", "N"))),
+            ("id=A\r\nname=N\r\n", Some(("A", "N"))),
+            ("id=A\rname=N\r", Some(("A", "N"))),
+            ("\u{feff}id=A\nname=N\n", None),
+            (" id=A\n  name=N\n", None),
+            ("\tid=A\r\nname=N\r\n", None),
+            ("id=A\nid=B\nname=N\nname=M\n", Some(("B", "M"))),
+            ("id=A\nname=N\nname=\n", Some(("A", "N"))),
+            ("id=A\nname=\n", Some(("A", "A"))),
+            ("id=\nname=N\n", None),
+            ("id=A\nid=\n", Some(("A", "A"))),
+            ("id=  A  \nname=  N  \n", Some(("A", "N"))),
+            ("id=\"A\"\n", Some(("A", "A"))),
+            ("ID=A\nName=N\n", None),
+        ];
+        for (text, want) in table {
+            assert_eq!(read_identity(text), want.map(|(i, n)| (i.to_string(), n.to_string())), "{:?}", text);
         }
     }
 }

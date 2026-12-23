@@ -67,17 +67,14 @@ export const HelpTerm: React.FC<{ text: string }> = ({ text }) => {
   }, [norm]);
   const hit = matchTerm(text, links, screen);
   if (!hit) return <b className="text-slate-100">{text}</b>;
-  if (hit.id !== undefined)
-    return (
-      <HelpRef id={hit.id} auto>
-        {text}
-      </HelpRef>
-    );
-  const el = hit.el;
-  // The element found, while it is still there; else another with the same label.
-  const find = () => (shownOnScreen(el) ? el : (things.find((t) => t.labels.includes(norm) && shownOnScreen(t.el))?.el ?? null));
+  const resolve = () => {
+    const matched = things.filter((entry) => (!hit.id || entry.id === hit.id) && entry.labels.includes(norm) && shownOnScreen(entry.el) && labelsOf(entry.el).includes(norm));
+    return matched.length === 1 ? matched[0].el : null;
+  };
+  const el = resolve();
+  const find = () => el && shownOnScreen(el) && labelsOf(el).includes(norm) ? el : resolve();
   return (
-    <HelpRef id={`term:${norm}`} find={find} auto>
+    <HelpRef id={hit.id ?? `term:${norm}`} find={el ? find : undefined} auto>
       {text}
     </HelpRef>
   );

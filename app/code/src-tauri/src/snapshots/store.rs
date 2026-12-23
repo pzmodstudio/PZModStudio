@@ -433,7 +433,7 @@ impl Store {
         if !root.is_dir() {
             return Err(format!("{} is not a folder.", root.display()));
         }
-        let prev_files = previous.and_then(|p| self.files_of(p).ok()).unwrap_or_default();
+        let prev_files = previous.filter(|p| p.head.steam_ident == info.steam_ident).and_then(|p| self.files_of(p).ok()).unwrap_or_default();
         let mut files: BTreeMap<String, FileEntry> = BTreeMap::new();
         let mut grew = 0u64;
         let mut to_read: Vec<(String, PathBuf, u64)> = Vec::new();
@@ -900,8 +900,10 @@ mod tests {
         assert!(grew1 < 10_000, "deflated: {}", grew1);
 
         // Steam replaces one file: the next version adds one blob.
-        std::thread::sleep(std::time::Duration::from_millis(1100));
-        write(&item.join("mods/Foo/42/media/lua/shared/a.lua"), "return 2");
+        let changed = item.join("mods/Foo/42/media/lua/shared/a.lua");
+        let before = fs::metadata(&changed).unwrap().modified().unwrap();
+        write(&changed, "return 2");
+        fs::File::options().write(true).open(&changed).unwrap().set_modified(before).unwrap();
         let (v2, grew2) = store.keep("111", &item, info("111", "m2"), Some(&v1)).unwrap();
         assert_ne!(v1.head.tree, v2.head.tree);
         assert_eq!(store.blob_sizes().len(), 4);

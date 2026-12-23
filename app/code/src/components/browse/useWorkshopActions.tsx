@@ -50,9 +50,11 @@ export function useWorkshopActions({ paths, catalog, onInstalled, onSubscribed, 
     void check();
     // Steam started after the Studio: ask again when the window comes back to the front.
     window.addEventListener('focus', check);
+    window.addEventListener('pz-steam-mode', check);
     return () => {
       cancelled = true;
       window.removeEventListener('focus', check);
+      window.removeEventListener('pz-steam-mode', check);
     };
   }, [paths, enabled]);
 

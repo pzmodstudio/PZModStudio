@@ -1110,6 +1110,7 @@ mod tests {
     /// the wrapper.
     #[test]
     fn the_profilers_wrapper_is_no_answer() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-overrides-checks-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for id in ["Alpha", "Beta", crate::sandbox::profiler::PROFILER_ID] {
@@ -1300,6 +1301,7 @@ function ISBaseTimedAction:start() end
     /// were this (variants of one mod shipping the same files).
     #[test]
     fn a_file_another_mod_replaces_at_its_path_never_runs() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-overrides-paths-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let write = |rel: &str, text: &str| {
@@ -1333,6 +1335,7 @@ function ISBaseTimedAction:start() end
     /// contents (LuaManager.LoadDirBase): a mod loading between them wraps that copy, not cut.
     #[test]
     fn a_shared_path_runs_in_the_first_mod_s_turn() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-overrides-turn-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let write = |rel: &str, text: &str| {
@@ -1366,6 +1369,7 @@ function ISBaseTimedAction:start() end
     /// game all the same: its replacement after another mod's wrap was not seen at all.
     #[test]
     fn files_run_in_the_order_the_game_loads_the_mods() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-overrides-order-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let write = |rel: &str, text: &str| {
@@ -1403,6 +1407,7 @@ function ISBaseTimedAction:start() end
     /// with no requirement between them keeps its move.
     #[test]
     fn a_cut_of_a_required_mod_offers_no_move() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-overrides-on-purpose-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let write = |rel: &str, text: &str| {

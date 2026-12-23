@@ -65,6 +65,14 @@ describe('matchTerm', () => {
     expect(matchTerm('Refresh', links, screen)).toEqual({ el: 'loose-refresh' });
     expect(matchTerm('Install .zip / .7z', links, screen)).toEqual({ id: 'browse.install' });
   });
+  it('uses the visible control instead of a similarly named link on another screen', () => {
+    const local = [thing('hub.card', 'card', {}, 'Live')];
+    expect(matchTerm('Live', uiLinkTexts(['[Live](ui:health.live)']), local)).toEqual({ id: 'hub.card' });
+  });
+  it('does not guess between conflicting page links or duplicate controls', () => {
+    expect(uiLinkTexts(['[Live](ui:health.live)', '[Live](ui:home.live)']).has('live')).toBe(false);
+    expect(matchTerm('Undo', links, [...screen, thing('modlist.undo', 'second', {}, 'Undo')])).toBeNull();
+  });
   it('stays plain bold when nothing matches', () => {
     expect(matchTerm('Groups: mine', links, screen)).toBeNull();
     expect(matchTerm('i', links, [thing(undefined, 'info', {}, 'i')])).toBeNull();

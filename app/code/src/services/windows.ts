@@ -107,6 +107,7 @@ export function useExternalWindow(kind: WinKind, open: boolean, minimised: boole
       id.current = null;
       set(closeWin(state, mine.id));
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, kind]);
   useEffect(() => {
     const w = id.current ? winById(id.current) : undefined;

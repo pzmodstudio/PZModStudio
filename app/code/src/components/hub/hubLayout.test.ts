@@ -50,9 +50,20 @@ describe('hub layout', () => {
     expect(back.hidden).toEqual([]);
   });
 
+  it('drops the retired calculator from saved boards without resetting other cards', () => {
+    const order = ['notes', 'calculator', 'calendar'];
+    const board = { order, shown: ['calculator'], sizes: { calculator: 's', notes: 'l' }, looks: { calculator: { alpha: 0.7 } } };
+    const saved = parseHubLayouts(JSON.stringify({ full: board, simple: board }));
+    for (const layout of [saved.full, saved.simple]) {
+      expect(layout).toMatchObject({ order: ['notes', 'calendar'], shown: [], sizes: { notes: 'l' } });
+      expect(layout.looks).toEqual({});
+    }
+    expect(addableCards(saved.full, 'full')).not.toContain('calculator');
+  });
+
   it('adds an optional card, never one of another level', () => {
-    const b = showCard(DEFAULT_LAYOUTS().full, 'full', 'calculator', true);
-    expect(ids(b)).toContain('calculator');
+    const b = showCard(DEFAULT_LAYOUTS().full, 'full', 'mcp', true);
+    expect(ids(b)).toContain('mcp');
     expect(addableCards(DEFAULT_LAYOUTS().simple, 'simple')).not.toContain('mcp');
   });
 

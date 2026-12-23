@@ -95,11 +95,7 @@ export const dismissSimpleOffer = (storage: Storage | null = typeof localStorage
 /** The four launch modes the header offers (the others are older names kept for saved values). */
 export const LAUNCH_MODE_IDS: GameLaunchMode[] = ['DEBUG_FULLSCREEN', 'DEBUG_WINDOWED', 'NORMAL_FULLSCREEN', 'NORMAL_WINDOWED'];
 
-/**
- * The launch mode of a player who never chose one: a normal game in Simple (a beginner has no use
- * for -debug, which also stops the game on any Lua error), Debug in Complete as before.
- */
-export const defaultLaunchMode = (mode: UiMode): GameLaunchMode => (mode === 'simple' ? 'NORMAL_FULLSCREEN' : 'DEBUG_FULLSCREEN');
+export const defaultLaunchMode = (): GameLaunchMode => 'NORMAL_FULLSCREEN';
 
 /** The mode the player last picked, when they want it remembered (Settings; on by default); null when none. */
 export const chosenLaunchMode = (storage: Storage | null = typeof localStorage === 'undefined' ? null : localStorage): GameLaunchMode | null => {
@@ -123,7 +119,7 @@ export const simpleLaunchMode = (launch: GameLaunchMode): GameLaunchMode =>
 
 /** The mode Play starts the game in: the player's own choice, else the default of the Simple / Complete mode. */
 export const launchModeFor = (mode: UiMode, storage?: Storage | null): GameLaunchMode => {
-  const launch = chosenLaunchMode(storage) ?? defaultLaunchMode(mode);
+  const launch = chosenLaunchMode(storage) ?? defaultLaunchMode();
   return mode === 'simple' ? simpleLaunchMode(launch) : launch;
 };
 

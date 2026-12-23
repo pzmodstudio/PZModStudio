@@ -615,11 +615,11 @@ pub fn progress() -> Option<InstallProgress> {
 #[cfg(windows)]
 fn steamcmd_alive(pid: u32) -> bool {
     use std::os::windows::process::CommandExt;
-    std::process::Command::new("tasklist")
-        .args(["/FI", &format!("PID eq {}", pid), "/FO", "CSV", "/NH"])
-        .creation_flags(0x08000000)
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_ascii_lowercase().contains("steamcmd"))
+    crate::child_process::run_with_deadline(
+        std::process::Command::new("tasklist").args(["/FI", &format!("PID eq {}", pid), "/FO", "CSV", "/NH"]).creation_flags(0x08000000),
+        crate::child_process::QUICK_TOOL,
+    )
+    .map(|o| String::from_utf8_lossy(&o.stdout).to_ascii_lowercase().contains("steamcmd"))
         .unwrap_or(false)
 }
 
@@ -632,12 +632,6 @@ fn steamcmd_alive(pid: u32) -> bool {
 pub fn cancel() -> Result<bool, String> {
     let Some(mut p) = progress().filter(|p| p.running) else { return Ok(false) };
     if let Some(pid) = p.pid.filter(|&pid| steamcmd_alive(pid)) {
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let _ = std::process::Command::new("taskkill").args(["/F", "/T", "/PID", &pid.to_string()]).creation_flags(0x08000000).output();
-        }
-        #[cfg(not(windows))]
         let _ = crate::platform::kill(pid, true, true);
     }
     CANCELLED.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -752,16 +746,16 @@ fn unpack_steamcmd(zip_path: &Path, into: &Path) -> Result<PathBuf, String> {
 #[cfg(windows)]
 pub fn check_valve_signature(exe: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
-    let out = std::process::Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "$s = Get-AuthenticodeSignature -LiteralPath $env:PZMS_SIGNED_FILE; [string]$s.Status + '|' + [string]$s.SignerCertificate.Subject",
-        ])
-        .env("PZMS_SIGNED_FILE", exe)
-        .creation_flags(0x08000000)
-        .output()
+    let mut ask = std::process::Command::new("powershell.exe");
+    ask.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "$s = Get-AuthenticodeSignature -LiteralPath $env:PZMS_SIGNED_FILE; [string]$s.Status + '|' + [string]$s.SignerCertificate.Subject",
+    ])
+    .env("PZMS_SIGNED_FILE", exe)
+    .creation_flags(0x08000000);
+    let out = crate::child_process::run_with_deadline(&mut ask, crate::child_process::SLOW_TOOL)
         .map_err(|e| format!("signature: Could not ask Windows for steamcmd.exe's signature: {}", e))?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
     signature_ok(&text).then_some(()).ok_or_else(|| format!("signature: steamcmd.exe is not signed by Valve as Windows sees it ({}): it was deleted.", text))
@@ -1425,25 +1419,25 @@ Success! App '380870' fully installed.\r\n";
 
 // ------------------------------------------------------------------ the window's calls
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn dedicated_server_view() -> DedicatedView {
     view()
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn dedicated_server_set(source: Option<String>, dir: Option<String>, branch: Option<String>, steamcmd: Option<String>) -> Result<DedicatedConfig, String> {
     set(source, dir, branch, steamcmd)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn dedicated_server_install(paths: crate::vfs::StudioPaths, request: InstallRequest) -> Result<InstallProgress, String> {
-    let zomboid = super::primary_dir(&paths.user_zomboid_dir);
+    let zomboid = super::primary_dir(&paths.user_zomboid_dir)?;
     let status = super::get_dedicated_server_status(zomboid.to_string_lossy().to_string()).ok().filter(|s| s.is_running);
     let running_from = status.and_then(|s| s.program_dir).map(PathBuf::from);
     start_install(request, Path::new(&crate::vfs::trusted_install_dir()), &zomboid, running_from.as_deref())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn dedicated_server_cancel() -> Result<bool, String> {
     cancel()
 }

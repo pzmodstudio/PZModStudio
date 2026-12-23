@@ -308,10 +308,6 @@ pub fn scan_class(rel: &str, strings: &[String]) -> Vec<Finding> {
     out
 }
 
-fn is_library_class(name: &str) -> bool {
-    library_prefix(name).is_some()
-}
-
 fn library_prefix(name: &str) -> Option<&'static str> {
     LIBRARY_PACKAGES.iter().copied().find(|p| name.starts_with(p))
 }
@@ -396,7 +392,7 @@ pub fn scan_jar(mod_id: &str, rel: &str, bytes: &[u8]) -> Result<Vec<Finding>, J
 fn jar_unread_finding(rel: &str, why: &JarUnread) -> Finding {
     let detail = match why {
         JarUnread::Unreadable(e) => format!("could not read this jar, so it was not checked ({})", e),
-        JarUnread::TooBig(size) => format!("could not read this jar, so it was not checked ({} MB, more than the scan reads)", size / (1024 * 1024)),
+        JarUnread::TooBig(size) => format!("could not read this jar, so it was not checked ({}, more than the scan reads)", crate::disk_usage::size_text(*size)),
     };
     Finding { rule: "java_unreadable".to_string(), risk: Risk::Low, file: rel.to_string(), line: None, detail }
 }
@@ -426,24 +422,8 @@ fn risk_of(findings: &[Finding]) -> Risk {
 /// Top-level folders of a mod in development that hold the author's tooling, not the mod.
 const DEV_TOOLING_DIRS: &[&str] = &["dev", "tools", "build", "node_modules"];
 
-fn is_link(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink() || is_reparse_point(&m))
-}
-
-#[cfg(windows)]
-fn is_reparse_point(meta: &std::fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-    meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-}
-
-#[cfg(not(windows))]
-fn is_reparse_point(_meta: &std::fs::Metadata) -> bool {
-    false
-}
-
 pub(crate) fn link_target(path: &Path) -> Option<String> {
-    if !is_link(path) {
+    if !crate::platform::is_reparse_point(path) {
         return None;
     }
     std::fs::canonicalize(path).ok().map(|t| t.to_string_lossy().trim_start_matches(r"\\?\").to_string())
@@ -452,7 +432,7 @@ pub(crate) fn link_target(path: &Path) -> Option<String> {
 /// A mod in development: its folder is a link (junction or symlink) to a folder outside the
 /// Workshop, usually the author's repository.
 pub(crate) fn is_dev_link(root: &Path) -> bool {
-    is_link(root)
+    crate::platform::is_reparse_point(root)
         && std::fs::canonicalize(root)
             .map(|t| !t.to_string_lossy().replace('\\', "/").to_ascii_lowercase().contains("/steamapps/workshop/"))
             .unwrap_or(false)
@@ -601,11 +581,16 @@ pub fn is_studio_mod(id: &str) -> bool {
 
 /// The scans of these mods (ids or list entries), the Studio's own mods left out.
 pub fn scan_mods(user_zomboid_dir: &Path, catalog: &crate::catalog::ModCatalog, ids: &[String]) -> Vec<ModScan> {
+    crate::jobs::note_for("security_scan", "scanning");
     let mut seen = BTreeSet::new();
-    ids.iter()
-        .filter_map(|e| catalog.resolve(e.trim()))
-        .filter(|m| !is_studio_mod(&m.id) && seen.insert(m.id.clone()))
-        .map(|m| scan_mod(user_zomboid_dir, &m.id, Path::new(&m.root_dir), catalog.game_version_int()))
+    let mods: Vec<_> = ids.iter().filter_map(|e| catalog.resolve(e.trim())).filter(|m| !is_studio_mod(&m.id) && seen.insert(m.id.clone())).collect();
+    crate::jobs::totals_for("security_scan", 0, mods.len() as u64);
+    mods.into_iter()
+        .map(|m| {
+            let scan = scan_mod(user_zomboid_dir, &m.id, Path::new(&m.root_dir), catalog.game_version_int());
+            crate::jobs::tick_for("security_scan", 0, 1);
+            scan
+        })
         .collect()
 }
 
@@ -680,7 +665,7 @@ mod tests {
         let plain = class_strings(&class_with(&["java/lang/Runtime", "availableProcessors", "zombie/Bar"])).unwrap();
         assert!(scan_class("Bar.class", &plain).is_empty(), "Runtime without exec is memory and cores");
         assert!(class_strings(b"not a class").is_none());
-        assert!(is_library_class("net/bytebuddy/agent/Foo.class") && !is_library_class("me/author/Foo.class"));
+        assert!(library_prefix("net/bytebuddy/agent/Foo.class").is_some() && library_prefix("me/author/Foo.class").is_none());
     }
 
     /// The game's own items (`CookiesChocolate`, `ScoutCookies`) are not a browser's cookie file.
@@ -722,11 +707,16 @@ mod tests {
         assert_eq!(scan.files_scanned, 8);
         assert!(is_studio_mod("Z_ClaudeAgent") && !is_studio_mod("ZombieBuddy"));
         // the cache answers the second time
-        let z = dir.join("z");
+        let z = dir.with_extension("cache-test");
         std::fs::create_dir_all(&z).unwrap();
-        let first = scan_mod(&z, "Test", &dir, None);
+        let mut first = scan_mod(&z, "Test", &dir, None);
+        first.scanned_at = 42;
+        std::fs::write(cache_file(&z, "Test"), serde_json::to_vec(&first).unwrap()).unwrap();
         let again = scan_mod(&z, "Test", &dir, None);
-        assert_eq!(first.scanned_at, again.scanned_at);
+        assert_eq!(again.scanned_at, 42);
+        std::fs::write(lua.join("added.lua"), "print(1)").unwrap();
+        assert_ne!(scan_mod(&z, "Test", &dir, None).scanned_at, 42);
+        let _ = std::fs::remove_dir_all(&z);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -862,7 +852,7 @@ os.execute(\"calc\")
         assert_eq!(rules, vec!["java_unreadable"]);
         assert!(scan.findings[0].detail.contains("not checked"));
         let big = jar_unread_finding("big.jar", &JarUnread::TooBig(80 * 1024 * 1024));
-        assert!(big.detail.contains("80 MB") && big.risk == Risk::Low);
+        assert!(big.detail.contains("80.0 MB") && big.risk == Risk::Low);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

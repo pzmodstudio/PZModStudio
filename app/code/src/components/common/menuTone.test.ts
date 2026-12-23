@@ -34,8 +34,8 @@ describe('a menu item says what it does in colour', () => {
     expect(tones['modList.menu.openBrowser']).toBe('go');
     expect(tones['modList.menu.openFolder']).toBe('go');
     expect(tones['dialogs.keep.favorite']).toBe('fav');
-    const hub = hubCardMenu(t, { onLook: () => undefined, onStep: () => undefined, onRemove: () => undefined });
-    expect(hub.map(toneOf)).toEqual(['look', 'neutral', 'neutral', 'danger']);
+    const hub = hubCardMenu(t, { onLook: () => undefined, onRemove: () => undefined });
+    expect(hub.map(toneOf)).toEqual(['look', 'danger']);
     const win = titleBarMenu(t, { maxed: false, canBack: true, onBack: () => undefined, onMinimise: () => undefined, onToggleMax: () => undefined, onClose: () => undefined });
     expect(win.map(toneOf)).toEqual(['look', 'look', 'go', 'neutral']);
   });

@@ -198,6 +198,7 @@ fn search_reads_the_players_words_and_mod_names() {
 
 #[test]
 fn the_brain_tools_are_listed_and_answer_without_a_zomboid_folder() {
+    let _home = crate::zomboid_folder::empty_test_home();
     let names: Vec<String> = crate::mcp::brain_tools::tools().into_iter().map(|t| t.name).collect();
     assert_eq!(names, vec!["brain_perf_drift", "brain_mod_graph", "brain_search"]);
     for n in &names {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ModList, ModListItem } from '../types';
 import { TauriService } from './tauri';
 
@@ -63,7 +63,7 @@ export function useModLists(userZomboidDir: string) {
   }, [userZomboidDir]);
 
   const favorites = lists.find((l) => l.id === FAVORITES);
-  const favoriteKeys = new Set((favorites?.items ?? []).map(itemKey));
+  const favoriteKeys = useMemo(() => new Set((favorites?.items ?? []).map(itemKey)), [favorites]);
 
   const isFavorite = useCallback((item: { workshop_id?: string | null; nexus_id?: number | null; mod_id?: string | null }) => favoriteKeys.has(itemKey(item)), [favoriteKeys]);
 
@@ -82,7 +82,7 @@ export function useModLists(userZomboidDir: string) {
       else await addTo(FAVORITES, item);
       if (installedForSync) await syncFavouritesWithGame(userZomboidDir, installedForSync);
     },
-    [favoriteKeys, addTo, removeFrom]
+    [favoriteKeys, addTo, removeFrom, userZomboidDir]
   );
   const create = useCallback(
     async (name: string) => {

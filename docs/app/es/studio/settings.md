@@ -1,6 +1,6 @@
 ---
 id: settings
-version: 1
+version: 2
 aliases: opciones, preferencias, configuración, rutas, carpetas, idioma
 ---
 # Configuración
@@ -13,11 +13,11 @@ La tarjeta de arriba, [Cuánto del Studio mostrar](ui:settings.mode), elige una 
 
 - [Simple](ui:settings.mode.simple) muestra lo que necesitás para jugar con mods:
   - **Inicio**, el [Hub](help:hub): arriba el perfil en uso, **Jugar**, **Continuar** (tu última partida con este perfil, cuando ya tengas una) y el chequeo en una línea: verde cuando no hay nada que hacer, rojo con **Ver qué hacer** cuando hay algo para arreglar antes. Abajo, un tablero de tarjetas más chico.
-  - **Perfiles**, **Lista de mods**, **Explorar mods**, **Partidas** y **Diagnóstico**.
+  - **Perfiles**, **Lista de mods**, **Explorar mods**, **Partidas** y **Diagnóstico**. [**Descargas**](help:downloads)
   - La **Lista de mods** deja prender y apagar, ordenar (a mano o con **Ordenar automáticamente**), buscar, y filtrar por prendidos, apagados y con problemas. Cada mod marca en rojo, con palabras simples, solo lo que hay que arreglar, con su botón al lado. Grupos, notas, presets, los demás filtros y los tiempos de carga quedan en Completo.
   - **Diagnóstico** abre directo en lo que tenés que arreglar, con un botón cada cosa. Las sugerencias opcionales (el juego anda sin ellas) y lo que es solo para saber o ya arregló el Studio se cuentan debajo de la lista, sin mostrarse; **Mostrar todo (Completo)** las muestra. **Arreglar N problema(s) automáticamente** cuenta y arregla solo los de la lista que ves: las sugerencias ocultas no se tocan.
   - Acá, Configuración deja las pestañas [Carpetas](ui:settings.tab.paths), [Avisos](ui:settings.tab.alerts), [La app](ui:settings.tab.app) y [Apariencia](ui:settings.tab.look).
-- [Completo](ui:settings.mode.advanced) es el Studio entero: todas las pantallas en la barra (Centro de monitoreo, Novedades, Mapas, Fusionador de mods, Servidores, Desarrollador), todas las pestañas de Diagnóstico y todas las de Configuración.
+- [Completo](ui:settings.mode.advanced) agrega Monitor, novedades, mapas, fusión y servidores. Activá Dev para dejar Desarrollador en la barra y habilitar MCP. La Wiki puede abrir Desarrollador temporalmente.
 
 Una instalación nueva arranca en **Simple**, con el recorrido de bienvenida (mirá [PZ Mod Studio](help:index)). Si el Studio ya se usó en esta PC, arranca en **Completo**, como se vio siempre, y la primera vez aparece una línea arriba que ofrece probar Simple: **Probar Simple** o **No, gracias**. Se muestra una sola vez, y nunca si ya elegiste una vista. La elección se recuerda en esta PC.
 

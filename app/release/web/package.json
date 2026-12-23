@@ -6,6 +6,7 @@
     "sync": "node scripts/sync-assets.mjs",
     "dev": "node scripts/run.mjs dev",
     "build": "node scripts/run.mjs build",
+    "build:pages": "node scripts/run.mjs pages",
     "preview": "node scripts/run.mjs preview"
   },
   "dependencies": {

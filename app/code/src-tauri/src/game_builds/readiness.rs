@@ -148,6 +148,7 @@ mod tests {
 
     #[test]
     fn each_mod_is_read_with_the_target_builds_rules() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = std::env::temp_dir().join(format!("pzms_ready_{}", std::process::id()));
         let _ = fs::remove_dir_all(&t);
         let mods = t.join("Zomboid/mods");

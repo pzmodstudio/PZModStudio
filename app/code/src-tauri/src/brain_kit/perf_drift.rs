@@ -193,7 +193,7 @@ pub fn with_versions(versions: &dyn Fn(u64) -> BTreeMap<String, String>) -> impl
 }
 
 pub fn drifts_for(paths: &crate::vfs::StudioPaths) -> Vec<Drift> {
-    let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else {
+    let Ok(z) = crate::zomboid_folder::resolve(&paths.user_zomboid_dir) else {
         return Vec::new();
     };
     let file = crate::performance::load(&z);

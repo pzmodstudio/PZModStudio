@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error node's fs, in a test that runs on node (the app itself has no @types/node)
 import { readFileSync } from 'node:fs';
-import { FRAMED_ROLES, frameExtra, framedOuter, frameVar } from './kitFrames';
+import { FRAMED_ROLES, frameExtra, frameVar } from './kitFrames';
 
 /**
  * A kit's frame never eats the content: the roles a kit frames grow by the frame (kitFrames.ts
@@ -35,17 +35,6 @@ describe('frameExtra', () => {
   });
   it('treats what cannot be read as no frame', () => {
     expect(frameExtra(edges(Number.NaN, 4, Number.NaN, 4), edges(0, 0, 0, 0))).toEqual({ x: 8, y: 0 });
-  });
-});
-
-describe('framedOuter', () => {
-  it('keeps the inside the player chose at every column width and adds the frame round it', () => {
-    for (let w = 48; w <= 320; w += 8) {
-      for (const extra of [0, 2, 12, 30]) expect(framedOuter(w, extra) - extra).toBe(w);
-    }
-  });
-  it('never comes out under the inside', () => {
-    expect(framedOuter(200, -5)).toBe(200);
   });
 });
 

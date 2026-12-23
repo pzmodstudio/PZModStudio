@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
-import { BrainFixOutcome, BrainJvmCrash, BrainOnset } from '../types';
+import { BrainFixOutcome, BrainJvmCrash, BrainOnset, BrainSuspect, ModInfo } from '../types';
+import { disableWithUsers } from './healthFix';
 
 /**
  * The Doctor's advice: from the facts the brain has, the one thing worth trying, said with its
@@ -44,3 +45,6 @@ export const loadAdvice = (onset: BrainOnset | null | undefined, name: (id: stri
 /** A fix that was not enough. */
 export const fixAdvice = (fixes: BrainFixOutcome[], t: TFunction): string | null =>
   fixes.some((f) => f.verdict === 'not_worked' && f.fix.action !== 'disable_mod') ? t('doctorChat.advice.fixNot') : null;
+
+export const suspectOffOffered = (top: Pick<BrainSuspect, 'confidence' | 'together' | 'twins'>, mod: ModInfo | undefined, mods: ModInfo[]): boolean =>
+  top.confidence === 'sure' && (top.together?.length ?? 0) + (top.twins?.length ?? 0) === 0 && !!mod && disableWithUsers(mods, mod.mod_id)?.users.length === 0;

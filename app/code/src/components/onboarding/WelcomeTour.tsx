@@ -7,7 +7,7 @@ import { goTo } from '../common/goTo';
 import { isTextTarget } from '../windows/focusScope';
 import { readAppearance, saveAppearance } from '../../theme/appearance';
 import { LOOK_CHOSEN_KEY } from '../hub/firstSteps';
-import { LOOK_STEP_PLACE, TourStep, markTourDone, tourSteps, windowTop } from './tour';
+import { LOOK_STEP_PLACE, TourStep, markTourDone, tourBodyKey, tourSteps, windowTop } from './tour';
 import { LookTrial, keepsChosenMark, settle, startTrial } from './lookTrial';
 import { LookTry } from './LookTry';
 import './onboarding.css';
@@ -201,7 +201,7 @@ export const WelcomeTour: React.FC<Props> = ({ open, onClose, onShowHome }) => {
             <h2 id="pz-tour-title">{t(`welcome.tour.${step.key}.title`)}</h2>
           </div>
           <p id="pz-tour-body" className="pz-tour-text">
-            {tm(`welcome.tour.${step.key}.body`)}
+            {tm(`welcome.tour.${step.key}.${tourBodyKey(step.key)}`)}
           </p>
           {step.key === 'look' && trial && (
             <div className="pz-tour-wide">

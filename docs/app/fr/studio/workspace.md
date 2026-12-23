@@ -50,7 +50,7 @@ Les détails d'un mod, une page du Workshop, une collection et un profil peuvent
 
 Touches : **Ctrl+Tab** passe d'une fenêtre ouverte à l'autre (la plus récente d'abord, Maj pour revenir en arrière ; relâchez Ctrl pour en choisir une), **Ctrl+W** ferme celle de devant (**Échap** aussi, quand la fenêtre elle-même a le focus), **Ctrl+↑** agrandit, **Ctrl+↓** restaure puis réduit, **Ctrl+←** / **Ctrl+→** la mettent sur une moitié.
 
-L'aide est aussi une de ces fenêtres : « ? » ou F1 l'ouvre et la ferme ; elle peut rester ancrée à droite, flotter comme une fenêtre ou être réduite.
+Le wiki est aussi une de ces fenêtres : [le bouton en forme de livre](ui:shell.wiki) en haut ou F1 l'ouvre et le ferme ; il flotte, se déplace et se redimensionne comme les autres et peut être réduit dans la barre des tâches. Précédent et suivant (ou Alt+Gauche et Alt+Droite) gardent les pages lues.
 
 ## Dispositions de travail
 
@@ -65,7 +65,7 @@ Changez avec le bouton au début de la barre des tâches ou **Ctrl+Shift+L** (la
 
 ## Recherche rapide
 
-**Ctrl+F**, ou [le champ de recherche](ui:shell.search) en haut, trouve les mods, profils, sauvegardes, serveurs, vos listes, écrans, réglages et l'aide dans une seule boîte. Tapez un nom, un id ou un mot comme « langue » ou « texte plus grand » ; les fautes de frappe et les accents oubliés ne gênent pas. Les flèches se déplacent, **Entrée** ouvre (un réglage s'allume là où il est), **Tab** passe au groupe suivant, **Échap** ferme. **/** va au champ de recherche de l'écran de devant. Plus d'informations dans [l'index de l'aide](help:index).
+**Ctrl+F**, ou [le champ de recherche](ui:shell.search) en haut, trouve les mods, profils, sauvegardes, serveurs, vos listes, écrans, réglages et l'aide dans une seule boîte. Tapez un nom, un id ou un mot comme « langue » ou « texte plus grand » ; les fautes de frappe et les accents oubliés ne gênent pas. Les flèches se déplacent, **Entrée** ouvre (un réglage s'allume là où il est), **Tab** passe au groupe suivant, **Échap** ferme. **/** va au champ de recherche de l'écran de devant. Vide, la boîte montre ce que vous avez ouvert récemment. Seul ce qui est sans risque s'exécute tout de suite (Jouer, Vérifier à nouveau) ; ce qui changerait votre liste ouvre seulement son écran. Dans les éditeurs de code du Fusionneur et de Développeur, Ctrl+F est la recherche de l'éditeur ; dans le journal du Moniteur, il va à la case de recherche du journal. Plus d'informations dans [l'index de l'aide](help:index).
 
 ## Le menu du clic droit
 

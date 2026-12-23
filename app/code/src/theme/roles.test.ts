@@ -32,7 +32,6 @@ const ROUNDED_BUDGET: Record<string, number> = {
   'components/browse/common.tsx': 6,
   'components/builds/DataFolderPanel.tsx': 0,
   'components/builds/FreezePanel.tsx': 0,
-  'components/builds/FrozenRow.tsx': 0,
   'components/builds/GameBuildsDialog.tsx': 0,
   'components/builds/ReadinessPanel.tsx': 0,
   'components/builds/SteamcmdPanel.tsx': 0,
@@ -196,9 +195,9 @@ describe('role classes (theme/roles.css)', () => {
 
 describe('the main screens use the role classes', () => {
   const uses: [string, string[]][] = [
-    ['components/load_order/LoadOrderModule.tsx', ['pz-row', 'pz-group-head', 'pz-btn', 'pz-dialog']],
-    ['components/load_order/ModRow.tsx', ['pz-toggle', 'pz-row-chip', 'pz-row-name']],
-    ['components/load_order/RowMoves.tsx', ['pz-btn-icon', 'pz-input']],
+    ['components/load_order/LoadOrderModule.tsx', ['pz-group-head', 'pz-btn', 'pz-dialog']],
+    ['components/load_order/ModListRow.tsx', ['pz-row']],
+    ['components/load_order/ModRow.tsx', ['pz-toggle', 'pz-row-chip', 'pz-row-name', 'pz-btn-icon', 'pz-input']],
     ['components/load_order/ModInspector.tsx', ['pz-card-flat', 'pz-btn', 'pz-btn-primary', 'pz-chip']],
     ['components/load_order/ModListFold.tsx', ['pz-btn', 'pz-chip', 'pz-menu']],
     ['components/health/HealthModule.tsx', ['pz-card', 'pz-btn-primary', 'pz-seg']],
@@ -438,7 +437,7 @@ describe('the Mod List row, the other lists and the module icons', () => {
 
   it('only the Mod List has mod rows; every other list row is a list-row', () => {
     const withRow = Object.entries(SCREENS).filter(([, text]) => hasClass(text, 'pz-row')).map(([f]) => f);
-    expect(withRow).toEqual(['components/load_order/LoadOrderModule.tsx']);
+    expect(withRow).toEqual(['components/load_order/ModListRow.tsx']);
     for (const f of ['components/browse/ModDetail.tsx', 'components/browse/SubscribeRequirements.tsx', 'components/copies/StudioCopiesPanel.tsx', 'components/downloads/JobRows.tsx', 'components/server/ServerModule.tsx']) {
       expect(hasClass(tsx(f), 'pz-list-row'), f).toBe(true);
     }

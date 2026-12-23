@@ -160,13 +160,6 @@ export interface Readiness {
   loads: string[];
 }
 
-/** "9.6 GB", "120 MB", "0 MB". */
-export const size = (bytes: number | null | undefined): string => {
-  const b = bytes ?? 0;
-  if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(1)} GB`;
-  return `${Math.round(b / 1024 ** 2)} MB`;
-};
-
 /** The code before the colon of a backend answer ("data_missing: ..."), or ''. */
 export const problemCode = (problem: string | null | undefined): string => {
   const m = (problem ?? '').match(/^([a-z_]+):/);

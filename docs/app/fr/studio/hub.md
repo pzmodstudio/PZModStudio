@@ -1,11 +1,14 @@
 ---
 id: hub
-version: 1
+version: 2
 aliases: 
 ---
 # Le Hub
 
 Le Hub, c'est là que le Studio s'ouvre : un tableau de cartes avec vos mods, vos profils, vos dossiers, la place qu'ils prennent et les actualités du jeu, avec ou sans profil. Dans la colonne des modules, c'est **Accueil** (Alt+Début depuis n'importe où). Il ne fait que montrer et mesurer : rien ici ne change vos mods tant que vous n'appuyez pas sur un bouton.
+
+![Le Hub avec les premiers pas et les cartes du profil actif](img:hub)
+*Le Hub : les premiers pas, puis une carte pour chaque partie de la configuration de ce PC.*
 
 ## Ce que vous voyez
 
@@ -32,24 +35,24 @@ Elle compte au fur et à mesure (« 3 sur 5 »). Une fois tout fait, elle dispar
 
 ## Les cartes
 
-- **Votre collection** : combien de mods sont sur votre PC et activés dans ce profil, et la place qu'ils prennent sur le disque, partagée entre le Workshop et `Zomboid/mods`. Une barre montre ce qui est **Utilisés**, **Seulement gardés désactivés**, **Inutilisés** et **Versions précédentes gardées** ; « libérables » mène à Diagnostic > Disque. **Mesurer à nouveau** mesure encore une fois.
-- **Vos dossiers** : les dossiers du Studio lui-même (copies de secours, cache, journaux) et l'espace libre de chaque disque.
-- **Comptes** : si Steam tourne.
-- **Votre semaine avec le Studio** : les parties des 7 derniers jours, celles qui se sont mal passées, les nouvelles erreurs, ce que le Docteur a appris, les correctifs appliqués et s'ils ont marché, les plantages.
-- **Profils** : chacun avec ses mods activés, sa taille et la façon dont sa dernière partie sur ce PC s'est terminée.
-- **Favoris** : les mods étoilés du profil actif, activés ou non.
-- **Serveurs** : vos serveurs, en marche ou arrêtés.
-- **Le Docteur** : ce qu'il a appris récemment, et **Demander au Docteur**.
-- **En direct** : pendant que le jeu tourne, son état, son image la plus lente et les erreurs de la session.
-- **Notes**, **Calendrier** et **Calculatrice** : de petits outils à vous. Les notes restent sur ce PC.
-- **Actualités du jeu** et **Stable et pré-version** : voir plus bas.
+- [Votre collection](ui:hub.card.collection) : combien de mods sont sur votre PC et activés dans ce profil, et la place qu'ils prennent sur le disque, partagée entre le Workshop et `Zomboid/mods`. Une barre montre ce qui est **Utilisés**, **Seulement gardés désactivés**, **Inutilisés** et **Versions précédentes gardées** ; « libérables » mène à Diagnostic > Disque. **Mesurer à nouveau** mesure encore une fois.
+- [Vos dossiers](ui:hub.card.folders) : les dossiers du Studio lui-même (copies de secours, cache, journaux) et l'espace libre de chaque disque.
+- [Comptes](ui:hub.card.accounts) — État de Steam, éléments installés du Workshop et raccourcis vers les mods et le dossier du Workshop.
+- [Votre semaine avec le Studio](ui:hub.card.week) : les parties des 7 derniers jours, celles qui se sont mal passées, les nouvelles erreurs, ce que le Docteur a appris, les correctifs appliqués et s'ils ont marché, les plantages.
+- [Profils](ui:hub.card.profiles) : chacun avec ses mods activés, sa taille et la façon dont sa dernière partie sur ce PC s'est terminée.
+- [Favoris](ui:hub.card.favorites) : les mods étoilés du profil actif, activés ou non.
+- [Serveurs](ui:hub.card.servers) : vos serveurs, en marche ou arrêtés.
+- [Le Docteur](ui:hub.card.doctor) : ce qu'il a appris récemment, et **Demander au Docteur**.
+- [En direct](ui:hub.card.live) : pendant que le jeu tourne, son état, son image la plus lente et les erreurs de la session.
+- [Notes](ui:hub.card.notes) et [Calendrier](ui:hub.card.calendar) : de petits outils à vous. Les notes restent sur ce PC.
+- [Actualités du jeu](ui:hub.card.news) et [Stable et pré-version](ui:hub.card.builds) : voir plus bas.
 
 ## Déplacer et modifier les cartes
 
-- Faites glisser une carte par son titre pour la déplacer.
-- **⋯** sur une carte change son apparence : **Cadre** (verre, panneau simple, papier, dossier, porte-bloc, vieil écran, radio, ou **Comme le thème**), **Transparence** et **Taille** (petite, moyenne, large, toute la largeur). **← Avant** et **Après →** la déplacent d'une place ; **Retirer cette carte** l'enlève du tableau.
-- **Ajouter une carte** met une carte sur le tableau : une que vous avez retirée, ou une qui démarre retirée (la Calculatrice, par exemple). Un clic droit sur le fond, entre les cartes, propose la même chose, après **Apparence…** (le fond et les panneaux du Hub).
-- Simple, Complète et Complète avec les options pour développeurs retiennent chacune leur propre tableau.
+- Déplacez par le titre et redimensionnez par les bords. Alt pour ajuster au pixel près. Échap annule. Ajustez par les coins. Seuls les contours bougent avant le relâchement. Verrouillez la disposition ou réinitialisez les positions et dimensions sans perdre de cartes.
+- **⋯** sur une carte change son apparence : **Cadre** (verre, panneau simple, papier, dossier, porte-bloc, vieil écran, radio, ou **Comme le thème**), **Transparence** et **Taille** (petite, moyenne, large, toute la largeur). **Retirer cette carte** l'enlève du tableau. Seules les largeurs disponibles sont proposées. Sur une colonne, le sélecteur disparaît. Agrandir la fenêtre rétablit votre choix.
+- **Ajouter une carte** met une carte sur le tableau : une que vous avez retirée, ou une qui démarre retirée. Un clic droit sur le fond, entre les cartes, propose la même chose, après **Apparence…** (le fond et les panneaux du Hub).
+- Simple a son propre tableau. Complète et Dev partagent positions et tailles. Dev ajoute MCP et la console.
 
 ## Actualités du jeu
 
@@ -59,7 +62,7 @@ La carte [Actualités du jeu](ui:hub.news) montre les actualités officielles de
 - **Lire la suite dans le navigateur** ouvre une actualité. **Actualiser** redemande ; sinon Steam est interrogé au plus toutes les 3 heures. Hors ligne, la carte montre les actualités qu'elle a gardées, avec leur date.
 - Quand il se passe quelque chose (une nouvelle pré-version, une build qui passe en stable, votre jeu qui se met à jour), la carte le dit en une ligne avec combien de ses étapes sont faites, et **Ouvrir dans Nouveautés** mène aux étapes guidées : voir [Nouveautés](help:whats-new).
 
-La carte **Stable et pré-version** dit quand une pré-version est sortie et ouvre la fenêtre où vous gardez les deux builds : voir [Stable et pré-version](help:builds).
+La carte **Stable et pré-version** dit quand une pré-version est sortie et ouvre la fenêtre où vous gardez les deux builds : voir [Changer de build](help:play-builds).
 
 ## Ouvrir ailleurs
 

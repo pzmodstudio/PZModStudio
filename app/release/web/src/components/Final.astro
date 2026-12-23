@@ -1,8 +1,10 @@
 ---
 import { page, useStrings, type Lang } from '../lib/i18n';
+import { download } from '../lib/download';
 import { LATEST, WORKSHOP_LINK } from '../lib/links';
 
 interface Props { lang: Lang }
+const d = download();
 const { lang } = Astro.props;
 const t = useStrings(lang);
 const cards = t<Record<string, string[]>>('final.cards');
@@ -13,7 +15,7 @@ const cards = t<Record<string, string[]>>('final.cards');
     <h2 set:html={t('final.h2')} />
     <div class="dlgrid">
       {['win', 'appimage', 'deb'].map((k) => (
-        <a class:list={['dl', { win: k === 'win' }]} data-dl={k} href={LATEST}><b>{cards[k][0]}</b><span set:html={cards[k][1]} /><small data-dl-note>{cards[k][2]}</small></a>
+        <a class:list={['dl', { win: k === 'win' }]} data-dl={k} href={d.files.find((f) => f.kind === k)?.url || LATEST}><b>{cards[k][0]}</b><span set:html={cards[k][1].replace('{v}',d.version)} /><small data-dl-note>{cards[k][2]}</small></a>
       ))}
       <a class="dl link" href={WORKSHOP_LINK}><b>{cards.link[0]}</b><span>{cards.link[1]}</span><small>{cards.link[2]}</small></a>
     </div>

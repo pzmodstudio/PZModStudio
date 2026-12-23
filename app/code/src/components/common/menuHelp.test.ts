@@ -125,12 +125,12 @@ describe('which help Help opens', () => {
   });
 
   it('opens the nearest marker a page links, focused on it', () => {
-    expect(resolveHelp({ keys: ['modlist.filters'], kind: 'filter' }, pages, 'hub')).toEqual({ page: 'mod-list', focus: 'modlist.filters', missing: [], by: 'marker' });
+    expect(resolveHelp({ keys: ['modlist.filters'], kind: 'filter' }, pages, 'hub')).toEqual({ page: 'mod-list', focus: 'modlist.filters', key: 'modlist.filters', missing: [], by: 'marker' });
   });
 
   it('notes a marker no page links and goes on up', () => {
     const a = resolveHelp({ keys: ['modlist.newThing', 'modlist.autosort'], kind: 'button' }, pages, 'mod-list');
-    expect(a).toEqual({ page: 'mod-list', focus: 'modlist.autosort', missing: ['modlist.newThing'], by: 'marker' });
+    expect(a).toEqual({ page: 'mod-list', focus: 'modlist.autosort', key: 'modlist.autosort', missing: ['modlist.newThing'], by: 'marker' });
   });
 
   it("then the kind's page, then the screen's, noting the thing", () => {

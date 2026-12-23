@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { StudioJob } from './jobs';
 import type { SteamDownloads } from '../types';
-import { elapsedText, flashLeftMs, logSeconds, jobTone, pillView, recentEnded, steamProgress, PillItem } from './jobsPill';
+import { elapsedText, logSeconds, jobTone, pillExpansion, pillView, recentEnded, shownRunning, steamProgress, PillItem } from './jobsPill';
 
 const job = (over: Partial<StudioJob>): StudioJob => ({
   id: 'a', kind: 'studio_home', title: 'D:', from: 'C:/x', to: 'D:/x', bytes_done: 0, bytes_total: 0, files_done: 0, files_total: 0,
   steps_done: 0, steps_total: 0, state: 'running', cancellable: true, cancel_note: null, no_cancel: null, cancel_asked: false,
-  error: null, started: 100, ended: null, current: '', ...over,
+  error: null, started: 100, ended: null, current: '', quiet: false, ...over,
 });
 
 const steam = (over: Partial<SteamDownloads>): SteamDownloads => ({
@@ -28,8 +28,32 @@ describe('jobs pill', () => {
     expect(recentEnded(list, 200)?.id).toBe('new');
     expect(recentEnded(list, 210)).toBeNull();
     expect(recentEnded([job({})], 200)).toBeNull();
-    expect(flashLeftMs(job({ ended: 198 }), 200)).toBe(3000);
-    expect(flashLeftMs(null, 200)).toBeNull();
+  });
+
+  it('does not show a job before it has run two seconds, nor flash one that ended within two', () => {
+    const list = [job({ id: 'a', started: 100 }), job({ id: 'b', started: 99 })];
+    expect(shownRunning(list, 101.9).map((j) => j.id)).toEqual(['b']);
+    expect(shownRunning(list, 102).map((j) => j.id)).toEqual(['a', 'b']);
+    expect(shownRunning([job({ state: 'done', ended: 200 })], 300)).toEqual([]);
+    const quick = job({ id: 'q', state: 'done', started: 198, ended: 199 });
+    const slow = job({ id: 's', state: 'done', started: 196, ended: 198 });
+    expect(recentEnded([quick], 200)).toBeNull();
+    expect(recentEnded([quick, slow], 200)?.id).toBe('s');
+    expect(recentEnded([job({ state: 'failed', started: 198, ended: 199 })], 200)).toBeNull();
+  });
+
+  it('expands from two jobs, at most four rows and how many are left out', () => {
+    const items = (n: number) => Array.from({ length: n }, (_, i) => item(`j${i}`));
+    for (const n of [0, 1]) {
+      expect(pillExpansion(items(n), true)).toEqual({ expandable: false, open: false, rows: [], hidden: 0 });
+    }
+    expect(pillExpansion(items(2), false)).toEqual({ expandable: true, open: false, rows: [], hidden: 0 });
+    const two = pillExpansion(items(2), true);
+    expect([two.open, two.rows.map((r) => r.id), two.hidden]).toEqual([true, ['j0', 'j1'], 0]);
+    const five = pillExpansion(items(5), true);
+    expect([five.rows.map((r) => r.id), five.hidden]).toEqual([['j0', 'j1', 'j2', 'j3'], 1]);
+    expect(pillExpansion(items(5), true, 3).hidden).toBe(2);
+    expect(pillView(items(5), [])?.count).toBe(5);
   });
 
   it('reads Steam progress, full while installing, none without sizes', () => {

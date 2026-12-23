@@ -1,15 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Stethoscope, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { GameMemory, HealthIssue, ModInfo, TranslatedErrorCard } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
-import { DoctorStep, doctorStep } from '../../utils/doctor';
+import { DoctorStep, afterStepAnswer, doctorStep, pointsToNextStep } from '../../utils/doctor';
+import { NextStepShows } from '../health/nextStepShown';
+import { askedInList } from '../../utils/huntAfterNo';
+import { goTo } from '../common/goTo';
+import { switchOffOffered } from '../../utils/healthFix';
 import { issueText } from '../../i18n/backendText';
 import { useUiMode } from '../../hooks/useUiMode';
-import { DoctorDiary } from './DoctorDiary';
 import { MoreDetails } from '../common/MoreDetails';
-import { Check, DidItWork } from '../../services/didItWork';
+import { Check, DidItWork, useChecks } from '../../services/didItWork';
 import { DoctorMemory } from '../../services/doctorMemory';
 import { WhenStep, WhichModStep } from './DoctorFollowUp';
 import { DoctorHandlers } from './useDoctorCtx';
@@ -46,6 +49,7 @@ export const Doctor: React.FC<{
   const { t } = useTranslation();
   // Simple has one name for the page it sits on (Diagnostics): the guide goes by its question.
   const title = useUiMode()[0] === 'simple' ? t('simple.doctorTitle') : t('doctor.title');
+  const shows = useContext(NextStepShows);
   const [symptom, setSymptom] = useState<Symptom | null>(null);
   const [tried, setTried] = useState<string[]>([]);
   const [waiting, setWaiting] = useState(false);
@@ -89,6 +93,24 @@ export const Doctor: React.FC<{
     () => doctorStep({ issues, cards, outOfMemory: memory?.out_of_memory.length ?? 0, windowsLow: memory?.windows_low_memory.length ?? 0, tried }),
     [issues, cards, memory, tried]
   );
+
+  const checks = useChecks(paths);
+  const openNow = open ? checks.find((c) => c.id === open.id) : undefined;
+  const answeredInList = embedded && !!openNow?.answer;
+  const askedThere = embedded && !!openNow && askedInList(openNow);
+  useEffect(() => {
+    if (!answeredInList || !openNow) return;
+    setOpen(null);
+    const after = afterStepAnswer(openNow.answer);
+    if (after === 'startOver') startOver();
+    else if (after === 'nextStep') {
+      if (openNow.answer === 'no') onRecheck();
+      setWaiting(false);
+    }
+  }, [answeredInList, openNow, onRecheck]);
+  const outOfIdeas = embedded && symptom === 'crash' && !waiting && step.kind === 'unknown' && tried.length > 0;
+  useEffect(() => shows.onOutOfIdeas(outOfIdeas), [outOfIdeas, shows]);
+  const showNext = () => void goTo({ target: () => document.querySelector<HTMLElement>('[data-object="next-step"]'), quiet: true });
 
   /** Did what this step says, now play and come back. */
   const done = (s: DoctorStep) => {
@@ -163,6 +185,15 @@ export const Doctor: React.FC<{
         <div className="flex flex-wrap gap-2">{button(t('doctor.copy'), () => void copyWhatIKnow(), true)}</div>
       </>
     );
+  } else if (waiting && askedThere) {
+    body = (
+      <>
+        <p className="pz-body text-sm text-ink-2">{t('doctor.answerInList')}</p>
+        <div className="flex flex-wrap gap-2">
+          {button(t('doctor.showAsk'), () => void goTo({ target: () => document.querySelector<HTMLElement>('[data-object="did-it-work-list"]'), quiet: true }), true)}
+        </div>
+      </>
+    );
   } else if (waiting) {
     body = (
       <>
@@ -170,6 +201,16 @@ export const Doctor: React.FC<{
         <div className="flex flex-wrap gap-2">
           {button(t('doctor.itWorks'), () => { answer('yes'); startOver(); onCloseWindow?.(); }, true)}
           {button(t('doctor.stillBroken'), () => { answer('no'); onRecheck(); setWaiting(false); })}
+        </div>
+      </>
+    );
+  } else if (step.kind === 'health' && pointsToNextStep(step, embedded, shows.act)) {
+    body = (
+      <>
+        <p className="pz-body text-sm text-ink-2">{t('doctor.healthInNext', { count: step.count })}</p>
+        <div className="flex flex-wrap gap-2">
+          {button(t('doctor.showNext'), showNext, true)}
+          {button(t('doctor.alreadyDone'), () => done(step))}
         </div>
       </>
     );
@@ -188,13 +229,14 @@ export const Doctor: React.FC<{
       </>
     );
   } else if (step.kind === 'blamed') {
+    const canOff = switchOffOffered(step.card, mods.find((m) => m.name === step.mod || m.mod_id === step.mod), mods);
     body = (
       <>
-        <p className="pz-body text-sm text-slate-200">{t('doctor.blamed', { mod: step.mod })}</p>
+        <p className="pz-body text-sm text-slate-200">{t(canOff ? 'doctor.blamedTry' : 'doctor.blamedKept', { mod: step.mod })}</p>
         <MoreDetails label={t('monitor.cards.logSnippet')}>{step.card.raw_error}</MoreDetails>
         <div className="flex flex-wrap gap-2">
-          {button(t('doctor.switchOffTry', { mod: step.mod }), () => { onSwitchOffMod(step.mod); done(step); }, true)}
-          {button(t('doctor.goMonitor'), () => { onGoMonitor(); onClose(); })}
+          {canOff && button(t('doctor.switchOffTry', { mod: step.mod }), () => { onSwitchOffMod(step.mod); done(step); }, true)}
+          {button(t('doctor.goMonitor'), () => { onGoMonitor(); onClose(); }, !canOff)}
           {button(t('doctor.skip'), () => setTried((p) => [...p, step.id]))}
         </div>
       </>
@@ -206,6 +248,16 @@ export const Doctor: React.FC<{
         <div className="flex flex-wrap gap-2">
           {button(t('doctor.goPerformance'), () => { onGoPerformance(); done(step); onClose(); }, true)}
           {button(t('doctor.skip'), () => setTried((p) => [...p, step.id]))}
+        </div>
+      </>
+    );
+  } else if (outOfIdeas && shows.hunt) {
+    body = (
+      <>
+        <p className="pz-body text-sm text-ink-2">{t('doctor.huntInNext')}</p>
+        <div className="flex flex-wrap gap-2">
+          {button(t('doctor.showNext'), showNext, true)}
+          {button(t('doctor.copy'), () => void copyWhatIKnow())}
         </div>
       </>
     );
@@ -234,7 +286,6 @@ export const Doctor: React.FC<{
             {t('doctor.startOver')}
           </button>
         )}
-        <DoctorDiary paths={paths} nameOf={nameOf} />
       </div>
     );
   }

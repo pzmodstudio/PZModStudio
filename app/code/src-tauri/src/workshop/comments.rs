@@ -61,8 +61,7 @@ pub fn comments(id: &str, start: u32, count: u32) -> Result<WorkshopComments, St
     };
     let count = count.clamp(1, COMMENTS_MAX);
     let url = format!("{}/{}/{}/?start={}&count={}", RENDER_URL, creator, id, start, count);
-    let curl = || super::page_through_system_curl(&url);
-    let body = super::polite::fetch(super::polite::Request::Get { url: &url, query: &[] }, COMMENTS_TTL, Some(&curl)).map_err(|r| r.say())?;
+    let body = super::polite::fetch(super::polite::Request::Get { url: &url, query: &[] }, COMMENTS_TTL).map_err(|r| r.say())?;
     parse_render(id, &creator, start, &body)
 }
 

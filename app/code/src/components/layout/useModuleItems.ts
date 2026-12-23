@@ -26,7 +26,7 @@ const SKY = { badgeColor: 'bg-sky-500/20 text-sky-300 border-sky-500/40', dot: '
 const NONE = { badgeColor: '', dot: '' };
 
 /** Every screen the modules column can show, with its count; Developer only with "Developer features" on. */
-export function useModuleItems({ errorCardCount, healthErrorCount, whatsNewCount }: ModuleCounts): ModuleItem[] {
+export function useModuleItems({ errorCardCount, healthErrorCount, whatsNewCount }: ModuleCounts, visitingDev = false): ModuleItem[] {
   const { t } = useTranslation();
   // Items Steam still has to fetch, on the Downloads entry.
   const { view: downloads } = useDownloads();
@@ -53,7 +53,7 @@ export function useModuleItems({ errorCardCount, healthErrorCount, whatsNewCount
     row('DOWNLOADS', t('nav.downloads'), Download, true, n(downloadsCount), SKY),
     row('MAPS', t('nav.maps'), MapIcon, true),
     row('MERGER', t('nav.merger'), GitCompare, true),
-    ...(developer ? [row('DEVELOPER', t('nav.developer'), Code2, true)] : []),
+    ...(developer || visitingDev ? [row('DEVELOPER', t('nav.developer'), Code2, true)] : []),
     row('SERVERS', t('nav.servers'), Server, true),
   ];
 }

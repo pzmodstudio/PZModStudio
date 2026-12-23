@@ -25,8 +25,7 @@ export const spotlight = {
   show: (id: string, find?: () => HTMLElement | null) => set({ id, pinned: false, find }),
   pin: (id: string, find?: () => HTMLElement | null) => set({ id, pinned: true, find }),
   /** Kept until cleared by whoever holds it (the welcome tour): pointer and Esc leave it alone. */
-  hold: (id: string) => set({ id, pinned: true, held: true }),
-  hide: (id: string) => {
+  hold: (id: string, find?: () => HTMLElement | null) => set({ id, pinned: true, held: true, find }),  hide: (id: string) => {
     if (spot && !spot.pinned && spot.id === id) set(null);
   },
   clear: () => {
@@ -59,6 +58,11 @@ const useSpot = () =>
     () => spot
   );
 
+export const useSpotHeld = (id: string | null): boolean => {
+  const s = useSpot();
+  return !!id && !!s && s.held === true && s.id === id;
+};
+
 /** On screen: in the page, outside the help, with a size. */
 export const shownOnScreen = (el: HTMLElement | null | undefined): el is HTMLElement => {
   if (!el || !el.isConnected || el.closest('[data-help-panel]')) return false;
@@ -68,7 +72,7 @@ export const shownOnScreen = (el: HTMLElement | null | undefined): el is HTMLEle
 
 /** The first visible element with this marker, outside the help column. */
 export const findHelpTarget = (id: string): HTMLElement | null => {
-  for (const el of document.querySelectorAll<HTMLElement>(`[data-help="${CSS.escape(id)}"]`)) if (shownOnScreen(el)) return el;
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-help="${CSS.escape(id)}"], [data-goto="${CSS.escape(id)}"]`)) if (shownOnScreen(el)) return el;
   return null;
 };
 const findSpot = (s: NonNullable<Spot>) => (s.find ? s.find() : findHelpTarget(s.id));
@@ -120,7 +124,6 @@ export const HelpRef: React.FC<{ id: string; children: React.ReactNode; find?: (
         return p.clientX >= r.left && p.clientX <= r.right && p.clientY >= r.top && p.clientY <= r.bottom;
       }
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const click = () => {
@@ -208,13 +211,13 @@ export const HelpSpotlightLayer: React.FC = () => {
     };
     const onMove = (e: PointerEvent) => {
       const b = boxRef.current;
-      if (!s.pinned || !b) return;
+      if (!s.pinned || !b || (e.target as Element | null)?.closest?.('.pz-wiki-win')) return;
       const inside = e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h;
       if (inside) entered.current = true;
       else if (entered.current) spotlight.clear();
     };
     const onDown = (e: PointerEvent) => {
-      if (s.pinned && !(e.target as Element | null)?.closest?.('.pz-help-ref')) spotlight.clear();
+      if (s.pinned && !(e.target as Element | null)?.closest?.('.pz-help-ref, .pz-wiki-bar, .pz-wiki-win .pz-help-grip')) spotlight.clear();
     };
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pointermove', onMove);

@@ -9,7 +9,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::load_order::mod_info::get_existing_user_zomboid_dirs;
 
 const LISTS_FILE: &str = "PZModStudio_Lists.json";
 /// The list every player has, made on first use.
@@ -59,11 +58,7 @@ struct ListsFile {
 }
 
 fn lists_path(user_zomboid_dir: &str) -> Result<PathBuf, String> {
-    get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .map(|d| d.studio(LISTS_FILE))
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?.studio(LISTS_FILE))
 }
 
 fn now() -> String {
@@ -233,7 +228,7 @@ fn read_game_favourites(lua: &std::path::Path) -> (BTreeSet<String>, Vec<String>
 /// Nothing is written while the game's Lua folder is not there yet.
 pub fn sync_game_favourites(user_zomboid_dir: &str, installed: &[InstalledMod]) -> Result<Vec<ModList>, String> {
     let mut lists = load_lists(user_zomboid_dir);
-    let Some(z) = get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() else { return Ok(lists) };
+    let Ok(z) = crate::zomboid_folder::resolve(user_zomboid_dir) else { return Ok(lists) };
     let lua = z.join("Lua");
     if !lua.is_dir() {
         return Ok(lists);
@@ -311,6 +306,7 @@ mod tests {
 
     #[test]
     fn favorites_is_always_there_and_a_mod_goes_in_once() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, z) = zomboid("fav");
         let lists = load_lists(&z);
         assert_eq!(lists[0].id, FAVORITES);
@@ -326,6 +322,7 @@ mod tests {
 
     #[test]
     fn a_list_gets_a_readable_unique_id_and_can_be_renamed_and_deleted() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, z) = zomboid("make");
         let a = create_list(&z, "Zombie overhauls!").unwrap();
         assert_eq!(a.id, "zombie-overhauls");
@@ -343,6 +340,7 @@ mod tests {
 
     #[test]
     fn favourites_and_the_games_stars_are_one_list() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, z) = zomboid("favs");
         let lua = PathBuf::from(&z).join("Lua");
         fs::create_dir_all(&lua).unwrap();

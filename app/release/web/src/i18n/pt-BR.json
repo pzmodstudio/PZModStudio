@@ -1,0 +1,1210 @@
+{
+  "final.more": "Confira os requisitos e as instruções de instalação e remoção na <a href=\"{url}\">página de download</a>.",
+  "404.metaTitle": "Página não encontrada · PZ Mod Studio",
+  "download.title": "Baixar PZ Mod Studio · Windows / Linux",
+  "download.description": "Baixar PZ Mod Studio · Windows / Linux · ZIP · AppImage · .deb · SHA-256",
+  "download.kicker": "Download · grátis · código aberto",
+  "download.h1": "Baixar PZ Mod Studio",
+  "download.lede": "Versão mais recente <b>v{v}</b> · {date}. Arquivos da página oficial do projeto no GitHub.",
+  "download.noDate": "consulte a data no GitHub",
+  "download.otherOs": "Disponível para Windows 10/11 e Linux x86_64. Não há versão para macOS ou celular.",
+  "download.mine": "Seu sistema",
+  "download.cards": {
+    "win": [
+      "Windows",
+      "Extraia o ZIP em uma pasta com permissão de escrita e abra <code>Project-Zomboid-Mod-Studio.exe</code>.",
+      "Baixar ZIP"
+    ],
+    "appimage": [
+      "Linux · AppImage",
+      "Versão beta. Use <code>chmod +x</code> com o nome do arquivo e abra a AppImage.",
+      "Baixar AppImage"
+    ],
+    "deb": [
+      "Linux · .deb",
+      "Para Debian, Ubuntu e derivados. <code>sudo apt install ./PZ-Mod-Studio-v{v}-linux-amd64.deb</code>",
+      "Baixar .deb"
+    ]
+  },
+  "download.facts": [
+    "Versão",
+    "Tamanho",
+    "Data",
+    "SHA-256"
+  ],
+  "download.onRelease": "Ver no GitHub",
+  "download.inSums": "Ver SHA256SUMS.txt",
+  "download.all": "Arquivos e assinatura no <a href=\"{release}\">GitHub</a> e no <a href=\"{itch}\">itch.io</a>. O ZIP inclui <code>pz-mcp-server.exe</code>, opcional para assistentes de IA. Encontre o mod Link no <a href=\"{link}\">Workshop</a>.",
+  "download.info": [
+    [
+      "Requisitos do sistema",
+      [
+        "Windows 10 ou 11 de 64 bits com WebView2. No Linux, use uma distribuição x86_64 com WebKitGTK 4.1.",
+        "Project Zomboid Build 42 ou 41, via Steam, GOG ou instalação manual.",
+        "<a href=\"#safe\">É seguro?</a>"
+      ]
+    ],
+    [
+      "Primeiro uso",
+      [
+        "O Studio procura o jogo, o Workshop e a pasta Zomboid. No Windows, basta abrir o executável na pasta extraída.",
+        "Por padrão, as configurações e os dados da janela ficam nestas pastas<br>Windows · <code>%APPDATA%\\PZModStudio</code> · <code>%LOCALAPPDATA%\\com.pzmodstudio.app</code><br>Linux · <code>~/.config/PZModStudio</code> · <code>~/.local/share/com.pzmodstudio.app</code>",
+        "Na pasta Zomboid, os arquivos próprios do Studio usam o prefixo PZModStudio_. Se você escolher uma pasta separada para o Studio, parte dos dados ficará nela."
+      ]
+    ],
+    [
+      "Atualização",
+      [
+        "Você pode desativar a busca por atualizações nas configurações. No Windows, o atualizador verifica a assinatura e o SHA-256 do ZIP antes de substituir os arquivos e reiniciar o Studio.",
+        "Para atualizar manualmente, feche o Studio e extraia o ZIP na pasta atual. No Linux, substitua a AppImage ou instale o novo pacote .deb."
+      ]
+    ],
+    [
+      "Desinstalação",
+      [
+        "Feche o Studio. Antes de remover a pasta do programa, guarde seus perfis, partidas e backups em outro local. No Linux, exclua a AppImage ou remova o pacote instalado com o comando abaixo.",
+        "<code>sudo apt remove project-zomboid-mod-studio</code>",
+        "As cópias locais criadas pelo Studio têm o arquivo <code>.pzms_workshop_copy.json</code>. Para remover o mod Link, cancele a inscrição no Workshop."
+      ]
+    ]
+  ],
+  "safe.kicker": "Antes de baixar",
+  "safe.h2": "É seguro?",
+  "safe.lede": "Confira o código do projeto e os arquivos publicados.",
+  "safe.items": [
+    [
+      "Código aberto",
+      [
+        "Studio e o mod Link usam a MPL 2.0. Consulte o código no <a href=\"https://github.com/pzmodstudio/PZModStudio\">GitHub</a>.",
+        "O mod Link é escrito em Lua e não inclui arquivos Java ou DLLs."
+      ]
+    ],
+    [
+      "Serviços online",
+      [
+        "Os diagnósticos ficam no seu computador.",
+        "As consultas de atualizações vão para o GitHub. A busca de mods, as traduções e o Discord usam os respectivos serviços quando você ativa esses recursos."
+      ]
+    ],
+    [
+      "O aviso SmartScreen",
+      [
+        "O executável do Windows não possui assinatura de código. O SmartScreen pode exibir um aviso.",
+        "Verifique a origem do arquivo, a assinatura e as somas antes de executar. Em caso de dúvida, interrompa a instalação."
+      ]
+    ],
+    [
+      "Como conferir os arquivos",
+      [
+        "Compare o SHA-256 de cada arquivo com a lista em <code>SHA256SUMS.txt</code>. O arquivo <code>SHA256SUMS.txt.sig</code> contém a assinatura Ed25519 da lista.",
+        "Windows · <code>certutil -hashfile &lt;file&gt; SHA256</code><br>Linux · <code>sha256sum -c SHA256SUMS.txt --ignore-missing</code>",
+        "Na raiz do repositório, substitua o último argumento pelo caminho da pasta que contém os arquivos da versão.<br><code>node app/code/scripts/verify-release.cjs &lt;folder&gt;</code>"
+      ]
+    ],
+    [
+      "Privacidade",
+      [
+        "Este site não usa cookies nem ferramentas de análise de tráfego. O navegador consulta a API do GitHub para encontrar os arquivos mais recentes e guarda a resposta nesta aba."
+      ]
+    ],
+    [
+      "Licença",
+      [
+        "<a href=\"https://github.com/pzmodstudio/PZModStudio/blob/main/LICENSE\">MPL 2.0</a>",
+        "As fontes do site usam a SIL Open Font License.",
+        "Projeto de fãs independente, sem vínculo com a The Indie Stone, proprietária de Project Zomboid."
+      ]
+    ]
+  ],
+  "dfaq.kicker": "Instalação",
+  "dfaq.h2": "Perguntas sobre a instalação",
+  "dfaq.items": [
+    [
+      "Qual arquivo devo baixar?",
+      "No Windows, baixe o ZIP. No Linux, use a AppImage ou o .deb para Debian, Ubuntu e derivados."
+    ],
+    [
+      "Por que um ZIP?",
+      "A versão portátil do Windows roda na pasta onde você a extraiu, sem instalar serviços."
+    ],
+    [
+      "Onde devo extrair o ZIP?",
+      "Escolha uma pasta em que você possa gravar arquivos, como Documentos. Evite Program Files, pois o Studio precisa atualizar os próprios arquivos."
+    ],
+    [
+      "O antivírus emitiu um alerta. O que faço?",
+      "Não execute o arquivo até conferir a origem, a assinatura e a soma SHA-256. Se a dúvida persistir, mantenha o arquivo em quarentena."
+    ],
+    [
+      "O Studio altera o jogo ou os mods?",
+      "Ao trocar de perfil, você muda a lista de mods ativos. Os arquivos do Workshop permanecem intactos. As correções ficam em uma pasta separada."
+    ],
+    [
+      "Existe uma versão para macOS?",
+      "Por enquanto, o Studio está disponível para Windows e Linux."
+    ]
+  ],
+  "meta.title": "PZ Mod Studio · Mais mods. Menos travamentos. · Project Zomboid",
+  "meta.description": "O PZ Mod Studio lê o registro do Project Zomboid, identifica o mod envolvido e explica como corrigir o erro. Antes de carregar uma partida com mods alterados, você pode fazer uma cópia de segurança.",
+  "meta.ogTitle": "PZ Mod Studio · Mais mods. Menos travamentos. · Project Zomboid",
+  "meta.ogDescription": "O PZ Mod Studio lê o registro do Project Zomboid, identifica o mod envolvido e explica como corrigir o erro. Antes de carregar uma partida com mods alterados, você pode fazer uma cópia de segurança.",
+  "errors.kicker": "01 · Quando algo falha",
+  "errors.h2": "Qual mod causou o erro?<br>Entenda o motivo.",
+  "errors.lede": "O registro mostra a falha. O Studio explica qual mod aparece no erro e o que fazer.",
+  "errors.steps": [
+    {
+      "img": "error-notice",
+      "w": 436,
+      "h": 284,
+      "fit": true,
+      "alt": "O jogo identifica o mod · O mod Link mostra qual mod falhou no Lua e qual fez a chamada. Copie o relatório para o autor.",
+      "h3": "O jogo identifica o mod",
+      "p": "O mod Link mostra qual mod falhou no Lua e qual fez a chamada. Copie o relatório para o autor."
+    },
+    {
+      "img": "monitor",
+      "w": 1440,
+      "h": 598,
+      "alt": "Entenda o erro · O monitor acompanha o registro ao vivo, agrupa os erros e mostra a frequência e se o jogo continuou.",
+      "h3": "Entenda o erro",
+      "p": "O monitor acompanha o registro ao vivo, agrupa os erros e mostra a frequência e se o jogo continuou."
+    },
+    {
+      "img": "diagnostics",
+      "w": 1440,
+      "h": 900,
+      "alt": "Corrija no diagnóstico · Confira dependências, ordem de carregamento e compatibilidade. Aplique as correções disponíveis.",
+      "h3": "Corrija no diagnóstico",
+      "p": "Confira dependências, ordem de carregamento e compatibilidade. Aplique as correções disponíveis."
+    }
+  ],
+  "doctor.kicker": "02 · Doutor",
+  "doctor.h2": "Por que meu jogo<br>fechou sozinho?",
+  "doctor.lede": "O Doutor consulta o histórico das partidas neste computador. A análise é local, sem IA e sem enviar seus dados.",
+  "doctor.ticks": [
+    "Compara sessões com e sem cada mod e indica o grau de confiança.",
+    "Mostra mudanças nos mods, na ordem ou no jogo desde o primeiro erro.",
+    "Diferencia falhas, falta de memória e encerramentos normais.",
+    "Testa metade da lista por vez quando o registro não identifica o mod.",
+    "Entende perguntas nos sete idiomas."
+  ],
+  "doctor.alt": "Diagnóstico · Resposta baseada nas sessões deste computador",
+  "doctor.caption": "Resposta baseada nas sessões deste computador",
+  "saves.kicker": "03 · Sua partida",
+  "saves.h2": "Confira os mods<br>antes de carregar.",
+  "saves.lede": "Trocar mods pode remover itens, veículos ou partes do mapa. Confira as mudanças antes de carregar a partida.",
+  "saves.ticks": [
+    "Backups ZIP verificados ao sair e antes de carregar com mods alterados.",
+    "Teste novos mods em uma cópia da partida.",
+    "Restaure versões anteriores de mods do Workshop que o Studio guardou."
+  ],
+  "saves.alt": "Saves · Trocar mods pode remover itens, veículos ou partes do mapa. Confira as mudanças antes de carregar a partida.",
+  "saves.choices": [
+    [
+      "Carregar",
+      "com backup antes"
+    ],
+    [
+      "Jogar em uma cópia",
+      "preservar o original"
+    ],
+    [
+      "Voltar",
+      "não alterar nada"
+    ]
+  ],
+  "saves.cta": "Quer testar?",
+  "link.kicker": "04 · Perfis sincronizados",
+  "link.h2": "Do solo ao cooperativo<br>com um clique.",
+  "link.lede": "Crie um perfil para cada modo de jogo. Mudar de perfil mantém suas inscrições. O mod Link mostra o perfil ativo no jogo.",
+  "link.ticks": [
+    "A ordenação automática respeita as dependências e explica as mudanças.",
+    "Cada perfil mantém partidas e configurações próprias.",
+    "As alterações feitas no jogo voltam ao perfil."
+  ],
+  "link.button": "Obter o mod Link no Workshop",
+  "link.video": "Lista de Mods · Lista de mods no jogo com o Link",
+  "link.caption": "Lista de mods no jogo com o Link",
+  "servers.kicker": "05 · Multijogador",
+  "servers.h2": "Seu servidor<br>com reinícios automáticos.",
+  "servers.lede": "Entre com os mods exigidos pelo servidor ou hospede um neste computador.",
+  "servers.ticks": [
+    "Instale o servidor dedicado oficial na mesma versão do jogo.",
+    "Programe reinícios com avisos no chat ou reinicie após falhas e atualizações de mods.",
+    "Sincronize Mods=, WorkshopItems= e Map=.",
+    "Gerencie jogadores, opções e notificações do Discord."
+  ],
+  "servers.alt": "Servidores · Servidores › Reinícios",
+  "servers.caption": "Servidores › Reinícios",
+  "more.kicker": "06 · Mais ferramentas",
+  "more.h2": "Mais recursos para<br>jogar com mods.",
+  "more.tiles": [
+    [
+      "FPS em tempo real",
+      "Monitore FPS, memória e tempo de execução do Lua durante o jogo."
+    ],
+    [
+      "Modo simples",
+      "Veja o botão Jogar e os avisos mais importantes."
+    ],
+    [
+      "Workshop integrado",
+      "Busque mods, leia comentários e assine as dependências."
+    ],
+    [
+      "Fusão de mods",
+      "Combine arquivos em um pacote separado sem alterar os originais."
+    ],
+    [
+      "Mapas",
+      "Veja onde dois mods ocupam o mesmo terreno."
+    ],
+    [
+      "Memória do jogo",
+      "Confira o limite recomendado e avisos de falta de memória."
+    ],
+    [
+      "Segurança",
+      "Identifique programas, processos Java e conexões de rede de mods."
+    ],
+    [
+      "Criação de mods",
+      "Verifique arquivos, recarregue Lua e publique no Workshop."
+    ]
+  ],
+  "how.kicker": "07 · Como usar",
+  "how.h2": "Comece em um minuto.",
+  "how.steps": [
+    "Extraia o ZIP e abra Project-Zomboid-Mod-Studio.exe. No Linux, use a AppImage ou instale o .deb.",
+    "O Studio procura o jogo, o Workshop e a pasta Zomboid.",
+    "Confira os avisos na tela inicial e clique em Jogar. Para ver os dados no jogo, assine o mod Link."
+  ],
+  "how.alt": "Perfis · Início no modo simples",
+  "how.caption": "Início no modo simples",
+  "trust.kicker": "08 · Seus dados",
+  "trust.h2": "Código aberto.<br>Dados locais.",
+  "trust.items": [
+    [
+      "Código aberto",
+      "Studio e o mod Link usam a MPL 2.0. Consulte o código no <a href=\"https://github.com/pzmodstudio/PZModStudio\">GitHub</a>."
+    ],
+    [
+      "Sem cadastro ou telemetria",
+      "Os diagnósticos ficam no seu computador."
+    ],
+    [
+      "Mods preservados",
+      "As correções ficam em pastas separadas dos mods do Workshop."
+    ],
+    [
+      "Você decide",
+      "Antes de alterar uma partida, o Studio pede sua confirmação e faz uma cópia."
+    ],
+    [
+      "Versões verificadas",
+      "O Studio confere a assinatura e as somas SHA-256 antes de atualizar."
+    ],
+    [
+      "Conexões externas",
+      "O Workshop, o Nexus, as traduções e as atualizações usam a internet. Veja os detalhes em Privacidade."
+    ]
+  ],
+  "faq.items": [
+    [
+      "É seguro usar o Studio?",
+      "O código é aberto. O Studio não exige cadastro nem envia telemetria. As correções ficam separadas dos mods do Workshop. Confira a assinatura e as somas SHA-256 na página de download."
+    ],
+    [
+      "Posso usar o Steam Workshop? E se eu jogar sem o Steam?",
+      "O Studio lê suas inscrições e mostra as atualizações. Sem o Steam, você pode usar perfis, ordenar mods locais, diagnosticar erros e fazer backups. Para se inscrever em mods, use o Steam."
+    ],
+    [
+      "Funciona no Linux?",
+      "Sim. Desde a versão 1.11.0, há pacotes AppImage e .deb. O Studio detecta o Steam, inclusive via Flatpak. Atualize o aplicativo manualmente e use o Steam para assinar mods. Instale o SteamCMD pela sua distribuição."
+    ],
+    [
+      "Posso entrar em um servidor ou criar o meu?",
+      "Procure um servidor público e crie um perfil com os mods exigidos. Para hospedar, instale o servidor dedicado e configure os mods, os reinícios e os avisos."
+    ],
+    [
+      "Quais idiomas estão disponíveis?",
+      "Inglês, espanhol, português do Brasil, francês, alemão, russo e chinês simplificado."
+    ],
+    [
+      "Quais versões do jogo são compatíveis?",
+      "O foco é a Build 42. A Build 41 também é compatível. Verifique a versão exigida por cada mod."
+    ],
+    [
+      "Preciso instalar o mod Link?",
+      "Só para usar a integração dentro do jogo, como ver o perfil ativo e receber avisos de erro. O gerenciador de mods funciona sem o Link."
+    ],
+    [
+      "Quanto custa?",
+      "O Studio é gratuito e tem código aberto sob a licença MPL 2.0."
+    ]
+  ],
+  "final.kicker": "Grátis · portátil · Windows 10 / 11 e Linux",
+  "final.h2": "Knox County<br>espera por você.",
+  "final.cards": {
+    "win": [
+      "Windows",
+      "Descompacte e execute",
+      "10 / 11"
+    ],
+    "appimage": [
+      "Linux · AppImage",
+      "Dê permissão de execução e abra",
+      "x86_64"
+    ],
+    "deb": [
+      "Linux · .deb",
+      "<code>sudo apt install ./PZ-Mod-Studio-v{v}-linux-amd64.deb</code>",
+      "amd64"
+    ],
+    "link": [
+      "Mod Link",
+      "No Workshop do Steam",
+      "Grátis"
+    ]
+  },
+  "final.note": "Arquivos, somas SHA-256 e assinatura no <a href=\"https://github.com/pzmodstudio/PZModStudio/releases/latest\">GitHub</a> e no <a href=\"https://pichu66.itch.io/pzmodstudio\">itch.io</a>.",
+  "privacy": [
+    "O Studio salva configurações, registros, diagnósticos, perfis e backups no seu computador. As pastas do Studio e do jogo podem ser diferentes. Se você usar uma pasta sincronizada, o provedor também poderá guardar cópias. Fechar o aplicativo não apaga os arquivos. Mantenha seus backups até decidir removê-los.",
+    "O modo web impede que o Studio inicie novas sessões do Steamworks, mas ainda permite consultas ao Steam. Gerencie as inscrições no Steam. Para publicar pelo jogo, o Studio prepara uma pasta em Zomboid/Workshop. Se excluir arquivos da publicação, o Studio cria uma cópia filtrada. Selecione a pasta indicada e confira o conteúdo, o ID do item e a visibilidade antes do envio. Guarde a pasta que receber o ID publicado para futuras atualizações.",
+    "O Steam recebe pesquisas no Workshop, IDs de itens e consultas sobre detalhes, comentários, notícias e servidores. Respostas públicas podem ficar em cache no dispositivo, no país de uso. O vencimento do cache não garante a exclusão dos dados. As ações da conta usam sua sessão do Steam. Inscrições e publicações podem permanecer no Steam após a remoção do Studio. Confira a visibilidade e os arquivos antes de publicar. Se escolher lembrar a conta do jogo, ela será salva nos Favoritos do jogo. Nunca digite a senha do Steam no campo da chave de API.",
+    "Abrir a seção de mídia de uma notícia carrega imagens dos servidores do Steam. Selecionar um vídeo do YouTube carrega o player de youtube-nocookie.com e acessa serviços do Google. Para evitar essas consultas, deixe a seção fechada. Consulte a <a href=\"https://policies.google.com/privacy\">política de privacidade do Google</a>.",
+    "No Windows, as chaves de API ficam no Gerenciador de Credenciais. No Linux, ficam em um arquivo local restrito à sua conta, sem a proteção do chaveiro do sistema. Remova a chave da Steam Web API em Explorar Mods. Se uma chave for exposta, revogue-a no serviço de origem. Verifique os Favoritos do jogo separadamente.",
+    "O GitHub recebe as consultas de atualização, a menos que você as desative nas configurações. Downloads e integrações acessam os serviços escolhidos. A tradução pode enviar texto de mods ao Google, MyMemory ou DeepL conforme suas configurações e a disponibilidade. O MyMemory recebe o texto na URL. Evite traduzir conteúdo confidencial. Alertas do Discord podem incluir dados do servidor. Um agente local conectado pode ler dados do jogo e agir com as ferramentas autorizadas. Consulte a política do provedor antes de conceder acesso. Antes de compartilhar relatórios, revise registros, caminhos, nomes de contas e endereços de rede.",
+    "Cada serviço recebe dados de conexão, como o endereço IP. O local e o prazo de armazenamento dependem do provedor. <a href=\"https://store.steampowered.com/privacy_agreement/\">Steam</a> · <a href=\"https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement\">GitHub</a> · <a href=\"https://discord.com/privacy\">Discord</a> · <a href=\"https://www.deepl.com/privacy\">DeepL</a>",
+    "Os dados do Steam são fornecidos conforme disponíveis, sem garantias de exatidão, disponibilidade, comercialização, adequação a uma finalidade específica ou ausência de violação de direitos. Na medida permitida por lei, a Valve e seus fornecedores não se responsabilizam por perdas decorrentes do uso desses dados ou da impossibilidade de usá-los. O Studio é independente e não tem o endosso da Valve nem da The Indie Stone. Consulte os <a href=\"https://steamcommunity.com/dev/apiterms\">termos da Steam Web API</a>.",
+    "Para dúvidas sobre privacidade, use a seção de problemas do projeto. Informe apenas a versão e o recurso, sem dados pessoais."
+  ],
+  "notes": {
+    "2.2.0": [
+      "Ao arrastar um cartão na tela inicial, veja a posição final sem mover os outros. Esc cancela.",
+      "Leia notícias de Project Zomboid e guias públicos do Steam no Studio ou abra a página no navegador.",
+      "A Wiki destaca cada cartão e oferece mais tutoriais sobre o jogo e a criação de mods em sete idiomas.",
+      "A busca do Workshop lê até quatro itens por vez e mantém a ordem dos IDs duplicados.",
+      "Entre quando a carga chegar a 100%. A música de fundo começa após a introdução.",
+      "Salve o primeiro servidor em uma pasta nova. O Studio avisa se não conseguir remover uma senha salva.",
+      "Escolha se deseja compartilhar correções locais nas predefinições. Steamworks continua como padrão, com modo web opcional."
+    ],
+    "2.1.1": [
+      "Copie uma partida para a versão de teste, lembre a conta pelos favoritos do jogo e ajuste os avisos de backup ao trocar mods."
+    ],
+    "2.1.0": [
+      "O diagnóstico indica o problema, sugere o próximo passo e pergunta se funcionou.",
+      "Descreva o problema para o Doutor investigar a causa.",
+      "O Doutor analisa suas sessões e informa o grau de confiança da resposta.",
+      "A ajuda virou uma wiki. Pressione F1 sobre um controle para abrir a página correspondente.",
+      "Os links internos levam ao controle e o destacam.",
+      "A lista de mods ganhou espaço e as linhas não se sobrepõem.",
+      "O monitor identifica o mod relacionado ao erro e conta as ocorrências.",
+      "Acompanhe downloads e cópias em qualquer tela.",
+      "Mova a pasta do Studio ou vincule uma pasta do jogo.",
+      "Cada tipo de mod ganhou uma explicação.",
+      "Novo ícone e revisão do espanhol do Rio da Prata.",
+      "Código aberto sob a licença MPL 2.0."
+    ],
+    "2.0.0": [
+      "A tela inicial reúne mods, perfis, pastas e uso do disco.",
+      "Escolha entre os temas Classic e Survival e personalize o fundo e as fontes.",
+      "Personalize o espaço de trabalho, as colunas e os atalhos dos módulos.",
+      "Janelas internas, barra de tarefas e menu radial opcional com o botão direito.",
+      "A ajuda destaca os controles e inclui um tour de boas-vindas e os primeiros passos.",
+      "Busca rápida com Ctrl+F e novos atalhos.",
+      "Mantenha as versões estável e de teste e escolha qual iniciar.",
+      "A seção Novidades orienta você ao atualizar o jogo ou os mods.",
+      "A página de downloads reúne as cópias feitas pelo Studio.",
+      "Os mods usam o mesmo visual e menu de contexto em todas as listas.",
+      "Melhorias no tratamento de arquivos, nas verificações, na ordenação automática e no monitor."
+    ],
+    "1.12.5": [
+      "Oculte as imagens do Workshop ou coloque-as abaixo da descrição.",
+      "Os cartões de erro usam texto maior e mais claro.",
+      "Os mods desativados ficaram mais legíveis.",
+      "Veja os detalhes de um mod mesmo sem adicioná-lo a um perfil.",
+      "Ao parar o servidor, o indicador continua ativo até o fim do salvamento e do encerramento."
+    ],
+    "1.12.4": [
+      "O Link 1.21.2 permite limpar a lista de erros da sessão.",
+      "O Link lembra a posição dos avisos e das janelas entre partidas.",
+      "O painel em tempo real aparece também no menu de pausa.",
+      "Cada erro interceptado por um mod é contado uma vez e atribuído a ele.",
+      "O Link mostra partidas salvas com o Studio fechado.",
+      "Cancelar a inscrição remove o mod de todos os perfis e telas.",
+      "O painel de rede informa como o servidor foi iniciado.",
+      "Se o SteamCMD já estiver instalado, o Studio não pede outra instalação."
+    ],
+    "1.12.3": [
+      "Para medir os tempos do jogo, o Studio pede permissão, faz um backup e aguarda o jogo fechar.",
+      "Descrições mais precisas no Windows e no Linux."
+    ],
+    "1.12.2": [
+      "O Link 1.21.1 pergunta como lidar com mods da partida que não estão no perfil.",
+      "A lista de jogadores só mostra dados presentes no registro.",
+      "O guia explica como deixar de usar o Studio."
+    ],
+    "1.12.1": [
+      "Avisos de reinício e mensagens do Discord em sete idiomas.",
+      "Em um PC novo, o Studio mostra a unidade e o espaço necessário antes de salvar versões anteriores dos mods."
+    ],
+    "1.12.0": [
+      "Adicione os mods ativados no perfil ao carregar uma partida ou na tela de partidas salvas.",
+      "A tela inicial simplificada explica o que deu errado na última sessão.",
+      "O Link 1.21.0 oferece os novos mods do perfil ao carregar e inclui os sete idiomas.",
+      "Novo site."
+    ],
+    "1.11.1": [
+      "Copie os arquivos do carregador de mods Java para o servidor dedicado com um clique."
+    ],
+    "1.11.0": [
+      "Novos idiomas no aplicativo, incluindo português do Brasil, francês, alemão, russo e chinês simplificado.",
+      "O Doutor entende perguntas em sete idiomas.",
+      "Ajuda e Link disponíveis em todos os idiomas.",
+      "Pacotes AppImage e .deb para Linux.",
+      "Instale o servidor dedicado e configure reinícios por horário, após falhas ou atualizações de mods.",
+      "O Studio guarda a versão de cada mod anterior à atualização do Steam.",
+      "Veja FPS, memória e tempo de execução de Lua no painel e no jogo.",
+      "O diagnóstico segue a ordem de carregamento real para reduzir falsos positivos.",
+      "Detecte espaços após vírgulas em require= que impedem o carregamento.",
+      "O modo simples oferece explicações e correções com um clique.",
+      "Link 1.20.0 com traduções, painel em tempo real e códigos de diagnóstico."
+    ],
+    "1.10.0": [
+      "O modo simples destaca Jogar e os problemas prioritários.",
+      "Cada perfil mantém partidas e configurações próprias de jogo e mods.",
+      "A busca prioriza os mods mais prováveis e investiga pares e falhas intermitentes.",
+      "Nos testes, o diagnóstico atribuiu 99,7% dos erros ao mod correto.",
+      "Verifique no jogo as funções alteradas por dois mods.",
+      "Detecte mods Java afetados por atualizações e números tiledef repetidos.",
+      "Veja os arquivos gravados na pasta do jogo durante a sessão.",
+      "Edite todas as opções do servidor e do modo personalizado.",
+      "Pesquise no Workshop pelo Steam.",
+      "O Link 1.19.0 salva todos os erros da sessão e permite copiá-los de uma vez.",
+      "O Link identifica o mod que impede a conexão e verifica a configuração antes de hospedar.",
+      "Veja as notas dos mods atualizados e copie as linhas de configuração do servidor.",
+      "A ordenação automática explica cada mudança. Os erros de Java ganharam descrições mais claras.",
+      "O Doutor ganhou um diário, marcadores de eventos e um cartão no menu do jogo."
+    ],
+    "1.9.1": [
+      "Libere espaço limpando o cache ou removendo a pasta do segundo jogador.",
+      "O índice foi revisado na versão 42.22 para manter apenas problemas observados no jogo.",
+      "O cartão do perfil mostra quantos mods estão ativos.",
+      "Mods ausentes no disco são removidos de perfis, servidores e partidas salvas.",
+      "Suas notas aparecem abaixo do nome do mod.",
+      "O monitor avisa quando require aponta para um arquivo movido na Build 42."
+    ]
+  },
+  "meta.locale": "pt_BR",
+  "nav.skip": "Ir ao conteúdo",
+  "nav.label": "Principal",
+  "nav.what": "Recursos",
+  "nav.how": "Como usar",
+  "nav.faq": "Dúvidas",
+  "nav.screens": "Telas",
+  "nav.download": "Baixar",
+  "nav.language": "Idioma",
+  "hero.kicker": "Grátis · Build 42 · Windows e Linux",
+  "hero.h1a": "Mais mods.",
+  "hero.h1b": "Menos travamentos.",
+  "hero.lede": "O PZ Mod Studio lê o registro do Project Zomboid, identifica o mod envolvido e explica como corrigir o erro. Antes de carregar uma partida com mods alterados, você pode fazer uma cópia de segurança.",
+  "dl.windows": "Baixar para Windows",
+  "dl.windowsNote": "ZIP portátil · sem instalador",
+  "dl.linux": "Baixar para Linux",
+  "dl.linuxNote": "AppImage · 64 bits",
+  "dl.altLinux": "Linux",
+  "dl.alsoOn": "Também no",
+  "hero.trustLabel": "Resumo",
+  "hero.trust": [
+    "Código aberto (MPL 2.0)",
+    "Sem cadastro",
+    "Sem telemetria",
+    "Preserva os mods do Workshop",
+    "7 idiomas"
+  ],
+  "hero.stage": "Aplicativo e jogo",
+  "hero.app": "PZ Mod Studio",
+  "hero.appTag": "Aplicativo",
+  "hero.game": "No jogo",
+  "hero.gameTag": "Mod Link",
+  "hero.appVideo": "Tour pela lista de mods, diagnóstico, mapas e perfis",
+  "hero.gameVideo": "Aviso de erro de Lua no menu do jogo",
+  "num.label": "O projeto em números",
+  "num.latest": "Última versão",
+  "num.releases": "Versões",
+  "num.languages": "Idiomas",
+  "num.screens": "Telas",
+  "num.zero": "Contas · anúncios · telemetria",
+  "screens.kicker": "09 · Recursos",
+  "screens.h2": "Doze telas.",
+  "screens.lede": "Abra uma tela para ver as instruções e uma captura em inglês.",
+  "screens.all": "Todas as telas",
+  "screens.of": "Tela {n} de {total}",
+  "updates.kicker": "10 · Novidades",
+  "updates.h2": "Atualizações",
+  "updates.note": "Versão mais recente <b>{v}</b>. O aplicativo procura atualizações automaticamente.",
+  "updates.dev": "Em desenvolvimento",
+  "updates.changes": "{n} alterações",
+  "updates.change": "1 alteração",
+  "updates.all": "Todas as versões",
+  "updates.pageTitle": "Histórico de versões",
+  "updates.pageLede": "O que mudou em cada versão.",
+  "faq.kicker": "11 · Ajuda",
+  "faq.h2": "Perguntas frequentes",
+  "video.play": "▶ Reproduzir",
+  "video.pause": "❚❚ Pausar",
+  "footer.fan": "Projeto de fãs independente, sem vínculo com a The Indie Stone, proprietária de Project Zomboid.",
+  "footer.privacy": "Privacidade",
+  "footer.licence": "Licença MPL 2.0",
+  "footer.wiki": "Wiki técnica",
+  "404.title": "Página não encontrada",
+  "404.lede": "Não encontramos essa página.",
+  "404.home": "Início",
+  "_complete": true,
+  "modules": {
+    "mod-list": {
+      "name": "Lista de Mods",
+      "tagline": "Os seus mods instalados: quais estão ativados e a ordem em que o jogo os carrega.",
+      "intro": "Os seus mods instalados: quais estão ativados e a ordem em que o jogo os carrega. Cada mudança feita aqui é salva na hora no perfil ativo e em Zomboid/mods/default.txt, a lista que o jogo lê.",
+      "sections": [
+        [
+          "O painel da direita",
+          [
+            "No topo, sempre à vista: a imagem do mod (clique para ver no tamanho real), se ele é um mod de mapa, biblioteca ou script, de onde ele vem (Steam, cópia corrigida, local...), o nome, ID, autor e versão, e os botões Apoie o autor com os links que o autor colocou no changelog ou na Oficina (Ko-fi, Patreon...), abertos no seu navegador. Abaixo, um botão que o ativa ou desativa e diz onde ele carrega, e Ver em Explorar Mods.",
+            "Depois, três abas (a que você escolher fica quando você troca de mod):",
+            "Studio: o que o app sabe sobre este mod na sua lista.",
+            "Notas: a sua nota inteira (Editar nota, ou Adicionar uma nota), os seus grupos e os perfis em que ele está, com o ativo destacado.",
+            "O que fazer: cada aviso da checagem com tudo o que ele diz, se você precisa agir, se vale a pena ou se é só bom saber, e o botão de correção. Sem nada a fazer, ele avisa em verde.",
+            "Última sessão: os erros ou avisos que o jogo registrou (com a última linha), quanto tempo levou para carregar e a parte dele no tempo do jogo.",
+            "Dependências: do que ele precisa e quais mods precisam dele; clique em um para ir até a linha dele.",
+            "Detalhes dos metadados do mod (o que o mod.info dele diz, com O mais recente no changelog) e Classes que o Java dele altera, recolhidos no fim.",
+            "O que fazer e Última sessão se recolhem com um clique no título e ficam como você os deixou.",
+            "Página da Oficina: a página do mod sem sair do app: imagens e vídeos, inscritos, favoritos, tamanho, datas, autor, categorias, os itens que ele requer (verde quando você tem: clique para ir até a linha dele; âmbar quando não tem: abre em Explorar Mods) e a descrição inteira com Traduzir. Um mod que não está na Oficina mostra aqui a própria descrição.",
+            "Comentários: os comentários da página dele na Oficina, dos mais novos para os mais antigos, com Carregar mais. Quando o perfil do autor é privado, a Steam não os mostra e o painel avisa."
+          ]
+        ],
+        [
+          "Ativando e desativando mods",
+          [
+            "Clique no quadradinho de uma linha, ou clique com o botão direito e escolha Ativar / Desativar.",
+            "Quando um mod precisa de outros mods, uma janela lista o que é ativado junto com ele (e o que é desativado junto). Escolha Ativar todos os N, ou Só ... para aquele mod sozinho.",
+            "Ativar todos e Desativar todos só agem nas linhas que aparecem agora (depois da busca e dos filtros), e perguntam antes.",
+            "Desfazer / Refazer (as setas ao lado deles, ou Ctrl+Z / Ctrl+Y) andam para trás e para a frente nas mudanças feitas aqui: movimentos, arrastos, ativações, ordenações. Cada perfil tem os seus, mesmo depois de fechar o app.",
+            "Ctrl+clique escolhe vários mods, Shift+clique escolhe um intervalo, Esc os solta. Clique com o botão direito nos escolhidos: ative ou desative, tire do perfil ou cancele a inscrição nos itens da Oficina deles.",
+            "Um pacote rascunho aberto do Mesclador de Mods não pode ser ativado até ser empacotado."
+          ]
+        ],
+        [
+          "Mudando a ordem de carregamento",
+          [
+            "Arraste uma linha pelo número e solte acima ou abaixo de outra linha. As linhas escondidas no meio são respeitadas.",
+            "Os botões de seta à direita: mover para o topo, subir um, descer um, mover para o fim. Subir e descer trocam com o mod seguinte da lista completa, que pode ser um mod desativado.",
+            "Pos. #: digite um número e clique em Ir ou aperte Enter. O mod vai para aquele lugar entre os mods ativados.",
+            "Ordenar dependências: coloca cada mod depois do que ele requer e dos mods loadModAfter dele, antes dos mods loadModBefore dele, e depois dos mods que as suas próprias regras dizem. Todo o resto mantém a sua ordem; os pacotes do PZ Mod Studio vão por último. Uma janela diz quantos mods foram movidos, com Desfazer."
+          ]
+        ],
+        [
+          "Encontrando mods e lendo as tags",
+          [
+            "Como reduzir uma lista longa aos mods que você quer, e o que as tags pequenas de cada linha estão dizendo. Mostre-me"
+          ]
+        ],
+        [
+          "Versões anteriores, listas anteriores e predefinições",
+          [
+            "Quando uma atualização quebra um mod, ou uma mudança na lista dá errado, existe um caminho de volta: uma cópia guardada do mod, ou a lista como estava. Mostre-me"
+          ]
+        ]
+      ],
+      "caption": "Lista de Mods · PZ Mod Studio"
+    },
+    "health": {
+      "name": "Diagnóstico",
+      "tagline": "O Diagnóstico junta o que o app sabe sobre os seus mods, o jogo e o servidor.",
+      "intro": "O Diagnóstico junta o que o app sabe sobre os seus mods, o jogo e o servidor. Quatro botões no topo: Visão geral, Mods, Jogo e Servidor. Ele sempre abre na Visão geral; cada parte lembra a aba que você olhou por último.",
+      "sections": [
+        [
+          "Visão geral e o Doutor",
+          [
+            "No topo, uma linha diz se algo nos seus mods impede o jogo, contado do mesmo jeito que Jogar conta antes de perguntar. Abaixo, Próximo passo: uma coisa de cada vez, com seu botão, Agora não e Por quê?. O passo atual de um ciclo de atualização é feito ali mesmo; Todos os passos, mais abaixo, mostra o resto.",
+            "Os achados vêm agrupados pelo que fazer: Fazer agora, Você decide (uma pré-release é um deles), Bom saber e Já resolvido. No Simples, Você decide é um número com Mostrar os opcionais; no Dev todos os grupos abrem e mostram seus ids de regra.",
+            "Funcionou? pergunta sobre cada correção depois que você jogou, e sobre cada passo do Doutor. Um Não a uma correção de um erro aprendido neste PC ou conhecido pelo índice, ou ao último passo do Doutor para um travamento, faz o Próximo passo oferecer a busca pela metade, dizendo mais ou menos quantas inicializações ela custa. Um achado que continua lá diz por quê quando o app sabe: o jogo estava aberto quando foi corrigido, ou o save jogado depois carrega sua própria lista de mods.",
+            "O que este PC aprendeu aparece numa linha, com as 3 últimas entradas do diário e um botão Diário para o resto. Enquanto o jogo ou um servidor roda, uma linha discreta para cada um diz como está; clique para abrir aquela parte.",
+            "Depois, o Doutor: ele pergunta o que está errado (O jogo fecha com erro ou não inicia, Um mod não funciona, Está lento, Outra coisa) e leva você passo a passo com o que o app já sabe: o que a checagem de mods encontrou, os erros da Central de Monitoramento e as vezes em que o jogo ficou sem memória. Quando um passo manda você para outro lugar, ao voltar você encontra o mesmo passo. Recomeçar volta para a pergunta.",
+            "O botão Diagnóstico bem no topo abre esta página a partir de qualquer tela. Com um mod selecionado (Lista de Mods) ou aberto (a janela dele ou a página da Oficina), ele diz &quot;Diagnóstico do mod&quot; e abre o diagnóstico desse mod numa janela."
+          ]
+        ],
+        [
+          "Diagnóstico do mod",
+          [
+            "Tudo o que o Studio sabe e aprendeu sobre um mod, numa janela: se ele está ativado no seu perfil e o lugar dele na ordem de carregamento, os achados do Diagnóstico sobre ele, o que este PC aprendeu com os seus jogos, o índice do Studio, multijogador, a verificação da API Lua, a pre-release e as versões guardadas dele. Cada parte leva ao seu lugar completo (Lista de Mods, Diagnóstico, Página da Oficina, Verificação da pre-release).",
+            "Abra com o botão Diagnóstico com um mod selecionado ou aberto (aí ele diz Diagnóstico do mod), ou clique com o botão direito num mod da Lista de Mods ou num cartão da Oficina em Explorar &gt; Diagnóstico.",
+            "Para um mod da Oficina que você não tem, ele responde Ele pode funcionar em (perfil)? ponto por ponto, cada um marcado Sabido (lido direto dos dados), Provável (o que os dados indicam, não um teste) ou Desconhecido (não há dados nem para um lado nem para o outro). Nunca um simples sim."
+          ]
+        ],
+        [
+          "Qual build ele verifica",
+          [
+            "Ao lado do título, o Diagnóstico diz qual build ele verifica. Com a estável e a pre-release neste PC (veja Estável e pre-release), ele diz Verificando para 42.xx com uma chave para escolher a build: por padrão, a que a sua pasta Zomboid joga de verdade. Uma build que a sua pasta Zomboid não joga é só uma prévia: nenhuma cópia corrigida é feita ou removida para ela, e uma linha avisa. Enquanto a Steam está na pre-release, mais uma linha cita os arquivos deixados na pasta do jogo que a Steam não colocou lá."
+          ]
+        ],
+        [
+          "O jogo e o servidor",
+          [
+            "A parte Jogo do Diagnóstico é o que o app sabe sobre o jogo em si, além dos mods. Cinco abas: Ao vivo, Memória, Inicialização, Quadros e Disco. A parte Servidor fica no fim. Mostre-me"
+          ]
+        ],
+        [
+          "O Doutor e o que este PC aprende",
+          [
+            "Cada app aprende com o próprio PC, e o Doutor responde perguntas com o que aprendeu, sem IA. Nada sai do seu PC. Mostre-me"
+          ]
+        ]
+      ],
+      "caption": "Diagnóstico · PZ Mod Studio"
+    },
+    "profiles": {
+      "name": "Perfis",
+      "tagline": "Um perfil é uma lista de mods com nome: quais mods fazem parte dela, quais deles estão ativados e a ordem de carregamento.",
+      "intro": "Um perfil é uma lista de mods com nome: quais mods fazem parte dela, quais deles estão ativados e a ordem de carregamento. Aqui você cria perfis, troca entre eles com um clique, compartilha e apaga. A maioria das outras telas fica bloqueada até haver um perfil ativo.",
+      "sections": [
+        [
+          "Criando um perfil",
+          [
+            "Clique em Novo perfil: abre uma janela com três passos (Nome, Quais mods, Conferir), cada um com uma explicação no topo. Próximo e Voltar passam de um para o outro; Esc ou o X fecha sem criar nada.",
+            "Digite um Nome do perfil (obrigatório) e, se quiser, uma Descrição (opcional).",
+            "Em Quais mods, escolha com o que o perfil começa:",
+            "O que está ativado agora: os mods ativados neste momento.",
+            "Tudo o que está instalado: todos os mods que o Studio encontrou.",
+            "Escolher: uma lista com caixa de busca e botões Todos / Nenhum; marque os mods que você quer.",
+            "Nada ainda: um perfil vazio. O Studio pede confirmação, porque trocar para ele desativa todos os mods. Com um perfil ativo, um botão Encontrar mods em Explorar Mods leva você até lá para se inscrever primeiro.",
+            "Em Conferir você vê o nome e quantos mods começam ativados. Clique em Criar e ativar.",
+            "O perfil novo é criado e ativado na hora, e mantém a ordem de carregamento que a sua lista já tem. Se o Studio ainda não encontrou nenhum mod (pasta do jogo ou do Zomboid não definida nas Configurações do App), ele recusa, para que um perfil não desative todos os seus mods por engano."
+          ]
+        ],
+        [
+          "Trocando de perfil",
+          [
+            "Clique em Ativar (1 clique) num cartão. O Studio então:",
+            "grava os mods daquele perfil na lista que o jogo lê (Zomboid/mods/default.txt);",
+            "marca o perfil como ativo e abre a Lista de Mods com a ordem dele;",
+            "instala o mod PZ Mod Studio Link e o mantém ativado em todos os perfis, para que a tela de Mods do jogo mostre o perfil.",
+            "Se um mod do perfil precisa de um agente Java no arquivo de inicialização do jogo (o Zombie Buddy, por exemplo), uma janela mostra primeiro o que sai ou volta para esse arquivo. Clique em Ativar ... para seguir. Se o jogo estiver rodando, essa parte espera até o jogo fechar. Antes, uma cópia do arquivo de inicialização é guardada.",
+            "Enquanto roda uma busca pelo mod culpado (Central de Monitoramento, Achar o mod que causa isso), nenhum outro perfil pode ser ativado: pare a busca primeiro. Só uma troca roda por vez: enquanto uma está em andamento, os botões Ativar (1 clique) esperam com um indicador girando."
+          ]
+        ],
+        [
+          "Isolar este perfil",
+          [
+            "Isolar este perfil mantém separados, para aquele perfil:",
+            "os saves de um jogador;",
+            "as opções do jogo: gráficos, som e teclas;",
+            "as configurações dos mods: o que cada mod salva na pasta Zomboid (as opções, as configurações, os dados dele).",
+            "Com o perfil ativado, o jogo usa só os dele, e com outro perfil, os daquele (ou os compartilhados, quando o outro não está isolado). Quando você o isola, escolhe quais saves compartilhados ele leva junto; o resto continua compartilhado. As opções e as configurações dos mods começam como uma cópia das que você tem agora, então o perfil começa igualzinho a antes e os outros perfis mantêm as deles.",
+            "Os mods em si são os mesmos para todos os perfis: eles não são copiados nem movidos, e não há nada para instalar de novo. Um mod (ou parte de um mod) que está ativado num perfil e desativado em outro funciona como sempre. Os saves de servidores (Saves/Multiplayer), os logs do jogo, os servidores e os arquivos do app e do Link também não são separados.",
+            "Dados grandes que não são configurações não são copiados quando você isola um perfil: um arquivo sozinho acima de 20 MB ou uma pasta acima de 50 MB (o cache de um mod, gravações ou dumps) fica compartilhado, igual para todos os perfis daí em diante, então isolar nunca enche o disco. As opções e teclas do próprio jogo são sempre copiadas, seja qual for o tamanho. O que ficou compartilhado é anotado em Zomboid/PZModStudio_ProfileSavesShared.json.",
+            "Ao trocar de perfil, o app coloca tudo no lugar renomeando, sem copiar nada. Ele só faz isso com o Project Zomboid fechado: o jogo, e também qualquer servidor do Project Zomboid neste PC (o servidor do Studio, da tela Servidores, ou um iniciado à mão). Se algum estiver rodando, o app diz qual e pede para você fechá-lo antes. O que pertence aos outros perfis espera em Zomboid/PZModStudio_ProfileSaves. Se o PC desligar no meio de uma troca, o app termina a troca da próxima vez que abrir.",
+            "Todo save e configuração que o app move, copia ou guarda nos backups é anotado no log do Studio (Zomboid/PZModStudio_Logs/studio.log, linhas com [Profiles]), de onde para onde, então se um save parecer sumido você pode ver para onde ele foi.",
+            "Deixar de isolar coloca os saves dele junto com os compartilhados e traz de volta as opções e configurações de mods compartilhadas; as próprias do perfil ficam guardadas em Zomboid/PZModStudio_Backups/ProfileSettings, nada sobrescrito. Apagar o perfil faz o mesmo, então nunca se perde um save ou uma configuração."
+          ]
+        ],
+        [
+          "Editando, compartilhando e apagando",
+          [
+            "O botão do lápis (Renomear este perfil) abre Editar perfil de mods: mude o nome, a descrição e a Build do jogo. Deixe a build em Como foi jogado por último ou defina Build 41 / Build 42. Com uma build definida, o Studio pergunta antes de iniciar este perfil em outra build, mesmo antes de ele ter sido jogado. Clique em Salvar alterações.",
+            "O botão de compartilhar salva o perfil num arquivo .pzpack que você pode mandar para qualquer pessoa. Ele tem só os mods ativados, em ordem, com os IDs da Oficina. Quem abrir pode se inscrever no que estiver faltando.",
+            "O botão da lixeira apaga o perfil depois de uma confirmação. Se alguns dos itens da Oficina dele não são usados por nenhum outro perfil, a confirmação é uma janela que os lista (Só este perfil usa), marcados, com Marcar todos / Desmarcar todos. Apagar e cancelar inscrição apaga o perfil e cancela a inscrição nos itens marcados (a Steam precisa estar aberta); Excluir só o perfil os mantém. Itens que outro perfil usa, e mods locais, nunca são mexidos. Se o perfil usa pacotes de patch do Mesclador de Mods (Z_PZModStudio_...), uma segunda pergunta quer saber se eles também devem ser apagados; Cancelar os mantém. Os apagados vão para a lixeira do Studio com os arquivos feitos à mão, e Diagnóstico &gt; Disco &gt; As cópias do Studio os devolve."
+          ]
+        ]
+      ],
+      "caption": "Perfis · PZ Mod Studio"
+    },
+    "browse": {
+      "name": "Explorar Mods",
+      "tagline": "Explorar Mods é onde você encontra e pega mods novos: busca na Oficina Steam e no Nexus Mods, olha o que você já tem, mantém as suas próprias listas e instala mods que você mesmo baixou.",
+      "intro": "Explorar Mods é onde você encontra e pega mods novos: busca na Oficina Steam e no Nexus Mods, olha o que você já tem, mantém as suas próprias listas e instala mods que você mesmo baixou.",
+      "sections": [
+        [
+          "Oficina Steam",
+          [
+            "Digite na caixa de busca e clique em Buscar. Você também pode colar um ou mais links da Oficina, IDs ou o link de uma coleção: o Studio mostra exatamente esses itens e quantos você ainda não tem.",
+            "Ordenar: Mais populares, Mais bem avaliados de todos os tempos, Mais recentes ou Atualizados por último. Com Mais populares você também escolhe o período (Hoje, Uma semana, Três meses, Um ano). Uma busca por texto é sempre ordenada por relevância.",
+            "Build do jogo: Build 42, Build 41 ou Qualquer build.",
+            "Mods ou Coleções: o que listar. Com Mods você também pode escolher uma categoria; o filtro de build é só para Mods.",
+            "Web abre a Oficina no seu navegador.",
+            "Traduzir títulos e resumos mostra os títulos e resumos dos resultados no idioma do app. Nada é enviado ao serviço de tradução até você clicar.",
+            "Se a Steam recusar a busca, uma caixa explica por quê. Quando a Steam está só ocupada, clique em Tentar de novo. Senão, você pode colar uma chave pessoal da Steam Web API e clicar em Verificar e salvar; ela fica guardada no Gerenciador de Credenciais do Windows, só neste PC, e Remover a apaga. Colar links funciona sem chave.",
+            "Buscar pela Steam busca pela Steam em vez da página da Oficina: os mesmos resultados com os números exatos da Steam (inscritos, favoritos, tamanho), 50 por página. Enquanto busca, a Steam mostra você jogando Project Zomboid por um momento. Com o jogo aberto, ou para coleções, a página é usada como sempre."
+          ]
+        ],
+        [
+          "Nexus Mods",
+          [
+            "Busque por palavras do nome do mod, ordene (Atualizados há pouco, Mais baixados, Mais endossados, Mais novos) e escolha uma categoria. Mods adultos ficam escondidos a não ser que você marque Conteúdo adulto.",
+            "Os downloads do Nexus acontecem no site do Nexus. Na visão detalhada de um mod do Nexus, Baixar no Nexus abre a aba Files dele no seu navegador. Quando o download terminar, clique em Instalar .zip / .7z e escolha o arquivo; o Studio o marca como mod do Nexus."
+          ]
+        ],
+        [
+          "Meus mods",
+          [
+            "Tudo o que você tem instalado: inscrições na Oficina, mods do Nexus e mods locais. Filtre por nome ou ID, escolha uma Origem, ordene por Atualizados há pouco ou Nome, escolha uma categoria e use as etiquetas Novo desde a última partida e Atualização esperando na Steam para ver só esses. Cada cartão diz quais perfis têm o mod (o ativo primeiro, em verde; +N quando há mais, com os nomes ao passar o mouse) ou Sem perfil, e o filtro Todos os perfis mostra só os mods de um perfil ou os que nenhum perfil tem. Clique com o botão direito num mod da Oficina para Cancelar inscrição. Enquanto a Steam envia as imagens e os detalhes dos seus itens (alguns segundos), a aba avisa em vez de mostrar cartões vazios."
+          ]
+        ],
+        [
+          "A visão detalhada",
+          [
+            "Clicar num cartão abre uma visão grande. No topo, o título, o autor, a estrela de Favoritos e Apoie o autor com os links que o autor deu para isso, quando houver. Abaixo, duas abas: Página (imagens, vídeos e a descrição) e Comentários (o que as pessoas dizem na página dele na Oficina, dos mais novos para os mais antigos, com Carregar mais). À direita, os botões, as informações e os requisitos. Voltar volta para a anterior, e Esc ou o X fecha.",
+            "Mostrar na Lista de Mods: num mod que você tem instalado, abre a Lista de Mods com aquele mod selecionado (para ativar ou desativar, mover, ou ver a sua nota e o que o Diagnóstico encontrou).",
+            "Inscrever-se / Cancelar inscrição: feito pelo cliente da Steam, então a Steam precisa estar aberta. A Steam baixa os arquivos; o mod aparece na sua Lista de Mods quando termina. Sem a Steam não há botão Inscrever-se, e Abrir página da Oficina vira Abrir a página para se inscrever.",
+            "Itens necessários: o que o mod precisa da Oficina, marcado como Instalado ou Faltando. Clique em um para abri-lo.",
+            "O índice do Studio: o que o Studio sabe sobre o mod: as builds em que ele roda, os mods com que ele não combina, problemas conhecidos e se o Studio os corrige, e uma versão mais nova para a sua build, se houver.",
+            "A estrela no cabeçalho o adiciona aos seus Favoritos.",
+            "Traduzir para ... coloca a descrição no idioma do app; Mostrar original volta para ela. O texto só vai para um serviço de tradução quando você clica.",
+            "Um vídeo entre as imagens toca na própria visão. Se o autor não permite isso, Assistir no YouTube (navegador) o abre.",
+            "Para uma coleção você ganha Inscrever-se nos N que faltam (ou Cancelar inscrição em todos quando você já tem todos), Criar um perfil com isto (um perfil com os mods da coleção que você tem instalados) e a lista do que está faltando."
+          ]
+        ]
+      ],
+      "caption": "Explorar Mods · PZ Mod Studio"
+    },
+    "merger": {
+      "name": "Mesclador de Mods",
+      "tagline": "O Mesclador de Mods conserta arquivos que dois ou mais dos seus mods ativos alteram ao mesmo tempo, e deixa você corrigir um bug no próprio arquivo de um mod.",
+      "intro": "O Mesclador de Mods conserta arquivos que dois ou mais dos seus mods ativos alteram ao mesmo tempo, e deixa você corrigir um bug no próprio arquivo de um mod. As suas decisões vão para um pacote: um pequeno mod próprio que carrega por último, para que o jogo leia a sua versão desses arquivos.",
+      "sections": [
+        [
+          "O que é um pacote",
+          [
+            "Um pacote é uma pasta de mod em Zomboid/mods cujo nome começa com Z_PZModStudio_ (o padrão é Z_PZModStudio_MergedPatch).",
+            "Quando você o publica, o Studio grava nele os seus arquivos mesclados (para a Build 41, e na pasta 42 dele para a Build 42), adiciona um pequeno arquivo de compatibilidade e coloca o pacote por último na lista de mods do jogo. O mod que carrega por último é aquele cuja cópia de um arquivo o jogo usa, então a sua cópia mesclada vence.",
+            "Um pacote tem dois estados. 🟢 EMPACOTADO / FECHADO quer dizer que ele está publicado e o jogo o lê. 🟡 ABERTO (rascunho) quer dizer que você o está editando; enquanto for rascunho, ele sai da lista de mods do jogo, então o jogo não o lê até você publicar de novo.",
+            "Cada pacote pertence aos perfis que o têm entre os mods. Um pacote que você cria com um perfil ativo é adicionado a esse perfil.",
+            "Um pacote lembra o perfil que estava ativo da última vez que foi publicado (feito com no cartão dele, em âmbar quando outro perfil está ativo agora): as mesclas dele acertam a lista desse perfil. Com um perfil que não tem pacote próprio, Pacote para &quot;nome&quot; na barra do topo cria um com o nome dele."
+          ]
+        ],
+        [
+          "Trabalhando dentro de um pacote",
+          [
+            "A barra do topo mostra ← Voltar para a lista, um seletor Pacote: para pular para outro pacote, o estado e a visibilidade, e estes botões:",
+            "Corrigir um arquivo de mod: abre um arquivo do próprio mod para consertá-lo (veja abaixo).",
+            "⚡ Mesclar tudo e publicar: mescla todos os arquivos em conflito com o motor automático e publica o pacote de uma vez: ele é gravado em Zomboid/mods e colocado por último na sua lista de mods, e o jogo o lê na próxima vez que iniciar. Revise os arquivos depois.",
+            "↩️ Desfazer todas as mesclas: joga fora todas as mesclas salvas neste pacote. Uma cópia fica guardada em Zomboid/PZModStudio_Backups, e os arquivos já publicados ficam até você publicar de novo.",
+            "Todos / Sem duplicados: esconde os arquivos em que os mods trazem cópias idênticas, para listar só as colisões de verdade.",
+            "Ícones de pasta, exportar e procurar de novo.",
+            "📦 Empacotar e publicar: o passo final. Grava a decisão atual de cada arquivo no pacote e coloca o pacote por último na lista de mods do jogo.",
+            "À esquerda, Conflitos do VFS lista cada arquivo em colisão com o tipo dele (Lua, DEFINIÇÃO para scripts de itens e receitas, TEXTOS para traduções) e o estado: Precisa de revisão, Mesclado automaticamente ou Resolvido."
+          ]
+        ],
+        [
+          "Decidindo o que o jogo lê para um arquivo",
+          [
+            "Clique num arquivo da lista. A metade de cima mostra o arquivo vanilla, a cópia de cada mod e um resumo do que cada mod muda em relação ao jogo base; os conflitos de verdade (as mesmas linhas alteradas de jeitos diferentes) aparecem marcados. Clique numa mudança para rolar todos os painéis até ela.",
+            "Em O que o jogo deve ler?, escolha uma resposta:",
+            "Manter os dois (para Lua e outros arquivos): as mudanças de todos os mods juntas. Onde dois mudam as mesmas linhas, vence o que carrega por último e o outro fica guardado num comentário.",
+            "Mesclar (para definições e traduções): o que pode ter os dois valores fica com os dois; onde só cabe um, fica o que o jogo faz hoje e o outro vai para um comentário.",
+            "Só (nome do mod): a versão daquele mod. Para uma definição, as configurações dos outros mods que este não mexe continuam valendo.",
+            "Vanilla: o próprio arquivo do jogo, como se nenhum mod tivesse mexido nele (não aparece quando o jogo base não tem esse arquivo).",
+            "Ou edite o código no editor abaixo; ele então mostra A sua própria edição. Anexar e Remover no painel de um mod adicionam ou tiram a cópia inteira daquele mod, e Carregar base coloca o arquivo vanilla no editor.",
+            "Clique em ✓ Salvar a mescla deste arquivo. O arquivo fica Resolvido.",
+            "Quando todos os arquivos estiverem prontos, clique em 📦 Empacotar e publicar.",
+            "Restaurar mesclagem automática coloca a mescla automática de volta no editor, e Desfazer mescla deste arquivo esquece a decisão salva para aquele arquivo. Arraste a barra entre os painéis para mudar o tamanho deles."
+          ]
+        ],
+        [
+          "Corrigindo um bug em um mod",
+          [
+            "Use Corrigir um arquivo de mod quando um mod tem um bug e não há nada para mesclar. Escolha o mod, depois o arquivo Lua ou de script, edite e clique em ✓ Salvar a mescla deste arquivo. A sua cópia vai para o pacote e o jogo a lê no lugar da do mod, só para aquele arquivo; o mod continua ativado e o resto dele fica intacto. Salvar uma cópia sem mudanças é recusado, porque isso só congelaria o arquivo na versão de hoje.",
+            "O Monitor e o Diagnóstico podem mandar você direto para cá: o pacote certo abre e o arquivo citado pelo erro abre no editor, às vezes com a correção já aplicada."
+          ]
+        ],
+        [
+          "Compartilhando pacotes",
+          [
+            "Carregar pacote (.pzmerge) importa um arquivo de pacote. Se ele foi feito com mods que você não tem, com cópias diferentes deles ou em outra build do jogo, uma janela Antes de publicar os lista, com Inscrever-se em todos para os mods da Oficina que faltam. O conserto mais seguro é os dois terem as cópias mais novas, e então procurar de novo e mesclar de novo antes de publicar."
+          ]
+        ]
+      ],
+      "caption": "Mesclador de Mods · PZ Mod Studio"
+    },
+    "monitor": {
+      "name": "Central de Monitoramento",
+      "tagline": "O Monitor mostra o log do jogo enquanto ele é escrito e transforma cada erro num cartão que diz qual mod o jogo culpou e o que você pode fazer.",
+      "intro": "O Monitor mostra o log do jogo enquanto ele é escrito e transforma cada erro num cartão que diz qual mod o jogo culpou e o que você pode fazer. Ele acompanha o console.txt tanto se você iniciou o jogo pelo Studio quanto pela Steam.",
+      "sections": [
+        [
+          "Ao vivo (com o jogo rodando)",
+          [
+            "Na visão completa, a linha do topo da página diz o que está acontecendo agora: jogo fechado, ou jogo rodando com FPS (quando conhecido), memória, CPU e os erros de Lua da sessão. Clique nela (ou em Detalhes) para abrir os detalhes embaixo, e de novo para fechá-los; o Studio lembra a sua escolha. Quando você vem do aviso de erro do jogo (Ver no Studio), os detalhes se fecham nessa visita, para o cartão ter espaço. Os detalhes são lidos a cada 2 segundos:",
+            "FPS, últimos minutos: uma linha dos últimos 10 minutos (passe o mouse por cima para ler um momento); a linha tracejada é 30 FPS. Abaixo dela, o quadro médio e o quadro mais longo dos últimos 10 segundos, a memória que o Java usa em relação ao limite dele, a memória do processo inteiro com o que o PC tem livre, e a CPU. Uma segunda linha acompanha a memória.",
+            "Tempo de Lua agora, por mod: os 5 mods cujo Lua levou mais tempo nos últimos 10 segundos, em milissegundos por segundo de jogo. Vem do profiler do Studio. Enquanto ele não tem números, uma linha diz o que se sabe: a medição está desligada (com Ligar medição: o profiler vai para o começo da lista de mods, e do save que você jogou por último, e mede a partir da próxima vez que você iniciar o jogo); o profiler carregou e espera uma partida; ele roda neste jogo e os números estão chegando; este jogo roda sem ele embora a lista o tenha (o jogo abriu antes de ele ser ligado, ou o save carregou a própria lista de mods sem ele); ou a lista o tem mas ainda nada o mostra neste jogo.",
+            "Erros de Lua nesta sessão: quantos, e quais mods o jogo culpou, do jeito que o Studio Link os conta no jogo; abaixo, os cartões de erro mais novos, marcados como novo quando apareceram enquanto você olhava.",
+            "Uma última linha diz se o painel do Link aparece no jogo e quanto o código dele mesmo custa.",
+            "FPS, memória Java e erros vêm do Studio Link (versão 1.20 ou mais nova), quando você está dentro de um jogo; até lá os detalhes não os mostram. Quando o jogo fecha, a linha diz isso, e se a medição está ligada.",
+            "O painel no jogo",
+            "O Studio Link pode mostrar os mesmos números por cima do jogo: FPS e tempo de quadro, memória Java em relação ao limite, CPU, os 5 mods com mais tempo de Lua nos últimos 10 segundos (com o profiler ligado) e os erros de Lua da sessão com os mods culpados. Abra pelo menu de pausa com Painel ao vivo, ou dê uma tecla a ele nas Opções &gt; Mods &gt; PZ Mod Studio Link do jogo (ele não tem nenhuma até você escolher, então nunca pega uma tecla do jogo). Arraste para onde quiser; ele fica lá e volta no próximo jogo. A última linha dele diz quanto ele mesmo custa, em milissegundos por segundo. O limite de memória e a CPU só são conhecidos com o PZ Mod Studio aberto."
+          ]
+        ],
+        [
+          "O visualizador de logs",
+          [
+            "Duas abas estão sempre lá:",
+            "console.txt (Cliente): o log do jogo ao vivo. O Studio começa a ler no fim do arquivo, então você vê o que acontece a partir do momento em que o Studio está aberto. Quando uma nova sessão de jogo começa, o arquivo recomeça e o Studio o lê a partir da primeira linha. A aba guarda as últimas 1.500 linhas, também enquanto você está em outra tela.",
+            "Servidor dedicado (ao vivo): o log do servidor dedicado, enquanto um que você iniciou em Servidores está rodando. Mostra as últimas 1.500 linhas dele e é lido de novo a cada 2 segundos.",
+            "Para ler outros logs, clique em Carregar log. O menu lista os logs encontrados na sua pasta Zomboid (com o tamanho); escolha um para abri-lo numa aba nova. 📂 Procurar outro arquivo (.txt)... abre qualquer arquivo de texto. Um log carregado mostra as últimas 2.000 linhas dele. Essas abas podem ser fechadas no X; as duas abas ao vivo, não.",
+            "Abaixo das abas:",
+            "A caixa de busca deixa só as linhas que contêm o que você digitar.",
+            "As etiquetas Todos, 🚨 Erros, 🌙 Lua e ☕ Java deixam só as linhas daquele tipo. ⚡ Ponte só aparece com o interruptor Dev ligado.",
+            "Filtro de spam: ATIVO esconde as linhas sobre traduções faltando; clique para mudar para Filtro: MOSTRAR TUDO. Esconder ZombieBuddy esconde as linhas de rotina do ZombieBuddy (as que avisam de um problema ficam). Os dois valem para todas as abas.",
+            "O rodapé mostra quantas linhas estão sendo exibidas do total.",
+            "Os botõezinhos à direita das abas:",
+            "O botão do disco salva o que a aba tem como um arquivo novo em Zomboid/Logs/.",
+            "O botão de copiar copia as linhas que você está vendo (depois dos filtros) para a área de transferência.",
+            "O botão da lixeira esvazia o visualizador nesta aba. Ele não mexe no arquivo no disco.",
+            "As linhas de erro aparecem em vermelho, os avisos em âmbar."
+          ]
+        ],
+        [
+          "Os cartões de erro",
+          [
+            "Um cartão aparece quando o jogo lança um erro, ou quando ele escreve um aviso e cita um mod. Todo o resto fica no log à esquerda. Os cartões que lançaram erro (vermelhos) vêm primeiro, os avisos (âmbar, marcados como aviso · o jogo continuou) depois. O mesmo problema aparece uma vez só, não importa quantas vezes o jogo o repita; o número como 600× diz quantas vezes ele está no log, e os que se repetem são os que vale a pena consertar primeiro.",
+            "Quando você vem do aviso de erro do jogo (Ver no Studio), o cartão dele se acende e sobe para o começo da lista, para aparecer inteiro.",
+            "Acima dos cartões, um selo conta as exceções e outro os avisos (cada cartão diz se há algo a fazer), com uma linha que resume o log. Quando o Studio lembra sessões anteriores, cada cartão diz novo ou visto em N sessões desde uma data, e Só os novos esconde o resto.",
+            "Um cartão pode mostrar:",
+            "O nome do mod, quando o jogo o citou na linha do erro ou no stack trace abaixo dela.",
+            "chamado de ...: os mods cujo código chamou o que falhou, lidos do próprio stack do jogo. A culpa pode ser de qualquer um deles.",
+            "Trecho do log: a própria linha.",
+            "Para um require que falhou, onde aquele módulo está de verdade agora, quando o Studio o encontra.",
+            "O que fazer em seguida, ou uma nota de que o shim da Build 42 já cobre isso.",
+            "Quando o erro está numa cópia que o seu pacote do Studio tem: uma nota quando o mod mudou aquele arquivo depois que a cópia foi feita, ou quando nenhum mod da sua lista traz mais aquele arquivo.",
+            "Quando uma nova sessão de jogo começa, os cartões da anterior são limpos. Descartar os limpa à mão."
+          ]
+        ],
+        [
+          "Achar o mod que causa isso",
+          [
+            "Para problemas que o log não cita: um travamento, uma receita que nunca aparece, um save que não abre.",
+            "Abra o painel. Se o problema não acontece sempre, marque Não acontece sempre. Se o log mostra algum texto do erro, digite-o: depois de cada jogo de teste o app lê o log e sugere a resposta. Clique em Começar a dividir a lista, e confirme.",
+            "Parte dos seus suspeitos é ativada; os que este PC já suspeita (sessões que deram errado, erros que se repetem) são testados primeiro. Mods que outro mod requer ficam ativados em todas as rodadas, para que nada quebre por esse motivo.",
+            "Clique em Iniciar o jogo, jogue do jeito que você jogava quando aconteceu, e feche.",
+            "Responda Ainda acontece ou Sumiu. A lista é dividida ao meio de novo. O selo mostra a rodada e quantos inícios faltam (uns 8 para cem mods).",
+            "Quando sobrar um mod, jogue mais uma vez para confirmar.",
+            "No fim, o painel diz qual é o mod, mostra as linhas que o log tem sobre ele (com Corrigir File.lua quando uma linha cita um arquivo, e Mostrar as linhas dele no console), e oferece Corrigir um arquivo dele, Desativar ou Manter ativado. A sua lista original é devolvida de qualquer jeito que a caça termine. Parar e devolver a minha lista termina antes.",
+            "Se o último mod não causa o problema sozinho, a caça continua sozinha: ela mantém esse mod ativado e procura o outro mod que causa o problema junto com ele, e então diz qual é o par. Se não encontrar nem um mod nem um par, o painel diz por quê: um dos mods obrigatórios, mais de dois mods, ou nenhum mod.",
+            "Enquanto a busca roda, ela é dona da lista de mods: a Lista de Mods não pode ser mudada, nenhum outro perfil pode ser ativado e Jogar abre o teste como está. O perfil guarda a sua própria lista o tempo todo. Pare a busca para mudá-los."
+          ]
+        ]
+      ],
+      "caption": "Central de Monitoramento · PZ Mod Studio"
+    },
+    "saves": {
+      "name": "Saves",
+      "tagline": "Os seus saves do Project Zomboid e os backups deles.",
+      "intro": "Os seus saves do Project Zomboid e os backups deles. O Studio faz backup de um save sozinho nos momentos em que ele corre mais risco; aqui você vê esses backups, faz um você mesmo, guarda um para sempre ou coloca um de volta.",
+      "sections": [
+        [
+          "Os saves de cada perfil",
+          [
+            "Cada perfil tem os próprios saves. Um save pertence ao perfil que estava ativo da última vez que você o jogou com o Studio aberto; um save jogado sem o Studio só pertence a um perfil se os mods desse perfil forem exatamente os do save. Um save nunca é mudado para outro perfil.",
+            "Esta tela mostra os saves do perfil ativo. Mostrar todos (mais N) adiciona os saves dos outros perfis e os sem perfil, cada um com uma etiqueta Perfil: &lt;nome&gt; ou Sem perfil. Só os de &lt;nome&gt; volta para os saves do perfil ativo.",
+            "O save de um servidor aparece com o endereço dele (ip:port) e uma etiqueta Online, e pertence ao perfil com que você entrou nesse servidor pela tela Servidores (o Link não roda num servidor, então o Studio se guia pela própria lista de servidores).",
+            "No jogo, com o mod Studio Link: a tela Carregar lista os saves do perfil ativo, com Mostrar todos ao lado da caixa de busca, e Continuar carrega o save mais novo do perfil ativo (fica escondido quando o perfil não tem nenhum). Sem o Studio, o jogo lista todos os saves como sempre."
+          ]
+        ],
+        [
+          "Quando o Studio faz um backup",
+          [
+            "Quando você saiu: quando você volta ao menu principal, ou o jogo fecha enquanto você está no save.",
+            "Antes de carregar com mods alterados: o mod Studio Link pede o backup quando você carrega um save cujos mods não são os da última sessão dele, ou foram atualizados desde então.",
+            "Antes de mudar a lista de mods: quando a lista de mods do save está para ser mudada no jogo, ou antes de Adicionar os mapas ao save.",
+            "Antes de uma restauração: o save como estava, logo antes de você restaurar um backup mais antigo.",
+            "Um save que não mudou desde o backup mais novo não é compactado de novo."
+          ]
+        ],
+        [
+          "Fazendo um backup você mesmo",
+          [
+            "Clique em Fazer backup agora na linha. O backup é um zip que é lido de novo depois de gravado; backups conferidos mostram conferido. Se o save não mudou, nenhum zip novo é feito: em vez disso, o backup mais novo é marcado como guardado. O botão fica cinza quando o disco não tem espaço para o save mais uma folga."
+          ]
+        ],
+        [
+          "Restaurando um save",
+          [
+            "Feche o Project Zomboid. A restauração é recusada enquanto o jogo está rodando.",
+            "Abra os backups do save e clique em Restaurar no que você quer.",
+            "Confirme. O Studio confere o backup, faz backup do save como está agora (para você poder desfazer), descompacta o backup ao lado do save e só então troca os dois."
+          ]
+        ]
+      ],
+      "caption": "Saves · PZ Mod Studio"
+    },
+    "whats-new": {
+      "name": "Novidades",
+      "tagline": "Os seus mods da Oficina que foram atualizados desde a última vez que você jogou, e os que têm uma atualização ainda esperando na Steam, cada um com as notas de alteração.",
+      "intro": "Os seus mods da Oficina que foram atualizados desde a última vez que você jogou, e os que têm uma atualização ainda esperando na Steam, cada um com as notas de alteração. Leia antes de carregar um save em andamento, para que uma atualização que quebra saves não pegue você de surpresa.",
+      "sections": [
+        [
+          "Atualizações do jogo, passo a passo",
+          [
+            "Quando algo acontece com o jogo, Novidades começa por isso, acima dos mods:",
+            "Saiu a pre-release (versão): preparar-se para testá-la, e depois testá-la.",
+            "A (versão) agora é estável, ou Seu jogo atualizou para a (versão): o que fazer depois da atualização.",
+            "Cada um é uma lista de passos lida do seu PC, com um selo por passo (Pronto, Agora, Aguardando, Falta, Não dá, Não se sabe), &quot;N de M passos prontos&quot; e um botão principal por passo. Quando um passo não pode ser feito, ele diz por quê e qual é a melhor alternativa.",
+            "Para uma pre-release nova:",
+            "Congelar a estável: uma cópia da build estável ao lado da da Steam, para você continuar jogando seus saves nela, instale a Steam o que instalar. Recomendado primeiro. Veja Trocar de build.",
+            "Quais mods estão prontos?: cada mod ativo lido com as regras da própria build nova. Conferir meus mods; lido de novo depois, ele diz o que mudou (&quot;3 → 7 de 40 mods prontos&quot;) e quais mods ficaram prontos ou deixaram de estar.",
+            "Guardar as versões de hoje: a versão de hoje de cada mod ativo da Oficina vai para o depósito de versões. Antes ele diz quantos, mais ou menos quanto espaço e em qual pasta; arquivos já guardados não são copiados de novo.",
+            "Trocar de branch na Steam: Mostre como na Steam, e o download da Steam acompanhado aqui.",
+            "Pasta de dados e jogar: Preparar a pasta de dados, depois Jogar a pre-release.",
+            "Depois que uma build vira estável ou o jogo atualiza:",
+            "Uma recomendação para os seus mods: continuar jogando a sua estável congelada até eles estarem prontos, congelar agora enquanto a Steam ainda não atualizou, ou seguir em frente.",
+            "Atualizar o Doutor: compara o código do jogo com o da build anterior, confere as chamadas dos seus mods contra a build nova e desliga os problemas conhecidos do índice que eram da build antiga. O aprendizado começa do zero na build nova.",
+            "Depois da atualização: a partir das suas próprias sessões antes e depois, quais mods quebraram, quais se consertaram sozinhos, quais ainda falham. Jogue uma vez na build nova antes.",
+            "Limpar: o que a atualização deixou para trás (builds congeladas antigas, a pasta de dados da pre-release, versões guardadas que ninguém usa), com o espaço que cada coisa libera. Cada um pergunta antes; a pasta de dados e as builds congeladas antigas vão para a Lixeira (ou para a lixeira do Studio quando a do Windows não aceita), as versões guardadas são apagadas de vez.",
+            "Terminei com isto fecha uma atualização concluída. Cada nova é avisada uma vez: um aviso, a área de status da barra de tarefas e o número em Novidades. O cartão Notícias do jogo do Hub também a mostra, com Abrir em Novidades."
+          ]
+        ],
+        [
+          "Lendo um cartão",
+          [
+            "Atualizado (data): a versão no seu disco foi publicada depois do início do período.",
+            "Atualização esperando na Steam: a Steam conhece uma versão mais nova que ainda não baixou.",
+            "Uma etiqueta por perfil que tem um dos mods dele ativado, com a do perfil ativo em verde (a lista que o jogo lê). Ativado em nenhum perfil quando nenhum o tem ativado.",
+            "Abaixo das tags, as notas de alteração de cada atualização, da mais nova para a mais antiga, com a data.",
+            "Todas as notas na Oficina abre a página completa de notas de alteração do item no seu navegador."
+          ]
+        ],
+        [
+          "Antecipando uma atualização",
+          [
+            "Quando um cartão diz Atualização esperando na Steam, você pode guardar a versão que tem antes que a Steam a substitua:",
+            "Clique em Guardar a versão que tenho. O Studio copia cada um dos mods dele como estão agora.",
+            "O botão vira Versão guardada.",
+            "Se depois a atualização quebrar o seu save, abra a Lista de Mods, clique com o botão direito no mod e escolha Versões guardadas… para colocar a antiga de volta.",
+            "Faça isso antes que a Steam baixe a atualização: depois que ela baixar, os arquivos antigos já eram."
+          ]
+        ],
+        [
+          "Notas de alteração",
+          [
+            "A lista aparece primeiro sem notas (lida só do seu PC), e depois as notas são lidas da Steam.",
+            "Lendo as notas de alteração... aparece enquanto isso acontece.",
+            "Para não sobrecarregar a Steam, só algumas páginas são lidas de cada vez. Os cartões ainda não lidos avisam, e um botão Ler as notas de mais N lê os próximos.",
+            "Se a Steam estiver limitando os pedidos, um cartão diz para tentar de novo em alguns minutos.",
+            "As notas já lidas ficam guardadas no seu PC e só são pedidas de novo quando a Steam tem uma versão mais nova.",
+            "O autor não escreveu notas para estas atualizações quer dizer que a página de notas de alteração estava vazia."
+          ]
+        ]
+      ],
+      "caption": "Novidades · PZ Mod Studio"
+    },
+    "maps": {
+      "name": "Mapas",
+      "tagline": "Mapas mostra o mundo do jogo e todos os mods de mapa instalados numa só imagem, para você ver que partes de Knox Country um mapa substitui e onde dois mods de mapa brigam pelo mesmo terreno.",
+      "intro": "Mapas mostra o mundo do jogo e todos os mods de mapa instalados numa só imagem, para você ver que partes de Knox Country um mapa substitui e onde dois mods de mapa brigam pelo mesmo terreno. Também lista os mods de mapa que não adicionam terreno próprio e avisa sobre conflitos de tiles.",
+      "sections": [
+        [
+          "Navegando pelo mapa",
+          [
+            "Clique no mapa primeiro, depois gire a roda do mouse para aproximar e afastar. O zoom é feito no ponto que está embaixo do ponteiro. Até você clicar, a roda rola a página (Clique no mapa para usar o zoom com a roda lembra você disso), e volta a rolar quando o ponteiro sai do mapa.",
+            "Segure o botão esquerdo e arraste para mover o mapa.",
+            "Dê um clique duplo no mapa, ou clique no botão do canto superior direito dele (Ver o mapa inteiro), para ver tudo de novo.",
+            "Deixe o ponteiro sobre uma célula para ver o número dela, se ela faz parte do mundo do jogo e quais mapas a cobrem (Mais de um mapa aqui quando dois a compartilham).",
+            "A imagem é montada com as imagens de mapa que o jogo e os mods trazem. Enquanto isso acontece, você vê Montando o mapa…. Um mod de mapa que não traz imagem ainda mostra as células dele como quadrados coloridos."
+          ]
+        ],
+        [
+          "O que as cores querem dizer",
+          [
+            "O mundo do jogo: o mapa base, com uma grade clarinha por cima.",
+            "A cor de cada mod de mapa: as células dele. O quadradinho ao lado do nome dele na lista mostra a cor. As células de um mod de mapa por cima do mundo do jogo substituem o que havia ali.",
+            "Vermelho: células que dois mods de mapa compartilham. Ali, um deles substitui o outro no seu jogo, a não ser que um seja construído em cima do outro."
+          ]
+        ],
+        [
+          "Conflitos",
+          [
+            "Um aviso vermelho quer dizer que dois mods de mapa compartilham células e os dois estão ativados: no seu próximo jogo, um substitui o outro ali. Abaixo dele, cada mod tem um botão para vê-lo na Lista de Mods e um botão Desativar que o desativa (depois de perguntar).",
+            "O que só entraria em conflito se você ativasse mods que hoje estão desativados fica numa linha cinza só (N possíveis conflitos se você ativar mods hoje desativados: nada a fazer agora). Abra para ver cada um.",
+            "Um aviso de definição de tiles quer dizer que dois mods usam o mesmo número de definição de tiles. Se os dois estiverem ativados, os tiles de um sobrescrevem os do outro e você ganha paredes, pisos ou móveis errados. Deixe só um ativado. Abaixo dele, cada mod tem um botão para vê-lo na Lista de Mods, e Desativar quando mais de um está ativado."
+          ]
+        ],
+        [
+          "Outros mods de mapa",
+          [
+            "Estes mods são sobre mapas mas não adicionam células: pontos de spawn, uma lista de mapas para outro mapa, ou os tiles com que os mapas são construídos. Cada um tem a etiqueta pontos de spawn / lista de mapas ou tiles. Eles precisam que o mapa ou mod para o qual foram feitos esteja ativado. Clique em um para vê-lo na Lista de Mods."
+          ]
+        ]
+      ],
+      "caption": "Mapas · PZ Mod Studio"
+    },
+    "servers": {
+      "name": "Servidores",
+      "tagline": "A tela Servidores tem três abas no topo: Servidores públicos e Meus servidores, para achar um servidor multijogador e entrar nele, e Hospedar um servidor, para rodar o seu próprio servidor dedicado neste PC.",
+      "intro": "A tela Servidores tem três abas no topo: Servidores públicos e Meus servidores, para achar um servidor multijogador e entrar nele, e Hospedar um servidor, para rodar o seu próprio servidor dedicado neste PC.",
+      "sections": [
+        [
+          "Entrar num servidor: achando um",
+          [
+            "Em Servidores públicos, clique em Procurar servidores. O Studio pede à Steam todos os servidores de Project Zomboid, do jeito que o navegador de servidores do próprio jogo faz, pelo cliente da Steam aberto neste PC (não precisa de chave; a Steam mostra você no Project Zomboid enquanto pergunta). Os servidores aparecem conforme respondem; todos levam mais ou menos um minuto e meio. Parar termina a busca, Procurar de novo recomeça.",
+            "Filtre a lista com a caixa (Nome ou mapa) e os filtros: Só a minha build, Com jogadores, Não lotado, Sem senha, Com mods e vanilla / Com mods / Vanilla, e ordene por Mais jogadores, Menor ping ou Nome. Clique com o botão direito num servidor para ver um menu: Ver o que ele diz, Entrar, Marcar com estrela, Copiar o endereço, criar um perfil com os mods dele e, para um servidor em Meus servidores, Esquecer este servidor.",
+            "Meus servidores guarda os servidores que você marca com estrela (Com estrela) e aqueles em que você entrou por aqui (Entrei por aqui). Para adicionar um servidor privado ou de um amigo, digite o endereço dele em Adicionar um servidor pelo endereço (ip:port; porta 16261 se ficar de fora), um nome opcional e a senha, e clique em Adicionar. A senha fica guardada no repositório de credenciais do Windows, nunca num arquivo."
+          ]
+        ],
+        [
+          "Entrar num servidor: entrando",
+          [
+            "Clique num servidor. O painel da direita mostra a build dele, se ele é aberto ou só para a whitelist, o último wipe e os mods. Cada mod aparece colorido: Instalado e ativado, Instalado ou O jogo baixa.",
+            "Se o servidor roda outra build que não a sua, um aviso aparece: o jogo não deixa você entrar até as duas baterem (ramo beta da Steam).",
+            "Digite a senha do servidor, se ele tiver uma, e marque Lembrar a senha do servidor para guardá-la. Uma senha guardada aparece como uma linha verde (Senha do servidor guardada no Windows) no lugar do campo: o Studio a preenche quando você entra. Mudar abre o campo para uma nova e Esquecer a apaga. A senha da sua conta vai na janela de conexão do jogo.",
+            "Feche o jogo se ele estiver aberto, e clique em Entrar."
+          ]
+        ],
+        [
+          "Criando um perfil para um servidor",
+          [
+            "Um servidor só anuncia os primeiros mods dele (a Steam corta a lista). Depois que você entra nele uma vez por aqui, o Studio conhece a lista completa, e o botão vira Criar um perfil com estes N mods. Antes disso, Criar um perfil com os N mods que ele anuncia usa a lista parcial. O perfil se chama &quot;Server: (name)&quot; e mantém a ordem do servidor. Os mods que não estão instalados agora são apontados antes de o perfil ser criado.",
+            "Para jogar com ele, ative-o em Perfis antes de entrar. Cada vez que você entra por aqui, assim que o jogo carregou os mods do servidor, eles vão para o perfil que estava ativo quando você entrou: ativados, na ordem do servidor, com os que o jogo fez você baixar. Os outros mods dele ficam nele, desativados, menos os que rodam só do seu lado (o ZombieBuddy e os mods Java só de cliente dele, como o Viewpoint): eles ficam como você os tinha. O painel do servidor diz qual é esse perfil."
+          ]
+        ],
+        [
+          "Hospedando um servidor",
+          [
+            "Em Hospedar um servidor você roda o seu próprio servidor dedicado neste PC. Uma barra no topo diz se o seu servidor está ligado, com Ver como está rodando (abre Diagnóstico &gt; Servidor: memória, CPU, se ele já iniciou e o que o log dele diz), Compartilhar convite e o botão que lê os arquivos do servidor de novo. Mostre-me"
+          ]
+        ],
+        [
+          "Reinícios e jogadores",
+          [
+            "O PZ Mod Studio pode reiniciar o seu servidor avisando os jogadores antes, e lista quem está conectado para você expulsar ou banir. Mostre-me"
+          ]
+        ],
+        [
+          "Discord e o bot do servidor",
+          [
+            "O Discord pode levar as novidades do servidor, o chat do jogo e alguns comandos. Cada parte é opcional e fica desligada até você configurá-la. Mostre-me"
+          ]
+        ]
+      ],
+      "caption": "Servidores · PZ Mod Studio"
+    },
+    "developer": {
+      "name": "Desenvolvedor",
+      "tagline": "A tela Desenvolvedor é para quem faz mods.",
+      "intro": "A tela Desenvolvedor é para quem faz mods. Você pode criar um mod novo, verificar todos os arquivos de um mod antes do jogo, iniciar o jogo só com esse mod ativado, recarregar o Lua dele com o jogo rodando, verificá-lo para multijogador e contra a build instalada, escrever rascunhos de tradução, publicá-lo na Oficina Steam e abrir os editores de mapa.",
+      "sections": [
+        [
+          "Criando um mod novo",
+          [
+            "A aba Mod novo monta as pastas e os arquivos de um mod novo em Zomboid/mods e o escolhe como aquele em que você está trabalhando. Os passos e o que ela cria estão em Fazendo um mod."
+          ]
+        ],
+        [
+          "Verificando todos os arquivos",
+          [
+            "Na aba Verificar arquivos, clique em Verificar todos os arquivos. Cada arquivo .lua passa pelo mesmo analisador de Lua que o Mesclador de Mods usa, e cada media/scripts/*.txt por uma checagem de chaves (o jogo perde em silêncio um arquivo de script inteiro no primeiro bloco desbalanceado). O resultado aparece logo abaixo do botão, com quantos arquivos Lua e de script foram verificados. Ele diz Todos os arquivos estão legíveis, ou lista os problemas por arquivo com linha e coluna. Clique num problema para abrir o arquivo naquela linha no VS Code, quando ele está instalado, ou senão no programa que o Windows usa para aquele arquivo.",
+            "Isso só verifica a sintaxe. O que o jogo faz com os arquivos aparece no Monitor."
+          ]
+        ],
+        [
+          "Recarregando no jogo com ele rodando",
+          [
+            "Isso deixa você mudar um arquivo Lua e ver o resultado no jogo sem reiniciar.",
+            "Inicie o jogo com o mod da ponte (Z_PZModStudio_Bridge) ativado.",
+            "Abra a aba Recarregar ao vivo e ligue o interruptor à direita. Ele diz Observando (nome do mod).",
+            "Salve um arquivo Lua do mod. O Studio o vê no momento em que é salvo, o verifica com o analisador e o envia para o jogo, que o recarrega no menu principal, dentro do jogo ou com ele pausado.",
+            "Recarregar todo o Lua deste mod agora envia todos os arquivos Lua do mod de uma vez.",
+            "O log abaixo dos botões mostra cada passo:",
+            "alterado: um arquivo foi enviado para o jogo.",
+            "não enviado, não passa na análise: o arquivo tem um erro de sintaxe, com a linha, a coluna e a mensagem. Ele não é enviado, então o jogo nunca roda código quebrado.",
+            "A resposta do jogo para cada arquivo, em verde quando funcionou e em vermelho quando falhou.",
+            "Os tempos: detectado, enviado, aplicado no jogo e de volta no Studio, em milissegundos.",
+            "O jogo não está rodando ou Sem resposta do jogo em 6 s quando não havia onde recarregar (confira se o mod da ponte está ativado).",
+            "Quando um arquivo é recarregado, o código de nível superior dele roda de novo, e a ponte preserva o que isso quebraria:",
+            "Handlers de eventos: cada um que o arquivo adiciona roda uma vez, um handler que você adiciona pela primeira vez começa a funcionar, e um que você tira do arquivo para.",
+            "Tabelas: quando o arquivo cria de novo uma tabela global (MyMod = {}, MyPanel = ISPanel:derive(...)), a tabela antiga é mantida e recebe as funções novas, então janelas abertas e referências guardadas rodam o código novo com o estado delas. Um valor que a tabela antiga já tinha mantém o valor antigo (a ponte não consegue distinguir o seu estado de uma constante que você mudou): para uma constante alterada, use um Reset Lua completo.",
+            "A sua própria preparação: if PZStudio then PZStudio.onReload(function(file) ... end) end roda depois de cada recarga daquele arquivo, para o que o OnGameStart fazia e não faz de novo.",
+            "Arquivos que fazem require dele: os outros arquivos do mod que carregam o arquivo alterado com require são recarregados logo depois dele, para pegarem o código novo.",
+            "O log diz o que foi mantido, por exemplo &quot;1 handler(s), 1 table(s) kept&quot;."
+          ]
+        ],
+        [
+          "Rascunhos de tradução",
+          [
+            "A aba Traduções mostra o idioma em que o mod está escrito, quantos textos ele tem e os idiomas dele em grupos: os que têm textos faltando, os completos e as pastas do mod que não são idiomas do jogo. Marque os idiomas que você quer e clique em Escrever rascunhos para…: o Studio escreve um rascunho de cada texto que falta em cada idioma, traduzido pelo mesmo serviço que traduz as descrições dos mods (Tradução em Configurações do App), na própria pasta Translate/&lt;LANG&gt;/ do mod. O que já está lá fica como está. Abrir a pasta Translate a abre. Um rascunho é um começo, não uma tradução: revise antes de publicar."
+          ]
+        ],
+        [
+          "Publicando na Oficina",
+          [
+            "A aba Oficina envia um mod para a Oficina Steam pelo cliente da Steam aberto neste PC. Ela usa os mesmos arquivos que o próprio enviador do jogo, em Zomboid/Workshop/&lt;item&gt;/: workshop.txt, preview.png e Contents/mods/&lt;mod&gt;/.",
+            "Escolha um item na lista. Para um mod seu em Zomboid/mods que ainda não tem item, clique em Preparar (mod) para a Oficina: isso cria a pasta do item com uma cópia do mod, um workshop.txt a partir do mod.info dele e o pôster dele como prévia.",
+            "Preencha Título, Visibilidade (Público, Apenas amigos, Privado ou Não listado (por link)), Tags (separadas por ;) e Descrição (a Steam aceita até 8000 caracteres), e clique em Salvar workshop.txt.",
+            "Ver os arquivos mostra o que seria enviado e o que mudou desde o último envio pelo Studio. Um .workshopignore na pasta do item (um padrão por linha, como *.psd ou .git/) deixa arquivos de fora.",
+            "Escreva uma nota de alteração se quiser, e clique em Publicar na Oficina (ou Enviar a atualização para um item já publicado). Você é consultado antes. A Steam precisa estar aberta e conectada na conta dona do item.",
+            "O que é enviado é o que o workshop.txt diz: uma edição feita na página da Steam é substituída pelo próximo envio, do jeito que o jogo faz. Se a Steam deixar um item novo oculto até você aceitar o contrato legal da Oficina, o resultado avisa, com um link. Ver a página da Oficina abre o item no seu navegador. O Studio não envia o mod de outra pessoa: quando o item traz um mod em que você está inscrito, ele avisa e o botão fica desligado. O botão da lixeira ao lado da lista tira a pasta do item de Zomboid/Workshop (para a Lixeira); nada muda na Steam."
+          ]
+        ]
+      ],
+      "caption": "Desenvolvedor · PZ Mod Studio"
+    },
+    "settings": {
+      "name": "Configurações do App",
+      "tagline": "As Configurações do App são onde você diz ao Studio onde ficam o seu jogo e os seus mods, e escolhe como o Studio se comporta: idioma, janela, avisos, como ele inicia e alguns extras opcionais.",
+      "intro": "As Configurações do App são onde você diz ao Studio onde ficam o seu jogo e os seus mods, e escolhe como o Studio se comporta: idioma, janela, avisos, como ele inicia e alguns extras opcionais. Cada mudança é salva assim que você a faz.",
+      "sections": [
+        [
+          "Simples e Completo",
+          [
+            "O cartão no topo, Quanto do Studio mostrar, escolhe uma de duas visões. A mesma chave está sempre no pé da barra da esquerda, em Visão. Mudar isso nunca apaga nem desativa nada: só mostra ou esconde telas, e você pode ir e voltar quando quiser.",
+            "Simples mostra o que você precisa para jogar com mods:",
+            "Início, o Hub: em cima o perfil em uso, Jogar, Continuar (o seu último jogo com este perfil, quando você tiver um) e a checagem numa linha só: verde quando não há nada a fazer, vermelha com Ver o que fazer quando algo precisa ser consertado antes. Embaixo, um painel menor de cartões.",
+            "Perfis, Lista de Mods, Explorar Mods, Saves e Diagnóstico. Downloads",
+            "A Lista de Mods deixa você ativar e desativar mods, ordená-los (à mão ou com Ordenar automático), buscar e filtrar por ativados, desativados e com problema. Cada mod é marcado em vermelho, em palavras simples, só pelo que precisa de conserto, com o botão dele ao lado. Grupos, notas, predefinições, os outros filtros e os tempos de carregamento ficam no Completo.",
+            "O Diagnóstico abre direto no que você precisa resolver, cada um com um botão. As sugestões opcionais (o jogo funciona sem elas) e o que é só bom saber ou já está resolvido são contados abaixo da lista, sem aparecer; Mostrar tudo (Completo) os mostra. Corrigir N problema(s) automaticamente conta e corrige só as linhas da lista que você vê: as sugestões escondidas não são mexidas.",
+            "Aqui, as Configurações mantêm as abas Caminhos das pastas, Alertas, O app e Aparência.",
+            "Completo adiciona monitor, notícias, mapas, fusão e servidores. Ative Dev para manter Desenvolvedor na barra e usar MCP. A Wiki pode abri-lo temporariamente.",
+            "Uma instalação nova começa no Simples, com o tour de boas-vindas (veja PZ Mod Studio). Se o Studio já foi usado neste PC, ele começa no Completo, como sempre foi, e na primeira vez uma linha no topo oferece experimentar o Simples: Experimentar o Simples ou Não, obrigado. Ela aparece uma vez só, e nunca se você já escolheu uma visão. A escolha fica lembrada neste PC.",
+            "Um link de outra tela ainda pode abrir uma tela que o Simples esconde (os passos do Doutor, por exemplo); ela aparece na barra lateral enquanto estiver aberta."
+          ]
+        ],
+        [
+          "Pastas",
+          [
+            "Clique em Detectar pastas para o Studio achar tudo sozinho. Para definir uma pasta à mão, clique em Procurar... ao lado dela. Uma nota Salvo. confirma a mudança.",
+            "Pasta de instalação do Project Zomboid: a pasta com o ProjectZomboid64.exe. Mostra Jogo encontrado quando a pasta está certa, e O Studio não encontra o jogo aqui quando não está. Instalações da Steam, da GOG e manuais funcionam.",
+            "Pasta da Oficina Steam (opcional se não usa Steam): onde a Steam baixa os mods da Oficina (workshop/content/108600). Deixe vazio se você joga pela GOG ou coloca mods em Zomboid/mods à mão.",
+            "Pasta Zomboid do usuário (dados e mods locais): a sua pasta C:\\Users\\&lt;User&gt;\\Zomboid, com logs, saves, perfis e mods locais. É obrigatória.",
+            "Arquivo da lista de mods (Zomboid/mods/default.txt): o arquivo que o jogo lê para saber quais mods estão ativados e em que ordem. É encontrado automaticamente; Procurar... aqui escolhe um arquivo, não uma pasta.",
+            "Sem uma pasta do jogo válida, telas como o Mesclador de Mods pedem para você vir aqui antes."
+          ]
+        ],
+        [
+          "Atualizações do app",
+          [
+            "Procurar novas versões do PZ Mod Studio: ao iniciar e a cada 6 horas enquanto está aberto, o Studio pergunta ao GitHub qual é a última versão. Quando há uma mais nova, uma barra abaixo do cabeçalho avisa. Atualizar agora baixa a versão nova, confere se o projeto a assinou (a assinatura do SHA256SUMS.txt e o SHA-256 do zip), a coloca no lugar da sua e reinicia o Studio; se algo não bater, nada muda. Baixar abre a página da versão no seu navegador, e Agora não esconde o aviso até a próxima versão. Quando o Studio está instalado numa pasta em que ele não pode gravar (Arquivos de Programas, para todos os usuários), atualize com o instalador da página. Nada é instalado sem você pedir, e nada é enviado. Procurar agora pergunta na hora. Quando o GitHub não responde, o Studio pergunta à página dele no itch.io; aí o aviso oferece só a página de download, não Atualizar agora. Desligado, o GitHub não é consultado."
+          ]
+        ],
+        [
+          "Versões anteriores de mods",
+          [
+            "Guardar versões anteriores dos mods (o app pergunta na primeira vez, dizendo quanto espaço usaria e em qual disco; nada é guardado antes de você responder): a Steam não guarda versões antigas de um mod da Oficina. O Studio guarda uma cópia da versão instalada de cada mod da Oficina que um perfil usa, em Zomboid/PZModStudio_Versions, antes que a Steam a substitua; Versões… da Lista de Mods coloca uma de volta. Até define o espaço que elas podem ocupar (10 GB no começo; um limite que você escolheu fica como você escolheu); cada arquivo é guardado uma vez só, então uma versão depois de uma atualização custa só o que mudou. Passando do limite, as versões anteriores mais antigas vão embora primeiro, depois as cópias de mods que não estão no perfil ativo; as versões guardadas à mão ficam. Seja qual for o limite, o Studio nunca enche o disco: uma rodada sempre deixa 15% do tamanho do disco livre, e quando é isso que segura o depósito o cartão diz Limitado pelo espaço livre em D: (com o limite que vale por enquanto). Pasta mostra onde ficam as cópias e quanto ocupam; Escolher pasta… as move, por exemplo para outro disco: cada arquivo é copiado e conferido com o original, e só então a pasta antiga é removida (no mesmo disco, ela só é renomeada). Uma pasta que já tem outros arquivos ganha uma pasta PZModStudio_Versions dentro dela. Mover é recusado com o jogo rodando ou durante uma rodada, e para a raiz de um disco, a pasta da Oficina da Steam, a pasta do jogo, Zomboid/mods e Zomboid/Saves. A linha abaixo diz quanto está sendo usado e quantos dos seus mods da Oficina estão cobertos; os mods que ficaram sem cópia por falta de espaço são citados. Guardar agora roda uma rodada na hora (ela também roda sozinha um pouco depois que o Studio inicia e sempre que a Steam atualiza algo). Nada é feito com o jogo rodando, e a pasta da Oficina só é lida."
+          ]
+        ],
+        [
+          "Tradução",
+          [
+            "Explorar Mods tem um botão Traduzir na página de um mod e um para os resumos de uma página de resultados; os rascunhos de tradução da tela Desenvolvedor usam o mesmo serviço. Sem chave, é usado o serviço gratuito do Google Tradutor (ele não é oficial e pode parar um dia). Com uma chave da API do DeepL (gratuita até 500.000 caracteres por mês), o DeepL é usado primeiro: clique em Obter uma chave do DeepL, cole a chave e clique em Verificar e salvar. A chave fica guardada no Gerenciador de Credenciais do Windows, só neste PC; Remover a apaga. As traduções já feitas ficam guardadas neste PC, então um texto não é enviado de novo; Apagar as limpa."
+          ]
+        ],
+        [
+          "Correções da Build 42",
+          [
+            "Esta aba explica o shim de compatibilidade da Build 42: um arquivo que o Studio grava em todo pacote de mescla que ele monta, que corrige chamadas que os mods da Build 41 fazem a coisas que a Build 42 renomeou ou tirou. As partes 1 a 6 sempre valem enquanto um pacote de mescla está ativo. A parte 7 corrige mods específicos, cada um com uma chave LIGADO / DESLIGADO. Uma chave é gravada em todos os pacotes do Studio no disco na hora; não precisa publicar, e o jogo a lê na próxima vez que iniciar."
+          ]
+        ]
+      ],
+      "caption": "Configurações do App · PZ Mod Studio"
+    }
+  }
+}

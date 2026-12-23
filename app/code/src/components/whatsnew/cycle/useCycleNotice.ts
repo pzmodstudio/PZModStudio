@@ -19,7 +19,7 @@ export const told = (): string[] => {
 
 /**
  * Says each new game cycle once (the toast and the taskbar's tray: "42.24 pre-release is out")
- * and returns how many cycles still have a step to do, for the What's new badge. Read at most
+ * and returns how many cycles still have a step to do, for the Diagnostics badge. Read at most
  * every five minutes, and when `tick` moves.
  */
 export function useCycleNotice(paths: StudioPathsUI, tick: number): number {

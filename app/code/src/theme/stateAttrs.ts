@@ -18,11 +18,9 @@ export type Attrs = Record<string, string | undefined>;
 
 /** The worst a mod row has, for a kit: ok | warn | error | conflict | missing | loading. */
 export type RowState = 'ok' | 'warn' | 'error' | 'conflict' | 'missing' | 'loading';
-export const ROW_STATES: RowState[] = ['ok', 'warn', 'error', 'conflict', 'missing', 'loading'];
 
 /** Where a mod comes from, for a kit: the Workshop, a folder of its own, the Studio, Nexus. */
 export type KitSource = 'steam' | 'local' | 'studio' | 'nexus';
-export const KIT_SOURCES: KitSource[] = ['steam', 'local', 'studio', 'nexus'];
 /** The source tag's kinds (common/SourceBadge) in the four words a kit gets: copies and uploads are local. */
 export const kitSourceOf = (kind: SourceKind): KitSource => (kind === 'steam' || kind === 'studio' || kind === 'nexus' ? kind : 'local');
 
@@ -117,7 +115,6 @@ export const groupHeadAttrs = (g: GroupHeadAttrInput): Attrs => ({
 /** A finding's whose-move word for a kit: act | optional | nothing | fixed. */
 export type FindingState = 'act' | 'optional' | 'nothing' | 'fixed';
 const FINDING_STATE: Record<IssueState, FindingState> = { act: 'act', recommended: 'optional', info: 'nothing', handled: 'fixed' };
-export type FindingSeverity = 'info' | 'warn' | 'error';
 
 /** The attributes of a Diagnostics finding card: its worst severity and whose move it is. */
 export const findingAttrs = (issues: readonly Pick<HealthIssue, 'severity'>[], state: IssueState): Attrs => ({

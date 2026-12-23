@@ -82,7 +82,7 @@ fn pc_memory() -> (u64, u64) {
 }
 
 #[cfg(windows)]
-fn processes_named(exe: &str) -> Vec<u32> {
+pub(crate) fn processes_named(exe: &str) -> Vec<u32> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
     let mut out = Vec::new();

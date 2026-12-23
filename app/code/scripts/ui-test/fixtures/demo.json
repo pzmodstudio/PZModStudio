@@ -381,6 +381,135 @@
     }
    }
   ],
+  "mod_meta_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "notes": {
+      "BetterSorting": "Sorts the inventory."
+     },
+     "groups": [
+      {
+       "name": "Quality of life",
+       "color": "#14532d",
+       "mods": [
+        "BetterSorting",
+        "ModOptions"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "studio_home_status_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "mode": "home",
+     "home": "D:/PZModStudio",
+     "source": "app_data",
+     "home_exists": true,
+     "declined": false,
+     "fresh_start": false,
+     "waiting_for_choice": false,
+     "legacy_data": false,
+     "moving_to": null,
+     "journal": null,
+     "restart_needed": false,
+     "game_running": false,
+     "server_running": false
+    }
+   }
+  ],
+  "studio_home_places_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": [
+     {
+      "kind": "settings",
+      "path": "D:/PZModStudio/settings",
+      "drive": "D:",
+      "bytes": 48000,
+      "files": 6,
+      "exists": true,
+      "zomboid": null,
+      "in_home": true
+     },
+     {
+      "kind": "zomboid",
+      "path": "D:/PZModStudio/zomboid",
+      "drive": "D:",
+      "bytes": 6400000,
+      "files": 210,
+      "exists": true,
+      "zomboid": "C:/Users/Demo/Zomboid",
+      "in_home": true
+     },
+     {
+      "kind": "media",
+      "path": "D:/PZModStudio/media",
+      "drive": "D:",
+      "bytes": 52000000,
+      "files": 38,
+      "exists": true,
+      "zomboid": null,
+      "in_home": true
+     }
+    ]
+   }
+  ],
+  "zomboid_bridge_status_cmd": [
+   {
+    "args": {
+     "paths": {
+      "pz_install_dir": "C:/Games/ProjectZomboid",
+      "workshop_dir": "C:/Games/steamapps/workshop/content/108600",
+      "user_zomboid_dir": "C:/Users/Demo/Zomboid",
+      "mod_list_ini_path": "C:/Users/Demo/Zomboid/mods/default.txt",
+      "is_valid": true
+     }
+    },
+    "result": {
+     "zomboid": "C:/Users/Demo/Zomboid",
+     "real": "D:/Zomboid",
+     "is_link": true,
+     "target": "D:/Zomboid",
+     "journal": null,
+     "game_running": false,
+     "studio_home": "D:/PZModStudio",
+     "mods_links": [
+      {
+       "path": "C:/Users/Demo/Zomboid/mods/MyOwnMod",
+       "target": "D:/Work/MyOwnMod"
+      }
+     ]
+    }
+   }
+  ],
   "workshop_search_cmd": [
    {
     "args": {},

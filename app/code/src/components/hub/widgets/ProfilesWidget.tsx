@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { AppProfile, BrainSessionBrief, DiskReport } from '../../../types';
 import { sessionText, sessionWentBadly } from '../../../utils/brain';
 import { Stamp } from '../../../theme/ui';
-import { ProfileRow, bytesText } from '../hubData';
+import { ProfileRow } from '../hubData';
+import { formatBytes } from '../../../utils/bytes';
 import { profileDisk } from '../diskTotals';
 import { requestPinFocus } from '../../../services/pins';
 import { Go, GoTo, Muted, ago } from './common';
@@ -22,7 +23,7 @@ export const ProfilesWidget: React.FC<{ rows: ProfileRow[]; profiles: AppProfile
   const diskOf = (id: string, name: string) => {
     const p = profiles.find((x) => x.id === id);
     const on = p ? p.active_mod_ids.length : 0;
-    const size = report ? bytesText(profileDisk(report, name).bytes, i18n.language) || '0 B' : t('hub.collection.notMeasured');
+    const size = report ? formatBytes(profileDisk(report, name).bytes) : t('hub.collection.notMeasured');
     return t('hub.profiles.disk', { n: on, size });
   };
   const ended = last ? (sessionWentBadly(last) ? 'bad' : last.clean_exit || last.quit_to_menu ? 'ok' : 'cut') : null;

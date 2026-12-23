@@ -11,6 +11,8 @@
 //!   game's `ProjectZomboid64.json`, so it ran whatever the profile said. [`sync_java_agents`]
 //!   takes that line out for a profile without Zombie Buddy and puts it back for one with it.
 
+pub mod commands;
+
 use crate::studio_home::StudioJoin;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,7 +29,7 @@ pub const OTHER_MANAGERS: [&str; 5] = ["DefinitiveModManager", "PZMMClient", "Mo
 /// `screen=studio|other|ask` and `other=<mod id>`, in Zomboid/Lua.
 pub const SCREEN_FILE: &str = "PZModStudio_LinkScreen.txt";
 
-pub(crate) fn backup_preferences(root: &Path) -> (String, bool) {
+fn backup_preferences(root: &Path) -> (String, bool) {
     let value = std::fs::read_to_string(root.join("Lua/PZModStudio_Backups.txt")).unwrap_or_default();
     let mut lines = value.lines();
     let mode = lines.next().filter(|s| matches!(*s, "ask" | "off")).unwrap_or("auto");
@@ -741,9 +743,8 @@ fn workshop_ids_by_mod(workshop_dir: &Path, user_zomboid_dir: &Path) -> std::col
         }
         for m in std::fs::read_dir(item.path().join("mods")).into_iter().flatten().flatten() {
             for info in [m.path().join("mod.info"), m.path().join("42").join("mod.info")] {
-                let Ok(text) = std::fs::read_to_string(&info) else { continue };
-                if let Some(id) = text.lines().find_map(|l| l.trim().strip_prefix("id=")) {
-                    out.insert(crate::load_order::mod_info::sanitize_mod_id(id), wid.clone());
+                if let Some((id, _)) = crate::load_order::mod_info::read_identity_file(&info) {
+                    out.insert(id, wid.clone());
                 }
             }
         }
@@ -1147,10 +1148,31 @@ pub fn write_doctor_file(user_zomboid_dir: &Path, lines: &[(String, String)]) ->
     crate::load_order::ini_parser::atomic_write(&path, text).map_err(|e| format!("Cannot write {}: {}", path.display(), e))
 }
 
-// ------------------------------------------------------------------ the game's mod list
+pub const RESOLVED_FILE: &str = "PZModStudio_LinkResolved.txt";
+const RESOLVED_KEEP: usize = 50;
+const RESOLVED_MESSAGE_CHARS: usize = 200;
 
-/// What the game's Mods screen cannot tell by itself, for its filters: each mod's origin, whether
-/// it is a library, its tags, and their words in the player's language (made by the app).
+pub fn resolved_file_text(previous: &str, now: u64, mod_name: &str, place: &str, message: &str) -> String {
+    let clean = |s: &str| s.replace(['\t', '\r', '\n'], " ").trim().to_string();
+    let message: String = clean(message).chars().take(RESOLVED_MESSAGE_CHARS).collect();
+    let line = format!("{}\t{}\t{}\t{}", now, clean(mod_name), clean(place), message.trim_end());
+    let mut lines: Vec<&str> = previous.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines.push(&line);
+    let start = lines.len().saturating_sub(RESOLVED_KEEP);
+    lines[start..].iter().map(|l| format!("{}\n", l)).collect()
+}
+
+pub fn mark_resolved(user_zomboid_dir: &Path, mod_name: &str, place: &str, message: &str) -> Result<(), String> {
+    let lua_dir = user_zomboid_dir.join("Lua");
+    if !lua_dir.is_dir() {
+        return Ok(());
+    }
+    let path = lua_dir.join(RESOLVED_FILE);
+    let previous = std::fs::read_to_string(&path).unwrap_or_default();
+    let text = resolved_file_text(&previous, now_secs(), mod_name, place, message);
+    crate::load_order::ini_parser::atomic_write(&path, text).map_err(|e| format!("Cannot write {}: {}", path.display(), e))
+}
+
 pub const MODS_FILE: &str = "PZModStudio_LinkMods.txt";
 
 pub fn write_mods_file(user_zomboid_dir: &Path, text: &str) -> Result<(), String> {
@@ -1232,7 +1254,7 @@ pub fn watch_mod_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     if WATCHER_STARTED.swap(true, Ordering::Relaxed) {
         return;
     }
-    thread::spawn(move || {
+    crate::watcher::spawn_watcher("mod list watcher", move || {
         let mut last_seen: Option<(PathBuf, SystemTime)> = None;
         let mut game_seen: Option<SystemTime> = None;
         // The default.txt the Link's copy was made from.
@@ -1263,8 +1285,7 @@ pub fn watch_mod_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
         loop {
             ticks += 1;
             thread::sleep(Duration::from_secs(2));
-            let chosen = crate::vfs::saved_user_zomboid_dir();
-            let Some(z_dir) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&chosen).into_iter().next() else {
+            let Ok(z_dir) = crate::zomboid_folder::chosen() else {
                 continue;
             };
             let lua_dir = z_dir.join("Lua");
@@ -1454,7 +1475,7 @@ pub fn watch_mod_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
                     continue;
                 }
             };
-            match crate::instance_manager::take_mod_list_from_game(&z_dir, &game_active) {
+            match crate::instance_manager::take_mod_list_if_current(&z_dir, &game_active, || crate::load_order::ini_parser::try_parse_default_txt(&default_txt)) {
                 Ok(Some(profile)) => {
                     let _ = app.emit(PROFILE_CHANGED_EVENT, profile);
                 }
@@ -1607,6 +1628,29 @@ mod tests {
 
     fn ids(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn a_workshop_mods_id_is_the_one_the_game_reads() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let dir = std::env::temp_dir().join(format!("pzms-link-ids-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let workshop = dir.join("workshop");
+        let zomboid = dir.join("zomboid");
+        std::fs::create_dir_all(&zomboid).unwrap();
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid.to_string_lossy());
+        let write = |item: &str, folder: &str, text: &str| {
+            let mod_dir = workshop.join(item).join("mods").join(folder);
+            std::fs::create_dir_all(&mod_dir).unwrap();
+            std::fs::write(mod_dir.join("mod.info"), text).unwrap();
+        };
+        write("111", "last", "id=First\nid=Last\n");
+        write("222", "spaced", " id=Hidden\n");
+        write("333", "bom", "\u{feff}id=Hidden\n");
+        let by_mod = workshop_ids_by_mod(&workshop, &zomboid);
+        assert_eq!(by_mod.len(), 1);
+        assert_eq!(by_mod.get("Last").map(String::as_str), Some("111"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1852,6 +1896,7 @@ c	show
 
     #[test]
     fn a_game_entered_becomes_its_saves_reference() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = temp("saverefs");
         let text = "protocol=2\nlink=1.1.0\nstate=ingame\nsave=Sandbox/World 1\nmod=A\nmod=B\nat=100\n";
         let state = parse_game_state(text).unwrap();
@@ -1868,6 +1913,7 @@ c	show
 
     #[test]
     fn a_session_notes_the_profile_that_was_active() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = temp("saverefs-profile");
         std::fs::create_dir_all(z.join("PZModStudio_Instances")).unwrap();
         std::fs::write(
@@ -1884,6 +1930,7 @@ c	show
 
     #[test]
     fn a_save_is_offered_the_profiles_new_mods_unless_it_is_another_profiles() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = temp("profile-new-mods");
         let inst = z.join("PZModStudio_Instances");
         std::fs::create_dir_all(&inst).unwrap();
@@ -1918,6 +1965,7 @@ c	show
 
     #[test]
     fn a_server_save_belongs_to_the_profile_its_server_was_joined_with() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let z = temp("server-save");
         std::fs::create_dir_all(z.join("PZModStudio_Instances")).unwrap();
         std::fs::write(
@@ -2034,5 +2082,70 @@ at="));
         let _ = std::fs::remove_file(removed_agents_file(&zomboid));
         let c = sync_java_agents(&game, &zomboid, &ids(&["ZombieBuddy"])).unwrap();
         assert!(c.restored.is_empty());
+    }
+
+    #[test]
+    fn a_resolved_line_is_time_mod_place_message_on_one_line() {
+        let text = resolved_file_text("", 1700, "Some\tMod", "Tick.lua:12", "attempted index:\r\n x\tof nil");
+        assert_eq!(text, "1700\tSome Mod\tTick.lua:12\tattempted index:   x of nil\n");
+        assert_eq!(text.lines().next().unwrap().split('\t').count(), 4);
+    }
+
+    #[test]
+    fn a_resolved_message_is_cut_by_characters_and_the_newest_fifty_are_kept() {
+        let long = "Ж".repeat(300);
+        let line = resolved_file_text("", 1, "", "", &long);
+        assert_eq!(line.trim_end().split('\t').nth(3).unwrap().chars().count(), 200);
+        let mut text = String::new();
+        for i in 0..60 {
+            text = resolved_file_text(&text, i, "M", "", "m");
+        }
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 50);
+        assert!(lines[0].starts_with("10\t") && lines[49].starts_with("59\t"));
+    }
+
+    #[test]
+    fn mark_resolved_appends_in_the_lua_folder_and_waits_for_it() {
+        let z = temp("resolved");
+        mark_resolved(&z, "M", "A.lua:1", "boom").unwrap();
+        assert!(!z.join("Lua").exists());
+        std::fs::create_dir_all(z.join("Lua")).unwrap();
+        mark_resolved(&z, "M", "A.lua:1", "boom").unwrap();
+        mark_resolved(&z, "N", "B.lua:2", "bang").unwrap();
+        let text = std::fs::read_to_string(z.join("Lua").join(RESOLVED_FILE)).unwrap();
+        let rows: Vec<Vec<&str>> = text.lines().map(|l| l.split('\t').collect()).collect();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(&rows[0][1..], ["M", "A.lua:1", "boom"]);
+        assert_eq!(&rows[1][1..], ["N", "B.lua:2", "bang"]);
+        assert!(rows[1][0].parse::<u64>().unwrap() > 1_600_000_000);
+        let _ = std::fs::remove_dir_all(&z);
+    }
+
+    #[test]
+    fn every_shipped_link_lua_file_parses_as_lua_5_1() {
+        let files: Vec<(String, &'static str)> = link_files(Path::new("Z"))
+            .into_iter()
+            .filter(|(path, _)| path.extension().is_some_and(|e| e == "lua"))
+            .map(|(path, text)| (path.file_name().unwrap().to_string_lossy().to_string(), text))
+            .collect();
+        assert_eq!(files.len(), 11);
+        let failures = std::thread::Builder::new()
+            .stack_size(256 * 1024 * 1024)
+            .spawn(move || {
+                files
+                    .into_iter()
+                    .filter_map(|(name, text)| {
+                        full_moon::parse_fallible(text, full_moon::LuaVersion::lua51())
+                            .into_result()
+                            .err()
+                            .map(|errors| format!("{}: {}", name, errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("; ")))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 }

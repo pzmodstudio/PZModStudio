@@ -4,7 +4,7 @@ import { Eraser, Loader2, Trash2, Users } from 'lucide-react';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService, explainError } from '../../services/tauri';
 import { clearRemoteCache } from '../../services/cache';
-import { formatBytes } from '../browse/common';
+import { formatBytes } from '../../utils/bytes';
 import { Cleanup } from '../../types';
 import { ask } from '../common/ask';
 
@@ -22,13 +22,13 @@ export const CleanupCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
   useEffect(load, [paths]);
 
   const clearCache = async () => {
-    if (!info || !(await ask({ body: t('cleanup.cacheConfirm', { size: formatBytes(info.cache_bytes) || '0 B' }), danger: true }))) return;
+    if (!info || !(await ask({ body: t('cleanup.cacheConfirm', { size: formatBytes(info.cache_bytes) }), danger: true }))) return;
     setBusy('cache');
     setNote(null);
     try {
       const freed = await TauriService.cleanupClearCache(paths);
       clearRemoteCache();
-      setNote({ ok: true, text: t('cleanup.cacheDone', { size: formatBytes(freed) || '0 B' }) });
+      setNote({ ok: true, text: t('cleanup.cacheDone', { size: formatBytes(freed) }) });
     } catch (err) {
       setNote({ ok: false, text: explainError(err) });
     } finally {
@@ -38,7 +38,7 @@ export const CleanupCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
   };
 
   const removeSecond = async () => {
-    if (!info || !(await ask({ body: t('cleanup.secondConfirm', { dir: info.second_dir, size: formatBytes(info.second_bytes) || '0 B' }), danger: true }))) return;
+    if (!info || !(await ask({ body: t('cleanup.secondConfirm', { dir: info.second_dir, size: formatBytes(info.second_bytes) }), danger: true }))) return;
     setBusy('second');
     setNote(null);
     try {
@@ -68,7 +68,7 @@ export const CleanupCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
       <div className="pz-label text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('cleanup.title')}</div>
       {row(
         <Eraser className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />,
-        t('cleanup.cacheTitle', { size: formatBytes(info.cache_bytes) || '0 B' }),
+        t('cleanup.cacheTitle', { size: formatBytes(info.cache_bytes) }),
         t('cleanup.cacheText'),
         <button data-tone="neutral"
           type="button"
@@ -83,7 +83,7 @@ export const CleanupCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
       {info.second_exists &&
         row(
           <Users className="w-4 h-4 text-purple-300 shrink-0" aria-hidden="true" />,
-          t('cleanup.secondTitle', { size: formatBytes(info.second_bytes) || '0 B' }),
+          t('cleanup.secondTitle', { size: formatBytes(info.second_bytes) }),
           t('cleanup.secondText', { dir: info.second_dir }),
           <button data-tone="danger"
             type="button"

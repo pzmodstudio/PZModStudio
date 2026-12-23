@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
-import { awayIsReal, awayText, diaryLines, followUpHint, followUpText, journalText, lessonText } from './doctorMemory';
+import { awayIsReal, awayText, diaryLines, journalText, latestDiary, lessonText } from './doctorMemory';
 import { targetId, type AwayLine, type DiaryView, type JournalEntry, type Lesson } from '../services/doctorMemory';
 
 const t = ((key: string, v?: Record<string, unknown>) => `${key}${v ? ` ${JSON.stringify(v)}` : ''}`) as unknown as TFunction;
@@ -53,13 +53,6 @@ describe('doctorMemory texts', () => {
     expect(js[0].edited).toBe(false);
   });
 
-  it('asks about a fix and hints what the logs say', () => {
-    const f = { fix: { at: 1, mod_id: 'A', action: 'move_before', code: 'learned_issue' }, verdict: 'worked', after: 3, after_bad: 0, before_bad: 2 };
-    expect(followUpText(f, name, t)).toContain('doctorMemory.doing.move_before');
-    expect(followUpHint(f, t)).toContain('hint.worked');
-    expect(followUpHint({ ...f, verdict: 'waiting' }, t)).toContain('hint.unknown');
-  });
-
   it('says something on return only when something real happened, two things at most', () => {
     const quiet: AwayLine = { since: 1, sessions: 3, went_badly: 0, new_errors: [], worked: [], not_worked: [], updated: 0, confidence: 'sure' };
     expect(awayIsReal(quiet)).toBe(false);
@@ -75,5 +68,14 @@ describe('doctorMemory texts', () => {
   it('gives each judged thing one id, a fix by its time', () => {
     expect(targetId({ kind: 'card', code: 'c', mod_id: 'A', key: 'k' })).toBe('card|c|A|k|');
     expect(targetId({ kind: 'fix', code: 'c', mod_id: 'A', extra: { fix_at: '9' } })).toBe('fix|c|A||9');
+  });
+});
+
+describe('the last diary entries', () => {
+  const at = (id: string, when: number, kind: 'lesson' | 'journal') => ({ id, at: when, text: id, edited: false, kind });
+  it('takes the newest of lessons and journal together', () => {
+    const lines = { lessons: [at('L1', 50, 'lesson'), at('L2', 10, 'lesson')], journal: [at('J1', 40, 'journal'), at('J2', 30, 'journal'), at('J3', 5, 'journal')] };
+    expect(latestDiary(lines, 3).map((l) => l.id)).toEqual(['L1', 'J1', 'J2']);
+    expect(latestDiary({ lessons: [], journal: [] }, 3)).toEqual([]);
   });
 });

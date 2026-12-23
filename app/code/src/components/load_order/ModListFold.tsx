@@ -33,11 +33,11 @@ export const MoreFiltersButton: React.FC<{ count: number; folded: number }> = ({
       data-help="modlist.more"
       aria-expanded={s.open}
       title={t('modList.fold.title')}
-      className={`pz-btn flex items-center gap-1 px-2 py-1 rounded-md border text-xs cursor-pointer ${s.open ? 'border-emerald-700/70 bg-emerald-950/40 text-emerald-200' : 'border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-800'}`}
+      className={`pz-btn flex items-center gap-1 px-2 py-1 rounded-md border text-xs cursor-pointer ${s.open ? 'border-good-700/70 bg-good-950/40 text-good-200' : 'border-line-soft bg-surface-deep text-ink-3 hover:bg-surface-up'}`}
     >
       {s.open ? <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />}
       {t('modList.fold.more')}
-      {count > 0 && <span className="pz-chip ml-0.5 px-1.5 bg-amber-500/25 text-amber-200 text-[10px] font-bold">{count}</span>}
+      {count > 0 && <span className="pz-chip ml-0.5 px-1.5 bg-warn-500/25 text-warn-200 text-[10px] font-bold">{count}</span>}
     </button>
   );
 };
@@ -75,17 +75,17 @@ export const ControlsChecklist: React.FC = () => {
         aria-haspopup="dialog"
         aria-label={t('modList.fold.choose')}
         title={t('modList.fold.choose')}
-        className="pz-btn pz-btn-icon p-1.5 border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer"
+        className="pz-btn pz-btn-icon p-1.5 border border-line-soft bg-surface-deep text-ink-4 hover:text-ink-1 hover:bg-surface-up cursor-pointer"
       >
         <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
       {open && createPortal(
-        <div ref={panel} role="dialog" aria-label={t('modList.fold.choose')} style={open} className="pz-menu pz-float fixed z-[60] w-64 p-3 space-y-2 bg-slate-900 border border-slate-700 shadow-2xl text-xs">
-          <div className="font-bold text-slate-200">{t('modList.fold.choose')}</div>
-          <p className="pz-quiet text-[11px] text-slate-400">{t('modList.fold.chooseHint')}</p>
+        <div ref={panel} role="dialog" aria-label={t('modList.fold.choose')} style={open} className="pz-menu pz-float fixed z-[60] w-64 p-3 space-y-2 bg-surface-base border border-line-strong shadow-2xl text-xs">
+          <div className="font-bold text-ink-2">{t('modList.fold.choose')}</div>
+          <p className="pz-quiet text-[11px] text-ink-4">{t('modList.fold.chooseHint')}</p>
           <div className="space-y-1 max-h-[50vh] overflow-y-auto">
             {MOD_LIST_CONTROLS.map((c) => (
-              <label key={c} className="flex items-center gap-2 text-slate-200 cursor-pointer">
+              <label key={c} className="flex items-center gap-2 text-ink-2 cursor-pointer">
                 <input type="checkbox" checked={s.shown.includes(c)} onChange={(e) => save(toggleShown(s, c, e.target.checked))} className="accent-emerald-500" />
                 {t(`modList.fold.controls.${c}`)}
               </label>
@@ -95,7 +95,7 @@ export const ControlsChecklist: React.FC = () => {
             type="button"
             disabled={isDefaultControls(s)}
             onClick={() => save({ ...DEFAULT_MOD_LIST_CONTROLS, open: s.open })}
-            className="pz-btn w-full flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-40 cursor-pointer disabled:cursor-default"
+            className="pz-btn w-full flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-line-strong text-ink-3 hover:bg-surface-up disabled:opacity-40 cursor-pointer disabled:cursor-default"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> {t('modList.fold.reset')}
           </button>
@@ -112,14 +112,14 @@ export const FilterChips: React.FC<{ chips: FilterChip[]; valueText: (c: FilterC
   if (chips.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 mb-2" aria-label={t('modList.fold.chipsLabel')} role="list">
-      <span className="pz-quiet text-[11px] text-slate-500">{t('modList.fold.chipsLabel')}</span>
+      <span className="pz-quiet text-[11px] text-ink-5">{t('modList.fold.chipsLabel')}</span>
       {chips.map((c) => {
         const text = valueText(c);
         // Sort and group options already say what they are ("Group: author").
         const own = c.control === 'sort' || c.control === 'groupBy';
         const name = c.control === 'stateTabs' || c.control === 'moreTabs' ? t('modList.fold.tab') : t(`modList.fold.controls.${c.control}`);
         return (
-          <span key={c.control} role="listitem" className="flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full border border-amber-600/50 bg-amber-950/40 text-[11px] text-amber-100"
+          <span key={c.control} role="listitem" className="flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full border border-warn-600/50 bg-warn-950/40 text-[11px] text-warn-100"
             {...menuSubjectProps('filter', own ? text : `${name}${text ? `: ${text}` : ''}`, () => [
               { label: t('contextMenu.option.reset.filter'), icon: RotateCcw, onSelect: () => onClear(c) },
             ])}>
@@ -127,7 +127,7 @@ export const FilterChips: React.FC<{ chips: FilterChip[]; valueText: (c: FilterC
               {!own && name}
               {text && <b className="font-semibold">{own ? text : `: ${text}`}</b>}
             </span>
-            <button data-tone="neutral" type="button" onClick={() => onClear(c)} aria-label={t('modList.fold.clearChip', { name })} className="pz-btn pz-btn-icon p-0.5 rounded-full hover:bg-amber-800/50 cursor-pointer">
+            <button data-tone="neutral" type="button" onClick={() => onClear(c)} aria-label={t('modList.fold.clearChip', { name })} className="pz-btn pz-btn-icon p-0.5 rounded-full hover:bg-warn-800/50 cursor-pointer">
               <X className="w-3 h-3" aria-hidden="true" />
             </button>
           </span>

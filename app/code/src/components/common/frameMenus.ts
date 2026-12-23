@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { ArrowLeft, ArrowRight, Copy, Minus, Paintbrush, Square, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Copy, Minus, Paintbrush, Square, Trash2, X } from 'lucide-react';
 import type { MenuItem } from './ContextMenu';
 
 /** "Minimise (Ctrl+↓)" -> "Minimise": the ring has no room for the key; the full text stays on hover. */
@@ -33,12 +33,7 @@ export const windowBodyMenu = (
 };
 
 /** Right-click on a Hub card: what its ⋯ menu offers that is one click. */
-export const hubCardMenu = (t: TFunction, o: { card?: string; onLook: () => void; onStep: (dir: -1 | 1) => void; onRemove: () => void }): MenuItem[] => [
+export const hubCardMenu = (t: TFunction, o: { card?: string; onLook: () => void; frozen?: boolean; onRemove: () => void }): MenuItem[] => [
   { label: o.card ? t('hub.menu.lookOf', { card: o.card }) : t('hub.menu.look'), title: t('hub.menu.lookHint'), icon: Paintbrush, slot: 'N', comesBack: true, lookScope: 'card', onSelect: o.onLook },
-  { label: shortArrow(t('hub.menu.earlier')), icon: ArrowLeft, slot: 'W', onSelect: () => o.onStep(-1) },
-  { label: shortArrow(t('hub.menu.later')), icon: ArrowRight, slot: 'E', onSelect: () => o.onStep(1) },
-  { label: t('hub.menu.remove'), icon: Trash2, danger: true, slot: 'SE', separatorBefore: true, onSelect: o.onRemove },
+  ...(o.frozen ? [] : [{ label: t('hub.menu.remove'), icon: Trash2, danger: true, separatorBefore: true, onSelect: o.onRemove, slot: 'SE' as const }]),
 ];
-
-/** "← Earlier" -> "Earlier": the ring's direction already says where. */
-const shortArrow = (text: string) => text.replace(/^[←→]\s*|\s*[←→]$/g, '') || text;

@@ -11,6 +11,7 @@ const METRICS: &[(&str, &str)] = &[
     ("card", "Monitor cards true (wanted there, forbidden absent)"),
     ("card_count", "Monitor card counts right"),
     ("finding", "Mod check findings true"),
+    ("action", "Buttons offered on findings right"),
     ("perf_drift", "Performance drifts right"),
     ("graph", "Mod graph neighbours right"),
 ];

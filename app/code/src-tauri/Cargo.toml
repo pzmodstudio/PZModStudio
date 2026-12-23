@@ -1,6 +1,6 @@
 [package]
 name = "pz-mod-studio"
-version = "2.1.1"
+version = "2.2.0"
 description = "Project Zomboid Mod Studio"
 authors = ["Pichu66"]
 license = "MPL-2.0"
@@ -53,6 +53,7 @@ base64 = "0.22"
 # Secrets in Windows Credential Manager (on Linux: a 0600 file, see secrets/mod.rs).
 keyring-core = "=1.0.0"
 windows-native-keyring-store = "1.1.0"
+webview2-com = "0.38"
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_System_Registry",

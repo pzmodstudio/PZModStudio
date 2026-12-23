@@ -137,7 +137,7 @@ describe('backendText', () => {
       more: '2', moreKey: 'and_more_places', variant: '', exceptions: '20', tailKey: 'api_tail_errors',
     };
     expect(issueText({ code: 'api_missing', params, message: 'english' })).toBe(
-      'TV Remote llama a 2 cosas que esta versión del juego no tiene, por nombre: :Is(, getFoo( (42/media/lua/server/RemoteSpawn.lua:353 y 2 lugares más). Si ese código se ejecuta, falla ahí; un mod que falla en cada cuadro llena el log. La revisión va solo por nombre: un nombre armado mientras el juego corre no se ve. El log de la última sesión tiene 20 errores de este mod: el Monitor los muestra. Qué hacer: apagá el mod, o dejalo y esperá que su autor lo actualice; el Studio no puede arreglarlo.',
+      'TV Remote llama a 2 cosas que esta versión del juego no tiene, por nombre: :Is(, getFoo( (42/media/lua/server/RemoteSpawn.lua:353 y 2 lugares más). Si ese código se ejecuta, falla ahí; un mod que falla en cada cuadro llena el log. La revisión va solo por nombre: un nombre armado mientras el juego corre no se ve. El log de la última sesión tiene 20 errores de este mod: el Monitor los muestra. No hay nada que apretar: lo tiene que actualizar su autor; el Studio no puede arreglarlo, y el Monitor te avisa si falla mientras jugás.',
     );
     const one = { ...params, count: '7', names: ':a(, :b(, :c(, :d(, :e(', moreNames: '2', moreNamesKey: 'api_more_names', more: '', moreKey: '', variant: 'one', tailKey: 'api_tail_java' };
     expect(issueText({ code: 'api_missing', params: one, message: 'english' })).toBe(
@@ -161,6 +161,30 @@ describe('backendText', () => {
     await i18next.changeLanguage('en');
     expect(issueText({ code: 'dependency_after', params: { mod: 'A', dep: 'B' }, message: 'rust words' })).toBe('rust words');
     await i18next.changeLanguage('es');
+  });
+
+  it('picks the plural form from a count Rust sends as text', () => {
+    const programs = (count: string) => issueText({ code: 'security_executable', params: { mod: 'Gear', count, files: 'a.exe', more: '' }, message: 'english' });
+    expect(programs('1')).toContain('Gear trae 1 archivo de programa: a.exe.');
+    expect(programs('3')).toContain('Gear trae 3 archivos de programa: a.exe.');
+    const errors = (count: string) => cardText({ code: 'option_text', params: { variant: 'none', count, seen: '', where: 'MainOptions.lua' }, title: 'english', explanation: 'english', recommended_action: 'english' }, 'title');
+    expect(errors('1')).toBe('1 error de una etiqueta de opciones de un mod con un % (sin mod nombrado)');
+    expect(errors('4')).toBe('4 errores de una etiqueta de opciones de un mod con un % (sin mod nombrado)');
+  });
+
+  it('follows the plural rules of the language, not only singular and plural', async () => {
+    await i18next.changeLanguage('ru');
+    const programs = (count: string) => issueText({ code: 'security_executable', params: { mod: 'Gear', count, files: 'a.exe', more: '' }, message: 'english' });
+    expect(programs('21')).toContain('21 программный файл:');
+    expect(programs('3')).toContain('3 программных файла:');
+    expect(programs('11')).toContain('11 программных файлов:');
+    await i18next.changeLanguage('es');
+  });
+
+  it('keeps a plain text with a count that is not a number, and the English of a plural text', () => {
+    const params = { winner: 'A', count: 'a few', owner: 'B', examples: 'f', cut: 'C', how: '', variant: 'mod_many' };
+    expect(issueText({ code: 'function_overridden', params, message: 'english' })).toContain('A reemplaza a few funciones de B');
+    expect(issueText({ code: 'security_executable', params: { mod: 'Gear', count: 'a few', files: 'a.exe', more: '' }, message: 'english' })).toBe('english');
   });
 });
 

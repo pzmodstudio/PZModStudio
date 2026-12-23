@@ -4,7 +4,6 @@ import type { TaskbarSettings } from './taskbar';
 export const WORK_LAYOUTS_KEY = 'pz_work_layouts';
 
 export const BUILT_IN_LAYOUTS = ['column', 'bar', 'compact'] as const;
-export type BuiltInLayout = (typeof BUILT_IN_LAYOUTS)[number];
 
 export type ColumnShape = 'full' | 'icons' | 'none';
 export type ColumnView = 'list' | 'grid' | 'banner';

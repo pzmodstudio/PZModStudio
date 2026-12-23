@@ -7,38 +7,32 @@ use super::{now_secs, zomboid_of};
 use crate::rules::brain::FixRecord;
 use crate::vfs::StudioPaths;
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_feedback_list_cmd(paths: StudioPaths) -> Vec<Feedback> {
     zomboid_of(&paths).map(|z| feedback::load(&z)).unwrap_or_default()
 }
 
-#[tauri::command(async)]
-pub fn doctor_feedback_answer_cmd(paths: StudioPaths, target: Target, answer: String) -> Result<Feedback, String> {
-    let z = zomboid_of(&paths)?;
-    feedback::record(&z, &crate::rules::learned::load(&z), target, &answer)
-}
-
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_followup_cmd(paths: StudioPaths) -> Option<FollowUp> {
     followup::next(&paths)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_followup_shown_cmd(paths: StudioPaths, fix: FixRecord) -> Result<(), String> {
     followup::shown(&zomboid_of(&paths)?, &fix)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_diary_cmd(paths: StudioPaths, rebuild: bool) -> Result<View, String> {
     diary::refresh(&paths, rebuild)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_diary_edit_cmd(paths: StudioPaths, id: String, text: Option<String>, deleted: bool) -> Result<bool, String> {
     diary::edit(&zomboid_of(&paths)?, &id, text, deleted).map(|_| true)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_away_cmd(paths: StudioPaths) -> Option<AwayLine> {
     away::on_open(&paths)
 }
@@ -49,14 +43,14 @@ fn shown_checks(paths: &StudioPaths, z: &std::path::Path, list: &[Check]) -> Vec
     checks::shown(list, followup::next(paths).as_ref(), &|at| followup::played_after(&l, at, now), now)
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_checks_cmd(paths: StudioPaths) -> Result<Vec<Check>, String> {
     let z = zomboid_of(&paths)?;
     let list = checks::load(&z);
     Ok(shown_checks(&paths, &z, &list))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_check_add_cmd(paths: StudioPaths, target: Target, ask: bool) -> Result<Vec<Check>, String> {
     let z = zomboid_of(&paths)?;
     let now = now_secs();
@@ -69,7 +63,7 @@ pub fn doctor_check_add_cmd(paths: StudioPaths, target: Target, ask: bool) -> Re
     Ok(shown_checks(&paths, &z, &list))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub fn doctor_check_recheck_cmd(paths: StudioPaths, id: String, result: String) -> Result<Vec<Check>, String> {
     let z = zomboid_of(&paths)?;
     let now = now_secs();
@@ -77,7 +71,14 @@ pub fn doctor_check_recheck_cmd(paths: StudioPaths, id: String, result: String) 
     Ok(shown_checks(&paths, &z, &list))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
+pub fn doctor_check_game_open_cmd(paths: StudioPaths, target: Target) -> Result<Vec<Check>, String> {
+    let z = zomboid_of(&paths)?;
+    let list = checks::change(&z, now_secs(), |l| checks::mark_game_open(l, &target))?;
+    Ok(shown_checks(&paths, &z, &list))
+}
+
+#[tauri::command]
 pub fn doctor_check_answer_cmd(paths: StudioPaths, target: Target, answer: String) -> Result<Vec<Check>, String> {
     let z = zomboid_of(&paths)?;
     feedback::record(&z, &crate::rules::learned::load(&z), target.clone(), &answer)?;

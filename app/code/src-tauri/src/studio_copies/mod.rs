@@ -5,9 +5,8 @@
 //! Recycle Bin or the Studio's own bin, never deleted for good (`remove`).
 
 pub mod bin;
+pub mod commands;
 pub mod remove;
-#[cfg(test)]
-mod tests;
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -287,7 +286,7 @@ pub fn appearance_dir() -> Option<PathBuf> {
 /// compatible copies, the running programs for the folders a game runs from).
 pub fn read_ctx(paths: &crate::vfs::StudioPaths, kinds: Option<&[String]>) -> Result<Ctx, String> {
     let want = |k: &[&str]| kinds.is_none_or(|ks| ks.iter().any(|x| k.contains(&x.as_str())));
-    let zomboid = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next().ok_or("Zomboid folder not found")?;
+    let zomboid = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
     let cfg = crate::game_builds::load_config();
     let local_mods = if want(&["compat"]) {
         crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None)
@@ -317,3 +316,6 @@ pub fn read_ctx(paths: &crate::vfs::StudioPaths, kinds: Option<&[String]>) -> Re
 pub fn list(paths: &crate::vfs::StudioPaths, kinds: Option<&[String]>) -> Result<Vec<CopyPlace>, String> {
     Ok(list_with(&read_ctx(paths, kinds)?, kinds))
 }
+
+#[cfg(test)]
+mod tests;

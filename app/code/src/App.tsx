@@ -1,14 +1,16 @@
-import { doctorBrief, prelaunchText } from './utils/brain';
-import { playBlockers } from './utils/playGate';
-import { HelpButton } from './components/common/HelpPanel';
+import { doctorBrief } from './utils/brain';
+import { todoCount } from './utils/diagGroups';
+import { openDraftPackages, waitsOnOpenPackage } from './utils/playGate';
+import { autoDetected } from './services/startPaths';
+import { HelpHost } from './components/common/HelpPanel';
+import { installMusic } from './services/music';
 import { QuickSearch } from './components/quick/QuickSearch';
 import { HELP_REVEAL_EVENT } from './components/common/helpPlaces';
 import { goTo } from './components/common/goTo';
 import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
-import { ActiveTab, VfsConflict, ModInfo, TranslatedErrorCard, GameLaunchMode, LaunchTarget, AppProfile, ModErrorStat, HealthIssue, AuthorLink, profileBuildMajor, profileMembers, STUDIO_LINK_MOD_ID, PZServerConfig } from './types';
+import { ActiveTab, VfsConflict, ModInfo, TranslatedErrorCard, AppProfile, ModErrorStat, HealthIssue, AuthorLink, profileMembers, PZServerConfig } from './types';
 import { fixReach, reachLines } from './utils/fixReach';
 import { pickCollectionMods } from './utils/collectionPick';
-import { publishPlan } from './utils/publishPlan';
 import { Doctor } from './components/doctor/Doctor';
 import { ask, askText, inform } from './components/common/ask';
 
@@ -17,29 +19,26 @@ const PATCH_STALE_CODES = new Set(['file_conflict_stale', 'package_file_stale', 
 import { DeveloperModule } from './components/dev/DeveloperModule';
 import { StudioHeader } from './components/layout/StudioHeader';
 import { UpdateNotice } from './components/layout/UpdateNotice';
+import { ZomboidFolderNotice } from './components/common/ZomboidFolderNotice';
 import { StudioSidebar } from './components/layout/StudioSidebar';
 import { LoadOrderModule } from './components/load_order/LoadOrderModule';
 import { SandboxModule } from './components/sandbox/SandboxModule';
-import { parseNoticePayload, splitNoticePlayer, type NoticeError } from './utils/noticeCard';
+import { resolvedEntryOf, type NoticeError } from './utils/noticeCard';
 import { SettingsModule, StudioPathsUI } from './components/settings/SettingsModule';
-import { TauriService, reportBackendError, reportNotice, BISECT_LIST_HELD } from './services/tauri';
-import type { MasterPatchResultUI } from './services/tauri';
-import { startLiveConsole } from './services/liveConsole';
-import { errorShape } from './utils/errorShape';
+import { TauriService, reportBackendError, reportNotice } from './services/tauri';
+import { sharedBrainOverview } from './services/brainShared';
 
 import { ServerModule } from './components/server/ServerModule';
 import { JoinServers } from './components/server/JoinServers';
 import { InstanceModule } from './components/instances/InstanceModule';
-import { ChangeScope, onChange, noteChange } from './services/changes';
+import { ChangeScope, onChange } from './services/changes';
 import { SavesModule } from './components/saves/SavesModule';
 import { WhatsNewModule } from './components/whatsnew/WhatsNewModule';
 import { useCycleNotice } from './components/whatsnew/cycle/useCycleNotice';
 import { SEEN_EVENT, readSeen, updateKey } from './utils/seenUpdates';
 import { MapsModule } from './components/maps/MapsModule';
 import { ChangePreview } from './components/common/ChangePreview';
-import { TogglePlan, applyPlan, enableWithRequirements, planIsSimple, planToggle } from './utils/planner';
 import { SplashScreen } from './components/layout/SplashScreen';
-import { advance, phaseProgress, rollNames, type InitPhase, type RolledName } from './components/layout/splashProgress';
 import { WelcomeTour } from './components/onboarding/WelcomeTour';
 import { TourOffer } from './components/onboarding/TourOffer';
 import { SHOW_WELCOME_EVENT, readTourStart } from './components/onboarding/tour';
@@ -54,6 +53,12 @@ import { requestPinFocus } from './services/pins';
 import { useTaskbar } from './services/taskbar';
 import { HealthModule, HealthTab } from './components/health/HealthModule';
 import { useModHealth } from './hooks/useModHealth';
+import { useAwaitedDownloads } from './hooks/useAwaitedDownloads';
+import { useBackendEvents } from './hooks/useBackendEvents';
+import { useBootstrap } from './hooks/useBootstrap';
+import { useModListPersistence } from './hooks/useModListPersistence';
+import { usePatchActions } from './hooks/usePatchActions';
+import { useLaunch } from './hooks/useLaunch';
 import { BrowseModule } from './components/browse/BrowseModule';
 import { issuesByModOf, linkModsText, modTagsOf } from './components/load_order/modFacets';
 import { syncFavouritesWithGame } from './services/modLists';
@@ -61,12 +66,11 @@ import { useStarredEntries } from './components/common/Starred';
 import { mergeLinks } from './components/common/SupportLinks';
 import { ContextMenuProvider } from './components/common/ContextMenu';
 import { HubScreen } from './components/hub/HubScreen';
-import { OLD_START_KEY, START_KEY, moduleKey, readStart, startStep } from './utils/startScreen';
-import { activateAtStart, orderForProfile } from './services/startProfile';
 import { StartNote, StartNoteData } from './components/hub/StartNote';
 import { SimpleOffer } from './components/layout/SimpleOffer';
 import { KeptVersionsOffer } from './components/layout/KeptVersionsOffer';
 import { StudioHomeOffer } from './components/studioHome/StudioHomeOffer';
+import { useDeveloper } from './hooks/useDeveloper';
 import { useUiMode } from './hooks/useUiMode';
 import { useRunStateAttrs } from './hooks/useRunState';
 import { GameLiveProvider } from './hooks/useGameLive';
@@ -74,13 +78,10 @@ import { installGlobalKeys } from './services/globalKeys';
 import { setLayoutProfile } from './services/layoutStore';
 import { LiveStrip } from './components/common/LiveStrip';
 import { NoticeStrip } from './components/layout/NoticeStrip';
-import { readUiMode, shouldOfferSimple, tabAfterSwitch } from './utils/uiMode';
-import { readDevChoice } from './utils/devMode';
+import { shouldOfferSimple, tabAfterSwitch } from './utils/uiMode';
 
 // The Merger bundles the Monaco editor (~4 MB): load it only when its tab is opened.
 const MergerModule = lazy(() => import('./components/merger/MergerModule').then((m) => ({ default: m.MergerModule })));
-/** The list set aside by Developer > launch with only this mod, until it is put back. */
-const DEV_LAUNCH_KEY = 'pzms_dev_launch';
 
 import { Sparkles, CheckCircle2, AlertTriangle, Info, Globe, Server, Star } from 'lucide-react';
 import i18next from 'i18next';
@@ -98,10 +99,8 @@ import { ScreenBackdrop } from './components/layout/ScreenBackdrop';
 import { ScreenMain } from './components/layout/ScreenMain';
 import { PageHeader } from './theme/ui';
 import { GameBuildsDialog } from './components/builds/GameBuildsDialog';
-import { BuildsApi, errText } from './components/builds/buildsApi';
 import { ModKindsHost } from './components/common/ModKindsDialog';
 import { FolderMapHost } from './components/common/FolderMapDialog';
-import { BuildChoice, LAUNCHED_EVENT, SAVED_KEY, choiceLabel, needsBuildRoute, openGameBuilds, pickChoice, problemCode, problemText } from './components/builds/gameBuilds';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('PROFILES');
@@ -124,31 +123,12 @@ export const App: React.FC = () => {
   const [openedPackageFolder, setOpenedPackageFolder] = useState<string | null>(null);
   /** Conflicting file the Merger should open on (set from Mod Health). */
   const [mergerFocusPath, setMergerFocusPath] = useState<string | null>(null);
-  /** A mod (and maybe the file the log named) the Monitor sends to the Merger to patch. */
-  const [mergerPatchFocus, setMergerPatchFocus] = useState<{
-    modId: string;
-    fileHint?: string | null;
-    fix?: { from: string; to: string } | null;
-  } | null>(null);
   /** Workshop item Browse Mods should open on (set from the Mod List). */
   const [browseFocusWorkshopId, setBrowseFocusWorkshopId] = useState<string | null>(null);
   const [browseFocusSearch, setBrowseFocusSearch] = useState<string | null>(null);
   const [errorCards, setErrorCards] = useState<TranslatedErrorCard[]>([]);
   /** The error the game's notice showed when "See in the Studio" was pressed: the Monitor lights up its card. */
   const [monitorFocus, setMonitorFocus] = useState<{ error: NoticeError | null; token: number; player2?: boolean } | null>(null);
-  const [autoMergeResultModal, setAutoMergeResultModal] = useState<{
-    patch_mod_dir: string;
-    total_conflicts: number;
-    files_written: number;
-    polyfill_shim_written: boolean;
-  } | null>(null);
-
-  // Loading Screen & Startup State
-  const [isInitializing, setIsInitializing] = useState<boolean>(true);
-  const [initStatusMessage, setInitStatusMessage] = useState<string>(() => i18next.t('app.init.start'));
-  const [initProgress, setInitProgress] = useState<number>(0);
-  const [initNames, setInitNames] = useState<RolledName[]>([]);
-  const showPhase = useCallback((phase: InitPhase, done?: number, total?: number) => setInitProgress((p) => advance(p, phaseProgress(phase, done, total))), []);
 
   // Studio Directory Paths State (Persistent Profile)
   const [paths, setPaths] = useState<StudioPathsUI>({
@@ -158,6 +138,7 @@ export const App: React.FC = () => {
     mod_list_ini_path: '',
     is_valid: false,
   });
+  const [folderChoices, setFolderChoices] = useState<string[]>([]);
 
   // Game-exact health check of the active list, shared by Mod List, Mod Health and the sidebar.
   const health = useModHealth(paths, mods);
@@ -229,6 +210,7 @@ export const App: React.FC = () => {
         return [[severity, i.mod_id as string, text, i.code], ...i.related.map((id): [string, string, string, string] => [severity, id, text, 'file_conflict_overridden'])];
       });
     void TauriService.writeLinkHealth(paths, lines);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths, healthIssues, i18next.language]);
 
   /**
@@ -241,7 +223,7 @@ export const App: React.FC = () => {
     if (!paths.is_valid || !paths.user_zomboid_dir || !healthIssues) return;
     const active = mods.filter((m) => m.enabled).map((m) => m.mod_id);
     const names = new Map(mods.map((m) => [m.mod_id, m.name]));
-    void TauriService.brainOverview(paths, active).then((o) => {
+    void sharedBrainOverview(paths, active).then((o) => {
       if (o) void TauriService.writeLinkDoctor(paths, doctorBrief(o, active, (id) => names.get(id) ?? o.names[id] ?? id, i18next.t));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -320,6 +302,7 @@ export const App: React.FC = () => {
     if (!paths.is_valid || !paths.user_zomboid_dir || mods.length === 0) return;
     const tags = modTagsOf(mods, errorStats, loadTimes, health.catalogById, issuesByModOf(healthIssues), gameShares);
     void TauriService.writeLinkMods(paths, linkModsText(mods, health.catalogById, tags, supportByMod));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths, mods, healthIssues, health.catalogById, errorStats, loadTimes, gameShares, supportByMod, i18next.language]);
   const loadErrorStats = useCallback(async () => {
     if (!paths.is_valid) return;
@@ -358,11 +341,9 @@ export const App: React.FC = () => {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   /** The splash waits for a key or a click: the tour opens once it has left. */
   const [splashGone, setSplashGone] = useState(false);
-  // Not waiting for the profiles: with no Zomboid folder found they are never read, and that
-  // player needs the tour most.
   useEffect(() => {
-    if (!isInitializing && splashGone && readTourStart() === 'open') setWelcomeOpen(true);
-  }, [isInitializing, splashGone]);
+    if (splashGone) installMusic();
+  }, [splashGone]);
   useEffect(() => {
     const open = () => setWelcomeOpen(true);
     window.addEventListener(SHOW_WELCOME_EVENT, open);
@@ -380,7 +361,7 @@ export const App: React.FC = () => {
   // "How to delete it" under a copy: the Studio's copies, in Diagnostics > Disk.
   useEffect(() => {
     const go = () => {
-      showHealthTab('disk');
+      show('HEALTH', 'disk');
     };
     window.addEventListener(OPEN_COPIES_EVENT, go);
     return () => window.removeEventListener(OPEN_COPIES_EVENT, go);
@@ -410,228 +391,41 @@ export const App: React.FC = () => {
   }, [profilesRead, activeProfile, activeTab]);
   // Switching Simple / Complete keeps the screen in front when the new mode shows it, else goes
   // to that mode's front page.
+  const developerEnabled = useDeveloper();
+  const wasDeveloper = useRef(developerEnabled);
+  useEffect(() => {
+    if (wasDeveloper.current && !developerEnabled && activeTab === 'DEVELOPER') show('HOME');
+    wasDeveloper.current = developerEnabled;
+  }, [developerEnabled, activeTab]);
   const shownMode = useRef(uiMode);
   useEffect(() => {
     if (shownMode.current === uiMode) return;
     shownMode.current = uiMode;
     setActiveTab((tab) => tabAfterSwitch(tab, uiMode));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uiMode]);
 
-  // Load saved profile or auto-detect paths from Rust backend on initial load
+  const { isInitializing, initStatusMessage, initProgress, initNames } = useBootstrap({ setPaths, refreshActiveProfile, setMods, setConflicts, setStartNote, show: (tab) => show(tab) });
+  // Not waiting for the profiles: with no Zomboid folder found they are never read, and that
+  // player needs the tour most.
   useEffect(() => {
-    const initPaths = async () => {
-      try {
-        setInitStatusMessage(i18next.t('app.init.paths'));
-        showPhase('paths');
-        const savedProfile = await TauriService.loadSavedPathsProfile();
-        setPaths(savedProfile);
-
-        if (savedProfile.is_valid) {
-          setInitStatusMessage(i18next.t('app.init.reading'));
-          showPhase('profiles');
-          const active = await refreshActiveProfile(savedProfile.user_zomboid_dir);
-
-          setInitStatusMessage(i18next.t('app.init.looking'));
-          showPhase('mods');
-          let rolled = 0;
-          const stopWatching = await TauriService.listenScanProgress((tick) => {
-            showPhase('mods', tick.done, tick.total);
-            if (tick.total > 0) setInitStatusMessage(i18next.t('app.init.counted', { done: Math.min(tick.done, tick.total), total: tick.total }));
-            if (tick.names.length === 0) return;
-            const first = rolled;
-            rolled += tick.names.length;
-            setInitNames((list) => rollNames(list, tick.names, first));
-          }).catch(() => null);
-          const allSubscribedMods = await TauriService.scanAllInstalledMods(savedProfile).finally(() => stopWatching?.());
-          if (allSubscribedMods.length > 0) {
-            setMods([...allSubscribedMods]);
-            setInitStatusMessage(i18next.t('app.init.loaded', { count: allSubscribedMods.length }));
-          }
-          setConflicts([]);
-          showPhase('opening');
-
-          // The Hub, or the module of a profile chosen in Settings (switched on first when needed).
-          const choice = readStart(localStorage.getItem(START_KEY), localStorage.getItem(OLD_START_KEY));
-          const list = choice.kind === 'module' && choice.profile !== 'active' ? await TauriService.listInstances(savedProfile.user_zomboid_dir).catch(() => [] as AppProfile[]) : [];
-          const named = list.find((p) => choice.kind === 'module' && p.id === choice.profile);
-          const step = startStep(choice, {
-            mode: readUiMode(),
-            developer: readDevChoice(),
-            activeId: active?.id ?? null,
-            profileIds: list.map((p) => p.id),
-            gameRunning: named && !named.is_active ? (await TauriService.gameStatus()) !== null : false,
-          });
-          const noteFor = (reason: StartNoteData['reason'], error?: string): StartNoteData | null =>
-            choice.kind === 'module' ? { reason, module: moduleKey(choice.module), name: named?.name ?? choice.profileName, error } : null;
-          if ('reason' in step) {
-            setStartNote(noteFor(step.reason));
-            show('HOME');
-          } else if (step.activate && named) {
-            setInitStatusMessage(i18next.t('settings.startAt.switching', { name: named.name }));
-            const done = await activateAtStart(savedProfile, named, allSubscribedMods);
-            if ('mods' in done) {
-              setMods(done.mods);
-              await refreshActiveProfile(savedProfile.user_zomboid_dir);
-              show(step.tab);
-            } else {
-              setStartNote(noteFor(done.reason, done.error));
-              show('HOME');
-            }
-          } else {
-            show(step.tab);
-          }
-        } else {
-          setInitStatusMessage(i18next.t('app.init.setup'));
-          showPhase('opening');
-        }
-
-        setInitStatusMessage(i18next.t('app.init.done'));
-        showPhase('ready');
-      } catch (e) {
-        console.error('Initialization error:', e);
-      } finally {
-        // Long enough for the bar to be seen full; someone who skipped the intro is waiting.
-        setTimeout(() => {
-          setIsInitializing(false);
-        }, 150);
-      }
-    };
-    initPaths();
-    // The console keeps streaming from the start, whichever tab is in front.
-    startLiveConsole();
-  }, []);
+    if (!isInitializing && splashGone && readTourStart() === 'open') setWelcomeOpen(true);
+  }, [isInitializing, splashGone]);
 
 
-  // Listen to realtime sandbox logs & error cards from Rust watcher
-  useEffect(() => {
-    let unlistenErrorCards: (() => void) | undefined;
-
-    TauriService.listenSandboxErrorCards((card) => {
-      setErrorCards((prev) => {
-        // A card that comes again with the same id says more than it did (a mod's texts the game
-        // could not format, one more of them): it takes the place of the one shown.
-        const shownAt = prev.findIndex((c) => c.id === card.id);
-        if (shownAt >= 0) return prev.map((c, i) => (i === shownAt ? card : c));
-        // One card per problem: the same shape of line again is the same problem. The title
-        // alone used to decide, which folded three different lines of one mod into one card.
-        // Two mods with the same shape of line are two problems (a bare % in each one's texts).
-        const shape = errorShape(card.raw_error);
-        const isDuplicate = prev.some(
-          (c) =>
-            ((c.log ?? '') === (card.log ?? '') && c.title === card.title && errorShape(c.raw_error) === shape && (c.mod_name ?? '') === (card.mod_name ?? '')) ||
-            ((c.log ?? '') === (card.log ?? '') && c.polyfill_rule_id_suggestion && c.polyfill_rule_id_suggestion === card.polyfill_rule_id_suggestion)
-        );
-        if (isDuplicate) return prev;
-
-        return [card, ...prev];
-      });
-    }).then((unlisten) => {
-      unlistenErrorCards = unlisten;
-    });
-
-    // A relaunch writes a fresh console.txt: the cards are this session's, so the last one's go.
-    let unlistenSession: (() => void) | undefined;
-    TauriService.listenSandboxSessionStarted(() => {
-      // The game's log started over: its cards go, the server's and player 2's stay.
-      setErrorCards((prev) => prev.filter((c) => c.log));
-      void loadErrorStats();
-    }).then((unlisten) => {
-      unlistenSession = unlisten;
-    });
-    let unlistenOtherSession: (() => void) | undefined;
-    TauriService.listenLogSessionStarted((log) => setErrorCards((prev) => prev.filter((c) => c.log !== log))).then((unlisten) => {
-      unlistenOtherSession = unlisten;
-    });
-
-    return () => {
-      if (unlistenErrorCards) unlistenErrorCards();
-      if (unlistenSession) unlistenSession();
-      if (unlistenOtherSession) unlistenOtherSession();
-    };
-  }, []);
-
-  // Accepting the game's Mods screen changes the active profile: show it the way the game left it.
-  const pathsRef = useRef(paths);
-  pathsRef.current = paths;
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    // A background job of the Studio panicked: shown like any failure, with where it happened.
-    let unlistenPanic: (() => void) | null = null;
-    TauriService.listenStudioPanic((text) => reportBackendError('Studio background job', text)).then((u) => {
-      unlistenPanic = u;
-    });
-    // A launch-file change the game kept from happening while it ran, made once it closed.
-    let unlistenAgents: (() => void) | null = null;
-    TauriService.listenJavaAgentsSynced((changes) => {
-      if (changes.removed.length === 0 && changes.restored.length === 0) return;
-      reportNotice(i18next.t('notices.javaAgentsLater', {
-        on: changes.restored.join(', ') || '-',
-        off: changes.removed.join(', ') || '-',
-      }));
-    }).then((u) => {
-      unlistenAgents = u;
-    });
-    // The game's error notice: "See in the Studio" opens the Monitor, which has the error's card.
-    let unlistenNavigate: (() => void) | null = null;
-    TauriService.listenStudioNavigate((asked) => {
-      // Player 2's game of a multiplayer test: its console and cards, not player 1's.
-      const { player2, payload: screen } = splitNoticePlayer(asked);
-      if (screen === 'monitor') {
-        show('MONITOR');
-        if (player2) setMonitorFocus({ error: null, token: Date.now(), player2 });
-      }
-      // Link 1.21.3+: the error the notice showed comes after plain "monitor", for its card.
-      const noticed = parseNoticePayload(screen);
-      if (noticed) {
-        setMonitorFocus({ error: noticed, token: Date.now(), player2 });
-        show('MONITOR');
-      }
-      // Joining a server failed over a mod's version: What's new has its updates.
-      if (screen === 'whats-new') show('WHATS_NEW');
-    }).then((u) => {
-      unlistenNavigate = u;
-    });
-    // The game's Mods screen, the MCP server, a script or Steam changed the profiles, notes or
-    // installed mods: every screen reads its lists again, as after a change made in the app.
-    TauriService.listenProfileChangedInGame(async () => {
-      const current = pathsRef.current;
-      if (!current.is_valid) return;
-      await refreshActiveProfile(current.user_zomboid_dir);
-      const scanned = await TauriService.scanAllInstalledMods(current);
-      if (scanned.length > 0) setMods([...scanned]);
-      noteChange('other');
-    }).then((u) => {
-      unlisten = u;
-    });
-    return () => {
-      if (unlisten) unlisten();
-      if (unlistenAgents) unlistenAgents();
-      if (unlistenPanic) unlistenPanic();
-      if (unlistenNavigate) unlistenNavigate();
-    };
-  }, [refreshActiveProfile]);
+  useBackendEvents({ paths, setErrorCards, loadErrorStats, refreshActiveProfile, setMods, setMonitorFocus, show: (tab) => show(tab) });
 
 
-
-  /** `packageFolder` is the package the Merger has open, whose saved merges should be shown. */
-  const handleRescan = async (packageFolder?: string) => {
-    if (paths.is_valid) {
-      const scannedConflicts = await TauriService.scanConflicts(paths, packageFolder ?? openedPackageFolder);
-      setConflicts(scannedConflicts);
-      const allSubscribedMods = await TauriService.scanAllInstalledMods(paths);
-      if (allSubscribedMods.length > 0) {
-        setMods([...allSubscribedMods]);
-      }
-    }
-  };
 
   const handleRefreshMods = async () => {
     if (paths.is_valid) {
       const allSubscribedMods = await TauriService.scanAllInstalledMods(paths);
-      setMods([...allSubscribedMods]);
+      if (allSubscribedMods) setMods([...allSubscribedMods]);
     }
   };
+
+  const { autoMergeResultModal, setAutoMergeResultModal, handleRescan, handleLoadMockups, handleUpdatePatch, handleAutoMergeAll, handleOptimizeAndResolve, handleResolveConflict } = usePatchActions({
+    paths, conflicts, setConflicts, openedPackageFolder, setOpenedPackageFolder, setMods, health, handleRefreshMods,
+  });
 
   // A write anywhere (services/changes.ts): the mods and the profiles are read again a moment
   // later, so every screen shows what the button just did without being opened again. Through
@@ -653,162 +447,10 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  /**
-   * Workshop items subscribed from Browse that Steam is still downloading, with the profile that
-   * was active then. Steam downloads in the background, so the list is read again every few
-   * seconds until each item lands; its mods then join that profile, switched off (an item can
-   * hold several mods, and which to switch on is the player's call). After 20 minutes the Studio
-   * stops waiting; anything that lands later is in "Showing everything".
-   *
-   * A collection turned into a profile of its own names that profile instead (`enable`: what lands
-   * goes in switched on, the profile on or not), and waits longer: hundreds of items take Steam hours.
-   */
-  // Kept across a restart: Steam goes on downloading with the Studio closed, and what landed
-  // meanwhile still joins its profile on the next start (the first scan finds it).
-  const [awaitedItems, setAwaitedItems] = useState<Map<string, { profileId: string | null; since: number; enable?: boolean; patienceMs?: number }>>(() => {
-    try {
-      return new Map(JSON.parse(localStorage.getItem('pz_awaited_workshop_items') ?? '[]'));
-    } catch {
-      return new Map();
-    }
+  const { downloadBatches, stopWaitingFor, stopWaiting, handleSubscribed } = useAwaitedDownloads({
+    paths, profiles, activeProfile, setMods, refreshActiveProfile, persist: (updated) => autoPersistProfileChanges(updated),
   });
-  useEffect(() => {
-    if (awaitedItems.size === 0) localStorage.removeItem('pz_awaited_workshop_items');
-    else localStorage.setItem('pz_awaited_workshop_items', JSON.stringify([...awaitedItems]));
-  }, [awaitedItems]);
-  /** How many items each profile of its own was waiting for in all: "120 of 286 arrived" at the bottom. */
-  const [batchTotals, setBatchTotals] = useState<Record<string, number>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('pz_awaited_batches') ?? '{}');
-    } catch {
-      return {};
-    }
-  });
-  useEffect(() => {
-    // A batch with nothing left to wait for is over.
-    const waiting = new Set([...awaitedItems.values()].map((w) => w.profileId));
-    const kept = Object.fromEntries(Object.entries(batchTotals).filter(([pid]) => waiting.has(pid)));
-    if (Object.keys(kept).length !== Object.keys(batchTotals).length) setBatchTotals(kept);
-    localStorage.setItem('pz_awaited_batches', JSON.stringify(kept));
-  }, [awaitedItems, batchTotals]);
-  const downloadBatches = useMemo(
-    () =>
-      Object.entries(batchTotals).map(([pid, total]) => ({
-        profileId: pid,
-        name: profiles.find((p) => p.id === pid)?.name ?? pid,
-        total,
-        left: [...awaitedItems.values()].filter((w) => w.profileId === pid).length,
-      })),
-    [batchTotals, awaitedItems, profiles]
-  );
-  /** Opens the Downloads page (from the bar, or a mod's own download badge). */
   const openDownloads = useCallback(() => show('DOWNLOADS'), []);
-  /** Items taken out on the Downloads page: nothing waits for them any more. */
-  const stopWaitingFor = useCallback((workshopIds: string[]) => {
-    setAwaitedItems((prev) => new Map([...prev].filter(([id]) => !workshopIds.includes(id))));
-  }, []);
-  /** Stops waiting for what a profile still waits on (the player's call, from the downloads bar). */
-  const stopWaiting = useCallback((profileId: string) => {
-    setAwaitedItems((prev) => new Map([...prev].filter(([, w]) => w.profileId !== profileId)));
-  }, []);
-  // Waited for since before the Studio skipped them: a collection inside a collection, an item
-  // Steam no longer has. Neither lands as a mod, so they are let go once, at start.
-  const checkedAwaited = useRef(false);
-  useEffect(() => {
-    if (checkedAwaited.current || awaitedItems.size === 0) return;
-    checkedAwaited.current = true;
-    TauriService.workshopDetails([...awaitedItems.keys()])
-      .then((details) => {
-        const never = new Set(details.filter((d) => d.is_collection || !d.found || d.banned).map((d) => d.workshop_id));
-        if (never.size > 0) setAwaitedItems((prev) => new Map([...prev].filter(([id]) => !never.has(id))));
-      })
-      .catch(() => undefined);
-  }, [awaitedItems]);
-  const handleSubscribed = useCallback(
-    (workshopIds: string[], target?: { profileId: string; enable: boolean }) => {
-      if (target) setBatchTotals((prev) => ({ ...prev, [target.profileId]: (prev[target.profileId] ?? 0) + workshopIds.length }));
-      setAwaitedItems((prev) => {
-        const next = new Map(prev);
-        for (const id of workshopIds)
-          next.set(id, target
-            ? { profileId: target.profileId, since: Date.now(), enable: target.enable, patienceMs: 6 * 60 * 60 * 1000 }
-            : { profileId: activeProfile?.id ?? null, since: Date.now() });
-        return next;
-      });
-    },
-    [activeProfile]
-  );
-  useEffect(() => {
-    if (awaitedItems.size === 0 || !paths.is_valid) return;
-    let cancelled = false;
-    const timer = window.setInterval(async () => {
-      const scanned = await TauriService.scanAllInstalledMods(paths).catch(() => null);
-      if (cancelled || !scanned) return;
-      const landed = new Map<string, string[]>(); // profile id -> mod ids that arrived
-      const switchOn = new Set<string>(); // profiles whose arrivals go in switched on
-      // Of an item's mods that rule each other out (alternatives), only one goes on (collectionPick).
-      const leftOff = new Set<string>();
-      const done: string[] = [];
-      for (const [itemId, wait] of awaitedItems) {
-        const arrived = scanned.filter((m) => m.workshop_id === itemId).map((m) => m.mod_id);
-        if (arrived.length > 0) {
-          done.push(itemId);
-          if (wait.profileId) landed.set(wait.profileId, [...(landed.get(wait.profileId) ?? []), ...arrived]);
-          if (wait.profileId && wait.enable) {
-            switchOn.add(wait.profileId);
-            pickCollectionMods([itemId], scanned).off.forEach((id) => leftOff.add(id));
-          }
-        } else if (Date.now() - wait.since > (wait.patienceMs ?? 20 * 60 * 1000)) {
-          done.push(itemId);
-        }
-      }
-      if (done.length === 0) return;
-      setMods([...scanned]);
-      const fresh: AppProfile[] = await TauriService.listInstances(paths.user_zomboid_dir).catch(() => []);
-      for (const [profileId, modIds] of landed) {
-        const profile = fresh.find((p) => p.id === profileId);
-        if (!profile) continue;
-        const members = profileMembers(profile);
-        const added = modIds.filter((id) => !members.includes(id));
-        if (switchOn.has(profileId) && !profile.is_active) {
-          // A collection's own profile: what arrives is part of it, switched on, at the end of its order.
-          const on = modIds.filter((id) => !profile.active_mod_ids.includes(id) && !leftOff.has(id));
-          if (on.length > 0 || added.length > 0) {
-            await TauriService.updateInstance(paths.user_zomboid_dir, {
-              ...profile,
-              // Every mod that arrived belongs to the profile; the alternatives left off stay in it, off.
-              members: [...members, ...added],
-              active_mod_ids: [...profile.active_mod_ids, ...on],
-              load_order: [...profile.load_order, ...modIds.filter((id) => !profile.load_order.includes(id))],
-            }).catch(() => null);
-          }
-          continue;
-        }
-        if (added.length > 0) {
-          await TauriService.setProfileMembers(paths.user_zomboid_dir, profileId, [...members, ...added]).catch(() => null);
-        }
-        // In the profile that is on, what arrived goes on too, with what it needs before it.
-        if (profile.is_active) {
-          const updated = enableWithRequirements(scanned, modIds.filter((id) => !leftOff.has(id)));
-          if (updated.some((m, i) => m.enabled !== scanned[i]?.enabled || m.mod_id !== scanned[i]?.mod_id)) {
-            setMods(updated);
-            autoPersistProfileChanges(updated);
-          }
-        }
-      }
-      void refreshActiveProfile();
-      setAwaitedItems((prev) => {
-        const next = new Map(prev);
-        for (const id of done) next.delete(id);
-        return next;
-      });
-      // Reading every installed mod is not free: with hundreds on the way, less often.
-    }, awaitedItems.size > 50 ? 15000 : 6000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [awaitedItems, paths, refreshActiveProfile]);
 
   /**
    * Turns a Workshop collection into a profile: the mods you have installed from its items, kept
@@ -934,394 +576,17 @@ export const App: React.FC = () => {
     if (activeTab === 'MOD_LIST' && paths.is_valid) {
       handleRefreshMods();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
-
-  const handleLoadMockups = (mockups: VfsConflict[]) => {
-    setConflicts(mockups);
-  };
 
   const handleLoadModMockups = (mockMods: ModInfo[]) => {
     setMods(mockMods);
   };
 
-  // Auto-Merge All conflicts into the selected package (or the default one) on disk.
-  // Returns whether the package was written, so callers only report success when it was.
-  /** After a publish: the files left out because two mods change the same lines and nobody chose yet. */
-  const tellWaiting = (waiting: VfsConflict[]) => {
-    if (waiting.length === 0) return;
-    const names = waiting.slice(0, 12).map((c) => `• ${c.relative_path} (${c.competing_mods.map((m) => m.mod_name).join(' / ')})`).join('\n');
-    void inform(i18next.t('merger.waiting', { count: waiting.length, list: names + (waiting.length > 12 ? '\n…' : '') }));
-  };
+  const { autoPersistProfileChanges, handleReorderMods, pendingPlan, setPendingPlan, applyTogglePlan, handleUnsubscribed, handleToggleMod, handleApplyPresetLoadOrder } = useModListPersistence({
+    paths, mods, setMods, activeProfile, handleRefreshMods, refreshActiveProfile,
+  });
 
-/**
-   * The patch made new again for the list as it is now: its conflicts read afresh (the decisions
-   * kept with the package come back as they were), then published with what is decided or merges
-   * by itself; what now needs a choice is said, and left out.
-   */
-  /**
-   * After a publish: a package belongs to the profile it was built for, so when the one asked for
-   * was another profile's the backend published this profile's own instead. The Merger follows
-   * it. Returns the folder published.
-   */
-  const followPublished = (asked: string | undefined, result: MasterPatchResultUI): string => {
-    const folder = result.package_folder || asked || 'Z_PZModStudio_MergedPatch';
-    if (result.instead_of) setOpenedPackageFolder((open) => (open === result.instead_of ? folder : open));
-    return folder;
-  };
-
-  /** Resolves to the package folder published, or false when nothing was. */
-  const handleUpdatePatch = async (packageFolderName: string): Promise<string | false> => {
-    if (!paths.is_valid) return false;
-    try {
-      const fresh = await TauriService.scanConflicts(paths, packageFolderName);
-      setConflicts(fresh);
-      // A decided file a mod changed since (Mod Health's file_conflict_stale) is asked again.
-      const stalePaths = new Set((health.report?.issues ?? []).filter((i) => i.code === 'file_conflict_stale').map((i) => i.params?.path ?? '').filter(Boolean));
-      const plan = publishPlan(fresh, { stalePaths });
-      const result = await TauriService.generateMasterPatch({
-        workshop_dir: paths.workshop_dir,
-        pz_install_dir: paths.pz_install_dir,
-        user_zomboid_dir: paths.user_zomboid_dir,
-        mod_list_ini_path: paths.mod_list_ini_path,
-        merged_files: plan.ship,
-        package_folder_name: packageFolderName,
-      });
-      if (!result.success) return false;
-      const waitingIds = new Set(plan.waiting.map((c) => c.id));
-      setConflicts(fresh.map((c) => (waitingIds.has(c.id) ? c : { ...c, status: 'RESOLVED' as const })));
-      tellWaiting(plan.waiting);
-      await handleRefreshMods();
-      void health.recheck();
-      return followPublished(packageFolderName, result);
-    } catch {
-      return false;
-    }
-  };
-
-  const handleAutoMergeAll = async (packageFolderName?: string): Promise<string | false> => {
-    if (!paths.is_valid) {
-      void inform(i18next.t('app.pathsFirst'));
-      return false;
-    }
-
-    try {
-
-      // Only what was decided or merges without a decision (publishPlan): the rest waits for a choice.
-      const plan = publishPlan(conflicts);
-      const mergedFiles = plan.ship;
-
-      const result = await TauriService.generateMasterPatch({
-        workshop_dir: paths.workshop_dir,
-        pz_install_dir: paths.pz_install_dir,
-        user_zomboid_dir: paths.user_zomboid_dir,
-        mod_list_ini_path: paths.mod_list_ini_path,
-        merged_files: mergedFiles,
-        // None named: the backend picks the active profile's package.
-        package_folder_name: packageFolderName || undefined,
-      });
-      if (!result.success) return false;
-      tellWaiting(plan.waiting);
-
-      setAutoMergeResultModal({
-        patch_mod_dir: result.patch_mod_dir,
-        total_conflicts: conflicts.length,
-        files_written: result.files_written,
-        polyfill_shim_written: result.polyfill_shim_written,
-      });
-
-      await handleRefreshMods();
-      return followPublished(packageFolderName, result);
-    } catch {
-      // Already shown to the user by TauriService.
-      return false;
-    }
-  };
-
-  // Writes the merge package to disk and puts it in the mod list the game reads.
-  const handleOptimizeAndResolve = async (packageFolderName?: string): Promise<string | false> => {
-    const totalCount = conflicts.length;
-
-    // Call Rust to generate synthetic Master Patch mod on disk
-    if (paths.is_valid && paths.user_zomboid_dir) {
-      // Only what was decided or merges without a decision (publishPlan): the rest waits for a choice.
-      const plan = publishPlan(conflicts);
-      const mergedFilesPayload = plan.ship;
-
-
-      let result;
-      try {
-        result = await TauriService.generateMasterPatch({
-          workshop_dir: paths.workshop_dir,
-          pz_install_dir: paths.pz_install_dir,
-          user_zomboid_dir: paths.user_zomboid_dir,
-          mod_list_ini_path: paths.mod_list_ini_path,
-          merged_files: mergedFilesPayload,
-          package_folder_name: packageFolderName,
-        });
-      } catch {
-        return false; // Already shown to the user by TauriService; conflicts stay unresolved.
-      }
-      if (!result.success) return false;
-
-      // What went in is settled; what waits for a choice stays as it was.
-      const waitingIds = new Set(plan.waiting.map((c) => c.id));
-      setConflicts((prev) => prev.map((c) => (waitingIds.has(c.id) ? c : { ...c, status: 'RESOLVED' as const })));
-      tellWaiting(plan.waiting);
-
-      // Refresh installed mods so the newly published package appears in the Mod List tab immediately
-      const allSubscribedMods = await TauriService.scanAllInstalledMods(paths);
-      if (allSubscribedMods.length > 0) {
-        setMods([...allSubscribedMods]);
-      }
-
-      setAutoMergeResultModal({
-        patch_mod_dir: result.patch_mod_dir,
-        total_conflicts: totalCount,
-        files_written: result.files_written,
-        polyfill_shim_written: result.polyfill_shim_written,
-      });
-      return followPublished(packageFolderName, result);
-    }
-    return false;
-  };
-
-  const [pendingLaunchMode, setPendingLaunchMode] = useState<GameLaunchMode | null>(null);
-  /** Where the launch going on goes (the launcher's Custom): read by executeLaunch, which a
-   * warning dialog may call later. */
-  const launchTargetRef = useRef<LaunchTarget>({ kind: 'menu' });
-  /** The build the launch going on starts when it is not Steam's stable install (a frozen copy). */
-  const launchBuildRef = useRef<BuildChoice | null>(null);
-  // Read again on every launch: Settings can switch them while the app is open.
-  const [skipNoMergeWarning, setSkipNoMergeWarning] = useState<boolean>(() => localStorage.getItem('pz_skip_no_merge_warning') === 'true');
-  const [skipDefinitionWarning, setSkipDefinitionWarning] = useState<boolean>(() => localStorage.getItem('pz_skip_definition_warning') === 'true');
-
-  /** Files the active mods share that the active package does not merge, or merges from older copies. */
-  const unmergedFiles = (health.report?.issues ?? []).filter((i) => i.code === 'file_conflict' || i.code === 'file_conflict_stale');
-  /** Items, recipes or texts two active mods define differently, with no package settling which wins
-   * (or settled before a mod changed). Not broken, the last mod decides: so a softer notice. */
-  // Only what asks for something stops Play: a merge made from older copies of the mods. A plain
-  // difference (the last mod wins, nothing breaks) is good to know in Diagnostics, not a stop.
-  const unsettledDefinitions = (health.report?.issues ?? []).filter((i) =>
-    ['script_definition_stale', 'translation_stale'].includes(i.code));
-
-  const executeLaunch = async (mode: GameLaunchMode = 'DEBUG_FULLSCREEN', onlyIds?: string[]) => {
-    try {
-      // A search for the guilty mod owns the game's list: Play launches its trial as it is, and a
-      // launch with a list of its own waits until the search is stopped.
-      const hunt = await TauriService.bisectState(paths);
-      if (hunt && hunt.phase !== 'Done') {
-        if (onlyIds) {
-          reportBackendError(i18next.t('monitor.bisect.title'), BISECT_LIST_HELD);
-          return;
-        }
-      } else {
-        // A caller that has just changed the list passes it: `mods` here is still the old render's.
-        const activeModIds = onlyIds ?? mods.filter((m) => m.enabled).map((m) => m.mod_id);
-        await TauriService.writeModListIni(paths.mod_list_ini_path, activeModIds);
-      }
-
-      // The save the Link loads at the main menu (Custom), or none: a request left from an
-      // earlier launch must not load a save now.
-      const target = launchTargetRef.current;
-      try {
-        await TauriService.setLaunchSave(paths, target.kind === 'save' ? target.id : null);
-      } catch (err) {
-        if (target.kind === 'save') {
-          reportBackendError(i18next.t('header.target.saveFailed', { name: target.label }), err);
-          return;
-        }
-      }
-
-      const build = launchBuildRef.current;
-      if (build) {
-        await startBuild(build, mode);
-      } else {
-        await TauriService.launchSandbox({
-          pz_install_dir: paths.pz_install_dir,
-          user_zomboid_dir: paths.user_zomboid_dir,
-          test_mode: mode,
-        });
-      }
-
-      // The profile now carries the build it was played on, for the day the game is updated
-      // (Steam's install only: a frozen copy is not the installed build).
-      if (activeProfile && !build) {
-        await TauriService.markProfilePlayed(paths.user_zomboid_dir, activeProfile.id);
-        void refreshActiveProfile();
-      }
-
-      // Simple keeps the player where they are: the Monitor is a Complete screen.
-      if ((mode.includes('DEBUG') || mode === 'MONITORED' || mode === 'WINDOWED') && readUiMode() !== 'simple') {
-        show('MONITOR');
-      }
-    } catch {
-      // The failed step (saving the mod list or launching) was already shown by TauriService;
-      // the game is not started with a mod list that was not saved.
-    }
-  };
-
-  /** Starts one build through game_builds; a failure is told and stops the launch. */
-  const startBuild = async (build: BuildChoice, mode: GameLaunchMode) => {
-    try {
-      await BuildsApi.launch(paths, build.key, mode);
-      window.dispatchEvent(new Event(LAUNCHED_EVENT));
-    } catch (err) {
-      reportBackendError(i18next.t('builds.play.failed', { name: choiceLabel(build, i18next.t) }), problemText(errText(err), i18next.t));
-      throw err;
-    }
-  };
-
-  const handleRunSandbox = async (mode: GameLaunchMode = 'DEBUG_FULLSCREEN', target: LaunchTarget = { kind: 'menu' }) => {
-    launchTargetRef.current = target;
-    // Which build Play starts: the pre-release only ever with its own data folder, a frozen
-    // stable with the Zomboid folder. Without a choice it is Steam's install, as always.
-    const build = await BuildsApi.view(paths).then((v) => pickChoice(v, localStorage.getItem(SAVED_KEY))).catch(() => null);
-    launchBuildRef.current = null;
-    if (build?.problem) {
-      reportNotice(problemText(build.problem, i18next.t));
-      openGameBuilds(problemCode(build.problem) === 'data_missing' ? 'data' : '');
-      return;
-    }
-    if (needsBuildRoute(build) && target.kind === 'server') {
-      reportNotice(i18next.t('builds.play.menuOnly'));
-      return;
-    }
-    if (build && build.data === 'prerelease') {
-      // Nothing of the stable profile applies there: its list was built when the folder was made.
-      if (target.kind !== 'menu') {
-        reportNotice(i18next.t('builds.play.menuOnly'));
-        return;
-      }
-      await startBuild(build, mode).catch(() => undefined);
-      return;
-    }
-    if (needsBuildRoute(build)) launchBuildRef.current = build;
-    // A server loads its own mods: none of the list's checks apply. Joined the way Servers does
-    // (kept password, username, Favorites), in the launcher's mode.
-    if (target.kind === 'server') {
-      try {
-        await TauriService.joinServer(paths, target.address, target.name, null, null, mode);
-        if (mode.includes('DEBUG') && readUiMode() !== 'simple') show('MONITOR');
-      } catch (err) {
-        reportBackendError(i18next.t('header.target.serverFailed', { name: target.name }), err);
-      }
-      return;
-    }
-    // A profile last played on another major build: its saves will not open on this one, and the
-    // player may be about to find that out the hard way. One question before the game starts.
-    const installed = health.report?.game_version ?? null;
-    const profileMajor = profileBuildMajor(activeProfile);
-    if (installed && profileMajor && profileMajor !== installed.split('.')[0]) {
-      const why = activeProfile?.target_build
-        ? i18next.t('app.build.setFor', { name: activeProfile.name, build: profileMajor })
-        : i18next.t('app.build.lastPlayed', { name: activeProfile!.name, build: activeProfile!.last_played_build });
-      const ok = await ask({
-        title: i18next.t('dialogs.ask.beforePlay'),
-        body: i18next.t('app.build.confirm', { why, installed, profile: profileMajor, major: installed.split('.')[0] }),
-        confirm: i18next.t('dialogs.ask.playAnyway'),
-      });
-      if (!ok) return;
-    }
-
-    // The brain: when the last sessions with (nearly) this list failed to start or ran out of
-    // memory, say so and what is different from the last one that got into a save.
-    const warn = await TauriService.brainPrelaunch(paths, mods.filter((m) => m.enabled).map((m) => m.mod_id));
-    if (warn) {
-      const names = new Map(mods.map((m) => [m.mod_id, m.name]));
-      const text = prelaunchText(warn, (id) => names.get(id) ?? id, i18next.t);
-      if (!(await ask({ title: i18next.t('dialogs.ask.beforePlay'), body: `${text}\n\n${i18next.t('brain.prelaunch.confirm')}`, confirm: i18next.t('dialogs.ask.playAnyway') }))) return;
-    }
-
-    const blockers = playBlockers(health.report?.issues ?? []);
-    if (blockers.length > 0) {
-      const lines = blockers.slice(0, 3).map((i) => `• ${issueText(i)}`).join('\n');
-      const more = blockers.length > 3 ? `\n${i18next.t('app.launch.mustActMore', { count: blockers.length - 3 })}` : '';
-      const body = `${i18next.t('app.launch.mustAct', { count: blockers.length })}\n\n${lines}${more}`;
-      if (!(await ask({ title: i18next.t('dialogs.ask.beforePlay'), body, confirm: i18next.t('dialogs.ask.playAnyway'), danger: true }))) return;
-    }
-
-    // Check if there is an active CLOSED/PACKAGED synthetic merge package (excluding Carrier and Bridge)
-    const hasActiveClosedMergePackage = mods.some(
-      (m) => m.enabled && m.mod_id.startsWith('Z_PZModStudio_') && m.is_packaged === true && m.mod_id !== 'Z_PZModStudio_Bridge' && !m.mod_id.includes('Carrier')
-    );
-
-    const openDraftPackages = mods.filter(
-      (m) => m.mod_id.startsWith('Z_PZModStudio_') && m.mod_id !== 'Z_PZModStudio_Bridge' && !m.mod_id.includes('Carrier') && m.is_packaged === false
-    );
-
-    // A package being edited is switched off: what it fixes is not in the game until it is published.
-    if (!hasActiveClosedMergePackage && openDraftPackages.length > 0) {
-      setPendingLaunchMode(mode);
-      return;
-    }
-    // Files or definitions two mods share are worth merging, never a reason to stop Play: the game
-    // runs and the last mod wins. Diagnostics shows them under "Worth doing".
-    await executeLaunch(mode);
-  };
-
-  const handleResolveConflict = async (
-    conflictId: string,
-    resolvedCode: string,
-    packageFolderName?: string,
-    relativePath?: string
-  ): Promise<boolean> => {
-    // RESOLVED only once the draft is on disk: a failed write shows its red toast and the row
-    // stays as it was, so the Merger never says "saved" for an edit a publish would not carry.
-    const markResolved = () =>
-      setConflicts((prev) =>
-        prev.map((c) =>
-          c.id === conflictId ? { ...c, merged_output: resolvedCode, status: 'RESOLVED' as const } : c
-        )
-      );
-
-    // A mod's own file opened to patch is not in this list -- only one mod ships it, so the scan
-    // never listed it -- and its Save used to find nothing here and write nothing to disk. The
-    // Merger says which path it is; once the package holds the decision the scan lists it too.
-    const targetConflict = conflicts.find((c) => c.id === conflictId);
-    const path = targetConflict?.relative_path ?? relativePath;
-    if (path && paths.user_zomboid_dir) {
-      const saved = await TauriService.saveDraftResolution(
-        paths.user_zomboid_dir,
-        packageFolderName || 'Z_PZModStudio_MergedPatch',
-        path,
-        resolvedCode,
-        'RESOLVED'
-      );
-      if (!saved) return false;
-      markResolved();
-      if (!targetConflict) await handleRescan(packageFolderName);
-      return true;
-    }
-    markResolved();
-    return true;
-  };
-
-
-  const autoPersistProfileChanges = async (updatedMods: ModInfo[]) => {
-    const userDir = paths.user_zomboid_dir || '';
-    const activeModIds = updatedMods.filter((m) => m.enabled).map((m) => m.mod_id);
-    const fullLoadOrder = updatedMods.map((m) => m.mod_id);
-    // A not-installed row that is gone from the new list was removed or replaced by the player;
-    // otherwise the profile keeps what it cannot see (a mod unsubscribed for a while).
-    const kept = new Set(fullLoadOrder);
-    const forget = mods.filter((m) => m.not_installed && !kept.has(m.mod_id)).map((m) => m.mod_id);
-
-    try {
-      await TauriService.saveMasterLoadOrder(userDir, fullLoadOrder, activeModIds, forget);
-    } catch (err) {
-      reportBackendError('Saving the load order', err);
-      // Not saved (a search for the guilty mod holds the list, say): the list shows what is on disk.
-      void handleRefreshMods();
-    }
-  };
-
-  const handleReorderMods = (newOrder: ModInfo[]) => {
-    setMods([...newOrder]);
-    autoPersistProfileChanges(newOrder);
-  };
-
-  /** A switch that brings other mods with it, waiting for the player to see it. */
-  const [pendingPlan, setPendingPlan] = useState<TogglePlan | null>(null);
   /** A mod another screen wants shown in the Mod List. */
   const [modListFocus, setModListFocus] = useState<string | null>(null);
   const show = (tab: ActiveTab, healthTab?: HealthTab | null, target?: string) => {
@@ -1343,166 +608,27 @@ export const App: React.FC = () => {
   // Favorites at hand in the sidebar: the star is one list, shown against the active profile.
   const starMembers = useMemo(() => (activeProfile ? profileMembers(activeProfile) : null), [activeProfile]);
   const starred = useStarredEntries(paths.user_zomboid_dir, mods, starMembers);
-  const applyTogglePlan = (plan: TogglePlan, withExtras: boolean) => {
-    const updated = applyPlan(mods, plan, withExtras);
-    setPendingPlan(null);
-    setMods(updated);
-    autoPersistProfileChanges(updated);
-  };
-
-  /**
-   * Unsubscribed in Browse: the player does not want it, so it leaves the list (and the profile)
-   * instead of staying on as "not installed" once Steam deletes it. Subscribing again brings it back.
-   */
-  const handleUnsubscribed = (modIds: string[]) => {
-    if (modIds.length === 0) return;
-    const gone = new Set(modIds);
-    const updated = mods.filter((m) => !gone.has(m.mod_id));
-    if (updated.length === mods.length) return;
-    setMods(updated);
-    autoPersistProfileChanges(updated);
-  };
-
-  const handleToggleMod = (modId: string) => {
-    const target = mods.find((m) => m.mod_id === modId);
-    if (!target) return;
-    // With a profile active the Studio Link mod stays on: it is how the game shows the profile.
-    if (modId === STUDIO_LINK_MOD_ID && activeProfile && target.enabled) return;
-
-    // An ordinary mod: what it needs comes on with it, what needs it is named before it goes
-    // off, and anything beyond the one mod is shown first.
-    if (!modId.startsWith('Z_PZModStudio_')) {
-      const plan = planToggle(mods, modId);
-      if (!plan) return;
-      if (planIsSimple(plan)) applyTogglePlan(plan, true);
-      else setPendingPlan(plan);
-      return;
-    }
-
-    const isSyntheticFusionPackage =
-      modId.startsWith('Z_PZModStudio_') &&
-      !modId.includes('Carrier') &&
-      modId !== 'Z_PZModStudio_Bridge';
-
-    // Block activation of open / draft packages (is_packaged === false)
-    if (isSyntheticFusionPackage && target.is_packaged === false) {
-      return;
-    }
-
-    {
-      const willEnable = !target.enabled;
-
-      const updated = mods.map((m) => {
-        if (m.mod_id === modId) {
-          return { ...m, enabled: willEnable };
-        }
-        // If enabling a synthetic fusion package, ensure only ONE fusion package is active at a time!
-        // (The Live Bridge companion mod is independent and can remain active simultaneously)
-        if (
-          willEnable &&
-          isSyntheticFusionPackage &&
-          m.mod_id.startsWith('Z_PZModStudio_') &&
-          !m.mod_id.includes('Carrier') &&
-          m.mod_id !== 'Z_PZModStudio_Bridge'
-        ) {
-          return { ...m, enabled: false };
-        }
-        return m;
-      });
-
-      // Persist outside the state updater: updaters may run twice (StrictMode) and must stay pure.
-      setMods(updated);
-      autoPersistProfileChanges(updated);
-    }
-  };
-
-  const handleApplyPresetLoadOrder = (presetLoadOrder: string[], activeIds: string[]) => {
-    const reordered = orderForProfile(mods, presetLoadOrder, activeIds);
-    setMods(reordered);
-    autoPersistProfileChanges(reordered);
-    refreshActiveProfile();
-  };
 
   const handleClearErrorCards = () => {
     setErrorCards([]);
   };
 
-  /**
-   * Developer: the game with only one mod on. The list as it is goes aside (Earlier lists keeps
-   * it too), the mod with what it requires and the Studio's bridge go on, the game starts in
-   * Debug (Windowed), and the list comes back by itself once the game has closed.
-   */
-  // Kept in localStorage too: if the Studio is closed while the game runs, the list is put back
-  // the next time it opens instead of staying at one mod.
-  const [devLaunch, setDevLaunchState] = useState<{ modId: string; since: string; saved: ModInfo[] } | null>(() => {
-    try {
-      const raw = localStorage.getItem(DEV_LAUNCH_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  });
-  const setDevLaunch = (value: { modId: string; since: string; saved: ModInfo[] } | null) => {
-    setDevLaunchState(value);
-    try {
-      if (value) localStorage.setItem(DEV_LAUNCH_KEY, JSON.stringify(value));
-      else localStorage.removeItem(DEV_LAUNCH_KEY);
-    } catch {
-      // Private storage off: the list still comes back while the Studio stays open.
-    }
-  };
-  const devLaunchFromEarlierSession = useRef(devLaunch !== null);
-  const restoreDevList = useCallback(() => {
-    if (!devLaunch) return;
-    devLaunchFromEarlierSession.current = false;
-    const saved = devLaunch.saved;
-    setDevLaunch(null);
-    handleApplyPresetLoadOrder(saved.map((m) => m.mod_id), saved.filter((m) => m.enabled).map((m) => m.mod_id));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [devLaunch, mods]);
-  const launchOnly = async (modId: string) => {
-    const wanted = new Set<string>([modId, 'Z_PZModStudio_Bridge']);
-    const byId = new Map(mods.map((m) => [m.mod_id, m]));
-    const queue = [modId];
-    while (queue.length) {
-      for (const dep of byId.get(queue.shift()!)?.dependencies ?? []) {
-        const found = mods.find((m) => m.mod_id === dep || m.mod_id.endsWith(`/${dep}`));
-        if (found && !wanted.has(found.mod_id)) {
-          wanted.add(found.mod_id);
-          queue.push(found.mod_id);
-        }
-      }
-    }
-    setDevLaunch({ modId, since: new Date().toLocaleTimeString(), saved: mods.map((m) => ({ ...m })) });
-    handleApplyPresetLoadOrder(mods.map((m) => m.mod_id), [...wanted]);
-    await executeLaunch('DEBUG_WINDOWED', mods.map((m) => m.mod_id).filter((id) => wanted.has(id)));
-  };
-  useEffect(() => {
-    if (!devLaunch || mods.length === 0) return;
-    // Left from a session that closed while the game ran: once the game is not running, the
-    // list comes back at the first check.
-    let seenRunning = devLaunchFromEarlierSession.current;
-    const t = setInterval(() => {
-      void TauriService.gameStatus().then((pid) => {
-        if (pid !== null) seenRunning = true;
-        else if (seenRunning) restoreDevList();
-      });
-    }, 5000);
-    return () => clearInterval(t);
-  }, [devLaunch, restoreDevList]);
+  const {
+    pendingLaunchMode, setPendingLaunchMode, playStep, skipNoMergeWarning, setSkipNoMergeWarning, skipDefinitionWarning, setSkipDefinitionWarning,
+    unmergedFiles, unsettledDefinitions, executeLaunch, runSandbox, devLaunch, restoreDevList, launchOnly,
+  } = useLaunch({ paths, mods, activeProfile, health, refreshActiveProfile, show, handleApplyPresetLoadOrder });
 
   const handleSavePaths = async (updatedPaths: StudioPathsUI) => {
     const wasValid = paths.is_valid;
+    setFolderChoices([]);
     const saved = await TauriService.savePathsProfile(updatedPaths);
     setPaths(saved);
     if (saved.is_valid) {
       await refreshActiveProfile(saved.user_zomboid_dir);
       const allSubscribedMods = await TauriService.scanAllInstalledMods(saved);
-      if (allSubscribedMods.length > 0) {
-        setMods([...allSubscribedMods]);
-      }
+      if (allSubscribedMods) setMods([...allSubscribedMods]);
       if (!wasValid) {
-        reportNotice(i18next.t('pathsMissing.found', { count: allSubscribedMods.length }));
+        if (allSubscribedMods) reportNotice(i18next.t('pathsMissing.found', { count: allSubscribedMods.length }));
         show('HOME');
       }
     }
@@ -1510,17 +636,17 @@ export const App: React.FC = () => {
 
   const handleAutoDetect = async () => {
     const wasValid = paths.is_valid;
-    const autoPaths = await TauriService.getAutoPaths();
-    const saved = await TauriService.savePathsProfile(autoPaths);
+    const [found, candidates] = await Promise.all([TauriService.getAutoPaths(), TauriService.zomboidCandidates()]);
+    const detected = autoDetected(paths, found, candidates);
+    const saved = await TauriService.savePathsProfile(detected.paths);
+    setFolderChoices(detected.choose);
     setPaths(saved);
     if (saved.is_valid) {
       await refreshActiveProfile(saved.user_zomboid_dir);
       const allSubscribedMods = await TauriService.scanAllInstalledMods(saved);
-      if (allSubscribedMods.length > 0) {
-        setMods([...allSubscribedMods]);
-      }
+      if (allSubscribedMods) setMods([...allSubscribedMods]);
       if (!wasValid) {
-        reportNotice(i18next.t('pathsMissing.found', { count: allSubscribedMods.length }));
+        if (allSubscribedMods) reportNotice(i18next.t('pathsMissing.found', { count: allSubscribedMods.length }));
         show('HOME');
       }
     }
@@ -1575,7 +701,8 @@ export const App: React.FC = () => {
         profileBuild={activeProfile?.last_played_build ?? null}
         profileTarget={activeProfile?.target_build ?? null}
         onNavigateToProfiles={() => show('PROFILES')}
-        onRunSandbox={handleRunSandbox}
+        onRunSandbox={runSandbox}
+        playStep={playStep}
         paths={paths}
         activeProfileId={activeProfile?.id ?? null}
         onOpenDoctor={() => {
@@ -1595,6 +722,7 @@ export const App: React.FC = () => {
         }}
       />
       {/* A newer PZ Mod Studio on GitHub (once a day; Settings can switch it off). */}
+      {!isInitializing && <ZomboidFolderNotice paths={paths} onChosen={handleSavePaths} />}
       {!isInitializing && <UpdateNotice userZomboidDir={paths.user_zomboid_dir} />}
       {/* Once, for a player who used the Studio before Simple existed: try it? */}
       {!isInitializing && !welcomeOpen && <SimpleOffer />}
@@ -1605,7 +733,7 @@ export const App: React.FC = () => {
       {!isInitializing && <NoticeStrip paths={paths} />}
       {!isInitializing && !welcomeOpen && <KeptVersionsOffer paths={paths} />}
       {/* The help of the screen in front: "?" in the corner, or F1. */}
-      <HelpButton tab={activeTab} />
+      <HelpHost tab={activeTab} />
       {/* Ctrl+F (or the top bar's field): one box that finds anything in the app. */}
       <QuickSearch
         paths={paths}
@@ -1629,8 +757,8 @@ export const App: React.FC = () => {
           hasActiveProfile={!!activeProfile}
           conflictCount={conflicts.length}
           errorCardCount={errorCards.filter((c) => c.severity !== 'WARNING').length}
-          healthErrorCount={health.report?.errors ?? 0}
-          whatsNewCount={whatsNewCount + openCycles}
+          healthErrorCount={todoCount(health.report?.issues ?? []) + openCycles}
+          whatsNewCount={whatsNewCount}
           starred={starred}
           onOpenStarred={showMod}
           onOpenFavorites={openFavorites}
@@ -1677,7 +805,7 @@ export const App: React.FC = () => {
               starred={starred}
               report={health.report}
               checking={health.checking}
-              onPlay={(mode, target) => void handleRunSandbox(mode, target)}
+              onPlay={(mode, target) => void runSandbox(mode, target)}
               go={show}
               onShowMod={showMod}
               onCreateProfile={(start) => {
@@ -1841,6 +969,7 @@ export const App: React.FC = () => {
                 setServersView('HOST');
                 show('SERVERS');
               }}
+              errorCards={errorCards}
               doctor={
                 <Doctor
                   paths={paths}
@@ -1893,8 +1022,6 @@ export const App: React.FC = () => {
               onPackageClosed={() => setOpenedPackageFolder(null)}
               focusRelativePath={mergerFocusPath}
               onFocusHandled={() => setMergerFocusPath(null)}
-              patchFocus={mergerPatchFocus}
-              onPatchFocusHandled={() => setMergerPatchFocus(null)}
               profiles={profiles}
               activeProfileId={activeProfile?.id ?? null}
               onProfilesChanged={() => void refreshActiveProfile()}
@@ -1916,10 +1043,6 @@ export const App: React.FC = () => {
               liveFocus={liveFocus}
               onFocusDone={() => setMonitorFocus(null)}
               onOpenMerger={() => show('MERGER')}
-              onPatchMod={(modId, fileHint, fix) => {
-                setMergerPatchFocus({ modId, fileHint: fileHint ?? null, fix: fix ?? null });
-                show('MERGER');
-              }}
               onSwitchOffMod={async (modName) => {
                 // The log gives a display name, which is what the Mod List shows too.
                 const target = mods.find((m) => m.name === modName || m.mod_id === modName);
@@ -1939,7 +1062,11 @@ export const App: React.FC = () => {
                 show('MOD_LIST');
               }}
               onClearErrorCards={handleClearErrorCards}
-              onDismissErrorCard={(id) => setErrorCards((prev) => prev.filter((c) => c.id !== id))}
+              onDismissErrorCard={(id) => {
+                const card = errorCards.find((c) => c.id === id);
+                if (card && card.log !== 'player2') void TauriService.linkMarkResolved(paths, resolvedEntryOf(card));
+                setErrorCards((prev) => prev.filter((c) => c.id !== id));
+              }}
               onGoToSettings={() => show('SETTINGS')}
             />
           )}
@@ -1963,6 +1090,7 @@ export const App: React.FC = () => {
                 paths={paths}
                 onSavePaths={handleSavePaths}
                 onAutoDetect={handleAutoDetect}
+                folderChoices={folderChoices}
               />
             </div>
           )}
@@ -2058,12 +1186,8 @@ export const App: React.FC = () => {
 
       {/* Launch Warning Modal — an open package, unmerged shared files, or definitions two mods disagree on */}
       {pendingLaunchMode && (() => {
-        const openPackages = mods.filter(
-          (m) => m.mod_id.startsWith('Z_PZModStudio_') && m.mod_id !== 'Z_PZModStudio_Bridge' && !m.mod_id.includes('Carrier') && m.is_packaged === false
-        );
-        const isOpenPackageWarning = openPackages.length > 0 && !mods.some(
-          (m) => m.enabled && m.mod_id.startsWith('Z_PZModStudio_') && m.is_packaged === true && m.mod_id !== 'Z_PZModStudio_Bridge' && !m.mod_id.includes('Carrier')
-        );
+        const openPackages = openDraftPackages(mods);
+        const isOpenPackageWarning = waitsOnOpenPackage(mods);
         const openPackageNames = openPackages.map((p) => p.name || p.mod_id).join(', ');
         const SHOWN = 5;
         // Each part shows while it is not switched off; the box takes the tone of the worst one.

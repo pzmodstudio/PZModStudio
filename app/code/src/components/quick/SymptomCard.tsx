@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Stethoscope } from 'lucide-react';
-import { TauriService } from '../../services/tauri';
+import { sharedBrainOverview } from '../../services/brainShared';
 import type { BrainSessionBrief, StudioPathsUI } from '../../types';
 import { SYMPTOM_STEPS, SymptomId } from '../../utils/symptoms';
 import './symptomCard.css';
@@ -12,6 +12,7 @@ const TAG_TONE = { act: 'is-act', optional: 'is-optional', nothing: 'is-nothing'
 export const crashText = (s: BrainSessionBrief, t: TFunction): string | null => {
   if (s.crash === 'fatal') return s.crash_cause ? t(`brain.crashCause.${s.crash_cause}`) : t('symptom.crash.causeUnknown', { reason: s.crash_reason || '?' });
   if (s.crash === 'out_of_memory' || s.oom) return t('brain.session.crashMemory');
+  if (s.windows_memory) return t('brain.session.windowsMemory');
   return null;
 };
 
@@ -27,7 +28,7 @@ export const SymptomCard: React.FC<{ id: SymptomId; paths: StudioPathsUI; onOpen
   useEffect(() => {
     if (id !== 'crash' || !paths.is_valid) return;
     let live = true;
-    void TauriService.brainOverview(paths)
+    void sharedBrainOverview(paths)
       .then((o) => live && setCause(o ? lastCrash(o.recent, t) : null))
       .catch(() => live && setCause(null));
     return () => {

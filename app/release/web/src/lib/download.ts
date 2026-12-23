@@ -17,7 +17,8 @@ export function download() {
   const tag = `v${latest}`;
   const files = KINDS.map((kind) => {
     const facts: FileFacts = rel?.assets?.[kind] || {};
-    return { kind, name: NAMES[kind](tag), ...facts };
+    const name = NAMES[kind](tag);
+    return { kind, name, ...facts, url: facts.url || ((rel?.date || process.env.WEB_PAGES === '1') && facts.sha256 ? `https://github.com/pzmodstudio/PZModStudio/releases/download/${tag}/${name}` : undefined) };
   });
   return { version: latest, tag, date: rel?.date || '', files };
 }

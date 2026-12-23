@@ -1,6 +1,10 @@
 import i18next from 'i18next';
 import { openWindow } from '../../services/windows';
 
+export const openNewsWindow = (gid: string, title: string) => {
+  if (/^\d+$/.test(gid)) openWindow({ kind: 'news', target: gid, title });
+};
+
 /** A Workshop page or collection in a window of its own. */
 export const openWorkshopWindow = (kind: 'workshop' | 'collection', id: string, title?: string, thumb?: string | null) =>
   openWindow({

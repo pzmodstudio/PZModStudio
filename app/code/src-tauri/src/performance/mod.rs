@@ -22,8 +22,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub mod vanilla;
-#[cfg(test)]
-mod tests;
 
 pub const FILE: &str = "PZModStudio_Performance.json";
 /// A session counts once it spent this long in a game.
@@ -652,7 +650,7 @@ pub fn suggest(baseline: Option<&Measurement>, profiles: &[ProfilePerf], active:
 /// The view, with what changed at a profile's slow-down told by the brain when it read those
 /// sessions' logs (mods updated, with versions).
 pub fn view_for(paths: &crate::vfs::StudioPaths) -> PerformanceView {
-    let Some(z) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(&paths.user_zomboid_dir).into_iter().next() else {
+    let Ok(z) = crate::zomboid_folder::resolve(&paths.user_zomboid_dir) else {
         return PerformanceView { suggestion: Some(Suggestion { code: "measure_vanilla".into(), ..Default::default() }), min_minutes: MIN_MINUTES, ..Default::default() };
     };
     let active = crate::instance_manager::active_profile_on(&z).map(|(id, name, _)| (id, name));
@@ -679,3 +677,6 @@ pub fn view_for(paths: &crate::vfs::StudioPaths) -> PerformanceView {
 fn nearest_session(l: &crate::rules::learned::Learned, at: u64) -> Option<&crate::rules::learned::LearnedSession> {
     l.sessions.iter().filter(|s| s.kind == "client" && s.started.abs_diff(at) <= 900).min_by_key(|s| s.started.abs_diff(at))
 }
+
+#[cfg(test)]
+mod tests;

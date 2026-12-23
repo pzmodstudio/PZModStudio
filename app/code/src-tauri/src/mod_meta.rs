@@ -238,6 +238,12 @@ fn load(user_zomboid_dir: &Path) -> Result<(ModMeta, Option<String>), String> {
     Ok((all, active))
 }
 
+fn load_held(user_zomboid_dir: &Path) -> Result<(crate::file_lock::Held, ModMeta, Option<String>), String> {
+    let held = crate::file_lock::hold_store(user_zomboid_dir, "mod_meta.lock")?;
+    let (all, active) = load(user_zomboid_dir)?;
+    Ok((held, all, active))
+}
+
 /// The notes and the active profile's groups; empty while the file cannot be read (nothing is
 /// written then).
 pub fn read(user_zomboid_dir: &Path) -> ModMeta {
@@ -246,7 +252,7 @@ pub fn read(user_zomboid_dir: &Path) -> ModMeta {
 
 /// [`read`], or why the file cannot be read now.
 pub fn try_read(user_zomboid_dir: &Path) -> Result<ModMeta, String> {
-    let (all, active) = load(user_zomboid_dir)?;
+    let (_held, all, active) = load_held(user_zomboid_dir)?;
     Ok(scoped(&all, active.as_deref()))
 }
 
@@ -286,7 +292,7 @@ pub fn group_images(user_zomboid_dir: &Path) -> Result<Vec<(String, String)>, St
 
 /// Points every group naming a picture in `renames` at its new name (a move into the media folder).
 pub fn rename_group_images(user_zomboid_dir: &Path, renames: &BTreeMap<String, String>) -> Result<(), String> {
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let mut changed = false;
     for g in &mut all.groups {
         if let Some(to) = g.image.as_ref().and_then(|i| renames.get(i)) {
@@ -316,11 +322,11 @@ pub fn set_group_image(user_zomboid_dir: &Path, name: &str, source: &Path) -> Re
     }
     let size = std::fs::metadata(source).map_err(|e| format!("Could not read {}: {}", source.display(), e))?.len();
     if size > GROUP_IMAGE_MAX_BYTES {
-        return Err(format!("The picture is {:.1} MB; a group takes up to {} MB.", size as f64 / 1_048_576.0, GROUP_IMAGE_MAX_BYTES / 1_048_576));
+        return Err(format!("The picture is {}; a group takes up to {}.", crate::disk_usage::size_text(size), crate::disk_usage::size_text(GROUP_IMAGE_MAX_BYTES)));
     }
     // First: moving this folder's old pictures in may rewrite the notes file.
     let root = media_root(user_zomboid_dir)?;
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(name.trim())) else { return Err(format!("There is no group called {}.", name)) };
     if g.locked {
         return Err(STUDIO_OWN.to_string());
@@ -334,7 +340,7 @@ pub fn set_group_image(user_zomboid_dir: &Path, name: &str, source: &Path) -> Re
 
 /// Takes a group's picture away (its file stays in the media folder for reuse).
 pub fn clear_group_image(user_zomboid_dir: &Path, name: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(name.trim())) else { return Err(format!("There is no group called {}.", name)) };
     if g.locked {
         return Err(STUDIO_OWN.to_string());
@@ -352,7 +358,7 @@ pub fn set_group_color(user_zomboid_dir: &Path, name: &str, color: Option<&str>)
             return Err(format!("{} is not one of the group colours ({}).", c, GROUP_COLORS.join(", ")));
         }
     }
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(name.trim())) else { return Err(format!("There is no group called {}.", name)) };
     if g.locked {
         return Err(STUDIO_OWN.to_string());
@@ -395,6 +401,7 @@ pub fn take_out_of_groups(user_zomboid_dir: &Path, gone: &std::collections::Hash
     if !file.is_file() {
         return false;
     }
+    let Ok(_held) = crate::file_lock::hold_store(user_zomboid_dir, "mod_meta.lock") else { return false };
     let Ok(mut all) = read_all(user_zomboid_dir) else { return false };
     let before = all.groups.clone();
     let hidden_before = all.hidden.clone();
@@ -421,13 +428,13 @@ pub fn take_out_of_groups(user_zomboid_dir: &Path, gone: &std::collections::Hash
 
 /// The Link's copy for the profile active now (called when another one is activated).
 pub fn refresh_link_copy(user_zomboid_dir: &Path) {
-    if let Ok((all, active)) = load(user_zomboid_dir) {
+    if let Ok((_held, all, active)) = load_held(user_zomboid_dir) {
         write_link_copy(user_zomboid_dir, &scoped(&all, active.as_deref()));
     }
 }
 
 pub fn set_note(user_zomboid_dir: &Path, mod_id: &str, note: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     if note.trim().is_empty() {
         all.notes.remove(mod_id);
     } else {
@@ -443,7 +450,7 @@ pub fn set_studio_note(user_zomboid_dir: &Path, mod_id: &str, note: &str) -> Res
     if crate::studio_mods::note(mod_id).is_some() {
         return Err(STUDIO_OWN.to_string());
     }
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     if note.trim().is_empty() {
         all.studio_notes.remove(mod_id);
     } else {
@@ -455,7 +462,7 @@ pub fn set_studio_note(user_zomboid_dir: &Path, mod_id: &str, note: &str) -> Res
 
 /// The Studio's note on a group of the active profile (the player's note on it is never touched).
 pub fn set_group_studio_note(user_zomboid_dir: &Path, name: &str, note: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(name)) else { return Err(format!("There is no group called {}.", name)) };
     if g.locked {
         return Err(STUDIO_OWN.to_string());
@@ -489,7 +496,7 @@ pub fn set_in_group_by_studio(user_zomboid_dir: &Path, group: &str, mod_ids: &[S
     if existed || !inside {
         return Ok(meta);
     }
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     if let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(group.trim())) {
         g.by_studio = true;
     }
@@ -508,7 +515,7 @@ fn change_group(user_zomboid_dir: &Path, group: &str, mod_ids: &[String], inside
     if name.is_empty() {
         return Err("A group needs a name.".to_string());
     }
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let mine = |g: &ModGroup| g.profile == active;
     let at = match all.groups.iter().position(|g| mine(g) && g.name.eq_ignore_ascii_case(name)) {
         Some(i) if all.groups[i].locked => return Err(STUDIO_OWN.to_string()),
@@ -540,7 +547,7 @@ pub fn rename_group(user_zomboid_dir: &Path, from: &str, to: &str) -> Result<Mod
     if to.is_empty() {
         return Err("A group needs a name.".to_string());
     }
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let from = from.trim();
     if !all.groups.iter().any(|g| g.profile == active && g.name.eq_ignore_ascii_case(from)) {
         return Err(format!("There is no group called {}.", from));
@@ -561,7 +568,7 @@ pub fn rename_group(user_zomboid_dir: &Path, from: &str, to: &str) -> Result<Mod
 }
 
 pub fn set_group_note(user_zomboid_dir: &Path, name: &str, note: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(name.trim())) else { return Err(format!("There is no group called {}.", name)) };
     if g.locked {
         return Err(STUDIO_OWN.to_string());
@@ -572,7 +579,7 @@ pub fn set_group_note(user_zomboid_dir: &Path, name: &str, note: &str) -> Result
 }
 
 pub fn delete_group(user_zomboid_dir: &Path, name: &str) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let name = name.trim();
     let Some(g) = all.groups.iter().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(name)) else { return Err(format!("There is no group called {}.", name)) };
     if g.locked {
@@ -585,7 +592,7 @@ pub fn delete_group(user_zomboid_dir: &Path, name: &str) -> Result<ModMeta, Stri
 
 /// Hides mods from the active profile's Mod List, or shows them again. They stay on and work.
 pub fn set_mods_hidden(user_zomboid_dir: &Path, mod_ids: &[String], hidden: bool) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let key = hidden_key(active.as_deref());
     let list = all.hidden.entry(key.clone()).or_default();
     for id in mod_ids {
@@ -611,7 +618,7 @@ pub fn set_mods_hidden(user_zomboid_dir: &Path, mod_ids: &[String], hidden: bool
 /// Hides a group of the active profile from the Mod List (its mods with it), or shows it again.
 /// The Studio's own group can be hidden too.
 pub fn set_group_hidden(user_zomboid_dir: &Path, name: &str, hidden: bool) -> Result<ModMeta, String> {
-    let (mut all, active) = load(user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(user_zomboid_dir)?;
     let Some(g) = all.groups.iter_mut().find(|g| g.profile == active && g.name.eq_ignore_ascii_case(name.trim())) else { return Err(format!("There is no group called {}.", name)) };
     g.hidden = hidden;
     save(user_zomboid_dir, &all, active.as_deref())?;
@@ -629,7 +636,20 @@ mod tests {
     }
 
     #[test]
+    fn notes_written_at_once_are_all_kept() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let d = dir();
+        let z = d.clone();
+        crate::file_lock::race::in_threads(4, 20, move |w, i| {
+            set_note(&z, &format!("Mod{}_{}", w, i), "note").unwrap();
+        });
+        assert_eq!(read_all(&d).unwrap().notes.len(), 80);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn notes_and_groups_are_kept_and_written_for_the_link() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = dir();
         set_note(&d, "A", "breaks with B\tsometimes\nreally").unwrap();
         set_in_group(&d, "Weapons", &["A".into(), "B".into()], true).unwrap();
@@ -655,6 +675,7 @@ mod tests {
 
     #[test]
     fn the_studio_s_notes_never_touch_the_player_s() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = dir();
         std::fs::create_dir_all(&d).unwrap();
         set_note(&d, "A", "mine").unwrap();
@@ -697,6 +718,7 @@ mod tests {
 
     #[test]
     fn a_file_that_does_not_read_is_never_written_over() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = dir();
         let bad = "{ \"notes\": { \"A\": \"my precious note\", } ";
         std::fs::write(path(&d), bad).unwrap();
@@ -712,6 +734,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_held_file_is_never_written_over() {
+        let _home = crate::zomboid_folder::empty_test_home();
         use std::os::windows::fs::OpenOptionsExt;
         let d = dir();
         set_note(&d, "A", "mine").unwrap();
@@ -737,6 +760,7 @@ mod tests {
 
     #[test]
     fn every_profile_has_the_studio_s_group_and_it_is_the_studio_s() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = with_profile("p1");
         let meta = read(&d);
         let g = meta.groups.iter().find(|g| g.name == crate::studio_mods::GROUP).expect("made");
@@ -766,6 +790,7 @@ mod tests {
 
     #[test]
     fn hidden_mods_are_each_profile_s_own() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = with_profile("p1");
         let meta = set_mods_hidden(&d, &["A".into(), "\\B".into(), "A".into()], true).unwrap();
         assert_eq!(meta.hidden_mods, vec!["A", "B"]);
@@ -789,6 +814,7 @@ mod tests {
 
     #[test]
     fn mods_gone_leave_the_groups_and_the_notes_stay() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = dir();
         set_note(&d, "Gone", "my note").unwrap();
         set_in_group(&d, "Cars", &["A".into(), "Gone".into()], true).unwrap();
@@ -812,6 +838,7 @@ mod tests {
 
     #[test]
     fn the_studio_never_drops_the_player_s_group_and_names_match_in_any_case() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = dir();
         set_in_group(&d, "My fixes", &["A".into()], true).unwrap();
         set_group_note(&d, "my fixes", "keep these").unwrap();
@@ -840,6 +867,7 @@ mod tests {
 
     #[test]
     fn a_group_s_picture_is_copied_into_the_media_folder_and_checked() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = with_profile("p1");
         let src = d.join("pick");
         std::fs::create_dir_all(&src).unwrap();
@@ -862,7 +890,7 @@ mod tests {
         assert!(set_group_image(&d, "My Cars!", &txt).is_err());
         let big = src.join("big.jpg");
         std::fs::write(&big, vec![0u8; (GROUP_IMAGE_MAX_BYTES + 1) as usize]).unwrap();
-        assert!(set_group_image(&d, "My Cars!", &big).unwrap_err().contains("5 MB"));
+        assert!(set_group_image(&d, "My Cars!", &big).unwrap_err().contains("up to 5.0 MB"));
         // Replaced, removed, deleted: the copies stay for reuse, in use by nothing.
         let webp = src.join("b.webp");
         std::fs::write(&webp, b"RIFF\0\0\0\0WEBPVP8 ").unwrap();
@@ -888,6 +916,7 @@ mod tests {
 
     #[test]
     fn old_group_pictures_move_into_the_media_folder_and_the_groups_follow() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = with_profile("p1");
         set_in_group(&d, "Cars", &["A".into()], true).unwrap();
         set_in_group(&d, "Guns", &["B".into()], true).unwrap();
@@ -932,6 +961,7 @@ mod tests {
 
     #[test]
     fn a_group_s_colour_is_one_of_the_palette() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = with_profile("p1");
         set_in_group(&d, "UI", &["A".into()], true).unwrap();
         let meta = set_group_color(&d, "UI", Some("sky")).unwrap();
@@ -946,6 +976,7 @@ mod tests {
 
     #[test]
     fn the_studio_s_group_takes_no_picture_or_colour() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let d = with_profile("p1");
         let png = d.join("a.png");
         std::fs::write(&png, b"png").unwrap();

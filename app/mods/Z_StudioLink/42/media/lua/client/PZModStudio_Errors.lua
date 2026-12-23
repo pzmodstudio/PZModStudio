@@ -42,12 +42,13 @@ local Link = PZModStudioLink
 local text = Link.text
 local plainId = Link.plainId
 
--- What was already read of the list, kept across Lua reloads (the list is the game's, and a
--- reload does not empty it): seen=<count>, first=<the first entry's start>, at=<when it was
--- last looked at>. A file not looked at for a while is from an earlier game: all is new.
 local SEEN_FILE = "PZModStudio_LinkErrors.txt"
 local SEEN_FRESH_SECONDS = 45
+local SEEN_SAME_RUN_SECONDS = 600
 local SEEN_WRITE_SECONDS = 15
+local REREAD_ENTRIES = 2000
+local RESOLVED_FILE = "PZModStudio_LinkResolved.txt"
+local SWEEP_SECONDS = 5
 local CHECK_SECONDS = 1
 local MAX_KEPT = 200
 
@@ -63,19 +64,21 @@ local function firstLine(s)
 end
 
 local function readSeen()
-    local seen, first, at = nil, nil, nil
+    local saved = {}
     local file = getFileReader(SEEN_FILE, false)
-    if not file then return nil, nil, nil end
+    if not file then return saved end
     local line = file:readLine()
     while line ~= nil do
         local key, value = string.match(line, "^(%a+)=(.*)$")
-        if key == "seen" then seen = tonumber(value) end
-        if key == "first" then first = value end
-        if key == "at" then at = tonumber(value) end
+        if key == "first" or key == "last" then
+            saved[key] = value
+        elseif key then
+            saved[key] = tonumber(value)
+        end
         line = file:readLine()
     end
     file:close()
-    return seen, first, at
+    return saved
 end
 
 local function writeSeen()
@@ -84,8 +87,24 @@ local function writeSeen()
     file:write("seen=" .. tostring(Errors.seen or 0) .. "\n")
     file:write("first=" .. (Errors.first or "") .. "\n")
     file:write("at=" .. tostring(Link.now()) .. "\n")
+    file:write("closed=" .. tostring(Errors.closedEntry or 0) .. "\n")
+    file:write("hidden=" .. (Errors.hidden and "1" or "0") .. "\n")
+    file:write("last=" .. (Errors.lastLine or "") .. "\n")
+    file:write("run=" .. tostring(Errors.runStart or 0) .. "\n")
     file:close()
     Errors.wroteAt = Link.now()
+end
+
+local function entryLine(entry)
+    return string.sub((string.gsub(tostring(entry), "[\r\n\t]", " ")), 1, 80)
+end
+
+local function sameRun(saved, list, n, first)
+    if not saved.seen or not saved.at or saved.first ~= first or saved.seen > n then return false end
+    local age = math.abs(Link.now() - saved.at)
+    if age <= SEEN_FRESH_SECONDS then return true end
+    if age > SEEN_SAME_RUN_SECONDS or saved.seen < 1 or not saved.last then return false end
+    return entryLine(list:get(saved.seen - 1)) == saved.last
 end
 
 --- The levels of a "STACK TRACE" entry: { mod = name or nil (the game's own), line = text }.
@@ -273,8 +292,10 @@ function Errors.whereOf(e)
     return Errors.noModText(e.last or e)
 end
 
-local function add(err)
+local function add(err, entry)
     err.frames = err.frames or {}
+    err.entry = entry or 0
+    err.time = Errors.quiet and (Errors.runStart or 0) or Link.now()
     settle(err)
     -- Without its stack yet: the same exception came before with one (a pcall'd Java call that
     -- throws on every key press, say), so it is that mod's until its own stack comes. The game
@@ -302,7 +323,7 @@ local function add(err)
     if #Errors.history > MAX_KEPT then table.remove(Errors.history, 1) end
     blameText(err)
     -- On disk too, once the rest of its entries had their chance to come (Errors.logFlush).
-    if Errors.logAdd then pcall(Errors.logAdd, err) end
+    if Errors.logAdd and not Errors.quiet then pcall(Errors.logAdd, err) end
 end
 
 --- The session's errors after the last Clear (all of them before one), oldest first. The ones
@@ -315,36 +336,66 @@ function Errors.recent()
     return out
 end
 
+local function restore(quietUntil)
+    Errors.restoring = false
+    local kept, old = {}, 0
+    for _, err in ipairs(Errors.batch) do
+        if (err.entry or 0) >= (Errors.closedEntry or 0) then
+            table.insert(kept, err)
+            if (err.entry or 0) < quietUntil then old = old + 1 end
+        end
+    end
+    Errors.batch = kept
+    Errors.hidden = Errors.restoreHidden == true and #kept > 0
+    Errors.hiddenWith = old
+    Errors.reshow = true
+end
+
 --- Reads what the game added to its list since the last look. True when there is something new.
 function Errors.collect()
     local ok, list = pcall(getLuaDebuggerErrors)
     if not ok or not list then return false end
     local n = list:size()
+    if Errors.runStart == nil then Errors.runStart = Link.now() end
     if n == 0 then
         Errors.seen = 0
+        Errors.closedEntry = 0
+        Errors.lastLine = nil
         return false
     end
     local first = string.sub(firstLine(tostring(list:get(0))), 1, 80)
     Errors.first = first
+    local quietUntil = 0
     if Errors.seen == nil then
-        -- After a Lua reload the game's list still holds what was shown before it.
-        local seen, firstSeen, at = readSeen()
-        local fresh = at ~= nil and math.abs(Link.now() - at) <= SEEN_FRESH_SECONDS
-        if fresh and seen and firstSeen == first and seen <= n then Errors.seen = seen else Errors.seen = 0 end
+        local saved = readSeen()
+        Errors.seen = 0
+        Errors.closedEntry = 0
+        if sameRun(saved, list, n, first) then
+            Errors.seen = math.max(0, saved.seen - REREAD_ENTRIES)
+            quietUntil = saved.seen
+            Errors.runStart = saved.run or 0
+            Errors.closedEntry = saved.closed or 0
+            Errors.restoreHidden = saved.hidden == 1
+            Errors.restoring = true
+        end
     end
-    if n < Errors.seen then Errors.seen = 0 end
+    if n < Errors.seen then
+        Errors.seen = 0
+        Errors.closedEntry = 0
+    end
     if n == Errors.seen then return false end
     -- The game can add one error's entries over two frames, so the last error read stays open:
     -- its stack, or its Java exception, may come on the next look. An error from an event
     -- handler has no "-----" entry: it starts with its stack, and its message is the Java
     -- exception's first line. The stack written again after the exception closes the error.
     for i = Errors.seen, n - 1 do
+        Errors.quiet = i < quietUntil
         local entry = tostring(list:get(i))
         local last = Errors.lastRead
         if last and last.closed then last = nil end
         if string.find(entry, "^%-%-%-%-%-") then
             local message = string.match(entry, "^[^\n]*\n(.*)$") or entry
-            add({ message = string.match(message, "^%s*(.-)%s*$") })
+            add({ message = string.match(message, "^%s*(.-)%s*$") }, i)
         elseif string.find(entry, "STACK TRACE", 1, true) then
             if last and (#last.frames == 0 or last.borrowed) then
                 last.frames = framesOf(entry)
@@ -357,7 +408,7 @@ function Errors.collect()
             elseif last and last.sawJava then
                 last.closed = true
             else
-                add({ frames = framesOf(entry) })
+                add({ frames = framesOf(entry) }, i)
             end
         elseif last and (string.find(entry, "^java%.") or string.find(entry, "KahluaThread", 1, true)) then
             if not last.sawJava then
@@ -369,13 +420,16 @@ function Errors.collect()
             -- An entry of another shape starts an error of its own; a Java exception that starts one
             -- (a pcall'd call into Java threw) reads as the same message its stack's error would.
             if string.find(entry, "^java%.") then
-                add({ message = plainMessage(firstLine(entry)), sawJava = true, fromJava = true })
+                add({ message = plainMessage(firstLine(entry)), sawJava = true, fromJava = true }, i)
             else
-                add({ message = firstLine(entry) })
+                add({ message = firstLine(entry) }, i)
             end
         end
     end
+    Errors.quiet = false
     Errors.seen = n
+    Errors.lastLine = entryLine(list:get(n - 1))
+    if Errors.restoring then restore(quietUntil) end
     pcall(writeSeen)
     return true
 end
@@ -1505,6 +1559,7 @@ function Errors.close()
     Errors.batch = {}
     Errors.hidden = false
     Errors.at = nil
+    Errors.closedEntry = Errors.seen or 0
     if Errors.panel then
         keepPlace(Errors.panel, "notice")
         remove(Errors.panel)
@@ -1512,6 +1567,7 @@ function Errors.close()
     end
     remove(Errors.badge)
     Errors.badge = nil
+    if Errors.seen then pcall(writeSeen) end
 end
 
 --- The notice as a badge: where the player left the badge, else where its hide button was. New
@@ -1527,6 +1583,7 @@ function Errors.hide()
     remove(panel)
     Errors.panel = nil
     Errors.show()
+    if Errors.seen then pcall(writeSeen) end
 end
 
 --- The notice again: where the player left it, else its hide button where the badge was.
@@ -1539,6 +1596,7 @@ function Errors.unhide()
         Errors.badge = nil
     end
     Errors.show()
+    if Errors.seen then pcall(writeSeen) end
 end
 
 local function showBadge()
@@ -1625,6 +1683,7 @@ function Errors.showAll()
     if #recent == 0 then return end
     Errors.batch = {}
     for _, err in ipairs(recent) do table.insert(Errors.batch, err) end
+    Errors.closedEntry = recent[1].entry or 0
     Errors.hidden = false
     if Errors.badge then
         remove(Errors.badge)
@@ -1675,6 +1734,77 @@ end
 
 -- ------------------------------------------------------------------ watching
 
+local function baseOf(place)
+    return string.lower(string.match(place or "", "([^/\\]*)$") or "")
+end
+
+local function readResolved()
+    local out = {}
+    local file = getFileReader(RESOLVED_FILE, false)
+    if not file then return out end
+    local line = file:readLine()
+    while line ~= nil do
+        local t, mod, place, message = string.match(line, "^(%d+)\t([^\t]*)\t([^\t]*)\t(.*)$")
+        if t then table.insert(out, { time = tonumber(t), mod = mod, place = baseOf(place), message = message }) end
+        line = file:readLine()
+    end
+    file:close()
+    return out
+end
+
+function Errors.resolvedBy(err, line)
+    if (err.time or 0) > line.time then return false end
+    local mod = err.mod or err.textMod or ""
+    if mod ~= "" and line.mod ~= "" and mod ~= line.mod then return false end
+    local at = failedAt(err)
+    if at and line.place ~= "" and baseOf(at) == line.place then return true end
+    local message = string.gsub(firstLine(err.message or ""), "\t", " ")
+    message = string.match(message, "^%s*(.-)%s*$") or ""
+    return string.len(message) >= 4 and string.find(line.message, message, 1, true) ~= nil
+end
+
+local function activeIds()
+    local on, any = {}, false
+    local ok = pcall(function()
+        local mods = getActivatedMods()
+        for i = 0, mods:size() - 1 do
+            on[plainId(tostring(mods:get(i)))] = true
+            any = true
+        end
+    end)
+    if not ok or not any then return nil end
+    return on
+end
+
+local function modOff(err, on)
+    local name = err.mod or err.textMod
+    local id = name and Errors.idOf(name)
+    return id ~= nil and not on[id]
+end
+
+function Errors.sweep()
+    if #Errors.batch == 0 then return end
+    local on = activeIds()
+    local okRead, resolved = pcall(readResolved)
+    if not okRead then resolved = {} end
+    local kept = {}
+    for _, err in ipairs(Errors.batch) do
+        local drop = on ~= nil and modOff(err, on)
+        for _, line in ipairs(resolved) do
+            if not drop and Errors.resolvedBy(err, line) then drop = true end
+        end
+        if not drop then table.insert(kept, err) end
+    end
+    if #kept == #Errors.batch then return end
+    Errors.batch = kept
+    Errors.hiddenWith = math.min(Errors.hiddenWith or 0, #kept)
+    if #kept == 0 then
+        Errors.close()
+    elseif Errors.panel then
+        Errors.reopen()
+    end
+end
+
 local function check()
     local t = Link.now()
     if Errors.checkedAt and t - Errors.checkedAt < CHECK_SECONDS then return end
@@ -1690,7 +1820,16 @@ local function check()
         Errors.logFailed = true
         print("[StudioLink] the error log failed: " .. tostring(errLog))
     end
-    if not fresh then return end
+    if not Errors.sweptAt or t - Errors.sweptAt >= SWEEP_SECONDS then
+        Errors.sweptAt = t
+        local okSweep, errSweep = pcall(Errors.sweep)
+        if not okSweep and not Errors.sweepFailed then
+            Errors.sweepFailed = true
+            print("[StudioLink] the error notice's resolved check failed: " .. tostring(errSweep))
+        end
+    end
+    if not fresh and not Errors.reshow then return end
+    Errors.reshow = false
     if #Errors.batch > 0 and not Errors.otherShows() then Errors.show() end
 end
 
@@ -1716,15 +1855,19 @@ end
 -- The menu (OnFETick runs there) and the game, paused too.
 if Events.OnFETick then Events.OnFETick.Add(safeCheck) end
 if Events.OnTickEvenPaused then Events.OnTickEvenPaused.Add(safeCheck) elseif Events.OnTick then Events.OnTick.Add(safeCheck) end
--- Entering a game or the menu rebuilds the screen: the notice is made again for what is new.
--- Its spots from the menu are not the game's (the game has its clock up there); the places the
--- player left them in are kept apart for each (Places).
+local function forget()
+    pcall(remove, Errors.panel)
+    pcall(remove, Errors.badge)
+    Errors.panel = nil
+    Errors.badge = nil
+    Errors.at = nil
+    Errors.badgeAt = nil
+    Errors.reshow = true
+end
+
 if Events.OnGameStart then
     Events.OnGameStart.Add(function()
-        Errors.panel = nil
-        Errors.badge = nil
-        Errors.at = nil
-        Errors.badgeAt = nil
+        forget()
         Errors.logInGame = true
         -- A Clear lasts for its game.
         Errors.clearedN = 0
@@ -1732,9 +1875,9 @@ if Events.OnGameStart then
         Errors.clearedAt = nil
     end)
 end
--- The log's markers: back to the main menu from a game, and a server that dropped the game.
 if Events.OnMainMenuEnter then
     Events.OnMainMenuEnter.Add(function()
+        forget()
         if Errors.logInGame then
             Errors.logInGame = false
             pcall(Errors.logMark, "back to the main menu")

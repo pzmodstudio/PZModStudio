@@ -82,15 +82,6 @@ export interface OwnSound {
   data_url: string;
 }
 
-/** A size said plainly: KB under a megabyte, MB with one decimal under ten. */
-export const mediaSize = (bytes: number): string => {
-  if (bytes < 1024 * 1024) return `${Math.max(bytes > 0 ? 1 : 0, Math.round(bytes / 1024))} KB`;
-  const mb = bytes / (1024 * 1024);
-  if (mb < 10) return `${mb.toFixed(1)} MB`;
-  if (mb < 1024) return `${Math.round(mb)} MB`;
-  return `${(mb / 1024).toFixed(1)} GB`;
-};
-
 /** Removable here: the Studio copied it in and nothing uses it now. */
 export const canRemoveMedia = (f: MediaFile): boolean => f.studio_made && f.used_by.length === 0;
 

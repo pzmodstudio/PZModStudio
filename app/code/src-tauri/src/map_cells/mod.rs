@@ -155,22 +155,24 @@ fn mod_roots(workshop_dir: &str, user_zomboid_dir: &Path) -> Vec<(PathBuf, Optio
     out
 }
 
+struct ModFields {
+    id: String,
+    name: String,
+    tiles: Vec<String>,
+    tiledefs: Vec<(String, u32)>,
+}
+
+fn fields_of(text: &str) -> Option<ModFields> {
+    let info = crate::catalog::modinfo::parse_game_mod_info(text);
+    let (id, name) = crate::load_order::mod_info::identity_of(&info)?;
+    let tiles = info.packs.iter().map(|p| format!("pack {}", p)).chain(info.tiledefs.iter().map(|(file, number)| format!("tiledef {} {}", file, number))).collect();
+    Some(ModFields { id, name, tiles, tiledefs: info.tiledefs })
+}
+
 /// A mod's id, name, and the tile packs and tile definitions its mod.info names.
-fn mod_info_fields(root: &Path) -> Option<(String, String, Vec<String>)> {
+fn mod_info_fields(root: &Path) -> Option<ModFields> {
     let info = [root.join("42").join("mod.info"), root.join("mod.info")].into_iter().find(|p| p.is_file())?;
-    let text = std::fs::read_to_string(info).ok()?;
-    let field = |k: &str| text.lines().find_map(|l| l.trim().strip_prefix(k).map(|v| v.trim().to_string()));
-    let id = crate::load_order::mod_info::sanitize_mod_id(&field("id=")?);
-    let name = field("name=").unwrap_or_else(|| id.clone());
-    let tiles: Vec<String> = text
-        .lines()
-        .filter_map(|l| {
-            let l = l.trim();
-            l.strip_prefix("pack=").map(|v| format!("pack {}", v.trim())).or_else(|| l.strip_prefix("tiledef=").map(|v| format!("tiledef {}", v.trim())))
-        })
-        .filter(|v| !v.ends_with(' '))
-        .collect();
-    Some((id, name, tiles))
+    fields_of(&String::from_utf8_lossy(&std::fs::read(info).ok()?))
 }
 
 /// Where map folders clash: cells in common, neither naming the other in `lots=`.
@@ -210,14 +212,9 @@ pub fn map_cells(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Pa
     let mut related: BTreeMap<String, MapRelated> = BTreeMap::new();
     let mut tiledefs: Vec<(String, String, String, u32, bool)> = Vec::new();
     for (root, wid) in mod_roots(workshop_dir, user_zomboid_dir) {
-        let Some((mod_id, mod_name, tiles)) = mod_info_fields(&root) else { continue };
-        for t in &tiles {
-            if let Some(rest) = t.strip_prefix("tiledef ") {
-                let mut parts = rest.split_whitespace();
-                if let (Some(def), Some(Ok(number))) = (parts.next(), parts.next().map(str::parse::<u32>)) {
-                    tiledefs.push((mod_id.clone(), mod_name.clone(), def.to_string(), number, active.contains(&mod_id)));
-                }
-            }
+        let Some(ModFields { id: mod_id, name: mod_name, tiles, tiledefs: defs }) = mod_info_fields(&root) else { continue };
+        for (def, number) in defs {
+            tiledefs.push((mod_id.clone(), mod_name.clone(), def, number, active.contains(&mod_id)));
         }
         let mut note = |kind: &str, detail: String| {
             let r = related.entry(mod_id.clone()).or_insert_with(|| MapRelated {
@@ -339,12 +336,30 @@ mod tests {
         assert_eq!((c[1].number, c[1].both_active), (900, false));
     }
 
+    #[test]
+    fn a_mods_tiles_are_read_the_way_the_game_reads_them() {
+        let read = |text: &str| fields_of(text).map(|f| (f.id, f.name, f.tiles, f.tiledefs));
+        let tiledefs = |defs: &[(&str, u32)]| defs.iter().map(|(f, n)| (f.to_string(), *n)).collect::<Vec<_>>();
+        assert_eq!(
+            read("id=T\nname=Tiles\npack=mytex type=ui\r\ntiledef=my_tiles 7811\r\n"),
+            Some(("T".into(), "Tiles".into(), vec!["pack mytex".to_string(), "tiledef my_tiles 7811".to_string()], tiledefs(&[("my_tiles", 7811)])))
+        );
+        assert_eq!(read("id=T\ntiledef=a 100\ntiledef=b 8189\n").map(|f| f.3), Some(tiledefs(&[("a", 100), ("b", 8189)])));
+        for bad in ["tiledef=a 99", "tiledef=a 8190", "tiledef=a 100 extra", "tiledef=a", "tiledef="] {
+            assert_eq!(read(&format!("id=T\n{}\n", bad)).map(|f| f.3), Some(Vec::new()), "{}", bad);
+        }
+        assert_eq!(read("id=T\n pack=a\n\tpack=b\npack=\n").map(|f| f.2), Some(vec!["pack a".to_string(), "pack b".to_string()]));
+        assert_eq!(read("\u{feff}id=T\npack=x\n"), None);
+        assert_eq!(read(" id=T\npack=x\n"), None);
+        assert_eq!(read("id=A\nid=B\npack=x\n").map(|f| (f.0, f.2)), Some(("B".into(), vec!["pack x".to_string()])));
+    }
+
     /// Live: `cargo test -- --ignored live_map_cells --nocapture` on this PC's game and mods.
     #[test]
     #[ignore]
     fn live_map_cells() {
         let p = crate::vfs::studio_paths();
-        let m = map_cells(&p.pz_install_dir, &p.workshop_dir, Path::new(&p.user_zomboid_dir));
+        let m = map_cells(&p.pz_install_dir, &p.workshop_dir, &crate::zomboid_folder::resolve(&p.user_zomboid_dir).unwrap());
         println!("vanilla {} cells", m.vanilla.len());
         if let Ok(out) = std::env::var("PZMS_DUMP") {
             std::fs::write(out, serde_json::to_string(&m).unwrap()).unwrap();

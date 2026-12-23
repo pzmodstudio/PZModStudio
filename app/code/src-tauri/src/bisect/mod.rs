@@ -11,6 +11,8 @@
 //! `Zomboid/PZModStudio_Bisect.json` after every answer, so closing the Studio between launches
 //! does not lose it, and the list switched on before it started is kept there to be restored.
 
+pub mod commands;
+
 use crate::studio_home::StudioJoin;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -238,17 +240,17 @@ fn trial_list(session: &BisectSession) -> Vec<String> {
         .collect()
 }
 
-fn session_path(user_zomboid_dir: &str) -> PathBuf {
-    Path::new(user_zomboid_dir).studio("PZModStudio_Bisect.json")
+fn session_path(user_zomboid_dir: &str) -> Result<PathBuf, String> {
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?.studio("PZModStudio_Bisect.json"))
 }
 
 /// The hunt on disk, if there is one, with the answer the log of the game played since the trial
 /// began suggests. A file that cannot be understood is treated as none.
 pub fn load(user_zomboid_dir: &str) -> Option<BisectSession> {
-    let text = std::fs::read_to_string(session_path(user_zomboid_dir)).ok()?;
+    let text = std::fs::read_to_string(session_path(user_zomboid_dir).ok()?).ok()?;
     let mut session: BisectSession = serde_json::from_str(&text).ok()?;
     if session.phase != BisectPhase::Done {
-        let console = Path::new(user_zomboid_dir).join("console.txt");
+        let console = crate::zomboid_folder::resolve(user_zomboid_dir).ok()?.join("console.txt");
         let written = std::fs::metadata(&console).ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
         if written > session.trial_started && session.trial_started > 0 {
             if let Ok(bytes) = std::fs::read(&console) {
@@ -274,7 +276,7 @@ pub fn suggest(session: &BisectSession, console: &str, written: u64) -> Option<S
 }
 
 fn save(user_zomboid_dir: &str, session: &BisectSession) -> Result<(), String> {
-    let path = session_path(user_zomboid_dir);
+    let path = session_path(user_zomboid_dir)?;
     let mut stored = session.clone();
     stored.suggested = None;
     let text = serde_json::to_string_pretty(&stored).map_err(|e| e.to_string())?;
@@ -303,7 +305,25 @@ fn check_profile(user_zomboid_dir: &str, session: &BisectSession) -> Result<(), 
 }
 
 fn forget(user_zomboid_dir: &str) {
-    let _ = std::fs::remove_file(session_path(user_zomboid_dir));
+    if let Ok(path) = session_path(user_zomboid_dir) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+fn ended_path(user_zomboid_dir: &str) -> Result<PathBuf, String> {
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?.studio("PZModStudio_BisectEnded.txt"))
+}
+
+fn finish(user_zomboid_dir: &str, session: &BisectSession) {
+    if let Ok(path) = ended_path(user_zomboid_dir) {
+        let _ = crate::load_order::ini_parser::atomic_write(&path, session.started_at.clone());
+    }
+    forget(user_zomboid_dir);
+}
+
+pub fn last_ended(user_zomboid_dir: &str) -> Option<String> {
+    let text = std::fs::read_to_string(ended_path(user_zomboid_dir).ok()?).ok()?;
+    Some(text.trim().to_string()).filter(|t| !t.is_empty())
 }
 
 fn now() -> String {
@@ -396,6 +416,24 @@ fn next_trial(session: &mut BisectSession) {
     session.launches_left = left_for(lo, hi);
 }
 
+fn split_active(mods: &[BisectMod]) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let original_active: Vec<String> = mods.iter().filter(|m| m.enabled).map(|m| m.mod_id.clone()).collect();
+    let always_on = always_on_set(mods);
+    let candidates: Vec<String> = original_active.iter().filter(|id| !always_on.contains(id)).cloned().collect();
+    (original_active, always_on, candidates)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HuntEstimate {
+    pub candidates: usize,
+    pub launches: u32,
+}
+
+pub fn estimate(mods: &[BisectMod]) -> Option<HuntEstimate> {
+    let (_, _, candidates) = split_active(mods);
+    (candidates.len() >= 2).then(|| HuntEstimate { candidates: candidates.len(), launches: launches_left(candidates.len()) })
+}
+
 /// A hunt that starts from what is already suspected, and knows whether the problem shows every
 /// time and which log text shows it.
 ///
@@ -406,9 +444,7 @@ fn next_trial(session: &mut BisectSession) {
 /// as halving does; when the problem does not show every time, a "no longer happens" counts only
 /// once it is said twice for the same trial.
 pub fn start_with(mod_list_ini_path: &str, user_zomboid_dir: &str, mods: &[BisectMod], options: &BisectOptions) -> Result<BisectSession, String> {
-    let original_active: Vec<String> = mods.iter().filter(|m| m.enabled).map(|m| m.mod_id.clone()).collect();
-    let always_on = always_on_set(mods);
-    let candidates: Vec<String> = original_active.iter().filter(|id| !always_on.contains(id)).cloned().collect();
+    let (original_active, always_on, candidates) = split_active(mods);
 
     if candidates.len() < 2 {
         return Err(format!(
@@ -419,6 +455,7 @@ pub fn start_with(mod_list_ini_path: &str, user_zomboid_dir: &str, mods: &[Bisec
         ));
     }
 
+    crate::jobs::note_for("bisect_start", "first_trial");
     let weights: BTreeMap<String, f64> = candidates.iter().map(|c| (c.clone(), options.priors.get(c).copied().unwrap_or(1.0).max(1.0))).collect();
     // The most suspect first; the list's own order among equals.
     let mut order = candidates.clone();
@@ -572,7 +609,7 @@ pub fn answer(mod_list_ini_path: &str, user_zomboid_dir: &str, still_happens: bo
     write_mod_list_ini(mod_list_ini_path, &to_write)?;
 
     if session.phase == BisectPhase::Done {
-        forget(user_zomboid_dir);
+        finish(user_zomboid_dir, &session);
     } else {
         save(user_zomboid_dir, &session)?;
     }
@@ -595,7 +632,7 @@ pub fn stop(
         .cloned()
         .collect();
     write_mod_list_ini(mod_list_ini_path, &restored)?;
-    forget(user_zomboid_dir);
+    finish(user_zomboid_dir, &session);
     Ok(restored)
 }
 
@@ -646,6 +683,15 @@ mod tests {
     }
 
     #[test]
+    fn the_estimate_counts_what_the_hunt_would_halve_and_refuses_what_it_would_refuse() {
+        let list = vec![m("a", &[], true), m("b", &["a"], true), m("c", &[], true), m("d", &[], true), m("off", &[], false)];
+        assert_eq!(estimate(&list), Some(HuntEstimate { candidates: 3, launches: 3 }));
+        assert_eq!(estimate(&[m("a", &[], true), m("b", &["a"], true)]), None);
+        assert_eq!(estimate(&[m("a", &[], true)]), None);
+        assert_eq!(estimate(&[]), None);
+    }
+
+    #[test]
     fn requirements_stay_on_all_the_way_down() {
         let mods = vec![
             m("Gun", &["Framework"], true),
@@ -662,10 +708,12 @@ mod tests {
 
     #[test]
     fn a_hunt_narrows_to_one_mod_and_puts_the_list_back() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let dir = std::env::temp_dir().join(format!("pzms-bisect-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("mods")).unwrap();
         let zomboid = dir.to_string_lossy().to_string();
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid);
         let ini = dir.join("mods").join("default.txt").to_string_lossy().to_string();
 
         let mods = vec![
@@ -699,11 +747,40 @@ mod tests {
     }
 
     #[test]
+    fn a_hunt_that_ends_by_a_stop_or_by_its_answer_is_remembered_as_ended() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let dir = std::env::temp_dir().join(format!("pzms-bisect-ended-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        let zomboid = dir.to_string_lossy().to_string();
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid);
+        let ini = dir.join("mods").join("default.txt").to_string_lossy().to_string();
+        let mods = vec![m("A", &[], true), m("B", &[], true), m("C", &[], true)];
+
+        assert_eq!(last_ended(&zomboid), None);
+        let started = start(&ini, &zomboid, &mods).unwrap();
+        assert_eq!(last_ended(&zomboid), None, "a hunt under way has not ended");
+        stop(&ini, &zomboid, None).unwrap();
+        assert_eq!(last_ended(&zomboid), Some(started.started_at.clone()));
+
+        let again = start(&ini, &zomboid, &mods).unwrap();
+        let mut s = again.clone();
+        while s.phase != BisectPhase::Done {
+            s = answer(&ini, &zomboid, true).unwrap();
+        }
+        assert_eq!(last_ended(&zomboid), Some(again.started_at));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_hunt_that_finds_nothing_says_why() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let dir = std::env::temp_dir().join(format!("pzms-bisect-none-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("mods")).unwrap();
         let zomboid = dir.to_string_lossy().to_string();
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid);
         let ini = dir.join("mods").join("default.txt").to_string_lossy().to_string();
 
         let mods = vec![m("A", &[], true), m("B", &[], true)];
@@ -730,6 +807,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("mods")).unwrap();
         let zomboid = dir.to_string_lossy().to_string();
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid);
         let ini = dir.join("mods").join("default.txt").to_string_lossy().to_string();
         let list: Vec<BisectMod> = mods.iter().map(|id| m(id, &[], true)).collect();
         let mut s = start_with(&ini, &zomboid, &list, &options).unwrap();
@@ -748,6 +826,7 @@ mod tests {
 
     #[test]
     fn a_pair_that_fails_only_together_is_found() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let all = names(16);
         let ids: Vec<&str> = all.iter().map(String::as_str).collect();
         let (s, _) = hunt("pair", &ids, BisectOptions::default(), |on, _| on.iter().any(|m| m == "M03") && on.iter().any(|m| m == "M12"));
@@ -758,6 +837,7 @@ mod tests {
 
     #[test]
     fn what_this_pc_suspects_is_tried_first_and_takes_fewer_launches() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let all = names(64);
         let ids: Vec<&str> = all.iter().map(String::as_str).collect();
         let culprit = |on: &[String], _: u32| on.iter().any(|m| m == "M50");
@@ -772,6 +852,7 @@ mod tests {
 
     #[test]
     fn a_problem_no_suspect_causes_names_no_one() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let all = names(10);
         let ids: Vec<&str> = all.iter().map(String::as_str).collect();
         // It happens whatever is on: the game, a save, a mod that must stay on.
@@ -783,6 +864,7 @@ mod tests {
 
     #[test]
     fn a_problem_that_does_not_show_every_time_is_still_found() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let all = names(12);
         let ids: Vec<&str> = all.iter().map(String::as_str).collect();
         // M07 does it, but only on every other launch it is on.
@@ -839,6 +921,7 @@ ERROR: attempted index: getDuration of non-table
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("mods")).unwrap();
         let zomboid = dir.to_string_lossy().to_string();
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid);
         let ini = dir.join("mods").join("default.txt").to_string_lossy().to_string();
 
         let mods = vec![m("Only", &[], true), m("Off", &[], false)];

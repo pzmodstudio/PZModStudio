@@ -3,7 +3,10 @@
 //! Searching the Workshop (`IPublishedFileService/QueryFiles`) needs a Steam Web API key and is
 //! not done here; users subscribe on the item's Workshop page in their browser.
 
+pub mod commands;
 pub mod comments;
+pub mod pace;
+pub mod pace_shared;
 pub mod polite;
 
 pub use comments::{comments, WorkshopComment, WorkshopComments};
@@ -243,7 +246,7 @@ fn form(prefix: &str, count_key: &str, ids: &[String]) -> Vec<(String, String)> 
 /// (a pooled connection Steam closed while idle fails once, then works), so one hiccup does not
 /// read as "no internet".
 fn post_form(url: &str, pairs: Vec<(String, String)>, ttl: Duration) -> Result<Value, String> {
-    let body = polite::fetch(polite::Request::PostForm { url, form: &pairs }, ttl, None).map_err(|r| r.say())?;
+    let body = polite::fetch(polite::Request::PostForm { url, form: &pairs }, ttl).map_err(|r| r.say())?;
     serde_json::from_str(&body).map_err(|e| format!("Unexpected answer from Steam: {}", e))
 }
 
@@ -407,7 +410,7 @@ pub fn search_public(q: &BrowseQuery) -> Result<WorkshopSearchResult, String> {
         url_query.push(("requiredtags[]".into(), tag));
     }
     // Through the shared limiter (retries, Steam's pace, the disk cache).
-    let html = polite::fetch(polite::Request::Get { url: "https://steamcommunity.com/workshop/browse/", query: &url_query }, SEARCH_TTL, None).map_err(|r| match r {
+    let html = polite::fetch(polite::Request::Get { url: "https://steamcommunity.com/workshop/browse/", query: &url_query }, SEARCH_TTL).map_err(|r| match r {
         polite::Refusal::Network(e) => format!("The Steam Workshop could not be reached: {}", e),
         other => other.say(),
     })?;
@@ -500,11 +503,11 @@ pub fn search(
         add("match_all_tags".into(), "true".into());
     }
     // Never kept on disk: the Web API key is part of the request.
-    let body = polite::fetch(polite::Request::Get { url: QUERY_URL, query: &q }, Duration::ZERO, None).map_err(|r| match r {
+    let body = polite::fetch(polite::Request::Get { url: QUERY_URL, query: &q }, Duration::ZERO).map_err(|r| match r {
         polite::Refusal::Status(401) | polite::Refusal::Status(403) => {
             "Steam rejected the Web API key. Check it in Browse Mods > Steam Workshop (or create a new one at steamcommunity.com/dev/apikey).".to_string()
         }
-        other => other.say(),
+        other => other.say().replace(key, "[redacted]"),
     })?;
     let v: Value = serde_json::from_str(&body).map_err(|e| format!("Unexpected answer from Steam: {}", e))?;
     let r = v.get("response").ok_or("Unexpected answer from Steam (no response)")?;
@@ -538,6 +541,10 @@ pub struct RequiredItem {
 /// Everything the detail page shows for one Workshop item.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkshopItemDetails {
+    #[serde(default)]
+    pub guide_sections: Vec<(String, String)>,
+    #[serde(default)]
+    pub is_guide: bool,
     pub item: WorkshopItem,
     /// The full description as the author wrote it (Steam BBCode).
     pub description: String,
@@ -559,6 +566,68 @@ struct PageExtras {
     screenshots: Vec<String>,
     videos: Vec<String>,
     required_items: Vec<RequiredItem>,
+}
+
+fn guide_metadata(raw: &Value, id: &str) -> bool {
+    if let Some(kind) = raw.get("file_type").and_then(|v| v.as_u64()) {
+        return matches!(kind, 9 | 10);
+    }
+    let name = raw.get("filename").and_then(Value::as_str).unwrap_or_default();
+    name.starts_with(&format!("{id}_preview_")) && raw.get("tags").and_then(Value::as_array).is_some_and(|tags| {
+        tags.iter().any(|tag| matches!(tag.get("tag").and_then(Value::as_str), Some("Gameplay Basics" | "Walkthroughs" | "Modding Or Configuration" | "Achievements" | "Secrets" | "Classes" | "Crafting" | "Maps Or Levels" | "Story Or Lore" | "Characters" | "Game Modes" | "Multiplayer" | "Co-op" | "Trading" | "Loot" | "Weapons")))
+    })
+}
+
+#[test]
+fn unavailable_guide_page_with_legacy_metadata() {
+    let mut raw = serde_json::json!({"filename":"123_preview_car.jpg","tags":[{"tag":"Gameplay Basics"}]});
+    assert!(guide_metadata(&raw, "123"));
+    assert!(!guide_metadata(&raw, "124"));
+    raw["file_type"] = serde_json::json!(0);
+    assert!(!guide_metadata(&raw, "123"));
+}
+
+fn guide_sections(html: &str) -> Vec<(String, String)> {
+    fn content<'a>(part: &'a str, class: &str) -> Option<&'a str> {
+        let (_, body) = part.split_once(class)?;
+        let mut depth = 1usize;
+        for (pos, _) in body.match_indices('<') {
+            let tag = &body[pos..];
+            if tag.starts_with("<div ") || tag.starts_with("<div>") {
+                depth += 1;
+            } else if tag.starts_with("</div>") {
+                depth -= 1;
+                if depth == 0 { return Some(&body[..pos]); }
+            }
+        }
+        None
+    }
+    let text = |html: &str| {
+        let mut body = String::new();
+        let mut tag = false;
+        for c in html.chars() {
+            match c {
+                '<' => tag = true,
+                '>' if tag => { tag = false; body.push(' '); }
+                _ if !tag => body.push(c),
+                _ => {}
+            }
+        }
+        decode_entities(&body.replace("&nbsp;", " ").split_whitespace().collect::<Vec<_>>().join(" "))
+    };
+    html.split("class=\"subSection detailBox\"").skip(1).take(256).filter_map(|part| {
+        let title = text(content(part, "class=\"subSectionTitle\">")?);
+        let body = content(part, "class=\"subSectionDesc\">")?.replace("<br />", "<br>").replace("<br/>", "<br>");
+        let paragraphs = body.split("<br>").map(text).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n");
+        (!paragraphs.is_empty()).then_some((title, paragraphs))
+    }).collect()
+}
+
+#[test]
+fn guide_text_is_scoped_and_drops_markup() {
+    let html = r#"<div class="subSection detailBox"><div class="subSectionTitle">One &amp; Two</div><div class="subSectionDesc"><div>First</div><br />Next<img src="ignored"></div></div>Footer"#;
+    assert_eq!(guide_sections(html), vec![("One & Two".into(), "First\nNext".into())]);
+    assert!(guide_sections("<div>Other</div>").is_empty());
 }
 
 fn decode_entities(s: &str) -> String {
@@ -621,8 +690,12 @@ pub fn item_details(id: &str) -> Result<WorkshopItemDetails, String> {
     if !item.found {
         return Err("Steam has no public item with this id (removed, private or wrong id).".to_string());
     }
-    let extras = fetch_page(&page_url(id)).ok().map(|html| parse_item_page(&html)).unwrap_or_default();
+    let html = fetch_page(&page_url(id)).unwrap_or_default();
+    let extras = parse_item_page(&html);
+    let sections = if item.is_project_zomboid { guide_sections(&html) } else { Vec::new() };
     Ok(WorkshopItemDetails {
+        is_guide: !sections.is_empty() || guide_metadata(&raw, id) || html.contains("class=\"guideSubSectionSelectionLink "),
+        guide_sections: sections,
         description: raw.get("description").and_then(|x| x.as_str()).unwrap_or("").to_string(),
         time_created: raw.get("time_created").and_then(|x| x.as_u64()),
         author: extras.author,
@@ -686,34 +759,8 @@ fn page_required_items(id: &str) -> Result<Vec<RequiredItem>, String> {
     Ok(items)
 }
 
-/// An item's public Workshop page. Steam's edge sometimes refuses this client ("429") while
-/// answering others from the same machine (seen 2026-10-20 during its Workshop trouble): then
-/// the page is asked for once through the curl that ships with Windows.
 pub(crate) fn fetch_page(url: &str) -> Result<String, String> {
-    let curl = || page_through_system_curl(url);
-    polite::fetch(polite::Request::Get { url, query: &[] }, PAGE_TTL, Some(&curl)).map_err(|r| r.say())
-}
-
-/// A Workshop page through `%SystemRoot%\\System32\\curl.exe` (Windows 10 and later), no window.
-#[cfg(windows)]
-fn page_through_system_curl(url: &str) -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string());
-    let curl = std::path::Path::new(&root).join("System32").join("curl.exe");
-    if !url.starts_with("https://steamcommunity.com/") || !curl.is_file() {
-        return None;
-    }
-    let out = std::process::Command::new(curl)
-        .args(["-s", "-f", "-L", "--max-time", "20", "--max-filesize", "8388608", url])
-        .creation_flags(0x08000000) // CREATE_NO_WINDOW
-        .output()
-        .ok()?;
-    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).to_string())
-}
-
-#[cfg(not(windows))]
-fn page_through_system_curl(_url: &str) -> Option<String> {
-    None
+    polite::fetch(polite::Request::Get { url, query: &[] }, PAGE_TTL).map_err(|r| r.say())
 }
 
 /// Everything the given items need, following "Required items" down the chain, each item once

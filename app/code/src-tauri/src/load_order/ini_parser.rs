@@ -1,9 +1,8 @@
 use crate::studio_home::StudioJoin;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
 use crate::load_order::mod_info::sanitize_mod_id;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -12,26 +11,28 @@ pub struct ModListData {
     pub raw_ini_content: String,
 }
 
-/// Helper function to reliably resolve Zomboid/mods/default.txt path regardless of ini_path state
-fn resolve_default_txt_path(ini_path: &str) -> PathBuf {
-    if !ini_path.is_empty() {
-        let p = Path::new(ini_path);
-        if let Some(parent) = p.parent() {
-            if parent.file_name().map_or(false, |n| n == "mods") {
-                return parent.join("default.txt");
-            } else if parent.file_name().map_or(false, |n| n == "Lua") {
-                if let Some(pz_dir) = parent.parent() {
-                    return pz_dir.join("mods").join("default.txt");
-                }
-            } else if parent.join("mods").is_dir() {
-                // e.g. <Zomboid>/ModListData.ini
-                return parent.join("mods").join("default.txt");
-            }
-        }
+fn resolve_default_txt_path(ini_path: &str) -> Option<PathBuf> {
+    if ini_path.trim().is_empty() {
+        return None;
     }
-    // Fallback to standard user home Zomboid/mods/default.txt
-    let home = dirs_next::home_dir().unwrap_or_else(|| PathBuf::from("C:\\"));
-    home.join("Zomboid").join("mods").join("default.txt")
+    let parent = Path::new(ini_path).parent()?;
+    if parent.file_name().map_or(false, |n| n == "mods") {
+        Some(parent.join("default.txt"))
+    } else if parent.file_name().map_or(false, |n| n == "Lua") {
+        parent.parent().map(|pz_dir| pz_dir.join("mods").join("default.txt"))
+    } else if parent.join("mods").is_dir() {
+        Some(parent.join("mods").join("default.txt"))
+    } else {
+        None
+    }
+}
+
+fn no_list_path(ini_path: &str) -> String {
+    if ini_path.trim().is_empty() {
+        crate::zomboid_folder::FolderError::NotChosen.into()
+    } else {
+        format!("zomboid_missing: No Zomboid folder holds the mod list {}.", ini_path)
+    }
 }
 
 fn parse_ini_file(path: &Path) -> Vec<String> {
@@ -108,7 +109,7 @@ fn parse_plain_list_file(path: &Path) -> Vec<String> {
 /// Reads the active mods from Zomboid/mods/default.txt; when that file does not exist, falls back
 /// to the most recently modified legacy list (ModListData.ini, mods.txt, Lua/loadorder.ini).
 pub fn read_mod_list_ini(ini_path: &str) -> Result<ModListData, String> {
-    let default_txt_path = resolve_default_txt_path(ini_path);
+    let default_txt_path = resolve_default_txt_path(ini_path).ok_or_else(|| no_list_path(ini_path))?;
     let ini_p = Path::new(ini_path);
 
     let mut candidate_paths: Vec<(PathBuf, std::time::SystemTime, &str)> = Vec::new();
@@ -189,94 +190,20 @@ pub fn read_mod_list_ini(ini_path: &str) -> Result<ModListData, String> {
     })
 }
 
-/// Helper to detect custom map folders for active mods across workshop and local mod paths
-pub fn detect_active_maps(active_mods: &[String], user_zomboid_str: &str) -> Vec<String> {
-    let mut detected_maps = Vec::new();
-    let mut seen_maps = HashSet::new();
-
-    let paths = crate::vfs::auto_detect_paths();
-    let mut search_dirs = Vec::new();
-
-    if !paths.workshop_dir.is_empty() {
-        search_dirs.push(PathBuf::from(&paths.workshop_dir));
-    }
-    if !paths.pz_install_dir.is_empty() {
-        search_dirs.push(PathBuf::from(&paths.pz_install_dir).join("mods"));
-    }
-    for u_dir in crate::load_order::mod_info::get_all_user_zomboid_dirs(user_zomboid_str) {
-        search_dirs.push(u_dir.join("mods"));
-    }
-
-    let clean_active_ids: HashSet<String> = active_mods
-        .iter()
-        .map(|s| sanitize_mod_id(s).to_lowercase())
-        .collect();
-
-    // Map mod ID (lowercase) -> list of map folder names
-    let mut mod_to_maps: HashMap<String, Vec<String>> = HashMap::new();
-
-    for root in &search_dirs {
-        if !root.exists() {
-            continue;
-        }
-        for entry in WalkDir::new(root).max_depth(6).into_iter().filter_map(|e| e.ok()) {
-            if entry.file_name() == "map.info" {
-                if let Some(map_dir) = entry.path().parent() {
-                    let map_folder_name = map_dir.file_name().unwrap_or_default().to_string_lossy().to_string();
-                    if map_folder_name.is_empty() {
-                        continue;
-                    }
-
-                    // Traverse up to find the enclosing mod.info
-                    let mut current = map_dir.parent();
-                    let mut found_mod_id = None;
-                    for _ in 0..5 {
-                        if let Some(p) = current {
-                            let mod_info = p.join("mod.info");
-                            if mod_info.exists() {
-                                if let Some(manifest) = crate::load_order::mod_info::parse_mod_info(&mod_info) {
-                                    let clean_id = sanitize_mod_id(&manifest.id).to_lowercase();
-                                    if clean_active_ids.contains(&clean_id) {
-                                        found_mod_id = Some(clean_id);
-                                        break;
-                                    }
-                                }
-                            }
-                            current = p.parent();
-                        } else {
-                            break;
-                        }
-                    }
-
-                    if let Some(mod_id) = found_mod_id {
-                        let list = mod_to_maps.entry(mod_id).or_default();
-                        if !list.contains(&map_folder_name) {
-                            list.push(map_folder_name);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Preserve active_mods load order when ordering map folders
-    for mod_id in active_mods {
-        let clean = sanitize_mod_id(mod_id).to_lowercase();
-        if let Some(maps) = mod_to_maps.get(&clean) {
-            for m in maps {
-                if seen_maps.insert(m.clone()) {
-                    detected_maps.push(m.clone());
-                }
-            }
-        }
-    }
-
-    detected_maps
-}
-
 /// The Zomboid folder whose `mods/default.txt` a write to `ini_path` goes to.
 pub(crate) fn zomboid_dir_of_list(ini_path: &str) -> Option<PathBuf> {
-    zomboid_dir_for(&resolve_default_txt_path(ini_path))
+    resolve_default_txt_path(ini_path).and_then(|p| zomboid_dir_for(&p))
+}
+
+pub fn same_folder(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
+pub fn list_is_in(ini_path: &str, zomboid: &Path) -> bool {
+    zomboid_dir_of_list(ini_path).is_some_and(|dir| same_folder(&dir, zomboid))
 }
 
 /// Zomboid folder that owns the active mod list for `ini_path` (parent of `mods/default.txt`).
@@ -569,9 +496,9 @@ fn stamp_from_backup_name(name: &str) -> Option<String> {
 /// previous one aside (twenty are kept). Until now nothing could read them back, so a mod list
 /// taken apart by hand — or by a bisect, a profile switch, an import — was gone.
 pub fn list_mod_list_history(ini_path: &str, user_zomboid_dir: &str) -> Vec<ModListVersion> {
-    let default_txt_path = resolve_default_txt_path(ini_path);
-    let current: HashSet<String> = parse_default_txt(&default_txt_path).into_iter().collect();
-    let backups = Path::new(user_zomboid_dir).studio("PZModStudio_Backups");
+    let current: HashSet<String> = resolve_default_txt_path(ini_path).map(|p| parse_default_txt(&p)).unwrap_or_default().into_iter().collect();
+    let Ok(zomboid) = crate::zomboid_folder::resolve(user_zomboid_dir) else { return Vec::new() };
+    let backups = zomboid.studio("PZModStudio_Backups");
 
     let mut versions: Vec<(String, ModListVersion)> = Vec::new();
     let Ok(entries) = fs::read_dir(&backups) else { return Vec::new() };
@@ -609,7 +536,7 @@ pub fn restore_mod_list_version(
     user_zomboid_dir: &str,
     backup_file: &str,
 ) -> Result<Vec<String>, String> {
-    let backups = Path::new(user_zomboid_dir).studio("PZModStudio_Backups");
+    let backups = crate::zomboid_folder::resolve(user_zomboid_dir)?.studio("PZModStudio_Backups");
     let file = Path::new(backup_file);
     let inside = file
         .canonicalize()
@@ -644,15 +571,8 @@ pub fn restore_mod_list_version(
 /// The `maps` block is kept as it is: the game only uses it to order conflicting map mods and
 /// maintains it from its own mod selector, so it does not need a Workshop scan on every save.
 pub fn write_mod_list_ini(ini_path: &str, active_mods: &[String]) -> Result<(), String> {
-    let default_txt_path = resolve_default_txt_path(ini_path);
-    let zomboid_dir = zomboid_dir_for(&default_txt_path)
-        .ok_or_else(|| format!("Cannot resolve the Zomboid folder for {}", default_txt_path.display()))?;
-    if !zomboid_dir.is_dir() {
-        return Err(format!("Zomboid folder not found: {}", zomboid_dir.display()));
-    }
-
-    // Saves from the UI thread and background scans can overlap; one writer at a time.
-    let _guard = MOD_LIST_WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let (default_txt_path, zomboid_dir) = list_in_chosen_folder(ini_path)?;
+    let _guard = crate::file_lock::hold_store(&zomboid_dir, "mod_list.lock")?;
     let maps = read_existing_maps(&default_txt_path);
     let content = build_default_txt(active_mods, &maps);
     write_file_with_backup(&default_txt_path, &content, &zomboid_dir.studio("PZModStudio_Backups"))?;
@@ -660,7 +580,20 @@ pub fn write_mod_list_ini(ini_path: &str, active_mods: &[String]) -> Result<(), 
     Ok(())
 }
 
-static MOD_LIST_WRITE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) fn list_in_chosen_folder(ini_path: &str) -> Result<(PathBuf, PathBuf), String> {
+    let default_txt_path = resolve_default_txt_path(ini_path).ok_or_else(|| no_list_path(ini_path))?;
+    let zomboid_dir = zomboid_dir_for(&default_txt_path)
+        .ok_or_else(|| format!("Cannot resolve the Zomboid folder for {}", default_txt_path.display()))?;
+    if !zomboid_dir.is_dir() {
+        return Err(format!("Zomboid folder not found: {}", zomboid_dir.display()));
+    }
+    let chosen = crate::zomboid_folder::chosen()?;
+    if !same_folder(&zomboid_dir, &chosen) {
+        return Err(format!("The mod list {} is not in the chosen Zomboid folder {}.", default_txt_path.display(), chosen.display()));
+    }
+    Ok((default_txt_path, zomboid_dir))
+}
+
 static LAST_WRITTEN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// Whether `default.txt` holds exactly what this Studio last wrote into it, so that a watcher
@@ -813,6 +746,7 @@ mod tests {
         fs::create_dir_all(dir.join("mods")).unwrap();
         fs::create_dir_all(dir.join("PZModStudio_Backups")).unwrap();
         let zomboid = dir.to_string_lossy().to_string();
+        let _chosen = crate::zomboid_folder::test_chosen(&zomboid);
         let ini = dir.join("mods").join("default.txt").to_string_lossy().to_string();
 
         // Now: A and B are on.
@@ -863,6 +797,7 @@ mod tests {
     #[test]
     fn write_mod_list_only_touches_default_txt() {
         let dir = temp_zomboid("writer");
+        let _chosen = crate::zomboid_folder::test_chosen(&dir.to_string_lossy());
         let save = dir.join("Saves").join("Sandbox").join("MySave");
         fs::create_dir_all(&save).unwrap();
         fs::write(save.join("mods.txt"), "save's own list").unwrap();

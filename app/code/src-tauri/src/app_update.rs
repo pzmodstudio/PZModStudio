@@ -7,11 +7,9 @@ use crate::studio_home::StudioJoin;
 use serde::{Deserialize, Serialize};
 use std::fs;
 
-use crate::load_order::mod_info::get_existing_user_zomboid_dirs;
-
 /// A file beside the mod list.
 fn cache_path(user_zomboid_dir: &str, file: &str) -> Option<std::path::PathBuf> {
-    get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next().map(|d| d.studio(file))
+    crate::zomboid_folder::resolve(user_zomboid_dir).ok().map(|d| d.studio(file))
 }
 
 /// One small file over HTTPS, with a ten-second patience.

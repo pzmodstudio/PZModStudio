@@ -353,10 +353,10 @@ fn move_store_with(
     if let Some((free, total)) = space(&target) {
         if free < outcome.bytes.saturating_add(store::drive_reserve(total)) {
             return Err(format!(
-                "{} has {} MB free; the kept versions take {} MB and the drive keeps {}% of its size free. Choose another drive or lower the limit first.",
+                "{} has {} free; the kept versions take {} and the drive keeps {}% of its size free. Choose another drive or lower the limit first.",
                 crate::disk_usage::disk_name(&normalized(&target)),
-                free >> 20,
-                outcome.bytes >> 20,
+                crate::disk_usage::size_text(free),
+                crate::disk_usage::size_text(outcome.bytes),
                 store::DRIVE_RESERVE_PERCENT
             ));
         }
@@ -469,6 +469,7 @@ mod tests {
 
     #[test]
     fn the_store_is_copied_checked_and_the_old_folder_removed() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = tmp("copy");
         let z = t.0.join("Zomboid");
         let head = kept_and_in_use(&t);
@@ -487,6 +488,7 @@ mod tests {
 
     #[test]
     fn on_one_drive_the_folder_is_renamed() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = tmp("rename");
         let z = t.0.join("Zomboid");
         let head = kept_and_in_use(&t);
@@ -499,6 +501,7 @@ mod tests {
 
     #[test]
     fn a_folder_with_files_gets_the_store_in_a_folder_of_its_own() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = tmp("busy");
         let z = t.0.join("Zomboid");
         kept_and_in_use(&t);
@@ -515,6 +518,7 @@ mod tests {
 
     #[test]
     fn forbidden_places_and_a_running_round_are_refused() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let t = tmp("refused");
         let z = t.0.join("Zomboid");
         kept_and_in_use(&t);

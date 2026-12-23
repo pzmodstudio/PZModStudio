@@ -5,7 +5,11 @@
   },
   "bundle": {
     "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
       "deb": {
+        "depends": ["gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good"],
         "files": {
           "/usr/bin/pz-mcp-server": "target/release/pz-mcp-server"
         }

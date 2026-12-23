@@ -24,8 +24,10 @@ export const LOOK_STEP_PLACE = { screen: 'SETTINGS', sub: 'LOOK' } as const;
 /** The steps: the last one invites to "First steps" when the Hub shows that card, else points at help. */
 export const tourSteps = (firstStepsShown: boolean): TourStep[] => [
   ...TOUR_STEPS,
-  firstStepsShown ? { key: 'firstSteps', target: 'hub.firstSteps' } : { key: 'ready', target: 'shell.help' },
+  firstStepsShown ? { key: 'firstSteps', target: 'hub.firstSteps' } : { key: 'ready', target: 'shell.wiki' },
 ];
+
+export const tourBodyKey = (key: TourStep['key']): string => (key === 'modules' || key === 'ready' ? 'bodyWiki' : 'body');
 
 /** The old welcome's key: set, that PC already went through a welcome. */
 export const WELCOME_DONE_KEY = 'pz_welcome_done';

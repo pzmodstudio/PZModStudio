@@ -23,7 +23,7 @@ Each one is a list of steps read from your PC, with a stamp per step (**Done**, 
 
 For a new pre-release:
 
-1. **Freeze the stable**: a copy of the stable build beside Steam's, so you can keep playing your saves on it whatever Steam installs. Recommended first. See [Stable and pre-release](help:builds).
+1. **Freeze the stable**: a copy of the stable build beside Steam's, so you can keep playing your saves on it whatever Steam installs. Recommended first. See [Switch builds](help:play-builds).
 2. **Which mods are ready?**: each active mod read with the new build's own rules. **Check my mods**; read again later, it says what changed ("3 → 7 of 40 mods ready") and which mods became ready or stopped being ready.
 3. **Keep today's mod versions**: today's version of every active Workshop mod goes to the version store. First it says how many, about how much space and in which folder; files already kept are not copied again.
 4. **Switch branch in Steam**: **Show me how in Steam**, and Steam's download followed here.

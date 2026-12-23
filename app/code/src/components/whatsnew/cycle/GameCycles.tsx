@@ -12,6 +12,7 @@ import { AfterStep } from './AfterStep';
 import { SkipLine } from './SkipLine';
 import { CYCLE_FOCUS_EVENT, cycleShown, wantedCycle } from './cycleFocus';
 import { goTo } from '../../common/goTo';
+import { cycleStepKey } from '../../../utils/diagNext';
 
 const day = (secs: number, lang: string) => new Date(secs * 1000).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
 
@@ -38,7 +39,7 @@ const ProtectNotes: React.FC<{ cycle: Cycle }> = ({ cycle }) => {
   );
 };
 
-const CycleCard: React.FC<{ cycle: Cycle; view: CycleView; builds: GameBuildsView | null; paths: StudioPathsUI; nameOf: (id: string) => string; onChanged: () => void }> = ({ cycle, view, builds, paths, nameOf, onChanged }) => {
+const CycleCard: React.FC<{ cycle: Cycle; view: CycleView; builds: GameBuildsView | null; paths: StudioPathsUI; nameOf: (id: string) => string; onChanged: () => void; nextKey: string | null }> = ({ cycle, view, builds, paths, nameOf, onChanged, nextKey }) => {
   const { t, i18n } = useTranslation();
   const [picked, setPicked] = useState<string | null>(null);
   const { protect, tryIt } = groups(cycle);
@@ -72,7 +73,8 @@ const CycleCard: React.FC<{ cycle: Cycle; view: CycleView; builds: GameBuildsVie
       )}
       <Stepper steps={protect.map(label)} onPick={setPicked} picked={step?.id ?? null} />
       {pre && cycle.done && <p className="text-[11px] text-emerald-300">{t('whatsNew.cycle.group.protectDone')}</p>}
-      {step && !step.optional && (
+      {step && !step.optional && nextKey === cycleStepKey(cycle, step.id) && <p className="pz-quiet text-[11px] text-ink-4">{t('diag.cycle.inNextStep')}</p>}
+      {step && !step.optional && nextKey !== cycleStepKey(cycle, step.id) && (
         <StepDetail cycle={cycle} step={step} view={view} builds={builds} paths={paths} nameOf={nameOf} onChanged={onChanged} onSkip={(on) => mark(skipMark(step.id), on)} />
       )}
       {pre && (
@@ -107,7 +109,7 @@ const CycleCard: React.FC<{ cycle: Cycle; view: CycleView; builds: GameBuildsVie
 const StepDetail: React.FC<{ cycle: Cycle; step: CycleStep; view: CycleView; builds: GameBuildsView | null; paths: StudioPathsUI; nameOf: (id: string) => string; onChanged: () => void; onSkip: (on: boolean) => Promise<unknown> }> = ({ cycle, step, view, builds, paths, nameOf, onChanged, onSkip }) => {
   const { t } = useTranslation();
   return (
-    <div className="pz-card rounded-md border border-slate-800 bg-slate-950/40 p-3 flex flex-col gap-2">
+    <div data-object="cycle-step-detail" className="pz-card rounded-md border border-slate-800 bg-slate-950/40 p-3 flex flex-col gap-2">
       <h4 className="text-xs font-bold text-slate-200">{t(`whatsNew.cycle.step.${step.id}`)}</h4>
       {step.state === 'skipped' ? (
         <p className="pz-quiet text-[11px] text-slate-400">{t(`whatsNew.cycle.why.${step.id}`)}</p>
@@ -122,7 +124,7 @@ const StepDetail: React.FC<{ cycle: Cycle; step: CycleStep; view: CycleView; bui
 };
 
 /** Diagnostics' top: each game build event as a cycle of steps. Nothing shows without one. */
-export const GameCycles: React.FC<{ view: CycleView | null; builds: GameBuildsView | null; paths: StudioPathsUI; nameOf: (id: string) => string; onChanged: () => void }> = ({ view, builds, paths, nameOf, onChanged }) => {
+export const GameCycles: React.FC<{ view: CycleView | null; builds: GameBuildsView | null; paths: StudioPathsUI; nameOf: (id: string) => string; onChanged: () => void; nextKey?: string | null }> = ({ view, builds, paths, nameOf, onChanged, nextKey = null }) => {
   const box = useRef<HTMLDivElement>(null);
   const [asked, setAsked] = useState(0);
   useEffect(() => {
@@ -141,7 +143,7 @@ export const GameCycles: React.FC<{ view: CycleView | null; builds: GameBuildsVi
   return (
     <div ref={box} className="flex flex-col gap-3">
       {view.cycles.map((c) => (
-        <CycleCard key={c.key} cycle={c} view={view} builds={builds} paths={paths} nameOf={nameOf} onChanged={onChanged} />
+        <CycleCard key={c.key} cycle={c} view={view} builds={builds} paths={paths} nameOf={nameOf} onChanged={onChanged} nextKey={nextKey} />
       ))}
     </div>
   );

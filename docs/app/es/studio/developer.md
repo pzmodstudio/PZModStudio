@@ -1,6 +1,6 @@
 ---
 id: developer
-version: 1
+version: 2
 aliases: desarrollo, crear un mod, publicar, lua
 ---
 # Desarrollador
@@ -13,12 +13,7 @@ La pantalla solo aparece en la barra lateral cuando el interruptor **Dev** está
 
 ## Crear un mod nuevo
 
-1. Abrí la pestaña **Mod nuevo**.
-2. Completá **Nombre**, **Id** (la carpeta y la entrada de la lista: letras, dígitos, `_` y `-`; sigue al nombre hasta que lo cambies), **Autor** y **Descripción**.
-3. Marcá **También Build 41** si el mod también tiene que andar en la Build 41.
-4. Apretá **Crearlo**.
-
-El Studio crea el mod en `Zomboid/mods` tal como lo lee la Build 42: `42/mod.info`, las carpetas `42/media/lua/client`, `server` y `shared`, `42/media/scripts`, `common/media/lua`, un póster para reemplazar y un archivo Lua que imprime el nombre del mod cuando el juego lo carga. Rechaza un id que no sea un nombre simple o una carpeta que ya existe. **Abrir la carpeta** la abre en el Explorador de Windows, y el mod nuevo queda elegido como el mod en el que trabajás. Activalo en la Lista de mods cuando esté listo.
+La pestaña **Mod nuevo** arma las carpetas y los archivos de un mod nuevo en `Zomboid/mods` y lo deja elegido como el mod en el que trabajás. Los pasos y lo que crea están en [Hacer un mod](wiki:make-a-mod).
 
 ## Elegir el mod en el que trabajás
 
@@ -95,3 +90,9 @@ En la pestaña **Mapas**, TileZed dibuja los tiles de cada celda (edificios, hab
 - Recargar necesita el juego abierto con el mod puente activo; las otras herramientas no necesitan el juego.
 - Recargar en el juego anda sin reiniciar; una constante que cambiaste en una tabla conserva el valor viejo hasta un Reset Lua completo.
 - Todas las herramientas menos **Workshop**, **Mapas** y **Mod nuevo** necesitan un mod elegido cuya carpeta conozca el Studio.
+
+## Para seguir
+
+- [Taller · Una etiqueta de papel](help:field-lab)
+- [Verificar el ítem y la receta en Lua](help:field-check)
+- [Actualizar un mod propio](help:field-release)

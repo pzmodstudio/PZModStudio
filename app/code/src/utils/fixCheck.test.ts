@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { HealthIssue } from '../types';
+import type { HealthIssue, SaveSummary } from '../types';
 import type { Check } from '../services/didItWork';
 import { isWaiting } from '../services/didItWork';
-import { appCannotTell, bannerState, fixTarget, fixUndo, recentlyFixed, settleChecks, staleChecking, stillThere, undoOf } from './fixCheck';
+import { appCannotTell, bannerState, fixTarget, fixUndo, nextIdeaFor, recentlyFixed, settleChecks, staleChecking, stillReason, stillThere, trackFix, undoOf } from './fixCheck';
 
 const issue = (code: string, certainty: string): HealthIssue =>
   ({ severity: 'error', code, mod_id: 'Night', message: code, fixes: [], related: [], params: {}, class: { state: 'act', scope: 'mod', certainty, auto_fix: false } }) as unknown as HealthIssue;
@@ -65,5 +65,78 @@ describe('one did-it-work store', () => {
     expect(isWaiting(check('a', 'fixed', { ask: true, played: 1, answer: 'no' }))).toBe(false);
     expect(isWaiting(check('a', 'checking', { ask: true, played: 1 }))).toBe(false);
     expect(isWaiting(check('a', 'fixed', { played: 2 }))).toBe(false);
+  });
+});
+
+describe('a fix is tracked before the game is asked about', () => {
+  const target = fixTarget(issue('learned_issue', 'seen'), { action: 'disable_mod', mod_id: 'Night' }, 'k', 100);
+  const io = (open: Promise<boolean>) => {
+    const calls: string[] = [];
+    return {
+      calls,
+      add: async () => void calls.push('add'),
+      gameOpen: () => open.then((o) => (calls.push('asked'), o)),
+      markOpen: async () => void calls.push('open'),
+    };
+  };
+
+  it('adds the check at once, whether or not the game answers', () => {
+    const x = io(new Promise(() => undefined));
+    void trackFix([{ target, ask: true }], x);
+    expect(x.calls).toEqual(['add']);
+  });
+
+  it('marks it made with the game open only after it is added, and only when the game was open', async () => {
+    const open = io(Promise.resolve(true));
+    await trackFix([{ target, ask: true }], open);
+    expect(open.calls).toEqual(['add', 'asked', 'open']);
+    const closed = io(Promise.resolve(false));
+    await trackFix([{ target, ask: true }], closed);
+    expect(closed.calls).toEqual(['add', 'asked']);
+  });
+});
+
+describe('the next idea after a fix that did not help', () => {
+  const off = { action: 'disable_mod', mod_id: 'Night' } as const;
+  it('a second fix is offered; with none, it says no other fix is known; a finding gone sends to the Monitor', () => {
+    expect(nextIdeaFor(issue('x', 'rule'), [off, { action: 'enable_mod', mod_id: 'Day' }])).toBe('other_fix');
+    expect(nextIdeaFor(issue('x', 'rule'), [off])).toBe('none_known');
+    expect(nextIdeaFor(undefined, [])).toBe('monitor');
+  });
+});
+
+describe('"still there": the reason, only when the app can tell', () => {
+  const save = (world: string, modified: number, mods: string[]) => ({ id: `Sandbox/${world}`, mode: 'Sandbox', world, modified, mods }) as unknown as SaveSummary;
+  const still = (action: string, extra: Record<string, string> = {}) => check('k', 'still', { target: { kind: 'fix', code: 'learned_issue', mod_id: 'Night', extra: { issue_key: 'k', action, ...extra } } });
+
+  it('the game was open when the fix was made', () => {
+    expect(stillReason(still('disable_mod', { game_open: '1' }), [], true)).toEqual({ kind: 'gameOpen' });
+  });
+
+  it('a game played since the fix was not the one left open', () => {
+    const played = { ...still('disable_mod', { game_open: '1' }), played: 1 };
+    expect(stillReason(played, [], true)).toBeNull();
+    expect(stillReason(played, [save('Riverside', 150, ['Night'])], true)).toEqual({ kind: 'saveList', save: 'Riverside' });
+  });
+
+  it('the save played since keeps its own list without the change', () => {
+    expect(stillReason(still('disable_mod'), [save('Old', 50, []), save('Riverside', 150, ['Night'])], true)).toEqual({ kind: 'saveList', save: 'Riverside' });
+    expect(stillReason(still('enable_mod'), [save('Riverside', 150, ['Day'])], true)).toEqual({ kind: 'saveList', save: 'Riverside' });
+  });
+
+  it('only for a finding read from what the game ran: a rule about the list is not explained by either', () => {
+    expect(stillReason(still('disable_mod', { game_open: '1' }), [], false)).toBeNull();
+    expect(stillReason(still('disable_mod'), [save('Riverside', 150, ['Night'])], false)).toBeNull();
+  });
+
+  it('otherwise no guessed cause', () => {
+    expect(stillReason(still('disable_mod'), [save('Riverside', 150, [])], true)).toBeNull();
+    expect(stillReason(still('disable_mod'), [save('Riverside', 50, ['Night'])], true)).toBeNull();
+    expect(stillReason(still('move_before'), [save('Riverside', 150, ['Night'])], true)).toBeNull();
+    expect(stillReason(still('disable_mod'), [], true)).toBeNull();
+  });
+
+  it('a save that lists no mods has no list of its own to blame', () => {
+    expect(stillReason(still('enable_mod'), [save('Riverside', 150, [])], true)).toBeNull();
   });
 });

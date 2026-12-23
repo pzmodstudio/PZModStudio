@@ -28,7 +28,7 @@ pub fn refusal(p: &CopyPlace, to: &str) -> Option<String> {
 fn unlink_mod_links(dir: &Path) -> Result<(), String> {
     for entry in std::fs::read_dir(dir.join("mods")).into_iter().flatten().flatten() {
         let p = entry.path();
-        if crate::server_manager::mp_test::is_link(&p) {
+        if crate::platform::is_reparse_point(&p) {
             std::fs::remove_dir(&p).or_else(|_| std::fs::remove_file(&p)).map_err(|e| format!("Could not unlink {}: {}", p.display(), e))?;
         }
     }

@@ -6,6 +6,8 @@ import { ActiveTab, AppProfile, BrainOverview, BrainSessionBrief, GameLaunchMode
 import { sessionWentBadly } from '../../utils/brain';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
+import { watchGameOpen } from '../../services/gameOpen';
+import { sharedBrainOverview } from '../../services/brainShared';
 import { healthVerdict } from '../../utils/healthVerdict';
 import { Button, Heading, Panel } from '../../theme/ui';
 import { launchModeFor, setUiMode } from '../../utils/uiMode';
@@ -54,16 +56,7 @@ export const SimpleHome: React.FC<SimpleHomeProps> = ({ paths, profile, mods, re
   // Whether the game is open, asked every few seconds: after Play the window takes a while to
   // show, and a beginner needs to see that something is happening (and not press Play again).
   const [gameOpen, setGameOpen] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    const ask = () => void TauriService.gameStatus().then((pid) => alive && setGameOpen(pid !== null));
-    ask();
-    const timer = setInterval(ask, 3000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, []);
+  useEffect(() => watchGameOpen((pid) => setGameOpen(pid !== null), 3000), []);
 
   // How the last game went, from this PC's sessions: a green "nothing to do" must not hide that it
   // crashed. Asked again when the list changes; hidden by the player until a newer game.
@@ -71,7 +64,7 @@ export const SimpleHome: React.FC<SimpleHomeProps> = ({ paths, profile, mods, re
   const [overview, setOverview] = useState<BrainOverview | null>(null);
   useEffect(() => {
     let alive = true;
-    void TauriService.brainOverview(paths, activeKey ? activeKey.split(',') : []).then((o) => alive && setOverview(o));
+    void sharedBrainOverview(paths, activeKey ? activeKey.split(',') : []).then((o) => alive && setOverview(o));
     return () => {
       alive = false;
     };

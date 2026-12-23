@@ -1,5 +1,5 @@
 import { CardSize, HubLevel, widgetDef } from './hubWidgets';
-import { BoardLayout, addableCards, boardOf, placedCards, setCardSize, showCard } from './hubLayout';
+import { BoardLayout, addableCards, boardOf, setCardSize, showCard } from './hubLayout';
 import { cardLocked } from './hubData';
 
 export interface PickerCard {
@@ -25,5 +25,3 @@ export const ghostOf = (b: BoardLayout, level: HubLevel, id: string, hasProfile:
 };
 
 export const placeCard = (b: BoardLayout, level: HubLevel, ghost: Ghost): BoardLayout => setCardSize(showCard(b, level, ghost.id, true), ghost.id, ghost.size);
-
-export const landingIndex = (b: BoardLayout, level: HubLevel, ghost: Ghost): number => placedCards(placeCard(b, level, ghost), level).findIndex((c) => c.id === ghost.id);

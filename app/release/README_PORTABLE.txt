@@ -26,5 +26,7 @@ Good to know
 
 Also for Linux (AppImage or .deb, beta): https://github.com/pzmodstudio/PZModStudio/releases/latest
 Website: https://pzmodstudio.github.io/PZModStudio/
+Source for this release (MPL 2.0): https://github.com/pzmodstudio/PZModStudio/tags
+See PRIVACY.md, THIRD_PARTY.md and NOTICES.txt for data use and credits.
 
 Needs Windows 10 or 11 (64-bit) with the WebView2 runtime (built into both).

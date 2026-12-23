@@ -40,9 +40,6 @@ export const frameExtra = (kit: Edges, own: Edges): { x: number; y: number } => 
   y: px(kit.t - own.t) + px(kit.b - own.b),
 });
 
-/** The outer width a role with a set inside width takes under a kit: that width plus the kit's extra frame. */
-export const framedOuter = (inside: number, extra: number): number => px(inside) + px(extra);
-
 export const frameVar = (role: string, axis: 'x' | 'y') => `--pz-${role}-frame-${axis}`;
 
 const edgesOf = (el: Element): Edges => {

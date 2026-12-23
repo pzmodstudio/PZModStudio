@@ -1,0 +1,85 @@
+.pz-help-card {
+  position: fixed;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--pz-help-tab-border, var(--color-slate-700));
+  background: var(--pz-help-tab-bg, var(--color-slate-900));
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
+  animation: pz-help-card-in 0.14s ease-out;
+}
+.pz-help-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pz-help-card-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-slate-100);
+  overflow-wrap: anywhere;
+}
+.pz-help-card-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  color: var(--color-slate-400);
+  cursor: pointer;
+}
+.pz-help-card-x:hover {
+  color: var(--color-slate-200);
+  background: var(--pz-help-accent-soft, transparent);
+}
+.pz-help-card-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-slate-300);
+  overflow-wrap: anywhere;
+}
+.pz-help-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.pz-help-card-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--pz-help-accent, var(--color-emerald-400));
+  border: 1px solid color-mix(in srgb, var(--pz-help-accent, var(--color-emerald-400)) 45%, transparent);
+  cursor: pointer;
+}
+.pz-help-card-btn:hover {
+  background: var(--pz-help-accent-soft, transparent);
+}
+.pz-help-card :focus-visible {
+  outline: 2px solid var(--pz-help-accent, var(--color-emerald-400));
+  outline-offset: 1px;
+}
+@keyframes pz-help-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+[data-effects="reduced"] .pz-help-card,
+[data-motion="reduced"] .pz-help-card {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-help-card {
+    animation: none;
+  }
+}

@@ -475,28 +475,9 @@ export interface ModInfo {
   load_order_index: number;
 }
 
-export interface DependencyIssue {
-  mod_id: string;
-  missing_dependency_id: string;
-  issue_type: 'MISSING' | 'WRONG_ORDER' | 'CIRCULAR';
-  severity: 'WARNING' | 'ERROR';
-  description: string;
-}
-
-export interface ModProfile {
-  id: string;
-  profile_name: string;
-  created_at: string;
-  pz_version: string;
-  mod_count: number;
-  load_order: string[]; // list of mod_ids
-}
-
 // ==========================================
 // Module 4: Monitor Center & Crash Diagnostics
 // ==========================================
-
-export type SandboxStatus = 'IDLE' | 'BOOTING' | 'RUNNING' | 'SUCCESS' | 'CRASHED';
 
 /** Where a launch goes once the game starts ("Custom" in the launcher). */
 export type LaunchTarget =
@@ -544,21 +525,18 @@ export interface TranslatedErrorCard {
   own_file?: string;
 }
 
-export interface SandboxSession {
-  status: SandboxStatus;
-  test_mode: 'BACKGROUND_QUICK' | 'WINDOWED_DEEP';
-  start_time?: string;
-  elapsed_seconds: number;
-  log_lines: string[];
-  error_cards: TranslatedErrorCard[];
-}
-
 export interface StudioPathsUI {
   pz_install_dir: string;
   workshop_dir: string;
   user_zomboid_dir: string;
   mod_list_ini_path: string;
   is_valid: boolean;
+}
+
+export interface ZomboidFolderState {
+  state: 'chosen' | 'missing' | 'not_chosen';
+  path: string;
+  candidates: string[];
 }
 
 // ==========================================
@@ -1284,19 +1262,6 @@ export interface CreatedMod {
   files: string[];
 }
 
-/** A Lua file of a mod changed since the last look. */
-export interface ChangedFile {
-  path: string;
-  absolute: string;
-  modified_ms: number;
-}
-
-/** What the game wrote back after reloading files: "ok <file>" or "failed <file>: <error>". */
-export interface ReloadResult {
-  id: string;
-  results: string[];
-}
-
 /** A hosted server's Discord channel: which news go to its webhook. */
 export interface DiscordSettings {
   enabled: boolean;
@@ -1378,6 +1343,7 @@ export interface UploadFile {
 }
 
 export interface UploadPreview {
+  review: string;
   item: WorkshopItemMeta;
   files: UploadFile[];
   ignored: string[];
@@ -1827,6 +1793,7 @@ export interface BrainSessionBrief {
   quit_to_menu?: boolean;
   went_wrong?: boolean;
   aborted?: boolean;
+  windows_memory?: boolean;
 }
 /** A moment the player marked in the game, and what the log says around it (rules::brain::MarkReport). */
 export interface BrainMarkReport {
@@ -1884,13 +1851,6 @@ export interface BrainPeriodReport {
   new_errors: BrainErrorBrief[];
   fixes: BrainFixOutcome[];
   changes?: BrainOnset | null;
-}
-/** A section of the app's guide that answers a question (app_docs::DocHit). */
-export interface DocHit {
-  page: string;
-  heading: string;
-  text: string;
-  score: number;
 }
 /** One of Java's crash reports (hs_err_pid*.log in the game's folder). */
 export interface BrainJvmCrash {
@@ -2208,6 +2168,8 @@ export interface WorkshopRequiredItem {
 }
 
 export interface WorkshopItemDetails {
+  guide_sections?: [string, string][];
+  is_guide?: boolean;
   item: WorkshopItem;
   /** Steam BBCode. */
   description: string;
@@ -2373,6 +2335,11 @@ export interface BisectRound {
 }
 
 /** Halving the mod list to find the one that breaks the game (src-tauri/src/bisect). */
+export interface HuntEstimate {
+  candidates: number;
+  launches: number;
+}
+
 export interface BisectSession {
   started_at: string;
   phase: 'Narrowing' | 'Confirming' | 'Done';

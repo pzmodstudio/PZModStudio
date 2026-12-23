@@ -1,10 +1,6 @@
-import { DEV_EVENT, DEV_KEY, devActive, readDevChoice } from '../utils/devMode';
+import { DEV_EVENT, devActive, readDevChoice } from '../utils/devMode';
 import { UI_MODE_EVENT, readUiMode } from '../utils/uiMode';
 import { anyOf, onWindowEvent, useLive } from './useLive';
-
-/** The Dev sub-switch of Complete (column / bar menu): kept here, announced with this event when switched. */
-export const DEVELOPER_KEY = DEV_KEY;
-export const DEVELOPER_EVENT = DEV_EVENT;
 
 /** Whether the developer features are on now: Dev chosen and the view in Complete (Simple hides them). */
 export const readDeveloper = (): boolean => devActive(readUiMode(), readDevChoice());

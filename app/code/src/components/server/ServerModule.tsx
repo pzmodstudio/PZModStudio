@@ -53,6 +53,7 @@ import { ModItemList } from '../mods/ModItem';
 import { flashPinTarget, pinMenuItem, usePinFocus } from '../../services/pins';
 import { ask, askText, inform, tell } from '../common/ask';
 import { useDeveloper } from '../../hooks/useDeveloper';
+import { isFolderError, saidOnce } from '../../utils/saidOnce';
 
 interface ServerModuleProps {
   paths: StudioPathsUI;
@@ -85,6 +86,13 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
   const developer = useDeveloper();
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const folderSaid = useRef(saidOnce());
+  const sayFolderError = (err: unknown): boolean => {
+    if (!isFolderError(err)) return false;
+    const text = explainError(err);
+    if (folderSaid.current.first(text)) setStatusMessage(text);
+    return true;
+  };
 
   // Dedicated Server Running State
   const [serverStatus, setServerStatus] = useState<DedicatedServerStatus>({ is_running: false });
@@ -139,6 +147,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
       setIsLoading(true);
       try {
         const list: PZServerConfig[] = await TauriService.listServerConfigs(paths.user_zomboid_dir);
+        folderSaid.current.reset();
         setServers(list);
         if (list.length > 0) {
           setSelectedServer((prev) => {
@@ -153,11 +162,12 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
           setStatusMessage(t('servers.status.found', { count: list.length }));
         }
       } catch (err: any) {
-        console.error('Error loading server configs:', err);
+        if (!sayFolderError(err)) console.error('Error loading server configs:', err);
       } finally {
         setIsLoading(false);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [paths.user_zomboid_dir]
   );
 
@@ -194,7 +204,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
         setPlayers([]);
       }
     } catch (err: any) {
-      console.error('Error polling server status:', err);
+      if (!sayFolderError(err)) console.error('Error polling server status:', err);
     }
   }, [paths.user_zomboid_dir]);
 
@@ -203,7 +213,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
       const s = await TauriService.getServerQuickSettings(filePath);
       setQuickSettings(s);
     } catch (err: any) {
-      console.error('Error loading server quick settings:', err);
+      if (!sayFolderError(err)) console.error('Error loading server quick settings:', err);
     }
   }, []);
 

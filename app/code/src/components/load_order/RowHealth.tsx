@@ -5,14 +5,15 @@ import { HealthFix, HealthIssue, IssueState, ModInfo } from '../../types';
 import { STATE_ORDER, STATE_STYLE, issueStateOf } from '../../utils/issueState';
 import { TauriService } from '../../services/tauri';
 import { StudioPathsUI } from '../settings/SettingsModule';
-import { applyFix } from '../../utils/healthFix';
+import { applyFix, disableWithUsers } from '../../utils/healthFix';
 import { fixNoteOf, rememberFixes } from '../../utils/fixMemory';
 import i18next from 'i18next';
 import { issueText } from '../../i18n/backendText';
 import { Tip, TipBody } from '../common/Tip';
 import { RichText } from '../common/RichText';
 import { useUiMode } from '../../hooks/useUiMode';
-import { UiMode, fixShownIn, simpleRowIssues } from '../../utils/uiMode';
+import { UiMode, simpleRowIssues } from '../../utils/uiMode';
+import { chipFix } from '../../utils/chipFix';
 import { ask } from '../common/ask';
 
 /** What a row says for each code the health check can raise. Short: the row is narrow. */
@@ -147,9 +148,16 @@ export const makeFixRunner = ({ paths, mods, onApplyList, onOpenMerger, onGoToHe
       case 'recopy_workshop':
         onGoToHealth?.(issue);
         return;
-      case 'disable_mod':
-        if (!(await ask(i18next.t('modList.health.confirmDisable', { name: nameOf(fix.mod_id) })))) return;
-        break;
+      case 'disable_mod': {
+        const off = disableWithUsers(mods, fix.mod_id);
+        if (!off) return;
+        const name = nameOf(fix.mod_id);
+        const asked = off.users.length ? i18next.t('health.confirmDisableWithUsers', { name, users: off.users.join(', ') }) : i18next.t('modList.health.confirmDisable', { name });
+        if (!(await ask(asked))) return;
+        onApplyList(off.next);
+        rememberFixes(paths, [fixNoteOf(fix, issue)]);
+        return;
+      }
       default:
         break;
     }
@@ -220,11 +228,7 @@ export const RowHealthChips: React.FC<RowHealthChipsProps> = ({ paths, issues: a
         // pair); a group of mods and files is Mod Health's to show whole.
         const others = issue.related.filter((id) => mods.some((m) => m.mod_id === id));
         const other = others.length === 1 && !HEALTH_ONLY_CODES.has(issue.code) ? others[0] : undefined;
-        // Only a row that wants something done offers its fix: on one that is only worth knowing, a
-        // button reads as a thing to do.
-        const firstFix = state === 'act' || state === 'recommended' ? issue.fixes[0] : undefined;
-        // A fix that opens a Complete-only screen is not offered in Simple: the chip leads to Diagnostics.
-        const fix = firstFix && fixShownIn(mode, firstFix) ? firstFix : undefined;
+        const fix = chipFix(issue, state, mode);
         return (
           <span key={issue.code} className="flex items-center min-w-0">
             <Tip
@@ -253,6 +257,7 @@ export const RowHealthChips: React.FC<RowHealthChipsProps> = ({ paths, issues: a
                   else onGoToHealth?.(issue);
                 }}
                 data-tint={style.tint}
+                data-chip="issue"
                 className={`pz-row-chip cursor-pointer ${fix ? 'rounded-r-none' : ''}`}
               >
                 <Icon aria-hidden="true" />
@@ -276,6 +281,7 @@ export const RowHealthChips: React.FC<RowHealthChipsProps> = ({ paths, issues: a
                   }}
                   data-tint={style.tint}
                   aria-label={fixLabel(fix, nameOf, issue.mod_id)}
+                  data-chip="fix"
                   className="pz-row-chip cursor-pointer rounded-l-none border-l-0"
                 >
                   <Wrench aria-hidden="true" />
@@ -311,6 +317,7 @@ export const RowHealthChips: React.FC<RowHealthChipsProps> = ({ paths, issues: a
               onGoToHealth?.(folded[0]);
             }}
             data-tint="slate"
+            data-chip="more"
             className="pz-row-chip shrink-0 cursor-pointer"
           >
             {onlyInfo ? <Info aria-hidden="true" /> : null}
@@ -355,8 +362,7 @@ export const IssueCards: React.FC<IssueCardsProps> = ({ issues: allIssues, onJum
         const Icon = STATE_STYLE[state].icon;
         const others = issue.related.filter((id) => mods.some((m) => m.mod_id === id));
         const other = others.length === 1 && !HEALTH_ONLY_CODES.has(issue.code) ? others[0] : undefined;
-        const firstFix = state === 'act' || state === 'recommended' ? issue.fixes[0] : undefined;
-        const fix = firstFix && fixShownIn(mode, firstFix) ? firstFix : undefined;
+        const fix = chipFix(issue, state, mode);
         return (
           <div key={`${issue.code}-${n}`} className={`pz-card border px-3 py-2 text-[11.5px] ${STATE_STYLE[state].card}`}>
             <div className="flex items-start gap-2">
@@ -364,9 +370,9 @@ export const IssueCards: React.FC<IssueCardsProps> = ({ issues: allIssues, onJum
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span className={`font-bold ${STATE_STYLE[state].label}`}>{labelFor(issue, mode)}</span>
-                  <span className="pz-label text-[10px] uppercase tracking-wider text-slate-500">{i18next.t(`health.state.${state}.word`)}</span>
+                  <span className="pz-label text-[10px] uppercase tracking-wider text-ink-5">{i18next.t(`health.state.${state}.word`)}</span>
                 </div>
-                <div className="mt-0.5 text-slate-300 leading-relaxed">
+                <div className="mt-0.5 text-ink-3 leading-relaxed">
                   <RichText text={issueText(issue)} mods={modWords} foldAt={220} />
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -375,7 +381,7 @@ export const IssueCards: React.FC<IssueCardsProps> = ({ issues: allIssues, onJum
                       <button data-tone="go"
                         type="button"
                         onClick={() => runFix(fix, issue)}
-                        className="pz-btn pz-btn-primary flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                        className="pz-btn pz-btn-primary flex items-center gap-1 px-2 py-1 rounded-md bg-good-700 hover:bg-good-600 text-white text-[11px] font-bold cursor-pointer"
                       >
                         <Wrench className="w-3 h-3" aria-hidden="true" />
                         {fixLabel(fix, nameOf, issue.mod_id)}
@@ -386,7 +392,7 @@ export const IssueCards: React.FC<IssueCardsProps> = ({ issues: allIssues, onJum
                     <button data-tone="neutral"
                       type="button"
                       onClick={() => onJumpToMod(other)}
-                      className="pz-btn flex items-center gap-1 px-2 py-1 rounded-md border border-slate-700 hover:bg-slate-800 text-slate-300 text-[11px] cursor-pointer"
+                      className="pz-btn flex items-center gap-1 px-2 py-1 rounded-md border border-line-strong hover:bg-surface-up text-ink-3 text-[11px] cursor-pointer"
                     >
                       <ArrowRight className="w-3 h-3" aria-hidden="true" />
                       {i18next.t('inspector.issues.goTo', { name: nameOf(other) })}
@@ -396,7 +402,7 @@ export const IssueCards: React.FC<IssueCardsProps> = ({ issues: allIssues, onJum
                     <button data-tone="neutral"
                       type="button"
                       onClick={() => onGoToHealth(issue)}
-                      className="pz-btn pz-btn-quiet px-2 py-1 text-cyan-300 hover:bg-slate-800 text-[11px] cursor-pointer"
+                      className="pz-btn pz-btn-quiet px-2 py-1 text-cyan-300 hover:bg-surface-up text-[11px] cursor-pointer"
                     >
                       {i18next.t('inspector.issues.inHealth')}
                     </button>

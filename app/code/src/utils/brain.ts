@@ -99,9 +99,11 @@ export const sessionText = (s: BrainSessionBrief, t: TFunction): string => {
         ? t('brain.session.crashMemory')
         : s.oom
           ? t('brain.session.oom')
-          : s.clean_exit
-            ? t('brain.session.closed')
-            : t('brain.session.cut');
+          : s.windows_memory
+            ? t('brain.session.windowsMemory')
+            : s.clean_exit
+              ? t('brain.session.closed')
+              : t('brain.session.cut');
   const load = s.load_secs ? t('brain.session.load', { secs: s.load_secs }) : '';
   const save = s.save ? t('brain.session.save', { save: s.save.split('/').pop() }) : '';
   return [when(s.started), t(`brain.session.kind.${s.kind}`), save, reached, end, load, t('brain.session.counts', { mods: s.mods, errors: s.errors })]
@@ -109,13 +111,9 @@ export const sessionText = (s: BrainSessionBrief, t: TFunction): string => {
     .join(' · ');
 };
 
-/** How sure a count makes the Doctor: 5+ is sure, 3+ likely, fewer can be chance. */
-export const confidenceWord = (count: number, t: TFunction, ratio = 1): string =>
-  t(count >= 5 && ratio >= 0.6 ? 'brain.confidence.strong' : count >= 3 ? 'brain.confidence.likely' : 'brain.confidence.weak');
-
 /** Whether a session went badly, as the brain judged it (a launch cut short or closed in order at the logo did not). */
 export const sessionWentBadly = (s: BrainSessionBrief): boolean =>
-  !s.live && (s.went_wrong ?? (!s.aborted && (s.reached === '' || s.oom || !!s.crash)));
+  !s.live && (s.went_wrong ?? (!s.aborted && (s.reached === '' || s.oom || !!s.crash || !!s.windows_memory)));
 
 /** What the Doctor says first, for the game's main menu card (at most three short lines, the
  * worst first): the warning before playing, a last session that went badly, the errors that repeat

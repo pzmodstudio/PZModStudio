@@ -25,7 +25,9 @@ target
 
 # Scratch & Temporary Folders
 scratch/
-tools/
+tools/*
+!tools/workflow/
+!tools/devapp/
 !app/engine/src/tools/
 .idea/
 .DS_Store

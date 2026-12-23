@@ -164,6 +164,10 @@ mod file_tests {
         delete(name).unwrap();
         assert_eq!(get(name).unwrap(), None);
         delete(name).unwrap();
+        let file = dir.join("secrets.json");
+        std::fs::write(&file, "{").unwrap();
+        assert!(crate::server_browser::forget_server(&dir, "test.invalid:1234").is_err());
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "{");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

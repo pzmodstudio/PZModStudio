@@ -7,8 +7,8 @@ import { KitLooks } from './KitLooks';
 import { useAppearance } from '../../theme/useAppearance';
 import { Button, Heading, Panel } from '../../theme/ui';
 import { LookSlider } from './LookSlider';
-import { ClickRippleToggle } from './ClickRippleToggle';
-import { StartupFilmToggle } from './StartupFilmToggle';
+import { clickRippleStore } from '../../services/clickRipple';
+import { startupFilmStore } from '../../services/startupFilm';
 import { TextLookCard } from './TextLookCard';
 import { EasyReadingCard } from './EasyReadingCard';
 import { CopyExplainer } from '../copies/CopyExplainer';
@@ -44,6 +44,29 @@ const GlassTones: React.FC<{ look: Appearance; chosen: boolean; onPick: (tone: G
         );
       })}
     </div>
+  );
+};
+
+const StoreToggle: React.FC<{ store: typeof clickRippleStore; labelKey: string }> = ({ store, labelKey }) => {
+  const { t } = useTranslation();
+  const on = store.use();
+  return (
+    <Panel className="p-4 flex items-start justify-between gap-4">
+      <div className="space-y-1">
+        <div className="text-xs font-bold text-slate-200">{t(labelKey)}</div>
+        <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">{t(`${labelKey}Blurb`)}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={t(labelKey)}
+        onClick={() => store.set(!on)}
+        className={`pz-toggle w-10 h-5 shrink-0 p-0.5 flex items-center transition cursor-pointer ${on ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'}`}
+      >
+        <span className="w-4 h-4 rounded-full bg-white shadow-md" />
+      </button>
+    </Panel>
   );
 };
 
@@ -169,9 +192,9 @@ export const AppearanceCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) =
         </button>
       </Panel>
 
-      <StartupFilmToggle />
+      <StoreToggle store={startupFilmStore} labelKey="appearance.startupFilm" />
 
-      <ClickRippleToggle />
+      <StoreToggle store={clickRippleStore} labelKey="appearance.clickRipple" />
 
       <div className="flex justify-end">
         <Button

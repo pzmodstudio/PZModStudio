@@ -27,7 +27,7 @@ const os: Record<string, string> = { win: 'win', appimage: 'linux', deb: 'linux'
           <article class="file" data-file={f.kind} data-os={os[f.kind]} data-mine={f.kind === 'win' ? '' : undefined}>
             <span class="mine">{t('download.mine')}</span>
             <h2>{cards[f.kind][0]}</h2>
-            <p set:html={cards[f.kind][1]} />
+            <p set:html={cards[f.kind][1].replace('{v}',d.version)} />
             <dl>
               <dt>{labels[0]}</dt><dd data-f="ver">{d.tag}</dd>
               <dt>{labels[1]}</dt><dd data-f="size">{f.size ? mb(f.size) : t('download.onRelease')}</dd>

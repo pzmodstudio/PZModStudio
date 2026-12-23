@@ -186,10 +186,7 @@ pub struct ProfilerStatus {
 }
 
 fn zomboid_dir(user_zomboid_dir: &str) -> Result<PathBuf, String> {
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .ok_or_else(|| "The Zomboid folder was not found.".to_string())
+    Ok(crate::zomboid_folder::resolve(user_zomboid_dir)?)
 }
 
 /// Writes the profiler into `Zomboid/mods`, always this build's copy.

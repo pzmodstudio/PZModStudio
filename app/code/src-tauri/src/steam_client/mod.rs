@@ -8,6 +8,8 @@
 //! While the library is loaded Steam counts Project Zomboid as running, so the user shows up as
 //! in-game for the second or two a subscription takes. Only one of these may run at a time.
 
+pub mod helper;
+
 use serde::{Deserialize, Serialize};
 use std::ffi::{c_char, c_void};
 use std::path::{Path, PathBuf};
@@ -38,7 +40,41 @@ type IsCallDone = unsafe extern "C" fn(*mut c_void, u64, *mut bool) -> bool;
 type CallResult = unsafe extern "C" fn(*mut c_void, u64, *mut c_void, i32, i32, *mut bool) -> bool;
 type CountItems = unsafe extern "C" fn(*mut c_void, bool) -> u32;
 
-/// `steam_api64.dll` as the game installs it.
+fn web_only_setting(file: &Path, enabled: Option<bool>) -> Result<bool, String> {
+    if let Some(value) = enabled {
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        crate::load_order::ini_parser::atomic_write(file, value.to_string()).map_err(|e| e.to_string())?;
+    }
+    match std::fs::read_to_string(file) {
+        Ok(value) => Ok(value.trim() != "false"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e.to_string())
+    }
+}
+
+#[tauri::command]
+pub fn steam_web_only_cmd(enabled: Option<bool>) -> Result<bool, String> {
+    let file = crate::studio_home::settings_path("steam_web_only.json").ok_or("Settings unavailable")?;
+    web_only_setting(&file, enabled)
+}
+
+pub fn web_only() -> bool {
+    steam_web_only_cmd(None).unwrap_or(true)
+}
+
+#[test]
+fn steam_mode_survives_restarts_and_invalid_values_do_not_allow_native_access() {
+    let file = std::env::temp_dir().join(format!("pzms-mode-{}.json", std::process::id()));
+    assert!(web_only_setting(&file, Some(true)).unwrap());
+    assert!(web_only_setting(&file, None).unwrap());
+    std::fs::write(&file, "broken").unwrap();
+    assert!(web_only_setting(&file, None).unwrap());
+    assert!(!web_only_setting(&file, Some(false)).unwrap());
+    let _ = std::fs::remove_file(file);
+}
+
 fn library_path(pz_install_dir: &str) -> Result<PathBuf, String> {
     let file = Path::new(pz_install_dir).join("steam_api64.dll");
     if !file.is_file() {
@@ -106,6 +142,7 @@ mod ffi {
 impl SteamSession {
     /// Loads the game's own Steam library and attaches to the running Steam client.
     fn open(pz_install_dir: &str) -> Result<Self, String> {
+        if web_only() { return Err("rights.webOnly".into()); }
         let path = library_path(pz_install_dir)?;
         let module = ffi::load(&path)?;
 
@@ -792,6 +829,7 @@ pub fn check(pz_install_dir: &str) -> Result<u32, String> {
 /// Steam's API, both because that would show the user as in-game for no reason and because the
 /// API may only be started once in a process: that one start belongs to the subscription itself.
 pub fn is_ready(pz_install_dir: &str) -> bool {
+    if web_only() { return false; }
     let Ok(path) = library_path(pz_install_dir) else { return false };
     let Ok(module) = ffi::load(&path) else { return false };
     let running = match ffi::symbol(module, "SteamAPI_IsSteamRunning") {

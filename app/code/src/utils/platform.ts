@@ -4,5 +4,3 @@
  * (the update in place, downloading SteamCMD, the Windows memory log).
  */
 export const isWindows: boolean = typeof navigator === 'undefined' || /Windows/i.test(navigator.userAgent);
-
-export const isLinux: boolean = !isWindows && /Linux/i.test(typeof navigator === 'undefined' ? '' : navigator.userAgent);

@@ -1,3 +1,4 @@
+pub mod commands;
 pub mod mod_patch;
 
 use serde::{Deserialize, Serialize};
@@ -6,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StudioPaths {
     pub pz_install_dir: String,
     pub workshop_dir: String,
@@ -187,6 +188,7 @@ pub struct AutoMergeResult {
 /// when it was built for this profile, else the profile's own, new when it has none), keeping its
 /// other resolved files, and publishes it (active, loading last).
 pub fn auto_merge_conflicts(paths: &StudioPaths, rel_paths: &[String]) -> Result<AutoMergeResult, String> {
+    crate::jobs::note_for("merger_package", "checking");
     let active: Vec<String> = crate::load_order::ini_parser::read_mod_list_ini(&paths.mod_list_ini_path)
         .map(|d| d.active_mods)
         .unwrap_or_default();
@@ -382,9 +384,13 @@ fn saved_paths_file() -> Option<PathBuf> {
     crate::studio_home::settings_path("paths.json")
 }
 
+pub fn should_remember(paths: &StudioPaths) -> bool {
+    crate::zomboid_folder::resolve(&paths.user_zomboid_dir).is_ok()
+}
+
 /// Remembers the folders the window uses (called whenever it validates them).
 pub fn remember_paths(paths: &StudioPaths) {
-    if cfg!(test) || !paths.is_valid {
+    if cfg!(test) || !should_remember(paths) {
         return;
     }
     if let Some(file) = saved_paths_file() {
@@ -402,19 +408,34 @@ pub fn remember_paths(paths: &StudioPaths) {
     }
 }
 
-fn saved_paths() -> Option<StudioPaths> {
-    if cfg!(test) {
-        return None;
-    }
-    saved_paths_file()
-        .and_then(|f| std::fs::read_to_string(f).ok())
-        .and_then(|c| serde_json::from_str::<StudioPaths>(&c).ok())
-        .filter(|p| !p.user_zomboid_dir.is_empty() && Path::new(&p.user_zomboid_dir).is_dir())
+pub fn parse_saved(text: &str) -> Option<StudioPaths> {
+    serde_json::from_str::<StudioPaths>(text).ok()
 }
 
-/// The folders the player chose in the Studio, when they are still there; else what is detected.
 pub fn studio_paths() -> StudioPaths {
-    saved_paths().unwrap_or_else(auto_detect_paths)
+    paths_from(saved_raw(), detect_install_dirs)
+}
+
+pub fn paths_from(saved: Option<StudioPaths>, detect: impl FnOnce() -> (String, String)) -> StudioPaths {
+    with_detected_install(saved.unwrap_or_default(), detect)
+}
+
+pub fn with_detected_install(mut paths: StudioPaths, detect: impl FnOnce() -> (String, String)) -> StudioPaths {
+    let install_empty = paths.pz_install_dir.trim().is_empty();
+    let workshop_empty = paths.workshop_dir.trim().is_empty();
+    if install_empty || workshop_empty {
+        let (install, workshop) = detect();
+        if install_empty {
+            paths.pz_install_dir = install;
+        }
+        if workshop_empty {
+            paths.workshop_dir = workshop;
+        }
+    }
+    paths.is_valid = !paths.pz_install_dir.is_empty()
+        && Path::new(&paths.pz_install_dir).is_dir()
+        && crate::zomboid_folder::resolve(&paths.user_zomboid_dir).is_ok();
+    paths
 }
 
 /// The game folder programs are started from (the game, its server, the Steam helper): the one the
@@ -427,14 +448,14 @@ pub fn trusted_install_dir() -> String {
 /// Where the links in Zomboid/mods lead (canonical): mod folders the player linked there (a
 /// junction to a mod in development), which the game loads like any other.
 pub fn linked_mod_roots(user_zomboid_dir: &str) -> Vec<PathBuf> {
-    let Some(zomboid) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() else {
+    let Ok(zomboid) = crate::zomboid_folder::resolve(user_zomboid_dir) else {
         return Vec::new();
     };
     std::fs::read_dir(zomboid.join("mods"))
         .map(|entries| {
             entries
                 .flatten()
-                .filter(|e| e.path().symlink_metadata().map(|m| m.file_type().is_symlink() || is_reparse_point(&m)).unwrap_or(false))
+                .filter(|e| crate::platform::is_reparse_point(&e.path()))
                 .filter_map(|e| std::fs::canonicalize(e.path()).ok())
                 .filter(|p| p.join("mod.info").is_file() || p.join("42").join("mod.info").is_file() || p.join("common").is_dir())
                 .collect()
@@ -442,37 +463,20 @@ pub fn linked_mod_roots(user_zomboid_dir: &str) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-#[cfg(windows)]
-pub(crate) fn is_reparse_point(meta: &std::fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-    meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+pub fn saved_raw() -> Option<StudioPaths> {
+    if cfg!(test) {
+        return None;
+    }
+    saved_paths_file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|c| parse_saved(&c))
 }
 
-#[cfg(not(windows))]
-pub(crate) fn is_reparse_point(_meta: &std::fs::Metadata) -> bool {
-    false
+pub fn saved_choice() -> String {
+    saved_raw().map(|p| p.user_zomboid_dir).unwrap_or_default()
 }
 
-/// The Zomboid folder the player chose, or "" for the usual places (cheap: no Steam scan).
-pub fn saved_user_zomboid_dir() -> String {
-    saved_paths().map(|p| p.user_zomboid_dir).unwrap_or_default()
-}
-
-pub fn auto_detect_paths() -> StudioPaths {
-    // Zomboid sits in the home folder, or under Documents when that is where Windows (or
-    // OneDrive) puts the user's documents. Take the first one that is actually there.
-    let user_zomboid = crate::load_order::mod_info::get_all_user_zomboid_dirs("")
-        .into_iter()
-        .find(|d| d.is_dir())
-        .unwrap_or_else(|| {
-            dirs_next::home_dir().unwrap_or_else(|| PathBuf::from("C:\\")).join("Zomboid")
-        });
-    let mod_list_ini = user_zomboid.join("mods").join("default.txt");
-
+pub fn detect_install_dirs() -> (String, String) {
     let mut pz_install_dir = String::new();
     let mut workshop_dir = String::new();
-
     for root in steam_library_dirs() {
         let workshop_p = root.join("steamapps").join("workshop").join("content").join("108600");
         if workshop_dir.is_empty() && workshop_p.is_dir() {
@@ -486,16 +490,19 @@ pub fn auto_detect_paths() -> StudioPaths {
             break;
         }
     }
+    (pz_install_dir, workshop_dir)
+}
 
-    let user_zomboid_dir = if user_zomboid.exists() {
-        user_zomboid.to_string_lossy().to_string()
-    } else {
-        String::new()
+pub fn auto_detect_paths() -> StudioPaths {
+    detected_paths(crate::zomboid_folder::detect_candidates().into_iter().next(), detect_install_dirs())
+}
+
+pub fn detected_paths(zomboid: Option<PathBuf>, (pz_install_dir, workshop_dir): (String, String)) -> StudioPaths {
+    let (user_zomboid_dir, mod_list_ini_path) = match zomboid {
+        Some(z) => (z.to_string_lossy().to_string(), z.join("mods").join("default.txt").to_string_lossy().to_string()),
+        None => (String::new(), String::new()),
     };
-
-    let mod_list_ini_path = mod_list_ini.to_string_lossy().to_string();
     let is_valid = !pz_install_dir.is_empty() && !user_zomboid_dir.is_empty();
-
     StudioPaths {
         pz_install_dir,
         workshop_dir,
@@ -509,7 +516,8 @@ pub fn auto_detect_paths() -> StudioPaths {
 /// Validates provided paths.
 pub fn validate_paths(mut paths: StudioPaths) -> StudioPaths {
     let pz_ok = !paths.pz_install_dir.is_empty() && Path::new(&paths.pz_install_dir).exists();
-    let user_ok = !paths.user_zomboid_dir.is_empty() && Path::new(&paths.user_zomboid_dir).exists();
+    let user_zomboid = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).ok();
+    let user_ok = user_zomboid.is_some();
 
     if pz_ok && (paths.workshop_dir.is_empty() || !Path::new(&paths.workshop_dir).exists()) {
         let install_path = Path::new(&paths.pz_install_dir);
@@ -521,9 +529,8 @@ pub fn validate_paths(mut paths: StudioPaths) -> StudioPaths {
         }
     }
 
-    if user_ok && paths.mod_list_ini_path.is_empty() {
-        let candidate = Path::new(&paths.user_zomboid_dir).join("mods").join("ModListData.ini");
-        paths.mod_list_ini_path = candidate.to_string_lossy().to_string();
+    if let Some(zomboid) = user_zomboid.filter(|z| !crate::load_order::ini_parser::list_is_in(&paths.mod_list_ini_path, z)) {
+        paths.mod_list_ini_path = zomboid.join("mods").join("default.txt").to_string_lossy().to_string();
     }
 
     paths.is_valid = pz_ok && user_ok;
@@ -745,7 +752,7 @@ pub fn scan_conflicts_for_package(
     let pz_base_dir = Path::new(&paths.pz_install_dir);
 
     // Load any saved draft resolutions for active packages
-    let user_dirs = crate::load_order::mod_info::get_all_user_zomboid_dirs(&paths.user_zomboid_dir);
+    let user_dirs: Vec<PathBuf> = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).into_iter().collect();
     // Saved merges belong to one package. Reading every package's at once used to show, and
     // then publish, another package's code.
     let wanted = package_folder.map(str::to_string).or(list_package);
@@ -911,6 +918,20 @@ fn find_first_differing_line(base: &str, files: &[CompetingModFileRaw]) -> usize
     1
 }
 
+pub fn inside_studio_folders(target: &std::path::Path) -> bool {
+    let paths = studio_paths();
+    let inside = [&paths.workshop_dir, &paths.user_zomboid_dir, &paths.pz_install_dir]
+        .iter()
+        .filter(|d| !d.is_empty())
+        .filter_map(|d| std::fs::canonicalize(d).ok())
+        .any(|root| target.starts_with(root));
+    let store = crate::zomboid_folder::zomboid_dir_of(&paths)
+        .ok()
+        .and_then(|z| std::fs::canonicalize(crate::snapshots::store::Store::at(&z).root).ok())
+        .is_some_and(|root| target.starts_with(root));
+    inside || store || linked_mod_roots(&paths.user_zomboid_dir).iter().any(|root| target.starts_with(root))
+}
+
 #[cfg(test)]
 mod text_file_tests {
     use super::*;
@@ -963,6 +984,7 @@ mod tests {
     /// game reads both of, were said to be one file the game took from one mod only.
     #[test]
     fn the_copy_that_wins_is_the_last_in_the_game_order_and_translations_are_not_file_conflicts() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-vfs-order-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let write = |rel: &str, text: &str| {
@@ -1007,6 +1029,7 @@ mod tests {
     /// template defined twice). Two mods with no requirement between them are a conflict as before.
     #[test]
     fn a_patch_replacing_its_base_file_is_not_merged() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-vfs-on-purpose-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let write = |rel: &str, text: &str| {
@@ -1047,6 +1070,101 @@ mod tests {
         let xs = states.iter().find(|s| s.relative_path.ends_with("scripts/x.txt")).unwrap();
         assert!(xs.on_purpose && !xs.auto_mergeable);
         assert!(!states.iter().find(|s| s.relative_path.ends_with("scripts/y.txt")).unwrap().on_purpose);
+    }
+
+    fn chosen_paths(install: &str, zomboid: &str) -> StudioPaths {
+        StudioPaths {
+            pz_install_dir: install.to_string(),
+            workshop_dir: String::new(),
+            user_zomboid_dir: zomboid.to_string(),
+            mod_list_ini_path: String::new(),
+            carrier_workshop_id: None,
+            is_valid: false,
+        }
+    }
+
+    #[test]
+    fn a_chosen_zomboid_folder_is_remembered_whatever_the_install_folder() {
+        let t = std::env::temp_dir().join(format!("pzms-remember-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&t);
+        let z = t.join("Zomboid");
+        fs::create_dir_all(&z).unwrap();
+        let z = z.to_string_lossy().to_string();
+        assert!(should_remember(&chosen_paths("", &z)));
+        assert!(should_remember(&chosen_paths(&t.join("NoGame").to_string_lossy(), &z)));
+        assert!(!should_remember(&chosen_paths("", "")), "never overwritten with nothing");
+        assert!(!should_remember(&chosen_paths("", "  ")));
+        let gone = t.join("Gone");
+        assert!(!should_remember(&chosen_paths("", &gone.to_string_lossy())), "never overwritten with a folder that is not there");
+        assert!(!gone.exists());
+        let _ = fs::remove_dir_all(&t);
+    }
+
+    #[test]
+    fn a_saved_entry_with_no_install_folder_still_gets_the_detected_install_and_workshop() {
+        let t = std::env::temp_dir().join(format!("pzms-saved-install-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&t);
+        let (z, game, workshop) = (t.join("Zomboid"), t.join("Game"), t.join("Workshop"));
+        for d in [&z, &game, &workshop] {
+            fs::create_dir_all(d).unwrap();
+        }
+        let (z, game, workshop) = (z.to_string_lossy().to_string(), game.to_string_lossy().to_string(), workshop.to_string_lossy().to_string());
+        let filled = with_detected_install(chosen_paths("", &z), || (game.clone(), workshop.clone()));
+        assert_eq!((filled.pz_install_dir.as_str(), filled.workshop_dir.as_str(), filled.user_zomboid_dir.as_str()), (game.as_str(), workshop.as_str(), z.as_str()));
+        assert!(filled.is_valid);
+        let mut own = chosen_paths(&game, &z);
+        own.workshop_dir = workshop.clone();
+        let kept = with_detected_install(own, || panic!("nothing to detect"));
+        assert_eq!(kept.pz_install_dir, game);
+        let none_found = with_detected_install(chosen_paths("", &z), || (String::new(), String::new()));
+        assert_eq!(none_found.user_zomboid_dir, z, "the chosen folder stays");
+        assert!(!none_found.is_valid);
+        let _ = fs::remove_dir_all(&t);
+    }
+
+    fn saved_text(zomboid: &str) -> String {
+        serde_json::to_string(&chosen_paths("C:\\Game", zomboid)).unwrap()
+    }
+
+    #[test]
+    fn a_saved_folder_that_is_gone_is_read_as_saved_never_dropped() {
+        let t = std::env::temp_dir().join(format!("pzms-parse-saved-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&t);
+        let gone = t.join("Gone").to_string_lossy().to_string();
+        let saved = parse_saved(&saved_text(&gone)).unwrap();
+        assert_eq!(saved.user_zomboid_dir, gone);
+        assert_eq!(saved.pz_install_dir, "C:\\Game");
+        assert!(!t.exists());
+        assert_eq!(parse_saved(&saved_text("")).unwrap().user_zomboid_dir, "");
+        assert!(parse_saved("not json").is_none());
+        assert!(parse_saved("{\"pz_install_dir\":\"C:\\\\Game\"}").is_none(), "a file without the folder reads as nothing saved");
+    }
+
+    #[test]
+    fn the_studio_folders_keep_a_gone_choice_and_never_detect_the_zomboid_folder() {
+        let t = std::env::temp_dir().join(format!("pzms-paths-from-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&t);
+        let gone = t.join("Gone").to_string_lossy().to_string();
+        let kept = paths_from(Some(chosen_paths("", &gone)), || ("C:\\Game".into(), "C:\\Workshop".into()));
+        assert_eq!(kept.user_zomboid_dir, gone, "said, never replaced");
+        assert!(!kept.is_valid);
+        assert!(!t.exists());
+        let nothing = paths_from(None, || ("C:\\Game".into(), "C:\\Workshop".into()));
+        assert_eq!((nothing.pz_install_dir.as_str(), nothing.workshop_dir.as_str()), ("C:\\Game", "C:\\Workshop"));
+        assert_eq!((nothing.user_zomboid_dir.as_str(), nothing.mod_list_ini_path.as_str()), ("", ""));
+        assert!(!nothing.is_valid);
+    }
+
+    #[test]
+    fn detection_with_no_zomboid_folder_names_no_mod_list() {
+        let none = detected_paths(None, ("C:\\Game".into(), String::new()));
+        assert_eq!((none.user_zomboid_dir.as_str(), none.mod_list_ini_path.as_str()), ("", ""));
+        assert!(!none.is_valid);
+        let z = PathBuf::from("D:\\Found\\Zomboid");
+        let found = detected_paths(Some(z.clone()), ("C:\\Game".into(), String::new()));
+        assert_eq!(found.user_zomboid_dir, z.to_string_lossy());
+        assert_eq!(PathBuf::from(&found.mod_list_ini_path), z.join("mods").join("default.txt"));
+        assert!(found.is_valid);
     }
 
     #[cfg(windows)]

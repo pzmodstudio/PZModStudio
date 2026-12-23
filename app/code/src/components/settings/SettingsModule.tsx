@@ -10,7 +10,9 @@ import { InterfaceSoundsCard } from './InterfaceSoundsCard';
 import { MediaCard } from './MediaCard';
 import { Settings, FolderOpen, CheckCircle, AlertTriangle, RefreshCw, HardDrive, Wrench, Bell, Bot, Copy, Check, Terminal, Radio, Code2, Layers, Info, Lightbulb, ExternalLink, Loader2, Languages, Palette } from 'lucide-react';
 import { AppUpdateStatus, PolyfillSection, ShimPatch } from '../../types';
-import { TauriService } from '../../services/tauri';
+import { TauriService, explainError } from '../../services/tauri';
+import { clearRemoteCache } from '../../services/cache';
+import { formatBytes } from '../../utils/bytes';
 import { useTranslation } from 'react-i18next';
 import { useChangeRevision } from '../../services/changes';
 import { AVAILABLE_LANGUAGES, currentLanguageCode, setLanguage } from '../../i18n';
@@ -28,6 +30,8 @@ import { TaskbarPanel } from './TaskbarPanel';
 import { WorkLayoutPanel } from './WorkLayoutPanel';
 import { useHelpReveal } from '../common/helpPlaces';
 import { ask } from '../common/ask';
+import { withPickedFolder } from '../../services/startPaths';
+import { ZomboidFolderChoices } from '../common/ZomboidFolderChoices';
 
 export interface StudioPathsUI {
   pz_install_dir: string;
@@ -42,6 +46,7 @@ interface SettingsModuleProps {
   /** What the Build 42 shim covers; shown as a list, not as switches. */
   onSavePaths: (updatedPaths: StudioPathsUI) => void;
   onAutoDetect: () => void;
+  folderChoices?: string[];
 }
 
 /** The setup guide of each MCP client: its key under settings.mcp.guides, how many steps, and the tip's colour. */
@@ -53,8 +58,8 @@ const MCP_GUIDES: Record<string, { key: string; steps: number; tip?: 'cyan' | 'e
   OPENAI_CODEX: { key: 'openai', steps: 3 },
 };
 
-/** "12 KB" / "1.3 MB". */
-const formatKb = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+const QUIET_BUTTON = 'pz-btn px-2.5 py-1 text-[11px] text-slate-300 hover:text-red-300 border border-slate-800 hover:border-red-900 cursor-pointer transition';
+const QUIET_ROW = 'pz-quiet flex flex-wrap items-center gap-2 text-[11px] text-slate-400';
 
 /** The tabs of the Settings screen. */
 type SettingsTab = 'PATHS' | 'ALERTS' | 'APP' | 'LOOK' | 'ADVANCED' | 'POLYFILLS' | 'MCP';
@@ -63,6 +68,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
   paths,
   onSavePaths,
   onAutoDetect,
+  folderChoices = [],
 }) => {
   /** What the shim covers, as the shim heads its own parts. */
   const [shimSections, setShimSections] = useState<PolyfillSection[]>([]);
@@ -199,6 +205,23 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
       setDeeplError(String(err));
     }
   };
+  const [cacheBytes, setCacheBytes] = useState(0);
+  const [cacheNote, setCacheNote] = useState('');
+  const loadCache = () => void TauriService.cleanupInfo(paths).then((c) => setCacheBytes(c.cache_bytes)).catch(() => setCacheBytes(0));
+  useEffect(loadCache, [paths]);
+  const emptyCache = async () => {
+    if (!(await ask({ body: t('settings.studioCache.clearConfirm', { size: formatBytes(cacheBytes) }), danger: true }))) return;
+    try {
+      const freed = await TauriService.cleanupClearCache(paths);
+      clearRemoteCache();
+      setCacheNote(t('settings.studioCache.done', { size: formatBytes(freed) }));
+      setTranslationCache({ count: 0, bytes: 0 });
+    } catch (err) {
+      setCacheNote(explainError(err));
+    } finally {
+      loadCache();
+    }
+  };
   /** Every profile's photos (Mod Health), counted and cleared like the cache. */
   const [photos, setPhotos] = useState<[number, number]>([0, 0]);
   useEffect(() => {
@@ -226,6 +249,30 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
   const [screenChoice, setScreenChoice] = useState<string>('ask');
   const [backup, setBackup] = useState<[string, boolean]>(['auto', true]);
   const [savingBackup, setSavingBackup] = useState(false);
+  const [syncSteam, setSyncSteam] = useState(false);
+  const [webOnly, setWebOnly] = useState<boolean | null>(null);
+  const changeSteamMode = async (enabled: boolean) => {
+    setSyncBusy(true);
+    try {
+      setWebOnly(await invoke<boolean>('steam_web_only_cmd', { enabled }));
+      window.dispatchEvent(new Event('pz-steam-mode'));
+    } catch (err) {
+      setBackupError(String(err));
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+  const [syncBusy, setSyncBusy] = useState(false);
+  const changeSync = async (enabled: boolean) => {
+    setSyncBusy(true);
+    try {
+      setSyncSteam(await invoke<boolean>('background_subscriptions_cmd', { enabled }));
+    } catch (err) {
+      setBackupError(String(err));
+    } finally {
+      setSyncBusy(false);
+    }
+  };
   const [backupError, setBackupError] = useState('');
   const saveBackup = async (choice: [string, boolean]) => {
     setSavingBackup(true);
@@ -241,6 +288,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
   useEffect(() => {
     if (!paths.user_zomboid_dir) return;
     void invoke<[string, boolean]>('backup_preferences_cmd', { paths, choice: null }).then(setBackup).catch(e => setBackupError(String(e)));
+    void invoke<boolean>('background_subscriptions_cmd', { enabled: null }).then(setSyncSteam).catch(e => setBackupError(String(e)));
+    void invoke<boolean>('steam_web_only_cmd', { enabled: null }).then(setWebOnly).catch(e => setBackupError(String(e)));
     void TauriService.linkScreenChoice(paths).then(([c]) => setScreenChoice(c));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths.user_zomboid_dir, changeRev]);
@@ -288,16 +337,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
 
   const handlePickFolder = async (field: keyof StudioPathsUI, currentVal: string) => {
     const selectedFolder = await TauriService.pickFolder(currentVal);
-    if (selectedFolder) {
-      const updated = {
-        ...formData,
-        [field]: selectedFolder,
-      };
-      setFormData(updated);
-      onSavePaths(updated);
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
-    }
+    if (selectedFolder) savePicked(withPickedFolder(formData, field, selectedFolder));
+  };
+
+  const savePicked = (updated: StudioPathsUI) => {
+    setFormData(updated);
+    onSavePaths(updated);
+    setSavedSuccess(true);
+    setTimeout(() => setSavedSuccess(false), 3000);
   };
 
   /** The mod list is a file, so offer a file picker rather than a folder one. */
@@ -504,6 +551,17 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 </button>
               </div>
             </div>
+
+            {folderChoices.length > 0 && (
+              <div role="alert" className="pz-card flex flex-wrap items-center gap-3 px-4 py-2 text-xs">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="pz-section-title font-semibold">{t('zomboidFolder.severalTitle')}</span>
+                  <span className="pz-quiet">{t('zomboidFolder.severalBody')}</span>
+                </div>
+                <span className="ml-auto" />
+                <ZomboidFolderChoices candidates={folderChoices} onUse={(dir) => savePicked(withPickedFolder(formData, 'user_zomboid_dir', dir))} />
+              </div>
+            )}
 
             {/* Card 1: PZ Installation Path */}
             <div data-help="settings.paths.game" className="pz-panel pz-surface-glass p-4 space-y-2">
@@ -858,7 +916,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             <input type="checkbox" checked={backup[1]} disabled={savingBackup} onChange={e => void saveBackup([backup[0], e.target.checked])} />
             {t('settings.exitBackup')}
           </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={webOnly === true} disabled={syncBusy || webOnly === null} onChange={e => void changeSteamMode(e.target.checked)} />
+            {t('rights.webOnly')}
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={!webOnly && syncSteam} disabled={syncBusy || !!webOnly} onChange={e => void changeSync(e.target.checked)} />
+            {t('rights.sync')}
+          </label>
           {backupError && <p role="alert" className="text-warn-300">{backupError}</p>}
+          <details>
+            <summary className="cursor-pointer font-semibold">{t('rights.privacy')}</summary>
+            <p className="mt-2 leading-relaxed">{t('rights.data')}</p>
+          </details>
         </div>}
         {activeSubTab === 'APP' && (
           <div data-help="settings.app.modsScreen" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
@@ -963,7 +1033,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                   <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" /> {t('settings.translate.saved')}
                 </span>
                 <button data-tone="danger" type="button" onClick={() => void removeDeeplKey()}
-                  className="pz-btn px-2.5 py-1 text-[11px] text-slate-300 hover:text-red-300 border border-slate-800 hover:border-red-900 cursor-pointer transition">
+                  className={QUIET_BUTTON}>
                   {t('settings.remove')}
                 </button>
               </div>
@@ -982,20 +1052,30 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 </button>
               </form>
             )}
-            <div className="pz-quiet flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-              <span>{t('settings.translate.cached', { count: translationCache.count, size: formatKb(translationCache.bytes) })}</span>
+            <div className={QUIET_ROW}>
+              <span>{t('settings.translate.cached', { count: translationCache.count, size: formatBytes(translationCache.bytes) })}</span>
               {translationCache.count > 0 && (
                 <button data-tone="neutral" type="button" onClick={() => void clearTranslationCache()}
-                  className="pz-btn px-2.5 py-1 text-[11px] text-slate-300 hover:text-red-300 border border-slate-800 hover:border-red-900 cursor-pointer transition">
+                  className={QUIET_BUTTON}>
                   {t('settings.translate.clear')}
                 </button>
               )}
             </div>
-            <div className="pz-quiet flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-              <span>{t('settings.photos.kept', { count: photos[0], size: formatKb(photos[1]) })}</span>
+            <div className={QUIET_ROW}>
+              <span>{t('settings.studioCache.kept', { size: formatBytes(cacheBytes) })}</span>
+              {cacheBytes > 0 && (
+                <button data-tone="neutral" type="button" onClick={() => void emptyCache()}
+                  className={QUIET_BUTTON}>
+                  {t('settings.studioCache.clear')}
+                </button>
+              )}
+              {cacheNote && <span>{cacheNote}</span>}
+            </div>
+            <div className={QUIET_ROW}>
+              <span>{t('settings.photos.kept', { count: photos[0], size: formatBytes(photos[1]) })}</span>
               {photos[0] > 0 && (
                 <button data-tone="neutral" type="button" onClick={() => void clearPhotos()}
-                  className="pz-btn px-2.5 py-1 text-[11px] text-slate-300 hover:text-red-300 border border-slate-800 hover:border-red-900 cursor-pointer transition">
+                  className={QUIET_BUTTON}>
                   {t('settings.photos.clear')}
                 </button>
               )}

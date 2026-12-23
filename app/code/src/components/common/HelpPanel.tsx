@@ -1,14 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SHOW_WELCOME_EVENT } from '../onboarding/tour';
 import i18next from 'i18next';
-import { HelpCircle, X } from 'lucide-react';
 import { ActiveTab } from '../../types';
 import { PageGuide } from './PageGuide';
-import { GUIDE_OF_TAB, GuidePage, guideSeen, markGuideSeen, screenHintsOn, setScreenHints } from './screenGuides';
-import { HelpScreenContext, HelpSpotlightLayer, spotlight } from './HelpSpotlight';
-import { HelpFrame, HelpTab } from './HelpWindow';
+import { GUIDE_OF_TAB, markGuideSeen } from './screenGuides';
+import { HelpScreenContext, HelpSpotlightLayer, findHelpTarget, shownOnScreen, spotlight } from './HelpSpotlight';
+import { HelpCard, CardState } from './HelpCard';
+import { cardAnchor, cardText } from './cardPlace';
+import { WikiFrame, WikiTab } from '../../wiki/WikiWindow';
+import { WikiHistory, canBack, canForward, currentStop, goBack, goForward, pushStop, startHistory } from '../../wiki/wikiHistory';
 import type { MenuItem } from './ContextMenu';
 import { HelpLinksContext } from './HelpTerm';
 import { uiLinkTexts } from './helpTerms';
@@ -17,12 +19,13 @@ import { getWins, useExternalWindow, useWindowLayer, useWins, winFocus } from '.
 import { frontWin, stackIndex } from '../../utils/windows';
 import { useTaskbar } from '../../services/taskbar';
 import { SHORTCUTS_PAGE, shortcutsMarkdown } from './shortcutsPage';
-import { HELP_FOR_EVENT, HelpQuery, MISSING_HELP_EVENT, MISSING_HELP_PAGE, helpKeysFrom, missingHelpMarkdown, readMissingHelp, recordMissingHelp, resolveHelp } from './menuHelp';
+import { HELP_FOR_EVENT, HelpQuery, MISSING_HELP_EVENT, MISSING_HELP_PAGE, helpKeysFrom, missingHelpMarkdown, openHelpFor, readMissingHelp, recordMissingHelp, resolveHelp } from './menuHelp';
 import { invoke } from '@tauri-apps/api/core';
 import { readUiMode } from '../../utils/uiMode';
 import { MiniMarkdown } from '../../wiki/WikiMarkdown';
 import { pageOfHelp, wikiIds, wikiPage, wikiPages } from '../../wiki/wikiPages';
-import { WIKI_PAGE_EVENT, WIKI_SEARCH_EVENT, openWikiPage, wikiOpenOf } from '../../wiki/wikiEvents';
+import { WIKI_PAGE_EVENT, WIKI_SEARCH_EVENT, WIKI_TOGGLE_EVENT, openWikiPage, wikiOpenOf } from '../../wiki/wikiEvents';
+import { setWikiShown } from '../../wiki/wikiShown';
 import { WikiTop, SeeAlso, ShelfList, shelfOf } from '../../wiki/WikiNav';
 import { WikiResults } from '../../wiki/WikiResults';
 import { DidItHelp } from '../../wiki/DidItHelp';
@@ -69,25 +72,20 @@ export const helpTopics = (language: string): { page: string; title: string; hea
 ];
 
 /** Every help page's `[text](ui:id)` links in this language, for bold words that name the same thing. */
-const linksOfLanguage = (language: string): Map<string, string> => uiLinkTexts(wikiIds().map((page) => helpPage(page, language) ?? ''));
-
-const contextPage = (tab: ActiveTab): string => {
-  const a = document.activeElement;
-  const keys = a && a !== document.body ? helpKeysFrom(a as unknown as Parameters<typeof helpKeysFrom>[0]) : [];
-  for (const key of keys) {
-    const page = pageOfHelp(key);
-    if (page) return page;
-  }
-  return PAGE_OF_TAB[tab];
-};
+const linksOfLanguage = (language: string): Map<string, string> => uiLinkTexts(wikiIds().map((page) => (helpPage(page, language) ?? '').replace(/\[[^\]]+\]\(ui:hub\.card\.[\w-]+\)/g, '')));
 
 export { MiniMarkdown };
-/** The "?" button in the corner and the help it toggles: a column on the right, a window, or a tab on the edge. */
-export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
+export const HelpHost: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
   const { t } = useTranslation();
   const [win, setWin] = useState<HelpWindowState>(readHelpWindow);
   const [open, setOpen] = useState(win.minimised);
-  const [page, setPage] = useState<string>(PAGE_OF_TAB[tab]);
+  const [hist, setHist] = useState<WikiHistory>(() => startHistory(PAGE_OF_TAB[tab]));
+  const stop = currentStop(hist);
+  const page = stop.page;
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const setPage = (p: string, section?: number) => setHist((h) => pushStop(h, p, section, bodyRef.current?.scrollTop ?? 0));
+  const stepBack = () => setHist((h) => goBack(h, bodyRef.current?.scrollTop ?? 0)?.history ?? h);
+  const stepForward = () => setHist((h) => goForward(h, bodyRef.current?.scrollTop ?? 0)?.history ?? h);
   /** What to scroll to once the page shows: a `ui:` id (also lit on screen) or a section. */
   const [focus, setFocus] = useState<{ id?: string; section?: number } | null>(null);
   const [toWrite, setToWrite] = useState(() => readMissingHelp().length);
@@ -97,14 +95,25 @@ export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
   const shown = open && !win.minimised;
   const panelRef = useRef<HTMLElement | null>(null);
   const tabRef = useRef<HTMLButtonElement | null>(null);
-  const roundRef = useRef<HTMLButtonElement | null>(null);
+  const [card, setCard] = useState<CardState | null>(null);
+  const cardRef = useRef(card);
+  cardRef.current = card;
+  const closeCard = useCallback(() => {
+    setCard(null);
+    spotlight.clear();
+  }, []);
+  const dropCard = useCallback(() => setCard(null), []);
 
   const changeWin = (next: HelpWindowState, persist = true) => {
     setWin(next);
     if (persist) saveHelpWindow(next);
   };
-  const minimise = (m: boolean) => changeWin({ ...win, minimised: m });
+  const minimise = (m: boolean) => {
+    if (m) setPage(page, stop.section);
+    changeWin({ ...win, minimised: m });
+  };
   const close = () => {
+    setPage(page, stop.section);
     setOpen(false);
     if (win.minimised) minimise(false);
   };
@@ -127,12 +136,9 @@ export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
-  useEffect(() => {
-    setPage(PAGE_OF_TAB[tab]);
-  }, [tab]);
-  const openPageLatest = useRef((_p: string) => {});
-  openPageLatest.current = (p: string) => {
-    setPage(p);
+  const openPageLatest = useRef((_p: string, _section?: number) => {});
+  openPageLatest.current = (p: string, section?: number) => {
+    setPage(p, section);
     setSearch('');
     setOpen(true);
     if (win.minimised) minimise(false);
@@ -142,7 +148,7 @@ export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
       const o = wikiOpenOf((e as CustomEvent).detail);
       if (!o) return;
       learnOpen(o.page);
-      openPageLatest.current(o.page);
+      openPageLatest.current(o.page, o.section);
       if (o.section !== undefined) setFocus({ section: o.section });
     };
     const find = (e: Event) => {
@@ -174,18 +180,28 @@ export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
     if (wasOpen.current && !shown && !search) leave(pageRef.current);
     if (shown && !wasOpen.current) readSince.current = Date.now();
     wasOpen.current = shown;
-  }, [shown]);
+  }, [shown, search]);
   const tabLatest = useRef(tab);
   tabLatest.current = tab;
   useEffect(() => {
     const on = (e: Event) => {
-      const answer = resolveHelp((e as CustomEvent<HelpQuery>).detail, EN_PAGES, PAGE_OF_TAB[tabLatest.current], pageOfHelp);
+      const q = (e as CustomEvent<HelpQuery>).detail;
+      const answer = resolveHelp(q, EN_PAGES, PAGE_OF_TAB[tabLatest.current], pageOfHelp);
       if (answer.missing.length > 0) {
         setToWrite(recordMissingHelp(answer.missing, logToStudio).length);
         window.dispatchEvent(new Event(MISSING_HELP_EVENT));
       }
-      openPageLatest.current(answer.page);
-      setFocus(answer.focus || answer.section !== undefined ? { id: answer.focus, section: answer.section } : null);
+      const id = cardAnchor(q, answer);
+      if (!id) {
+        openPageLatest.current(answer.page, answer.section);
+        setFocus(answer.focus || answer.section !== undefined ? { id: answer.focus, section: answer.section } : null);
+        return;
+      }
+      const near = q.from?.closest?.(`[data-help="${CSS.escape(id)}"]`) as HTMLElement | null | undefined;
+      const el = near && shownOnScreen(near) ? near : findHelpTarget(id);
+      const lookup = answer.key ? cardText(helpPage(answer.page, i18next.language), id, answer.section) : null;
+      spotlight.hold(id, () => (el && shownOnScreen(el) ? el : findHelpTarget(id)));
+      setCard({ id, name: lookup?.name ?? q.label ?? null, text: lookup?.text ?? null, page: answer.page, section: answer.section, focus: answer.focus, el });
     };
     window.addEventListener(HELP_FOR_EVENT, on);
     return () => window.removeEventListener(HELP_FOR_EVENT, on);
@@ -211,40 +227,68 @@ export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F1') {
         e.preventDefault();
-        if (!shownRef.current) setPage(contextPage(tabLatest.current));
+        if (cardRef.current) {
+          closeCard();
+          return;
+        }
+        const a = document.activeElement as HTMLElement | null;
+        const keys = a && a !== document.body && !shownRef.current ? helpKeysFrom(a as unknown as Parameters<typeof helpKeysFrom>[0]) : [];
+        if (keys.length > 0) {
+          openHelpFor({ keys, from: a });
+          return;
+        }
+        if (!shownRef.current) setPage(PAGE_OF_TAB[tabLatest.current]);
         toggleRefLatest.current();
-      } else if (e.key === 'Escape' && shownRef.current) {
-        closeLatest.current();
+      } else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        if (!shownRef.current || !panelRef.current?.contains(document.activeElement)) return;
+        e.preventDefault();
+        if (e.key === 'ArrowLeft') stepBack();
+        else stepForward();
+      } else if (e.key === 'Escape') {
+        if (cardRef.current && !document.querySelector('.pz-qs, .pz-radial, .pz-ctx-menu')) {
+          closeCard();
+        } else if (shownRef.current) {
+          closeLatest.current();
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [closeCard]);
 
-  // Focus follows the help: into it when it appears, back to the "?" or the tab when it goes.
+  useEffect(() => {
+    const on = () => {
+      if (!shownRef.current) setPage(PAGE_OF_TAB[tabLatest.current]);
+      toggleRefLatest.current();
+    };
+    window.addEventListener(WIKI_TOGGLE_EVENT, on);
+    return () => window.removeEventListener(WIKI_TOGGLE_EVENT, on);
+  }, []);
+  useEffect(() => {
+    setWikiShown(shown);
+  }, [shown]);
+
   const wasShown = useRef(shown);
   useEffect(() => {
     if (shown && !wasShown.current) panelRef.current?.focus({ preventScroll: true });
-    if (!shown && wasShown.current) {
+    if (!shown && wasShown.current && open) {
       const a = document.activeElement;
-      if (!a || a === document.body || !a.isConnected) (open ? tabRef : roundRef).current?.focus({ preventScroll: true });
+      if (!a || a === document.body || !a.isConnected) tabRef.current?.focus({ preventScroll: true });
     }
     wasShown.current = shown;
   }, [shown, open]);
 
+  const stopKey = `${hist.index}|${stop.page}|${stop.section ?? ''}`;
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = stop.scrollTop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, stopKey]);
+
+  const titleOf = (p: string) => (helpPage(p, i18next.language) ?? '').match(/^#\s+(.+)$/m)?.[1] ?? null;
   const text = helpPage(page, i18next.language) ?? t('help.missing');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const uiLinks = useMemo(() => linksOfLanguage(i18next.language), [i18next.language]);
   const guide = page === PAGE_OF_TAB[tab] ? GUIDE_OF_TAB[tab] : null;
-  const hint = GUIDE_OF_TAB[tab];
-  const [hintFor, setHintFor] = useState<GuidePage | null>(null);
-  const [hintsOn, setHintsOn] = useState(screenHintsOn);
-  const showHint = !open && hintsOn && hint !== null && hintFor === hint;
-
-  useEffect(() => {
-    if (open || !hint || !hintsOn || guideSeen(hint)) return;
-    markGuideSeen(hint);
-    setHintFor(hint);
-  }, [hint, hintsOn, open]);
   useEffect(() => {
     if (shown && guide) markGuideSeen(guide);
   }, [shown, guide]);
@@ -252,20 +296,13 @@ export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
     if (!shown) spotlight.clear();
   }, [shown]);
 
-  const dismissHint = () => setHintFor(null);
-  const switchHints = (on: boolean) => {
-    setScreenHints(on);
-    setHintsOn(on);
-    setHintFor(null);
-  };
-
   const more: MenuItem[] = [
     ...(page !== PAGE_OF_TAB[tab] ? [{ label: t('help.thisScreen'), onSelect: () => setPage(PAGE_OF_TAB[tab]) }] : []),
     ...(page !== 'index' ? [{ label: t('help.allScreens'), onSelect: () => setPage('index') }] : []),
     ...(toWrite > 0 && page !== MISSING_HELP_PAGE && readUiMode() !== 'simple' ? [{ label: t('help.todo.link', { count: toWrite }), onSelect: () => setPage(MISSING_HELP_PAGE) }] : []),
-    { label: hintsOn ? t('guide.hintsOff') : t('guide.hintsOn'), title: t('guide.hintsHint'), onSelect: () => switchHints(!hintsOn), separatorBefore: true },
     {
       label: t('welcome.again'),
+      separatorBefore: true,
       onSelect: () => {
         close();
         window.dispatchEvent(new Event(SHOW_WELCOME_EVENT));
@@ -274,14 +311,16 @@ export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
   ];
 
   const helpFrame = (
-    <HelpFrame
+    <WikiFrame
       win={win}
       onWin={changeWin}
       onClose={close}
       onMinimise={() => minimise(true)}
       more={more}
-      top={<WikiTop page={page} lang={i18next.language} search={search} onSearch={setSearch} inputRef={searchRef} />}
+      nav={{ canBack: canBack(hist), canForward: canForward(hist), onBack: stepBack, onForward: stepForward }}
+      top={<WikiTop page={page} lang={i18next.language} search={search} onSearch={setSearch} inputRef={searchRef} titleOf={titleOf} />}
       panelRef={panelRef}
+      bodyRef={bodyRef}
       z={z}
       onFront={toFront}
     >
@@ -300,45 +339,24 @@ export const HelpButton: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
           <SeeAlso page={page} lang={i18next.language} />
         </>
       )}
-    </HelpFrame>
+    </WikiFrame>
   );
 
-  // Docked, the column covers the corner: the "?" sits on its left edge, by its title, so it can still close it.
-  const docked = shown && win.mode === 'docked';
+  const openCardInWiki = () => {
+    const c = cardRef.current;
+    if (!c) return;
+    setCard(null);
+    openPageLatest.current(c.page);
+    if (c.focus || c.section !== undefined) setFocus({ id: c.focus, section: c.section });
+    else spotlight.clear();
+  };
+
   return (
     <>
-      {showHint && (
-        <div style={{ bottom: 'calc(1.25rem + var(--pz-taskbar-bottom, 0px))' }} className="pz-menu pz-float fixed right-16 z-40 flex items-center gap-1 rounded-full bg-slate-900 border border-sky-800 shadow-lg pl-3 pr-1 py-1 text-[11px] text-sky-200">
-          <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-1.5 hover:text-sky-100 cursor-pointer">
-            <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-            {t('guide.whatIsThis')}
-          </button>
-          <button type="button" onClick={() => switchHints(false)} className="px-1.5 text-[10px] text-slate-400 hover:text-slate-200 underline cursor-pointer" title={t('guide.hintsHint')}>
-            {t('guide.hintsOff')}
-          </button>
-          <button data-tone="neutral" type="button" onClick={dismissHint} title={t('help.close')} className="pz-btn pz-btn-icon p-1 rounded-full hover:bg-slate-800 text-slate-400 cursor-pointer" aria-label={t('help.close')}>
-            <X className="w-3 h-3" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-        <button
-          ref={roundRef}
-          type="button"
-          onClick={toggle}
-          data-help="shell.help"
-          aria-pressed={open}
-          style={docked ? { right: 'min(calc(min(520px, 100vw) - 18px), calc(100vw - 44px))', top: 'calc(58px + var(--pz-taskbar-top, 0px))' } : { right: 16, bottom: 'calc(16px + var(--pz-taskbar-bottom, 0px))' }}
-          className={`pz-help-round fixed z-[55] w-9 h-9 rounded-full border flex items-center justify-center shadow-lg cursor-pointer ${
-            open ? 'pz-help-round-on' : 'bg-slate-800 hover:bg-emerald-700 border-slate-600 text-slate-200'
-          }`}
-          title={t('help.button')}
-          aria-label={t('help.button')}
-        >
-          <HelpCircle className="w-5 h-5" aria-hidden="true" />
-        </button>
+      {card && <HelpCard card={card} onClose={closeCard} onLost={dropCard} onOpenWiki={openCardInWiki} />}
       <HelpSpotlightLayer />
       <DidItHelp left={left} />
-      {open && win.minimised && !bar.on && <HelpTab tabRef={tabRef} onRestore={() => minimise(false)} />}
+      {open && win.minimised && !bar.on && <WikiTab tabRef={tabRef} onRestore={() => minimise(false)} />}
       {shown && (layer ? createPortal(helpFrame, layer) : helpFrame)}
     </>
   );

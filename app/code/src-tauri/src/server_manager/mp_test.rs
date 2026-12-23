@@ -97,42 +97,9 @@ pub fn second_dir(primary: &Path) -> PathBuf {
     primary.parent().map(|p| p.join(format!("{}2", name))).unwrap_or_else(|| PathBuf::from(format!("{}2", name)))
 }
 
-pub(crate) fn is_link(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|m| {
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            m.file_type().is_symlink() || m.file_attributes() & 0x400 != 0
-        }
-        #[cfg(not(windows))]
-        {
-            m.file_type().is_symlink()
-        }
-    })
-}
-
 /// A directory junction (Windows) or symbolic link at `link` to `target`.
 fn make_link(link: &Path, target: &Path) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        let out = std::process::Command::new("cmd.exe")
-            .args(["/c", "mklink", "/J"])
-            .arg(link)
-            .arg(target)
-            .creation_flags(0x08000000)
-            .output()
-            .map_err(|e| e.to_string())?;
-        if out.status.success() {
-            Ok(())
-        } else {
-            Err(String::from_utf8_lossy(&out.stdout).trim().to_string())
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        std::os::unix::fs::symlink(target, link).map_err(|e| e.to_string())
-    }
+    crate::platform::link_dir(link, target)
 }
 
 /// Puts the second player's Zomboid folder in order for the server `server`: the folder itself,
@@ -196,7 +163,7 @@ pub fn prepare_second_with(catalog: &ModCatalog, primary: &Path, server: &str, p
         }
         let dest = mods_dir.join(&folder);
         // A mod in development, linked into Zomboid/mods from elsewhere: linked the same way.
-        if is_link(&source) && !source.to_string_lossy().to_ascii_lowercase().contains("workshop") {
+        if crate::platform::is_reparse_point(&source) && !source.to_string_lossy().to_ascii_lowercase().contains("workshop") {
             if std::fs::symlink_metadata(&dest).is_ok() {
                 report.kept.push(id);
                 continue;
@@ -213,7 +180,7 @@ pub fn prepare_second_with(catalog: &ModCatalog, primary: &Path, server: &str, p
             CopyNeed::Missing
         } else if java_mods::marker_is_stale(&dest, &source) == Some(true) {
             CopyNeed::Stale
-        } else if !is_link(&dest) && java_mods::unmarked_differs(&dest, &source) {
+        } else if !crate::platform::is_reparse_point(&dest) && java_mods::unmarked_differs(&dest, &source) {
             // Put there by a script or by hand, and no longer what the server runs (the mod was
             // updated, or got a compatible copy): this folder exists only for the test, so it is
             // made the Studio's and copied again. One that still matches is left as it is.
@@ -270,7 +237,7 @@ pub fn check_second(catalog: &ModCatalog, primary: &Path, server: &str) -> Secon
         if std::fs::symlink_metadata(&dest).is_err() {
             check.missing.push(id);
         } else if java_mods::marker_is_stale(&dest, &std::fs::canonicalize(&source).unwrap_or(source.clone())) == Some(true)
-            || (!is_link(&dest) && !is_link(&source) && java_mods::unmarked_differs(&dest, &source))
+            || (!crate::platform::is_reparse_point(&dest) && !crate::platform::is_reparse_point(&source) && java_mods::unmarked_differs(&dest, &source))
         {
             check.outdated.push(id);
         }
@@ -323,10 +290,10 @@ $t0 = @{}; foreach ($p in $list) { $g = Get-Process -Id $p.ProcessId -ErrorActio
 $w = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 500; $secs = $w.Elapsed.TotalSeconds
 $procs = @($list | ForEach-Object { $g = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; $cpu = 0; if ($g -and $t0.ContainsKey([int]$_.ProcessId)) { $cpu = ($g.TotalProcessorTime.TotalSeconds - $t0[[int]$_.ProcessId]) / $secs / $cores * 100 }; [pscustomobject]@{ Id = [int]$_.ProcessId; Name = $_.Name; Cmd = $_.CommandLine; Ram = [uint64]$_.WorkingSetSize; Cpu = [math]::Round($cpu, 1); Up = [uint64][math]::Max(0, ((Get-Date) - $_.CreationDate).TotalSeconds) } })
 [pscustomobject]@{ Total = [uint64]$os.TotalVisibleMemorySize; Free = [uint64]$os.FreePhysicalMemory; Procs = $procs } | ConvertTo-Json -Depth 3 -Compress"#;
-        let out = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", script])
-            .creation_flags(0x08000000)
-            .output();
+        let out = crate::child_process::run_with_deadline(
+            std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", script]).creation_flags(0x08000000),
+            crate::child_process::SLOW_TOOL,
+        );
         if let Ok(out) = out {
             let text = String::from_utf8_lossy(&out.stdout);
             if let Ok(s) = serde_json::from_str::<Snapshot>(text.trim()) {
@@ -389,21 +356,20 @@ pub(crate) fn running_servers() -> Vec<(u32, String)> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let java = std::process::Command::new("tasklist")
-            .args(["/FI", "IMAGENAME eq java*", "/FO", "CSV", "/NH"])
-            .creation_flags(0x08000000)
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).to_ascii_lowercase().contains("java"))
+        let java = crate::child_process::run_with_deadline(
+            std::process::Command::new("tasklist").args(["/FI", "IMAGENAME eq java*", "/FO", "CSV", "/NH"]).creation_flags(0x08000000),
+            crate::child_process::QUICK_TOOL,
+        )
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_ascii_lowercase().contains("java"))
             .unwrap_or(true);
         if !java {
             return Vec::new();
         }
         let script = r#"$l = @(Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" | ForEach-Object { [pscustomobject]@{ Id = [int]$_.ProcessId; Name = $_.Name; Cmd = $_.CommandLine } }); ConvertTo-Json -InputObject $l -Compress"#;
-        let Ok(out) = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", script])
-            .creation_flags(0x08000000)
-            .output()
-        else {
+        let Ok(out) = crate::child_process::run_with_deadline(
+            std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", script]).creation_flags(0x08000000),
+            crate::child_process::SLOW_TOOL,
+        ) else {
             return Vec::new();
         };
         let rows: Vec<ProcRow> = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).unwrap_or_default();
@@ -976,12 +942,6 @@ pub fn restart_player(pz_install_dir: PathBuf, primary: PathBuf, slot: u32, admi
         return Err("The test's server is not running: start the test again.".to_string());
     }
     for p in st.processes.iter().filter(|p| p.role == "player" && p.name == slot.to_string()) {
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let _ = std::process::Command::new("taskkill").args(["/PID", &p.pid.to_string(), "/F"]).creation_flags(0x08000000).output();
-        }
-        #[cfg(not(windows))]
         let _ = crate::platform::kill(p.pid, false, true);
         std::thread::sleep(std::time::Duration::from_secs(2));
     }
@@ -997,12 +957,6 @@ pub fn stop(primary: &Path) -> Result<Vec<u32>, String> {
     let st = status(primary, Path::new(&crate::vfs::trusted_install_dir()));
     let mut closed = Vec::new();
     for p in st.processes.iter().filter(|p| p.role == "player") {
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let _ = std::process::Command::new("taskkill").args(["/PID", &p.pid.to_string(), "/F"]).creation_flags(0x08000000).output();
-        }
-        #[cfg(not(windows))]
         let _ = crate::platform::kill(p.pid, false, true);
         closed.push(p.pid);
     }
@@ -1105,6 +1059,7 @@ mod tests {
 
     #[test]
     fn the_second_folder_gets_the_servers_mods() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let base = std::env::temp_dir().join(format!("pzms-mptest-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let primary = base.join("Zomboid");

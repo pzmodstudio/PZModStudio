@@ -16,7 +16,7 @@ const run = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8',
 
 // What stays out: the maintainer's own notes (listed in private/sync-private.json, a folder that is
 // never mirrored), the exes (they are Release files), the workflows (no Actions here).
-const EXCLUDE = /^(private\/|publish-repo\/|work\/|tools\/devapp\/|app\/engine\/|app\/code\/public\/kits\/|\.github\/(?!ISSUE_TEMPLATE\/)|dist-local\/)|\.exe$|\.exe\.old|\.old-/;
+const EXCLUDE = /^(private\/|publish-repo\/|work\/|app\/engine\/|app\/code\/public\/kits\/|tools\/devapp\/|\.github\/(?!ISSUE_TEMPLATE\/)|dist-local\/)|\.exe$|\.exe\.old|\.old-/;
 const privateList = path.join(root, 'private', 'sync-private.json');
 if (!fs.existsSync(privateList)) throw new Error('private/sync-private.json is missing: without it private notes would be mirrored. Not syncing.');
 const PRIVATE = JSON.parse(fs.readFileSync(privateList, 'utf8')).exclude.map((p) => new RegExp(p));
@@ -33,7 +33,10 @@ console.log('rules.json ok');
 
 node(path.join(__dirname, 'build-site.cjs'));
 
-const files = run(root, 'ls-files', '-co', '--exclude-standard').split('\n').filter((f) => f && !isPrivate(f) && fs.existsSync(path.join(root, f)));
+const files = run(root, 'ls-files', '-z', '-co', '--exclude-standard').split('\0').filter((f) => f && !isPrivate(f) && fs.existsSync(path.join(root, f)));
+require('./public-check.cjs').checkPublic(root, files);
+if (files.some((f) => f.startsWith('tools/devapp/'))) throw new Error('tools/devapp is in the public file list: not syncing.');
+if (fs.existsSync(path.join(root, 'tools', 'devapp', 'absent.py'))) execFileSync('py', [path.join(root, 'tools', 'devapp', 'absent.py')], { cwd: root, stdio: 'inherit' });
 
 // The maintainer's own data never goes public: his Windows user name and his own folders (the
 // Zomboid folder when it lives outside his home, the folder the project sits in, Steam's), read

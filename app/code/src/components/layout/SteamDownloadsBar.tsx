@@ -8,8 +8,6 @@ import { SteamDownloads } from '../../types';
 
 const DONE_SHOWN_MS = 10000;
 
-const mb = (bytes: number) => (bytes / 1048576).toFixed(bytes < 10 * 1048576 ? 1 : 0);
-
 export function useDownloadDone(state: SteamDownloads | null, announce = true, shownMs = DONE_SHOWN_MS) {
   const [done, setDone] = useState<SteamDownloads['finished']>(null);
   const lastFinished = useRef<string | null | undefined>(undefined);
@@ -28,8 +26,6 @@ export function useDownloadDone(state: SteamDownloads | null, announce = true, s
   }, [state, announce, shownMs]);
   return [done, setDone] as const;
 }
-
-export { mb as downloadMb };
 
 export type DownloadBatch = { profileId: string; name: string; total: number; left: number };
 

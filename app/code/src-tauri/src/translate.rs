@@ -269,7 +269,7 @@ pub struct CacheInfo {
 }
 
 fn cache_dir(user_zomboid_dir: &str) -> Option<PathBuf> {
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next()?;
+    let z = crate::zomboid_folder::resolve(user_zomboid_dir).ok()?;
     Some(z.studio("PZModStudio_Cache/translate"))
 }
 
@@ -298,7 +298,7 @@ pub fn clear_cache(user_zomboid_dir: &str) -> Result<usize, String> {
 
 /// Where translations are kept: `<Zomboid>/PZModStudio_Cache/translate/<hash>.json`.
 fn cache_file(user_zomboid_dir: &str, target: &str, text: &str) -> Option<PathBuf> {
-    let z = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next()?;
+    let z = crate::zomboid_folder::resolve(user_zomboid_dir).ok()?;
     let mut h = Sha256::new();
     h.update(target.as_bytes());
     h.update([0]);

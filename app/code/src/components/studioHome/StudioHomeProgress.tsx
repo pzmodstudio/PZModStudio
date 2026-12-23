@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Circle, Loader2 } from 'lucide-react';
-import { mediaSize } from '../../services/media';
+import { formatBytes } from '../../utils/bytes';
 import { MOVE_STEPS, StudioHomeMeasure, stepState } from '../../services/studioHome';
 import { StudioJob, jobAmount, jobCurrent, jobProgress } from '../../utils/jobs';
 
@@ -10,7 +10,7 @@ export const MeasureLine: React.FC<{ measure: StudioHomeMeasure | null }> = ({ m
   return (
     <p role="status" className="flex items-center gap-2 font-semibold">
       <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" aria-hidden="true" />
-      {t('studioHome.measuring', { files: (measure?.files ?? 0).toLocaleString(), size: mediaSize(measure?.bytes ?? 0) || '0 KB' })}
+      {t('studioHome.measuring', { files: (measure?.files ?? 0).toLocaleString(), size: formatBytes(measure?.bytes ?? 0) })}
     </p>
   );
 };
@@ -19,7 +19,7 @@ export const MoveProgress: React.FC<{ job: StudioJob | null }> = ({ job }) => {
   const { t } = useTranslation();
   const current = job?.current || 'measuring';
   const p = job ? jobProgress(job) : null;
-  const amount = !job ? '' : current === 'measuring' ? t('studioHome.measuring', { files: job.files_total.toLocaleString(), size: mediaSize(job.bytes_total) || '0 KB' }) : jobAmount(job, t);
+  const amount = !job ? '' : current === 'measuring' ? t('studioHome.measuring', { files: job.files_total.toLocaleString(), size: formatBytes(job.bytes_total) }) : jobAmount(job, t);
   return (
     <section role="status" aria-live="polite" className="flex flex-col gap-2">
       <ol className="flex flex-wrap gap-x-3 gap-y-1">

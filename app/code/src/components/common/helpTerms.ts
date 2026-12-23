@@ -22,13 +22,17 @@ export const normalizeTerm = (s: string): string =>
 /** Too short or without letters ("i", "✓", "—", "N"): never matched, it would light anything. */
 export const isMatchableTerm = (norm: string): boolean => norm.length >= 2 && /\p{L}/u.test(norm) && norm.length <= 60;
 
-/** The `[text](ui:id)` links of help pages: normalised text -> id (the first page's wins). */
 export const uiLinkTexts = (pages: string[]): Map<string, string> => {
   const out = new Map<string, string>();
+  const ambiguous = new Set<string>();
   for (const page of pages)
     for (const m of page.matchAll(/\[([^\]]+)\]\(ui:([\w.-]+)\)/g)) {
       const n = normalizeTerm(m[1]);
-      if (isMatchableTerm(n) && !out.has(n)) out.set(n, m[2]);
+      if (!isMatchableTerm(n) || ambiguous.has(n)) continue;
+      if (out.has(n) && out.get(n) !== m[2]) {
+        ambiguous.add(n);
+        out.delete(n);
+      } else out.set(n, m[2]);
     }
   return out;
 };
@@ -63,17 +67,17 @@ export interface ScreenThing<E = unknown> {
 /** Where a bold term points: an id (lit, or a hint where it lives), or an element on screen. */
 export type TermHit<E = unknown> = { id: string; el?: undefined } | { id?: undefined; el: E };
 
-/**
- * The thing a term names. The help's own links first (they say what the docs mean, and work when
- * the thing is on another screen), then a `data-help` element on screen, then any element on screen.
- */
 export const matchTerm = <E>(term: string, links: Map<string, string>, screen: ScreenThing<E>[]): TermHit<E> | null => {
   const n = normalizeTerm(term);
   if (!isMatchableTerm(n)) return null;
+  const matches = screen.filter((s) => s.labels.includes(n));
+  const marked = matches.filter((s) => s.id);
   const linked = links.get(n);
-  if (linked) return { id: linked };
-  const marked = screen.find((s) => s.id && s.labels.includes(n));
-  if (marked?.id) return { id: marked.id };
-  const any = screen.find((s) => s.labels.includes(n));
-  return any ? { el: any.el } : null;
+  const preferred = marked.filter((s) => s.id === linked);
+  const candidates = preferred.length ? preferred : marked.length ? marked : matches;
+  if (candidates.length === 1) {
+    const hit = candidates[0];
+    return hit.id ? { id: hit.id } : { el: hit.el };
+  }
+  return !candidates.length && linked ? { id: linked } : null;
 };

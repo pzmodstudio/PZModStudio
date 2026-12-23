@@ -1,0 +1,29 @@
+.pz-wiki-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-slate-800);
+  background: var(--color-slate-950);
+  color: var(--color-slate-400);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pz-wiki-open:hover {
+  border-color: color-mix(in srgb, var(--pz-help-accent, var(--color-emerald-500)) 60%, transparent);
+  color: var(--color-slate-200);
+}
+.pz-wiki-open[aria-pressed="true"] {
+  border-color: var(--pz-help-accent, var(--color-emerald-500));
+  color: var(--pz-help-accent, var(--color-emerald-400));
+}
+.pz-wiki-open:focus-visible {
+  outline: 2px solid var(--pz-help-accent, var(--color-emerald-500));
+  outline-offset: 1px;
+}
+@media (max-width: 1279px) {
+  .pz-wiki-open-label {
+    display: none;
+  }
+}

@@ -60,7 +60,7 @@ pub fn read_as_data_url(paths: &StudioPaths, path: &str) -> Result<String, Strin
     }
     let size = std::fs::metadata(&file).map_err(|e| e.to_string())?.len();
     if size > MAX_BYTES {
-        return Err(format!("That image is too big to show ({} MB).", size / 1024 / 1024));
+        return Err(format!("That image is too big to show ({}).", crate::disk_usage::size_text(size)));
     }
     let bytes = std::fs::read(&file).map_err(|e| format!("The image could not be read: {}", e))?;
     Ok(format!("data:{};base64,{}", media, base64(&bytes)))
@@ -95,6 +95,7 @@ mod tests {
 
     #[test]
     fn reads_only_images_inside_the_configured_folders() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let root = std::env::temp_dir().join(format!("pzms-img-{}", std::process::id()));
         let inside = root.join("mods");
         std::fs::create_dir_all(&inside).unwrap();

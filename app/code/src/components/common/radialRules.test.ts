@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { angleToSlot, arrowsToSlot, centreLayout, boxesOverlap, digitToSlot, dragSlot, FILL_ORDER, fitCentre, flattenGroups, LabelBox, layoutRadial, layoutSecondRing, opensAsRing, parseMenuStyle, placeCenter, placeLabels, ringAt, ringBack, ringCount, shortSubject, Slot, SLOTS } from './radialRules';
+import { angleToSlot, arrowsToSlot, centreLayout, boxesOverlap, digitToSlot, dragSlot, FILL_ORDER, fitCentre, flattenGroups, LabelBox, layoutRadial, layoutSecondRing, opensAsRing, parseMenuStyle, placeCenter, placeLabels, ringAt, ringCount, shortSubject, Slot, SLOTS } from './radialRules';
 
 describe('angleToSlot', () => {
   it('is null inside the dead zone', () => {
@@ -132,11 +132,6 @@ describe('second ring', () => {
     const seen = [one, two, three].flatMap((r) => Object.values(r.slots)).map((i) => i!.label);
     expect(new Set(seen).size).toBe(items.length);
     expect(seen).toHaveLength(items.length);
-  });
-  it('goes back one ring at a time, and closes from the first', () => {
-    expect(ringBack(3)).toBe(2);
-    expect(ringBack(2)).toBe(1);
-    expect(ringBack(1)).toBeNull();
   });
   it('a menu of fifteen fits in two rings', () => {
     expect(ringCount(many(8))).toBe(1);

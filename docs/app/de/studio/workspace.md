@@ -50,7 +50,7 @@ Die Details einer Mod, eine Workshop-Seite, eine Kollektion und ein Profil könn
 
 Tasten: **Strg+Tab** geht durch die offenen Fenster (das neueste zuerst, mit Umschalt rückwärts; lass Strg los, um eins zu wählen), **Strg+W** schließt das vordere (**Esc** auch, wenn das Fenster selbst den Fokus hat), **Strg+↑** maximiert, **Strg+↓** stellt wieder her und minimiert dann, **Strg+←** / **Strg+→** legen es auf eine Hälfte.
 
-Die Hilfe ist auch eines dieser Fenster: „?“ oder F1 öffnet und schließt sie; sie kann rechts angedockt bleiben, als Fenster schweben oder minimiert werden.
+Die Wiki ist auch eines dieser Fenster: [das Buch-Symbol](ui:shell.wiki) oben oder F1 öffnet und schließt sie; sie schwebt, lässt sich wie die anderen verschieben und in der Größe ändern und kann in die Taskleiste minimiert werden. Zurück und Vorwärts (oder Alt+Links und Alt+Rechts) merken sich die gelesenen Seiten.
 
 ## Arbeitslayouts
 
@@ -65,7 +65,7 @@ Wechsle mit dem Knopf am Anfang der Taskleiste oder mit **Strg+Umschalt+L** (zum
 
 ## Schnellsuche
 
-**Strg+F** oder [das Suchfeld](ui:shell.search) oben findet Mods, Profile, Spielstände, Server, deine Listen, Bildschirme, Einstellungen und Hilfe in einem Feld. Tippe einen Namen, eine ID oder ein Wort wie „Sprache“ oder „größere Schrift“; Tippfehler und fehlende Akzente sind kein Problem. Die Pfeile bewegen, **Eingabe** öffnet (eine Einstellung leuchtet dort auf, wo sie ist), **Tab** springt zur nächsten Gruppe, **Esc** schließt. **/** geht ins Suchfeld des vorderen Bildschirms. Mehr im [Hilfe-Index](help:index).
+**Strg+F** oder [das Suchfeld](ui:shell.search) oben findet Mods, Profile, Spielstände, Server, deine Listen, Bildschirme, Einstellungen und Hilfe in einem Feld. Tippe einen Namen, eine ID oder ein Wort wie „Sprache“ oder „größere Schrift“; Tippfehler und fehlende Akzente sind kein Problem. Die Pfeile bewegen, **Eingabe** öffnet (eine Einstellung leuchtet dort auf, wo sie ist), **Tab** springt zur nächsten Gruppe, **Esc** schließt. **/** geht ins Suchfeld des vorderen Bildschirms. Leer zeigt das Feld, was du zuletzt geöffnet hast. Nur Ungefährliches läuft sofort (Spielen, Erneut prüfen); was deine Liste ändern würde, öffnet nur seinen Bildschirm. In den Code-Editoren von Zusammenführen und Entwickler ist Strg+F die Suche des Editors; im Log des Monitors geht es in dessen Suchfeld. Mehr im [Hilfe-Index](help:index).
 
 ## Das Rechtsklick-Menü
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { AppWindow, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus, Stethoscope, Trash2 } from 'lucide-react';
 import { DownloadOrigin, WorkshopInstallState, WorkshopItem } from '../../types';
 import { DownloadBadge, GroupDownloadBadge } from '../common/DownloadBadge';
@@ -17,13 +18,6 @@ export const SCROLL_ID = 'browse-scroll';
 export const formatCount = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`);
 export const formatIsoDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '');
 export const formatUnixDate = (secs: number | null | undefined) => (secs ? new Date(secs * 1000).toLocaleDateString() : '');
-export const formatBytes = (n: number | null | undefined) => {
-  if (!n) return '';
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`;
-  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
-  return `${n} B`;
-};
 
 export const scrollBrowseToTop = () => document.getElementById(SCROLL_ID)?.scrollTo({ top: 0 });
 
@@ -226,7 +220,7 @@ export const ModCard: React.FC<{
       {summary && <p className="pz-quiet text-[11px] text-slate-400 line-clamp-2">{summary}</p>}
       {stats && <div className="flex items-center gap-3 text-[10px] font-mono text-slate-500 mt-auto pt-1">{stats}</div>}
     </div>
-    {hover && hoverRect && <HoverPanel rect={hoverRect} hover={hover} />}
+    {hover && hoverRect && createPortal(<HoverPanel rect={hoverRect} hover={hover} />, document.body)}
   </button>
   {star && <div className="absolute top-1.5 right-1.5 rounded-md bg-slate-950/85">{star}</div>}
   </div>

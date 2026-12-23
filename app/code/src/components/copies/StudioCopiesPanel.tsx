@@ -4,7 +4,7 @@ import { Archive, FolderOpen, Loader2, RefreshCw, Trash2, Undo2 } from 'lucide-r
 import type { StudioPathsUI } from '../../types';
 import { CopiesApi, useCopyPlaces } from '../../services/studioCopies';
 import { CopyPlace, consequence, copiesTotal, ownBytes, removeWay, sortPlaces } from '../../utils/copies';
-import { sizeText } from '../../utils/downloads';
+import { formatBytes } from '../../utils/bytes';
 import { Heading, Stamp } from '../../theme/ui';
 import { ask } from '../common/ask';
 
@@ -42,7 +42,7 @@ export const StudioCopiesPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths })
   const remove = (p: CopyPlace, to: 'recycle' | 'studio_bin') =>
     act(p.key, async () => {
       const where = to === 'recycle' ? t('copies.confirmRecycle') : t('copies.confirmStudioBin');
-      if (!(await ask({ body: `${name(p)} (${sizeText(ownBytes(p)) || '0 KB'})\n\n${consequence(p, t)}\n\n${where}`, danger: to === 'recycle' }))) return null;
+      if (!(await ask({ body: `${name(p)} (${formatBytes(ownBytes(p))})\n\n${consequence(p, t)}\n\n${where}`, danger: to === 'recycle' }))) return null;
       await CopiesApi.remove(paths, p.key, to);
       return to === 'recycle' ? t('copies.removed', { name: name(p) }) : t('copies.movedToBin', { name: name(p) });
     });
@@ -57,7 +57,7 @@ export const StudioCopiesPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths })
         {t('copies.title')}
       </Heading>
       <p className="pz-quiet text-[11px] text-slate-400 leading-relaxed">{t('copies.intro')}</p>
-      {places && <p className="pz-body text-[11px] text-slate-300">{t('copies.total', { size: sizeText(copiesTotal(studio)) || '0 KB', count: studio.length })}</p>}
+      {places && <p className="pz-body text-[11px] text-slate-300">{t('copies.total', { size: formatBytes(copiesTotal(studio)), count: studio.length })}</p>}
       {error && <p className="text-[11px] text-red-300">{error}</p>}
       {notice && <p className={`text-[11px] ${notice.ok ? 'text-emerald-300' : 'text-red-300'}`}>{notice.text}</p>}
       {places && list.length === 0 && <p className="pz-quiet text-[11px] text-slate-500">{t('copies.empty')}</p>}
@@ -71,13 +71,13 @@ export const StudioCopiesPanel: React.FC<{ paths: StudioPathsUI }> = ({ paths })
               <div className="flex-1 min-w-[220px] space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-slate-100">{name(p)}</span>
-                  <span className="text-[11px] font-mono text-slate-300">{sizeText(ownBytes(p)) || '0 KB'}</span>
+                  <span className="text-[11px] font-mono text-slate-300">{formatBytes(ownBytes(p))}</span>
                   {p.in_use && <Stamp tone="warn">{t('copies.inUseStamp')}</Stamp>}
                 </div>
                 <div className="pz-quiet text-[11px] text-slate-400">{p.kind === 'studio_bin' ? t('copies.binFrom', { path: p.original ?? '' }) : t(`copies.what.${p.kind}`)}</div>
-                {p.shared_bytes > 0 && <div className="pz-quiet text-[11px] text-slate-500">{t('copies.block.shared', { size: sizeText(p.shared_bytes) })}</div>}
+                {p.shared_bytes > 0 && <div className="pz-quiet text-[11px] text-slate-500">{t('copies.block.shared', { size: formatBytes(p.shared_bytes) })}</div>}
                 <div className="text-[10.5px] font-mono text-slate-500 truncate" title={p.path}>{p.path}</div>
-                <div className="pz-quiet text-[10.5px] text-slate-500">{p.free_bytes != null ? t('copies.drive', { disk: p.disk, free: sizeText(p.free_bytes) }) : p.disk}</div>
+                <div className="pz-quiet text-[10.5px] text-slate-500">{p.free_bytes != null ? t('copies.drive', { disk: p.disk, free: formatBytes(p.free_bytes) }) : p.disk}</div>
                 {way.way === 'refused' && <div className="text-[11px] text-amber-200">{way.reason}</div>}
                 {way.way === 'studio_bin' && <div className="text-[11px] text-amber-200">{way.why}</div>}
                 {way.way === 'in_bin' && <div className="pz-quiet text-[11px] text-slate-400">{t('copies.binNote')}</div>}

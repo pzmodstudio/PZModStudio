@@ -3,13 +3,28 @@ import { useTranslation } from 'react-i18next';
 import { BookOpen, Check, Loader2, Pencil, RefreshCw, Trash2, X } from 'lucide-react';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import { DiaryView, DoctorMemory } from '../../services/doctorMemory';
-import { DiaryLine, diaryLines } from '../../utils/doctorMemory';
+import { DiaryLine, diaryLines, latestDiary } from '../../utils/doctorMemory';
+import { Button } from '../../theme/ui';
 import { cardText } from '../../i18n/backendText';
 import { day } from '../../utils/brain';
 
 const SHOWN = 8;
 
-export const DoctorDiary: React.FC<{ paths: StudioPathsUI; nameOf: (id: string) => string }> = ({ paths, nameOf }) => {
+export const DiaryPeek: React.FC<{ paths: StudioPathsUI; nameOf: (id: string) => string }> = ({ paths, nameOf }) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <div data-object="diary-peek" className="flex flex-col gap-1.5 px-3">
+      {!open && <DoctorDiary paths={paths} nameOf={nameOf} latest={3} />}
+      <Button size="sm" kind="quiet" className="self-start" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <BookOpen className="w-3.5 h-3.5" aria-hidden="true" /> {t(open ? 'diag.learned.closeDiary' : 'diag.learned.diary')}
+      </Button>
+      {open && <DoctorDiary paths={paths} nameOf={nameOf} />}
+    </div>
+  );
+};
+
+export const DoctorDiary: React.FC<{ paths: StudioPathsUI; nameOf: (id: string) => string; latest?: number }> = ({ paths, nameOf, latest }) => {
   const { t } = useTranslation();
   const [view, setView] = useState<DiaryView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,6 +73,12 @@ export const DoctorDiary: React.FC<{ paths: StudioPathsUI; nameOf: (id: string) 
 
   const lessons = lines?.lessons ?? [];
   const journal = lines?.journal ?? [];
+  if (latest) {
+    const newest = lines ? latestDiary(lines, latest) : [];
+    return newest.length === 0 ? null : (
+      <ul data-object="diary-latest" className="flex flex-col gap-1">{newest.map(row)}</ul>
+    );
+  }
   return (
     <div data-object="doctor-diary" className="pz-card rounded-xl border border-slate-800 bg-slate-900/50 p-4 flex flex-col gap-2">
       <div className="flex items-center gap-2 text-sm font-bold text-slate-100">

@@ -74,11 +74,3 @@ export const barOrigin = (rows: DownloadRow[], t: T): string | null => {
   const label = originLabel(first, t);
   return others > 0 ? t('downloads.origin.andOthers', { origin: label, count: others }) : label;
 };
-
-/** Bytes in a short form: "850 KB", "12.3 MB", "1.4 GB". */
-export const sizeText = (bytes: number | null | undefined): string => {
-  if (!bytes || bytes <= 0) return '';
-  if (bytes < 1048576) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  if (bytes < 1073741824) return `${(bytes / 1048576).toFixed(bytes < 10 * 1048576 ? 1 : 0)} MB`;
-  return `${(bytes / 1073741824).toFixed(1)} GB`;
-};

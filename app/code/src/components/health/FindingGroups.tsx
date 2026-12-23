@@ -38,20 +38,22 @@ export const FindingGroups: React.FC<{
   only?: DiagGroup[];
   renderItems: (issues: HealthIssue[], state: IssueState, key: string) => React.ReactNode;
   renderWait?: (w: WaitCard) => React.ReactNode;
+  calls?: React.ReactElement[];
   fixed?: Check[];
   fixedLabel?: (c: Check) => string;
   onUndo?: (fix: HealthFix) => void;
   fixSafe?: FixSafe | null;
   isFolded: (key: string, group: DiagGroup) => boolean;
   onToggle: (key: string, group: DiagGroup) => void;
-}> = ({ scope, data, only, renderItems, renderWait, fixed = [], fixedLabel, onUndo, fixSafe, isFolded, onToggle }) => {
+}> = ({ scope, data, only, renderItems, renderWait, calls = [], fixed = [], fixedLabel, onUndo, fixSafe, isFolded, onToggle }) => {
   const { t } = useTranslation();
   return (
     <div data-object="finding-groups" className="flex flex-col gap-3">
       {(only ?? GROUP_ORDER).map((g) => {
         const state = STATE_OF_GROUP[g];
-        const ghosts = fixed.filter((c) => (c.target.extra?.state ?? 'act') === state);
-        const count = groupCount(data, g);
+        const ghosts = g === 'handled' ? fixed : [];
+        const extra = g === 'yourCall' ? calls : [];
+        const count = groupCount(data, g) + ghosts.length + extra.length;
         if (count === 0 && ghosts.length === 0) return null;
         const key = `${scope}:${state}`;
         const folded = isFolded(key, g);
@@ -86,6 +88,7 @@ export const FindingGroups: React.FC<{
             {!folded && (
               <>
                 {ghosts.map((c) => <FixedRow key={c.id} check={c} label={fixedLabel?.(c) ?? c.target.mod_id} onUndo={onUndo} />)}
+                {extra}
                 {g === 'yourCall' && renderWait && data.waits.map((w) => <React.Fragment key={w.modId}>{renderWait(w)}</React.Fragment>)}
                 {data.groups[g].length > 0 && renderItems(data.groups[g], state, key)}
               </>

@@ -3,14 +3,12 @@ import i18next from 'i18next';
 import { Volume2 } from 'lucide-react';
 import { uiSoundStore } from '../../services/uiSound';
 import { turnUiOn } from '../../utils/soundQuick';
-import { type SplashFilmInfo, cueOpacity, cueShift, cueTop, filmIntroDone, filmVolume, parseSplashInfo } from './splashCues';
+import { type SplashFilmInfo, cueOpacity, cueShift, cueTop, filmVolume, parseSplashInfo } from './splashCues';
 import { SPLASH_PHRASE_LOOK } from './splashLook';
-import { SEAM_FADE_MS, startLoopUnder } from './splashSeam';
 
 interface SplashFilmProps {
   leaving: boolean;
   onFail: () => void;
-  onIntroDone: () => void;
 }
 
 const START_WAIT_MS = 5000;
@@ -22,31 +20,17 @@ const base = () => {
 };
 const splashUrl = (file: string) => `${base()}splash/${file}`;
 
-const playWithSound = async (v: HTMLVideoElement, volume: number): Promise<void> => {
-  v.volume = volume;
-  v.muted = volume <= 0;
-  try {
-    await v.play();
-  } catch (e) {
-    if (v.muted) throw e;
-    v.muted = true;
-    await v.play();
-  }
-};
-
-export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail, onIntroDone }) => {
+export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail }) => {
   const film = useRef<HTMLVideoElement>(null);
-  const loop = useRef<HTMLVideoElement>(null);
+  const score = useRef<HTMLAudioElement>(null);
   const [info, setInfo] = useState<SplashFilmInfo | null>(null);
   const [t, setT] = useState(0);
-  const [ended, setEnded] = useState(false);
+
   const [silent, setSilent] = useState(() => filmVolume(uiSoundStore.get()) === 0);
   const [room, setRoom] = useState<{ viewH: number; floor: number; heights: number[] } | null>(null);
   const phrases = useRef<(HTMLHeadingElement | null)[]>([]);
   const failRef = useRef(onFail);
-  const doneRef = useRef(onIntroDone);
   failRef.current = onFail;
-  doneRef.current = onIntroDone;
 
   useEffect(() => {
     let alive = true;
@@ -76,45 +60,42 @@ export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail, onIntro
     v.addEventListener('playing', onPlaying);
     v.addEventListener('error', fail);
     const wait = window.setTimeout(() => !started && fail(), START_WAIT_MS);
-    playWithSound(v, filmVolume(uiSoundStore.get())).catch(fail);
+    const audio = score.current;
+    const startScore = () => {
+      if (!audio || !alive) return;
+      audio.volume = filmVolume(uiSoundStore.get());
+      if (audio.volume > 0) audio.play().catch(() => alive && setSilent(true));
+    };
+    v.addEventListener('playing', startScore, { once: true });
+    v.play().catch(fail);
     return () => {
       alive = false;
       window.clearTimeout(wait);
       v.removeEventListener('playing', onPlaying);
       v.removeEventListener('error', fail);
+      v.removeEventListener('playing', startScore);
+      audio?.pause();
       v.pause();
     };
   }, []);
 
   useEffect(() => {
-    if (ended) return;
     let frame = 0;
     const tick = () => {
       const v = film.current;
-      if (v) setT(v.currentTime);
-      frame = requestAnimationFrame(tick);
+      if (!v) return;
+      setT(v.currentTime);
+      if (v.currentTime < 14) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [ended]);
-
-  useEffect(() => {
-    if (info && (ended || filmIntroDone(info, t))) doneRef.current();
-  }, [info, t, ended]);
-
-  const onFilmEnded = () => {
-    const l = loop.current;
-    const v = film.current;
-    if (!l || !v) return setEnded(true);
-    l.volume = v.volume;
-    l.muted = v.muted;
-    startLoopUnder(l).then(() => setEnded(true), () => setEnded(true));
-  };
+  }, []);
 
   useEffect(() => {
     if (!leaving) return;
     const step = window.setInterval(() => {
-      for (const v of [film.current, loop.current]) if (v) v.volume = Math.max(0, v.volume - 0.08);
+      const audio = score.current;
+      if (audio) audio.volume = Math.max(0, audio.volume - 0.08);
     }, 50);
     return () => window.clearInterval(step);
   }, [leaving]);
@@ -142,31 +123,19 @@ export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail, onIntro
     const next = turnUiOn(uiSoundStore.get());
     uiSoundStore.set(next);
     const volume = filmVolume(next);
-    for (const v of [film.current, loop.current]) {
-      if (!v) continue;
-      v.volume = volume;
-      v.muted = false;
-    }
-    setSilent(false);
+    const audio = score.current;
+    if (!audio) return;
+    audio.volume = volume;
+    audio.play().then(() => setSilent(false), () => setSilent(true));
   };
 
-  const now = ended ? Infinity : t;
   const video = 'absolute inset-0 w-full h-full object-cover';
 
   return (
     <>
       <div className="absolute inset-0 overflow-hidden bg-black pointer-events-none" aria-hidden="true">
-        {info?.loop && <video ref={loop} src={splashUrl(info.loop)} className={video} loop playsInline muted preload="auto" />}
-        <video
-          ref={film}
-          src={splashUrl('splash.webm')}
-          className={video}
-          style={{ opacity: ended ? 0 : 1, transition: `opacity ${SEAM_FADE_MS}ms linear` }}
-          playsInline
-          muted
-          preload="auto"
-          onEnded={onFilmEnded}
-        />
+        <audio ref={score} src={splashUrl('run.ogg')} loop preload="auto" />
+        <video ref={film} src={splashUrl('splash.webm')} className={video} loop playsInline muted preload="auto" />
         {info?.phrases.map((c, i) => {
           const look = SPLASH_PHRASE_LOOK[c.line];
           return (
@@ -181,7 +150,7 @@ export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail, onIntro
                 top: room ? `${cueTop(c.y, room.viewH, room.floor, room.heights[i] ?? 0)}px` : `${c.y * 100}%`,
                 transform: cueShift(c.align),
                 textAlign: c.align,
-                opacity: cueOpacity(c, now),
+                opacity: cueOpacity(c, t),
                 fontFamily: 'Georgia, Cambria, "Times New Roman", Times, serif',
                 letterSpacing: '0.09em',
               }}

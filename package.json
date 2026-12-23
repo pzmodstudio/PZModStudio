@@ -6,6 +6,7 @@
     "dev": "npm --prefix app/code run dev",
     "build": "npm --prefix app/code run build",
     "test": "npm --prefix app/code run test",
+    "lint": "npm --prefix app/code run lint",
     "tauri": "npm --prefix app/code run tauri --",
     "build:portable": "npm --prefix app/code run build:portable",
     "kits:sync": "npm --prefix app/code run kits:sync",

@@ -38,6 +38,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::steam_client::helper::{steam_helper, STEAM_LIST_LIMIT};
 use crate::vfs::StudioPaths;
 
 pub const FILE: &str = "PZModStudio_Unsubscribed.json";
@@ -70,7 +71,7 @@ fn zomboid(paths: &StudioPaths) -> Option<PathBuf> {
 }
 
 fn zomboid_of(user_zomboid_dir: &str) -> Option<PathBuf> {
-    crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next()
+    crate::zomboid_folder::resolve(user_zomboid_dir).ok()
 }
 
 fn load(z: &Path) -> Record {
@@ -356,6 +357,47 @@ pub fn take_check_turn(running: bool) -> bool {
     true
 }
 
+#[tauri::command]
+pub fn background_subscriptions_cmd(enabled: Option<bool>) -> Result<bool, String> {
+    let file = crate::studio_home::settings_path("background_subscriptions.json").ok_or("Settings unavailable")?;
+    if let Some(value) = enabled {
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        crate::load_order::ini_parser::atomic_write(&file, value.to_string()).map_err(|e| e.to_string())?;
+    }
+    match std::fs::read_to_string(file) {
+        Ok(text) => Ok(text.trim() == "true"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+pub fn check_steam_subscriptions(paths: &StudioPaths) {
+    if !background_subscriptions_cmd(None).unwrap_or(false) { return; }
+    let running = crate::sandbox::find_running_pz_pid().is_some();
+    if !take_check_turn(running) {
+        return;
+    }
+    let install = crate::vfs::trusted_install_dir();
+    if !crate::steam_client::is_ready(&install) {
+        return;
+    }
+    let Ok(answer) = steam_helper("--steam-subscribed", &install, &[], STEAM_LIST_LIMIT) else { return };
+    let Ok(items) = serde_json::from_str::<Vec<u64>>(&answer) else { return };
+    let added = apply_steam_list(paths, &items, &steam_public);
+    if !added.is_empty() {
+        eprintln!("Unsubscribed on Steam, left out of the app: {:?}", added);
+    }
+}
+
+pub fn clean_up_unsubscribed(paths: &StudioPaths) {
+    let done = clean_up(paths);
+    if done.versions_dropped > 0 || !done.copies_moved.is_empty() {
+        crate::diagnostics::log("INFO", &format!("Unsubscribed items: {} kept versions dropped, copies moved to the backups: {:?}", done.versions_dropped, done.copies_moved));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -411,6 +453,7 @@ mod tests {
 
     #[test]
     fn the_record_keeps_what_the_app_unsubscribed_until_steam_deletes_the_folder() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let dir = std::env::temp_dir().join(format!("pzms_unsub_{}", std::process::id()));
         let z = dir.join("Zomboid");
         let ws = dir.join("108600");
@@ -472,6 +515,7 @@ id={}
 
     #[test]
     fn steam_s_list_puts_on_the_record_only_items_still_public() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let items: Vec<(String, String)> = (1..=6).map(|i| (format!("{}00", i), format!("Mod{}", i))).collect();
         let refs: Vec<(&str, &str)> = items.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
         let (dir, paths) = setup("steamlist", &refs);
@@ -494,6 +538,7 @@ id={}
 
     #[test]
     fn the_catalog_and_the_scan_leave_an_unsubscribed_item_out() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (dir, paths) = setup("catalog", &[("111", "Kept"), ("222", "Dropped")]);
         note_unsubscribed(&paths, &["222".to_string()]);
         assert_eq!(pending_in(&paths.workshop_dir, &paths.user_zomboid_dir), set(&["222"]));
@@ -508,6 +553,7 @@ id={}
 
     #[test]
     fn clean_up_drops_the_app_s_versions_moves_copies_and_keeps_what_the_player_kept() {
+        let _home = crate::zomboid_folder::empty_test_home();
         use crate::snapshots::store::{KeepInfo, Store};
         let (dir, paths) = setup("cleanup", &[("111", "Foo"), ("222", "Bar")]);
         let z = zomboid(&paths).unwrap();

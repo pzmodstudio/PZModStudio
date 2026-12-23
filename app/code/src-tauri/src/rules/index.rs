@@ -15,7 +15,6 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use crate::load_order::mod_info::get_existing_user_zomboid_dirs;
 
 /// The index as this build of the app carries it.
 const BUNDLED: &str = include_str!("../../../../release/community/index.json");
@@ -335,7 +334,7 @@ struct LocalIndex {
 }
 
 fn local_path(user_zomboid_dir: &str) -> Option<PathBuf> {
-    get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next().map(|d| d.studio(LOCAL_FILE))
+    crate::zomboid_folder::resolve(user_zomboid_dir).ok().map(|d| d.studio(LOCAL_FILE))
 }
 
 fn load_local(user_zomboid_dir: &str) -> LocalIndex {
@@ -359,6 +358,7 @@ pub fn dismissed(user_zomboid_dir: &str) -> Vec<Dismissed> {
 
 /// Marks a known issue as no longer happening on this machine (`on: false` brings it back).
 pub fn set_dismissed(user_zomboid_dir: &str, mod_id: &str, title: &str, on: bool) -> Result<(), String> {
+    let _held = crate::file_lock::hold_store_of(user_zomboid_dir, "local_index.lock")?;
     let mut local = load_local(user_zomboid_dir);
     local.dismissed.retain(|d| !(d.mod_id == mod_id && d.title == title));
     if on {
@@ -369,6 +369,7 @@ pub fn set_dismissed(user_zomboid_dir: &str, mod_id: &str, title: &str, on: bool
 
 /// Brings back every issue this player dismissed; how many.
 pub fn clear_dismissed(user_zomboid_dir: &str) -> Result<usize, String> {
+    let _held = crate::file_lock::hold_store_of(user_zomboid_dir, "local_index.lock")?;
     let mut local = load_local(user_zomboid_dir);
     let n = local.dismissed.len();
     local.dismissed.clear();
@@ -572,5 +573,20 @@ mod version_tests {
         assert!(!issue_conditions_hold(&issue, Some("42.220"), 5, &at(Some(2)), &vp("0.1.7")), "42.22 is not 42.220");
         let plain: KnownIssue = serde_json::from_str(r#"{"title":"t"}"#).unwrap();
         assert!(issue_conditions_hold(&plain, None, 0, &at(None), &vp("")), "no conditions: always");
+    }
+
+    #[test]
+    fn issues_dismissed_at_once_are_all_kept() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let z = std::env::temp_dir().join(format!("pzms-dismissed-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&z);
+        std::fs::create_dir_all(z.join("mods")).unwrap();
+        let user = z.to_string_lossy().to_string();
+        let writer = user.clone();
+        crate::file_lock::race::in_threads(4, 20, move |w, i| {
+            set_dismissed(&writer, &format!("Mod{}_{}", w, i), "Breaks", true).unwrap();
+        });
+        assert_eq!(dismissed(&user).len(), 80);
+        let _ = std::fs::remove_dir_all(&z);
     }
 }

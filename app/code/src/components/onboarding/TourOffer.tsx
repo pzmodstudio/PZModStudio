@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sparkles, X } from 'lucide-react';
 import { dismissTourOffer, openTour, readTourStart } from './tour';
-import { openHelpPage } from '../common/HelpPanel';
 
 /** `**bold**` inside a line. */
 const bold = (text: string) => text.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') ? <b key={i} className="text-emerald-50">{p.slice(2, -2)}</b> : p));
@@ -38,9 +37,6 @@ export const TourOffer: React.FC = () => {
           </button>
           <button data-tone="neutral" type="button" onClick={() => answer()} className="pz-btn pz-btn-quiet px-3 py-1 text-emerald-200 hover:bg-emerald-900/60 cursor-pointer">
             {t('welcome.changed.later')}
-          </button>
-          <button type="button" onClick={() => answer(() => openHelpPage('new-in-2'))} className="ml-auto text-[11px] text-emerald-300 hover:text-emerald-200 underline cursor-pointer">
-            {t('welcome.changed.more')}
           </button>
         </div>
       </div>

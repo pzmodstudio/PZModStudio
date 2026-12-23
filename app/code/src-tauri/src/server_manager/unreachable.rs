@@ -207,7 +207,7 @@ mod live {
         let paths = crate::vfs::studio_paths();
         let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
         let content = std::fs::read_to_string(ini).unwrap();
-        let log = std::fs::read_to_string(std::path::Path::new(&paths.user_zomboid_dir).join("server-console.txt")).unwrap_or_default();
+        let log = std::fs::read_to_string(crate::zomboid_folder::resolve(&paths.user_zomboid_dir).unwrap().join("server-console.txt")).unwrap_or_default();
         let found = super::find(&catalog, &content, &log, &super::ask_steam);
         println!("{:#?}", found);
         for i in super::issues(&found) {

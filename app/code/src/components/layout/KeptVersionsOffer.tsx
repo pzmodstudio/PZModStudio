@@ -4,9 +4,7 @@ import { Archive, X } from 'lucide-react';
 import { KeptVersionsSummary } from '../../types';
 import { TauriService } from '../../services/tauri';
 import type { StudioPathsUI } from '../settings/SettingsModule';
-
-const GB = 1024 * 1024 * 1024;
-const size = (bytes: number) => (bytes >= GB ? `${(bytes / GB).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`);
+import { formatBytes } from '../../utils/bytes';
 
 /**
  * Once, on a PC that has not decided: keep earlier versions of the Workshop mods? Says how much it
@@ -68,7 +66,7 @@ export const KeptVersionsOffer: React.FC<{ paths: StudioPathsUI }> = ({ paths })
       <div className="flex-1 min-w-[260px]">
         <span className="font-semibold">{t('keptOffer.title')}</span>{' '}
         <span className="text-cyan-100/80">
-          {t('keptOffer.body', { size: size(about), disk, free: size(summary.guard?.free_bytes ?? 0), cap: size(cap) })}
+          {t('keptOffer.body', { size: formatBytes(about), disk, free: formatBytes(summary.guard?.free_bytes), cap: formatBytes(cap) })}
         </span>
       </div>
       <button data-tone="go" type="button" disabled={busy} onClick={() => void answer(true)}

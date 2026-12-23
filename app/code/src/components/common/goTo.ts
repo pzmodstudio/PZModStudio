@@ -51,10 +51,20 @@ export const sayNotFound = (req: GoToRequest) => {
   window.dispatchEvent(new CustomEvent<string>(NOTICE, { detail: text }));
 };
 
+type Mounter = { prefix: string; draw: (rest: string) => void };
+const mounters: Mounter[] = [];
+
+export const onGoToUndrawn = (prefix: string, draw: (rest: string) => void): (() => void) => {
+  const entry = { prefix, draw };
+  mounters.push(entry);
+  return () => void mounters.splice(mounters.indexOf(entry), 1);
+};
+
 const domEnv: GoToEnv = {
   switchTo: (screen, sub) => revealHelp({ screen, sub }),
   find: findGoTo,
   findHidden: (id) => marked(id)[0] ?? null,
+  mount: (id) => mounters.forEach((m) => id.startsWith(m.prefix) && m.draw(id.slice(m.prefix.length))),
   flash: (el) => void flashTarget(el),
   notFound: sayNotFound,
   reduced: motionIsReduced,
@@ -64,5 +74,3 @@ const domEnv: GoToEnv = {
 export const goTo = (req: GoToRequest): Promise<HTMLElement | null> => runGoTo(req, domEnv);
 
 export const revealNow = (el: HTMLElement): HTMLElement => revealWith(el, domEnv);
-
-export const goToScreen = (screen: ActiveTab, sub?: string) => void goTo({ screen, sub });

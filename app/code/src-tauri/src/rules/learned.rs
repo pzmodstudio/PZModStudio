@@ -1060,7 +1060,10 @@ fn learn_java(zomboid: &Path, catalog: &crate::catalog::ModCatalog, learned: &mu
     n.max(1) // the files read are kept even when no session had a Java mod
 }
 
+const LEARNER_PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);
+
 pub fn learn(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> Result<usize, String> {
+    let _one_learner = crate::file_lock::hold_in(zomboid, "learned.lock", LEARNER_PATIENCE)?;
     let mut learned = load(zomboid);
     // Read with an older way of telling errors apart: read again.
     if learned.version < VERSION {
@@ -1157,7 +1160,7 @@ pub fn summary(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> LearnedS
 /// The data folders learned from, each into its own file: the Zomboid folder and, once made, the
 /// pre-release's (its sessions never count for the stable).
 pub fn learned_folders(user_zomboid_dir: &str) -> Vec<PathBuf> {
-    let Some(primary) = crate::load_order::mod_info::get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next() else { return vec![] };
+    let Ok(primary) = crate::zomboid_folder::resolve(user_zomboid_dir) else { return vec![] };
     let pre = crate::game_builds::prerelease_dir(&crate::game_builds::load_config(), &primary);
     let mut out = vec![primary];
     if crate::game_builds::data_dir::is_prepared(&pre) {
@@ -1169,7 +1172,7 @@ pub fn learned_folders(user_zomboid_dir: &str) -> Vec<PathBuf> {
 /// Learns every few minutes in the background: at the start (the logs kept so far) and after each
 /// session the game or a server writes.
 pub fn learn_in_background() {
-    std::thread::spawn(|| loop {
+    crate::watcher::spawn_watcher("background learner", || loop {
         let paths = crate::vfs::studio_paths();
         if !paths.user_zomboid_dir.is_empty() {
             for zomboid in learned_folders(&paths.user_zomboid_dir) {
@@ -1567,10 +1570,6 @@ STACK TRACE\n\
 }
 
 #[cfg(test)]
-#[path = "learned_folders_tests.rs"]
-mod folder_tests;
-
-#[cfg(test)]
 mod on_this_pc {
     /// `cargo test --lib learned::on_this_pc -- --ignored --nocapture`: learns from this PC's logs
     /// (writing its PZModStudio_Learned.json, as the app does) and prints the findings.
@@ -1578,7 +1577,7 @@ mod on_this_pc {
     #[ignore]
     fn learn_from_this_pc() {
         let paths = crate::vfs::auto_detect_paths();
-        let zomboid = std::path::PathBuf::from(&paths.user_zomboid_dir);
+        let zomboid = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).unwrap();
         let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
         let t = std::time::Instant::now();
         let n = super::learn(&zomboid, &catalog).unwrap();
@@ -1606,5 +1605,91 @@ mod frame_cause_tests {
         assert_eq!(frame_cause("zbNative.dll"), "zombiebuddy");
         assert_eq!(frame_cause("jvm.dll"), "java");
         assert_eq!(frame_cause("something.dll"), "");
+    }
+}
+
+#[cfg(test)]
+mod folder_tests {
+    use super::*;
+    use std::fs;
+
+    fn session(day: u32, build: &str, with_error: bool) -> String {
+        let mut s = format!(
+            "[1{d}-11-27 05:47:58.253] LOG  : General      f:0> version={b} 3d39148846 demo\n[1{d}-11-27 05:48:00.000] LOG  : Mod          f:0> loading RC_RealisticColdMod.\n",
+            d = day,
+            b = build
+        );
+        if with_error {
+            s.push_str(&format!("[1{}-11-27 05:49:00.000] ERROR: General      f:3> Lua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare> Exception thrown\n\tjava.lang.RuntimeException: No implementation found for function: get at KahluaThread.call(KahluaThread.java:1).\n\tLua((MOD:Realistic Temperature)).edgeHasBlockingOnSquare(RC_RoomLogic.lua:439)\n", day));
+        }
+        s.push_str(&format!("[1{}-11-27 05:49:01.000] LOG  : General      f:3> after\n", day));
+        s
+    }
+
+    fn folder(root: &Path, build: &str, with_error: bool) {
+        let info = root.join("mods/RC/42");
+        fs::create_dir_all(&info).unwrap();
+        fs::write(info.join("mod.info"), "id=RC_RealisticColdMod\nname=Realistic Temperature\nmodversion=2.4.0\n").unwrap();
+        fs::create_dir_all(root.join("Logs")).unwrap();
+        for day in 1..=3 {
+            fs::write(root.join("Logs").join(format!("1{}-11-26_05-47-58_DebugLog.txt", day)), session(day, build, with_error)).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_pre_release_folder_learns_into_its_own_file_and_never_into_the_stables() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let t = std::env::temp_dir().join(format!("pzms_learned_folders_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&t);
+        let (z, pre) = (t.join("Zomboid"), t.join("Zomboid_prerelease"));
+        folder(&z, "42.22.2", false);
+        folder(&pre, "42.23.0", true);
+        let ws = t.join("ws").to_string_lossy().to_string();
+        let stable_cat = crate::catalog::build_catalog(&ws, &z.to_string_lossy(), Some(42_022));
+        let pre_cat = crate::catalog::build_catalog(&ws, &pre.to_string_lossy(), Some(42_023));
+        learn(&z, &stable_cat).unwrap();
+        learn(&pre, &pre_cat).unwrap();
+        assert!(path_in(&z).is_file() && path_in(&pre).is_file());
+        let on_pre = current_issues(&pre, &pre_cat);
+        assert_eq!(on_pre.len(), 1, "{:?}", on_pre);
+        assert_eq!(on_pre[0].build, "42.23");
+        assert!(current_issues(&z, &stable_cat).is_empty());
+        assert!(load(&z).sessions.iter().all(|s| s.build.starts_with("42.22")));
+        let _ = fs::remove_dir_all(&t);
+    }
+
+    const RACE_ROUNDS: usize = 15;
+
+    #[test]
+    #[ignore]
+    fn child_writes_logs_and_learns() {
+        let Some(z) = crate::file_lock::race::dir() else { return };
+        let _home = crate::zomboid_folder::empty_test_home();
+        let catalog = crate::catalog::build_catalog(&z.join("ws").to_string_lossy(), &z.to_string_lossy(), Some(42_022));
+        crate::file_lock::race::wait_for_go(&z);
+        let mut learned_from = 0;
+        for round in 0..RACE_ROUNDS {
+            fs::write(z.join("Logs").join(format!("P{}_{}_DebugLog.txt", std::process::id(), round)), session(1, "42.22.2", false)).unwrap();
+            learned_from += learn(&z, &catalog).unwrap();
+        }
+        fs::write(z.join(format!("learned-{}.txt", std::process::id())), learned_from.to_string()).unwrap();
+    }
+
+    #[test]
+    fn two_processes_learning_read_each_log_once_and_lose_none() {
+        let t = std::env::temp_dir().join(format!("pzms_learned_procs_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&t);
+        fs::create_dir_all(t.join("Logs")).unwrap();
+        crate::file_lock::race::in_processes("rules::learned::folder_tests::child_writes_logs_and_learns", &t, 2);
+        let mut total = 0;
+        for e in fs::read_dir(&t).unwrap().flatten() {
+            if e.file_name().to_string_lossy().starts_with("learned-") {
+                total += fs::read_to_string(e.path()).unwrap().parse::<usize>().unwrap();
+            }
+        }
+        let files = load(&t).files;
+        let logs = files.keys().filter(|k| k.ends_with("_DebugLog.txt")).count();
+        assert_eq!((total, logs), (2 * RACE_ROUNDS, 2 * RACE_ROUNDS), "{:?}", files.keys().collect::<Vec<_>>());
+        let _ = fs::remove_dir_all(&t);
     }
 }

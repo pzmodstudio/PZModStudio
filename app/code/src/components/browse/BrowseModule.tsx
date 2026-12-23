@@ -29,6 +29,7 @@ import { pinMenuItem, usePinFocus } from '../../services/pins';
 import { tHtml } from '../../i18n/html';
 import { isStudioMod } from '../../utils/studioMods';
 import { ask, askText } from '../common/ask';
+import { formatBytes } from '../../utils/bytes';
 
 interface BrowseModuleProps {
   paths: StudioPathsUI;
@@ -135,7 +136,7 @@ function useInstaller(paths: StudioPathsUI, pendingOrigin: (ModOrigin & { kind: 
       setResult(null);
       try {
         const plan = await TauriService.resolveUrlInstall(url);
-        const size = plan.size ? ` (${(plan.size / (1024 * 1024)).toFixed(1)} MB)` : '';
+        const size = plan.size ? ` (${formatBytes(plan.size)})` : '';
         if (!(await ask(i18next.t('browse.downloadConfirm', { file: plan.file_name, size, source: plan.source, url: plan.download_url })))) {
           return false;
         }
@@ -293,6 +294,7 @@ const SteamKeyForm: React.FC<{ onSaved: () => void; reason: string }> = ({ onSav
         <KeyRound className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
         <span>
           <b className="text-amber-200">{reason}</b><span dangerouslySetInnerHTML={{ __html: tHtml('browse.steamKey.blurb') }} />
+          <details><summary className="cursor-pointer">{i18next.t('rights.privacy')}</summary><p>{i18next.t('rights.data')}</p></details>
         </span>
       </div>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -430,7 +432,7 @@ const WorkshopTab: React.FC<{
     } finally {
       if (ticket === searchTicket.current) setSearching(false);
     }
-  }, []);
+  }, [viaSteam]);
 
   useEffect(() => {
     if (!lookup) runSearch(query, 1);

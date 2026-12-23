@@ -4,8 +4,10 @@ import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useDownloads } from '../../services/downloads';
 import { useJobs } from '../../services/jobs';
 import { jobAmount, jobCurrent, jobHeading, jobProgress } from '../../utils/jobs';
-import { FLASH_S, PillItem, elapsedText, jobTone, logSeconds, pillView, recentEnded, steamProgress } from '../../utils/jobsPill';
-import { downloadMb, useDownloadDone } from './SteamDownloadsBar';
+import { FLASH_S, PillItem, elapsedText, jobTone, logSeconds, pillExpansion, pillView, recentEnded, shownRunning, steamProgress } from '../../utils/jobsPill';
+import { PillBar, PillPanel } from './JobsPillRows';
+import { useDownloadDone } from './SteamDownloadsBar';
+import { formatBytes } from '../../utils/bytes';
 import './jobsPill.css';
 
 const toneText: Record<PillItem['tone'], string> = {
@@ -27,11 +29,12 @@ export const JobsPill: React.FC = () => {
   const steam = view?.steam ?? null;
   const [steamDone] = useDownloadDone(steam, false, FLASH_S * 1000);
   const [now, setNow] = useState(() => Date.now() / 1000);
+  const [expanded, setExpanded] = useState(false);
 
   const active = steam && steam.phase !== 'idle' ? steam : null;
-  const running = jobs.filter((j) => j.state === 'running');
+  const running = shownRunning(jobs, now);
   const ended = recentEnded(jobs, now);
-  const live = !!active || running.length > 0 || !!ended || !!steamDone;
+  const live = !!active || jobs.some((j) => j.state === 'running') || !!ended || !!steamDone;
 
   useEffect(() => setNow(Date.now() / 1000), [jobs, steam]);
   useEffect(() => {
@@ -56,7 +59,7 @@ export const JobsPill: React.FC = () => {
   }));
   if (active) {
     const size = active.phase === 'downloading' && active.total_bytes != null
-      ? `${active.done_bytes != null ? `${downloadMb(active.done_bytes)} / ` : ''}${downloadMb(active.total_bytes)} MB${active.rate_mbps ? ` · ${active.rate_mbps.toFixed(0)} Mbps` : ''}`
+      ? `${active.done_bytes != null ? `${formatBytes(active.done_bytes)} / ` : ''}${formatBytes(active.total_bytes)}${active.rate_mbps ? ` · ${active.rate_mbps.toFixed(0)} Mbps` : ''}`
       : '';
     runningItems.unshift({
       id: 'steam',
@@ -91,6 +94,10 @@ export const JobsPill: React.FC = () => {
   }
 
   const shown = pillView(runningItems, endedItems);
+  const expansion = pillExpansion(runningItems, expanded);
+  useEffect(() => {
+    if (!expansion.expandable) setExpanded(false);
+  }, [expansion.expandable]);
   if (!shown) return null;
   const { main, count } = shown;
   const busy = main.tone === 'running';
@@ -106,15 +113,7 @@ export const JobsPill: React.FC = () => {
         <span className="flex-1 min-w-0 truncate font-semibold text-slate-100">{main.title}</span>
         {busy && pct != null && <span className="pz-number font-mono text-sky-200 shrink-0">{pct}%</span>}
       </div>
-      {busy && (
-        <div className="mt-1.5 h-1.5 rounded bg-slate-800 overflow-hidden">
-          {pct != null ? (
-            <div className="h-full bg-sky-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
-          ) : (
-            <div className="pz-jobs-pill-sweep h-full w-1/3 bg-sky-500/70" />
-          )}
-        </div>
-      )}
+      {busy && <PillBar progress={main.progress} />}
       <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
         {busy && <span className="pz-jobs-pill-dot w-1.5 h-1.5 shrink-0 rounded-full bg-sky-400" aria-hidden="true" />}
         <span className="pz-quiet flex-1 min-w-0 truncate">{main.step}</span>
@@ -131,7 +130,13 @@ export const JobsPill: React.FC = () => {
       role="status"
       aria-live="polite"
     >
-      {openPage ? (
+      {expansion.open ? (
+        <PillPanel view={expansion} count={count} now={now} onCollapse={() => setExpanded(false)} onSeeAll={openPage} />
+      ) : expansion.expandable ? (
+        <button type="button" onClick={() => setExpanded(true)} aria-expanded="false" className={`${box} cursor-pointer hover:border-sky-500/70`} title={t('jobs.pill.expand')} aria-label={`${main.title}. ${main.step}. ${t('jobs.pill.expand')}`}>
+          {body}
+        </button>
+      ) : openPage ? (
         <button type="button" onClick={openPage} className={`${box} cursor-pointer hover:border-sky-500/70`} title={t('jobs.pill.open')} aria-label={`${main.title}. ${main.step}. ${t('jobs.pill.open')}`}>
           {body}
         </button>

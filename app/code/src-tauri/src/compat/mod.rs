@@ -9,12 +9,13 @@
 
 use crate::studio_home::StudioJoin;
 use crate::catalog::modinfo::{format_game_version, parse_game_mod_info};
-use crate::load_order::mod_info::{get_existing_user_zomboid_dirs, select_mod_info_for_build, version_dir_int};
+use crate::load_order::mod_info::{select_mod_info_for_build, version_dir_int};
 use crate::origins::{self, ModOrigin};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod commands;
 pub mod recipes;
 
 /// Launch argument that makes the game read Zomboid/mods before Workshop folders.
@@ -50,8 +51,8 @@ pub fn launches_local_first(zomboid_dir: &Path) -> bool {
 
 /// Launch arguments to add for this Zomboid folder.
 pub fn launch_args(user_zomboid_dir: &str) -> Vec<String> {
-    match get_existing_user_zomboid_dirs(user_zomboid_dir).first() {
-        Some(dir) if launches_local_first(dir) => LOCAL_FIRST_ARG.iter().map(|s| s.to_string()).collect(),
+    match crate::zomboid_folder::resolve(user_zomboid_dir) {
+        Ok(dir) if launches_local_first(&dir) => LOCAL_FIRST_ARG.iter().map(|s| s.to_string()).collect(),
         _ => Vec::new(),
     }
 }
@@ -364,23 +365,7 @@ fn free_backup(path: PathBuf) -> PathBuf {
 /// The `id=` a mod folder declares (the mod.info the game reads, else the root one).
 fn folder_mod_id(root: &Path) -> Option<String> {
     let info = select_mod_info_for_build(root, None).unwrap_or_else(|| root.join("mod.info"));
-    let text = fs::read_to_string(info).ok()?;
-    text.lines().find_map(|l| l.trim().strip_prefix("id=").map(|v| v.trim().to_string())).filter(|v| !v.is_empty())
-}
-
-/// A junction or symbolic link (never replaced as if it were a copy).
-fn is_link_dir(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|m| {
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            m.file_type().is_symlink() || m.file_attributes() & 0x400 != 0
-        }
-        #[cfg(not(windows))]
-        {
-            m.file_type().is_symlink()
-        }
-    })
+    parse_game_mod_info(&String::from_utf8_lossy(&fs::read(info).ok()?)).id
 }
 
 /// Creates (or, with `replace_existing`, recreates) a compatible copy of the mod folder
@@ -406,10 +391,7 @@ pub fn make_compatible_copy_with_index(
     index: &[(String, crate::sandbox::requires::ModuleCandidate)],
 ) -> Result<CompatResult, String> {
     crate::game_builds::judged::guard_mods_write(user_zomboid_dir)?;
-    let zomboid = get_existing_user_zomboid_dirs(user_zomboid_dir)
-        .into_iter()
-        .next()
-        .ok_or_else(|| format!("Zomboid folder not found: {}", user_zomboid_dir))?;
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
     let folder = source_root.file_name().ok_or("Invalid mod folder")?.to_string_lossy().to_string();
     let dest = zomboid.join("mods").join(&folder);
     if source_root.starts_with(zomboid.join("mods")) {
@@ -422,7 +404,7 @@ pub fn make_compatible_copy_with_index(
         // A plain copy of this same mod (made by hand, or by the Studio for a server without
         // Steam) may give way to the compatible copy, which is that mod adapted; anything else
         // of that name is not the Studio's to replace.
-        let same_mod_copy = !is_compat && !is_link_dir(&dest) && folder_mod_id(&dest).is_some() && folder_mod_id(&dest) == folder_mod_id(source_root);
+        let same_mod_copy = !is_compat && !crate::platform::is_reparse_point(&dest) && folder_mod_id(&dest).is_some() && folder_mod_id(&dest) == folder_mod_id(source_root);
         if !(is_compat || same_mod_copy) || !replace_existing {
             return Err(if is_compat {
                 format!("Zomboid/mods/{} already exists (an earlier fixed copy): replace it to make a fresh one.", folder)
@@ -658,8 +640,9 @@ fn requires_in(lua: &str) -> Vec<(String, std::ops::Range<usize>)> {
 /// index knows exactly one other place for the module. A module at the asked path is left (the
 /// failure, if any, is about load order, not the path); one found nowhere is named in a warning;
 /// one found at several paths is left and named, since a guess would be a lie.
-fn fix_require_paths(roots: &[PathBuf], index: &[(String, crate::sandbox::requires::ModuleCandidate)]) -> (Vec<String>, Vec<String>) {
+fn fix_require_paths(roots: &[PathBuf], index: &[(String, crate::sandbox::requires::ModuleCandidate)], write: bool) -> (Vec<String>, Vec<String>, Vec<String>) {
     use crate::sandbox::requires::answer_for;
+    let mut touched: Vec<String> = Vec::new();
     let mut rewritten: Vec<String> = Vec::new();
     let mut nowhere: std::collections::BTreeSet<String> = Default::default();
     let mut several: std::collections::BTreeSet<String> = Default::default();
@@ -688,6 +671,10 @@ fn fix_require_paths(roots: &[PathBuf], index: &[(String, crate::sandbox::requir
                 edits.push((span, paths[0].to_string()));
             }
             if edits.is_empty() {
+                continue;
+            }
+            touched.push(lua.strip_prefix(root).unwrap_or(&lua).to_string_lossy().replace('\\', "/"));
+            if !write {
                 continue;
             }
             let mut out = text.clone();
@@ -721,7 +708,24 @@ fn fix_require_paths(roots: &[PathBuf], index: &[(String, crate::sandbox::requir
             several.into_iter().collect::<Vec<_>>().join(", ")
         ));
     }
-    (changes, warnings)
+    (changes, warnings, touched)
+}
+
+pub fn require_rewrites_preview(source_root: &Path, game_version: u32, index: &[(String, crate::sandbox::requires::ModuleCandidate)]) -> Vec<String> {
+    if game_version < 42_000 || index.is_empty() {
+        return Vec::new();
+    }
+    let base = select_mod_info_for_build(source_root, Some(game_version)).and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_else(|| source_root.to_path_buf());
+    let mut roots = vec![base];
+    if source_root.join("common").is_dir() {
+        roots.push(source_root.join("common"));
+    }
+    let mod_id = folder_mod_id(source_root).unwrap_or_default();
+    let mut own = index.to_vec();
+    for root in &roots {
+        crate::sandbox::requires::index_lua(&root.join("media").join("lua"), &mod_id, &mut own);
+    }
+    fix_require_paths(&roots, &own, false).2
 }
 
 /// Adapts the copied folder in place. Returns (changes, warnings, mod id).
@@ -827,7 +831,7 @@ fn adapt(dest: &Path, game_version: u32, index: &[(String, crate::sandbox::requi
             for root in &roots {
                 crate::sandbox::requires::index_lua(&root.join("media").join("lua"), &mod_id, &mut own);
             }
-            let (moved, nowhere) = fix_require_paths(&roots, &own);
+            let (moved, nowhere, _) = fix_require_paths(&roots, &own, true);
             changes.extend(moved);
             warnings.extend(nowhere);
         }
@@ -912,7 +916,7 @@ fn game_has_module(pz_install_dir: &str, module: &str) -> bool {
 /// the mod from running on this player's build, and the lines that work here, as a suggestion with
 /// the example. Made from the compatible copy the Studio keeps of that mod; nothing is sent.
 pub fn author_suggestion(catalog: &crate::catalog::ModCatalog, user_zomboid_dir: &str, pz_install_dir: &str, mod_id: &str, game_version: Option<u32>) -> Result<String, String> {
-    let zomboid = get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next().ok_or("Zomboid folder not found")?;
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
     let local = catalog
         .mods
         .iter()
@@ -1010,7 +1014,7 @@ fn played_since(learned: &crate::rules::learned::Learned, mod_id: &str, since: u
 /// that is on in `active`, that a server's `Mods=` lists, that is a link to a mod in development,
 /// or that is the Studio's own. Returns where the folder went.
 pub fn remove_local_mod(catalog: &crate::catalog::ModCatalog, user_zomboid_dir: &str, mod_id: &str, active: &[String]) -> Result<String, String> {
-    let zomboid = get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next().ok_or("Zomboid folder not found")?;
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
     let m = catalog
         .mods
         .iter()
@@ -1025,7 +1029,7 @@ pub fn remove_local_mod(catalog: &crate::catalog::ModCatalog, user_zomboid_dir: 
     if crate::studio_mods::is_studio_mod(mod_id) {
         return Err(format!("{} is the Studio's own: it is not removed from here.", mod_id));
     }
-    if is_link_dir(&dir) {
+    if crate::platform::is_reparse_point(&dir) {
         return Err(format!("{} is a link to a folder elsewhere (a mod in development): remove the link by hand if you mean to.", folder));
     }
     if active.iter().any(|a| a.trim().trim_start_matches('\\') == mod_id) {
@@ -1042,7 +1046,7 @@ pub fn remove_local_mod(catalog: &crate::catalog::ModCatalog, user_zomboid_dir: 
 }
 
 pub fn remove_compatible_copy(user_zomboid_dir: &str, folder: &str) -> Result<(), String> {
-    let zomboid = get_existing_user_zomboid_dirs(user_zomboid_dir).into_iter().next().ok_or("Zomboid folder not found")?;
+    let zomboid = crate::zomboid_folder::resolve(user_zomboid_dir)?;
     if !matches!(origins::load(&zomboid).get(folder).map(|r| &r.origin), Some(ModOrigin::Compat { .. })) {
         return Err(format!("{} is not a fixed copy made by the Studio.", folder));
     }
@@ -1058,6 +1062,23 @@ pub fn remove_compatible_copy(user_zomboid_dir: &str, folder: &str) -> Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folders_id_is_the_last_one_the_game_reads() {
+        let dir = std::env::temp_dir().join(format!("pzms-folder-id-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let read = |text: &str| {
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("mod.info"), text).unwrap();
+            folder_mod_id(&dir)
+        };
+        assert_eq!(read("id=First\r\nid=Last\r\n").as_deref(), Some("Last"));
+        assert_eq!(read("id=A\nid=\n").as_deref(), Some("A"));
+        assert_eq!(read(" id=Hidden\n"), None);
+        assert_eq!(read("\u{feff}id=Hidden\n"), None);
+        assert_eq!(read("id=\n"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     /// The note says "loads here" only after a session loaded the mod since the copy was made,
     /// and an original changed since the copy is caught.
@@ -1153,6 +1174,7 @@ mod tests {
 
     #[test]
     fn moved_require_paths_are_rewritten_and_the_rest_left_alone() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, ws, z) = setup("requires");
         let src = ws.join("Asker");
         fs::create_dir_all(src.join("media/lua/client")).unwrap();
@@ -1183,6 +1205,28 @@ mod tests {
     }
 
     #[test]
+    fn the_preview_names_the_files_a_copy_would_rewrite_and_writes_nothing() {
+        let (_t, ws, _z) = setup("preview");
+        let mk = |id: &str, body: &str| {
+            let src = ws.join(id);
+            fs::create_dir_all(src.join("media/lua/client")).unwrap();
+            fs::write(src.join("mod.info"), format!("name={id}\nid={id}\n")).unwrap();
+            fs::write(src.join("media/lua/client/main.lua"), body).unwrap();
+            src
+        };
+        let moved = mk("Mover", "require \"Vehicle/ISVehiclePartMenu\"\n");
+        let still = mk("Still", "require \"ISUI/ISPanel\"\n");
+        let cand = |path: &str| crate::sandbox::requires::ModuleCandidate {
+            module_path: path.to_string(), phase: "client".to_string(), owner: "the game".to_string(), owner_id: String::new(), same_path: false,
+        };
+        let index = vec![("isvehiclepartmenu".to_string(), cand("Vehicles/ISUI/ISVehiclePartMenu")), ("ispanel".to_string(), cand("ISUI/ISPanel"))];
+        assert_eq!(require_rewrites_preview(&moved, 42_021, &index), vec!["media/lua/client/main.lua".to_string()]);
+        assert_eq!(fs::read_to_string(moved.join("media/lua/client/main.lua")).unwrap(), "require \"Vehicle/ISVehiclePartMenu\"\n");
+        assert!(require_rewrites_preview(&still, 42_021, &index).is_empty());
+        assert!(require_rewrites_preview(&moved, 41_078, &index).is_empty());
+    }
+
+    #[test]
     fn a_build_41_table_becomes_the_build_42_json_with_the_vanilla_key_rule() {
         let txt = "ItemName_EN = {\n\t-- a comment\n\tItemName_Base.Thing = \"A Thing\",\n\tItemName_Base.Other = \"Says \\\"hi\\\"\" .. \" twice\"\n}\n";
         let pairs = parse_b41_translation(txt);
@@ -1205,6 +1249,7 @@ mod tests {
 
     #[test]
     fn a_compatible_copy_gets_json_translations_beside_the_txt_ones() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, ws, z) = setup("translate");
         let src = ws.join("Talky");
         fs::create_dir_all(src.join("media/lua/shared/Translate/EN")).unwrap();
@@ -1227,6 +1272,7 @@ mod tests {
     /// so the catalog of that folder reads its local copies, not the Workshop's.
     #[test]
     fn the_studio_s_data_folder_launches_and_is_read_with_its_own_mods_first() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, ws, z) = setup("datafolder");
         for dir in [ws.join("Twin"), Path::new(&z).join("mods/Twin")] {
             fs::create_dir_all(dir.join("42")).unwrap();
@@ -1247,6 +1293,7 @@ id=Twin
 
     #[test]
     fn a_copy_writes_the_required_ids_without_the_spaces_that_keep_the_mod_out() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, ws, z) = setup("spaced");
         let src = ws.join("Spaced");
         fs::create_dir_all(src.join("42/media/lua/client")).unwrap();
@@ -1266,6 +1313,7 @@ id=Twin
 
     #[test]
     fn fixes_a_too_low_version_max_like_one_building_one_key() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, ws, z) = setup("range");
         let src = ws.join("OneBuildingOneKey");
         fs::create_dir_all(src.join("42.0/media/lua/client")).unwrap();
@@ -1330,6 +1378,7 @@ id=Twin
 
     #[test]
     fn builds_the_b42_layout_for_a_b41_mod_and_reports_what_may_break() {
+        let _home = crate::zomboid_folder::empty_test_home();
         let (_t, ws, z) = setup("b41");
         let src = ws.join("OldMod");
         fs::create_dir_all(src.join("media/scripts")).unwrap();

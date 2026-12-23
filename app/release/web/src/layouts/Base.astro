@@ -6,6 +6,7 @@ import '../styles/base.css';
 import '../styles/sections.css';
 import '../styles/screens.css';
 import '../styles/download.css';
+import { releases } from '../lib/data';
 import AppData from '../components/AppData.astro';
 import { LOCALES, complete, useStrings, asset, page, type Lang } from '../lib/i18n';
 import { REPO, ITCH, WIKI, LICENSE } from '../lib/links';
@@ -23,7 +24,7 @@ const pageDesc = description || t('meta.description');
 const image = new URL(asset('img/key-art.webp'), Astro.site).href;
 ---
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-version={releases().latest}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,12 +57,15 @@ const image = new URL(asset('img/key-art.webp'), Astro.site).href;
   <a class="opt" href={here('#how')}>{t('nav.how')}</a>
   <a class="opt" href={here('#features')}>{t('nav.screens')}</a>
   <a class="opt" href={here('#faq')}>{t('nav.faq')}</a>
-  {langs.filter((l) => l !== lang).map((l) => <a class="lang" href={page(l, path)} hreflang={l} lang={l} title={t('nav.language')}>{l.toUpperCase()}</a>)}
+  <details class="language">
+    <summary aria-label={t('nav.language') + ' · ' + LOCALES[lang]}>{lang.split('-')[0].toUpperCase()} ▾</summary>
+    <div>{langs.map((l) => <a href={page(l, path)} hreflang={l} lang={l} aria-current={l === lang ? 'page' : undefined}>{LOCALES[l]}</a>)}</div>
+  </details>
   <a class="cta" href={page(lang, 'download/')} aria-current={path === 'download/' ? 'page' : undefined}>{t('nav.download')}</a>
 </div></nav>
 <slot />
 <footer><div class="wrap"><span>{t('footer.fan')}</span><span class="links">
-  <a href={LICENSE}>{t('footer.licence')}</a><a href={REPO}>GitHub</a><a href={ITCH}>itch.io</a><a href={WIKI}>{t('footer.wiki')}</a>
+  <a href={page(lang, 'privacy/')}>{t('footer.privacy')}</a><a href={LICENSE}>{t('footer.licence')}</a><a href={REPO}>GitHub</a><a href={ITCH}>itch.io</a><a href={WIKI}>{t('footer.wiki')}</a>
 </span></div></footer>
 <script src="../scripts/site.ts"></script>
 </body>

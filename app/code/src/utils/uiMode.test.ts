@@ -58,9 +58,9 @@ describe('which mode a PC starts in', () => {
 });
 
 describe('the launch mode Play uses', () => {
-  it('starts a normal game in Simple and Debug in Complete when the player never chose', () => {
+  it('starts a normal game in Simple and Complete when the player never chose', () => {
     expect(launchModeFor('simple', memoryStorage())).toBe('NORMAL_FULLSCREEN');
-    expect(launchModeFor('advanced', memoryStorage())).toBe('DEBUG_FULLSCREEN');
+    expect(launchModeFor('advanced', memoryStorage())).toBe('NORMAL_FULLSCREEN');
   });
 
   it('keeps the mode the player picked, without Debug in Simple', () => {

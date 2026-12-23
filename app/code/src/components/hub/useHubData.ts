@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BrainOverview, BrainPeriodReport, DedicatedServerStatus, DiskReport, PZServerConfig, SessionDiff } from '../../types';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
+import { sharedBrainOverview } from '../../services/brainShared';
 import { measuredFor, rememberMeasure } from '../../services/diskMeasure';
 
 const WEEK = 7 * 86400;
@@ -76,7 +77,7 @@ export function useSteamRunning(paths: StudioPathsUI, want: boolean): boolean | 
 export function useBrain(paths: StudioPathsUI, activeIds: string[], want: boolean) {
   const key = activeIds.join(',');
   const since = Math.floor(Date.now() / 1000 / 3600) * 3600 - WEEK;
-  const overview = useRead<BrainOverview | null>(want, () => TauriService.brainOverview(paths, activeIds), [paths, key]);
+  const overview = useRead<BrainOverview | null>(want, () => sharedBrainOverview(paths, activeIds), [paths, key]);
   const period = useRead<BrainPeriodReport | null>(want, () => TauriService.brainPeriod(paths, since), [paths, since]);
   return { overview, period, since };
 }
