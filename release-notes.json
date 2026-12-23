@@ -1,4 +1,16 @@
 {
+ "2.2.0": [
+  "Home shows a preview while you drag a card. Other cards stay in place. Press Escape to cancel.",
+  "Open Project Zomboid news and public Steam guides in Studio. If a page is unavailable, you can open it in your browser.",
+  "The Wiki highlights individual Home cards and includes more game and modding walkthroughs in seven languages.",
+  "Workshop scanning reads up to four items at once and keeps the same order for duplicate mod IDs.",
+  "Continue as soon as loading reaches 100%. Background music starts after you leave the intro.",
+  "Save your first server in a new Studio folder. Studio now reports errors when it cannot remove a saved password.",
+  "Choose whether to include local fixes in shared presets. Steamworks remains the default, with an optional web mode."
+ ],
+ "2.1.1": [
+  "Copy a save to the pre-release branch, remember a multiplayer account using game favorites and control backup prompts when changing mods."
+ ],
  "2.1.0": [
   "Diagnostics gives a verdict and the next step, then asks if it worked",
   "Search by symptom: say what goes wrong and the Doctor finds the cause",

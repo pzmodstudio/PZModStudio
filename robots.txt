@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pzmodstudio.github.io/PZModStudio/sitemap.xml

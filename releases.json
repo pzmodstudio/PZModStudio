@@ -1,8 +1,46 @@
 {
- "latest": "2.1.0",
- "count": 46,
- "built": "2026-12-15",
+ "latest": "2.2.0",
+ "count": 48,
+ "built": "2026-12-23",
  "releases": [
+  {
+   "version": "2.2.0",
+   "date": "2026-12-23",
+   "notes": [
+    "Home shows a preview while you drag a card. Other cards stay in place. Press Escape to cancel.",
+    "Open Project Zomboid news and public Steam guides in Studio. If a page is unavailable, you can open it in your browser.",
+    "The Wiki highlights individual Home cards and includes more game and modding walkthroughs in seven languages.",
+    "Workshop scanning reads up to four items at once and keeps the same order for duplicate mod IDs.",
+    "Continue as soon as loading reaches 100%. Background music starts after you leave the intro.",
+    "Save your first server in a new Studio folder. Studio now reports errors when it cannot remove a saved password.",
+    "Choose whether to include local fixes in shared presets. Steamworks remains the default, with an optional web mode."
+   ],
+   "assets": {
+    "win": {
+     "size": 63279882,
+     "sha256": "927d69ac40f2f97176f6565cb5d7bf0634ad940f0a65271650b56b318423f7e5"
+    },
+    "appimage": {
+     "size": 149821944,
+     "sha256": "bc0dfedcc36354547c1c6bb798d5d3366248399cbbae8126b0d217b7cf173a5d"
+    },
+    "deb": {
+     "size": 64744044,
+     "sha256": "a9bdbf750a59b8f7961907d8aeb66d257e0bd1477fca58ef56f72f844f8d324a"
+    },
+    "mcp": {
+     "size": 23279056,
+     "sha256": "dc7412b7d42f9b4951bb2da2ae7bdc0b599221feafce74a57ab135437ae737f2"
+    }
+   }
+  },
+  {
+   "version": "2.1.1",
+   "date": "2026-12-22",
+   "notes": [
+    "Copy a save to the pre-release branch, remember a multiplayer account using game favorites and control backup prompts when changing mods."
+   ]
+  },
   {
    "version": "2.1.0",
    "date": "2026-12-15",
