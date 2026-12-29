@@ -13,6 +13,7 @@ const MODULES = [
         '<b>Undo / Redo</b> (Ctrl+Z / Ctrl+Y) through every move, switch and sort, per profile, even after closing the app.'
       ]],
       ['Switching mods on and off', [
+        'In Mod List, select a group and use Add shared group on the right to copy a shared group into the active profile.',
         'Switching on a mod that needs others lists the whole chain: turn it all on, or only that one.',
         'Ctrl+click and Shift+click pick several mods; right-click them to switch, remove or unsubscribe together.',
         'Off mods keep their place, so switching one back on puts it where it was.'
@@ -33,7 +34,7 @@ const MODULES = [
   {
     id: 'health', name: 'Diagnostics', color: '#f87171',
     tagline: 'Every problem in your mods, the game and your server, each with what to do.',
-    intro: 'Diagnostics checks your active mods the way the game reads them and lists every problem with a button to fix it. It also shows how the game and your server are doing, and opens on the Doctor, which answers "what is wrong?" from what this PC learned.',
+    intro: 'Diagnostics separates actions from information and groups related findings. See the evidence, recheck a card or follow a guided plan. Monitor Center shows the live game.',
     sections: [
       ['What it finds', [
         'Mods your build cannot load, a broken <code>mod.info</code>, requirements that are missing or switched off, mods in the wrong order, pairs that do not go together.',
@@ -46,15 +47,18 @@ const MODULES = [
         '<b>Fix N problems automatically</b> turns on what is missing and moves what loads too early. It never switches anything off, and the Mod List can undo it.',
         '<b>Merge N files automatically</b> settles file conflicts without overlapping changes, in a patch package that loads last.',
         '<b>Make compatible copy</b> adapts a Workshop mod to your build in a local copy, and says what it changed.',
-        '<b>Copy for an assistant</b> on every row, to ask any chat assistant what it means; nothing is sent from the Studio.'
+        'Review and edit suggestions for authors and reports for assistants before copying. You decide where to share them.'
       ]],
       ['The Doctor', [
-        'A chat with no AI: ask "why did my game close?", "what changed?" or "which mod causes it?" in any of the app’s seven languages.',
+        "The Doctor suggests checks based on your profile and recent sessions. Minimise it to a floating avatar and pick up where you left off.",
+        "Chat with an installed Ollama model or sign in to ChatGPT through Codex. Choose a model and reasoning effort from the options your account offers.",
+        "Check recent messages before including them. Read-only tool permissions apply to one request. Read-aloud uses a local voice for your language when available.",
+        "ChatGPT uses Codex. OpenAI receives your question, any attached summary and results from the read-only tools you allow. Check the text before sending. Local mode sends your prompt and selected summary to Ollama on this PC. Pointing at Studio controls does not share your screen.",
         'It answers from this PC’s own sessions: which mods go with the sessions that went wrong, what changed when an error began, whether a fix worked, real crashes told apart from closing the window.',
         'It can hunt a problem by halves, and anything that changes something asks you first.'
       ]],
       ['The game and the server', [
-        'Live: memory against the Java limit, CPU, which screen the game is on and its errors; the same for the server running on this PC.',
+        'Monitor Center shows live performance and errors. Diagnostics keeps the memory, startup, frame, disk and server checks.',
         'How much memory the game may use, with a suggestion for your list; each profile keeps its own value.',
         'Time per mod: a small profiler times every event handler of every mod and adds it up per mod, with the costliest handlers by file and line.',
         'Start-up stage by stage, frames and hitches, and disk: what each mod takes and which ones nothing uses.'
@@ -78,11 +82,16 @@ const MODULES = [
       ]],
       ['Switching', [
         '<b>Activate</b> writes the profile\'s mods into the list the game reads and opens the Mod List with its order.',
-        'Each profile keeps its own memory setting, groups, undo history and saves.',
+        'New profiles start with their own single-player saves, game options, controls and mod settings. Installed mod files and multiplayer saves stay shared.',
         'With the Studio Link mod, the game\'s own Mods screen shows the active profile, and changes made there come back into it.'
       ]],
+      ['Independent profiles', [
+        'To migrate an existing profile, close the game and servers, then choose which shared worlds to move. Studio backs up the profile, shared settings and all shared single-player saves first.',
+        'Duplicate a profile with its settings and selected worlds. To copy settings or worlds into an existing independent profile, activate another profile first.',
+        'Returning to shared settings moves the profile’s worlds into the shared saves and backs up its settings in Zomboid/PZModStudio_Backups/ProfileSettings.'
+      ]],
       ['Sharing', [
-        'Save a profile as a <code>.pzpack</code> file: the mods that are on, in order, with their Workshop ids. Whoever opens it can subscribe to what they are missing.',
+        'Export the active mods in load order with their Workshop IDs in a .pzpack file. You can include Merger patches for private play. Recipients can subscribe to missing mods.',
         'A deleted profile is moved to a backups folder, not lost. Deleting one can also unsubscribe from the Workshop items no other profile uses, which you tick.'
       ]]
     ]
@@ -175,7 +184,7 @@ const MODULES = [
         'What changed in its mods since its last session: added, taken out, updated, reordered.',
         'Mods its list needs that are not installed, each with a button to find it.',
         'Map mods it does not load (a save keeps the maps it was made with), with <b>Add the maps to the save</b>.',
-        'Each profile has its own saves; servers you joined show by address.'
+        'Switching profiles restores that profile’s single-player saves. Server saves remain shared.'
       ]],
       ['What is inside', [
         'Each character with name, position, alive or dead and what they carry; each vehicle with how far it is and what is in it.'
@@ -192,6 +201,7 @@ const MODULES = [
     intro: 'Your Workshop mods updated since you last played, and the ones whose update is still waiting in Steam, each with its change notes. Read it before loading a save in progress.',
     sections: [
       ['Each updated mod', [
+        'Read the local list immediately and request missing Workshop notes in batches. Steam delays leave saved results visible.',
         'Its change notes from the Workshop, newest first, and the entries of the changelog it ships in its own folder.',
         'Which of your profiles have it on, the active one first.',
         'Time spans: since you last played, the last 7 days or the last 30.'
@@ -257,6 +267,13 @@ const MODULES = [
     tagline: 'Make a mod, check it, reload its Lua live and publish it.',
     intro: 'For people who make mods: one tab for each tool. Shown when <b>Developer features</b> is on in the settings.',
     sections: [
+      ["Testing a Build 42 project", [
+        "Start with a local draft or ask ChatGPT to draft several files. Review the code before running it. A project supports up to 16 text files, 16,000 characters per file and 64,000 in total.",
+        "Start an isolated test, then create a world or continue a previous test. This keeps the test saves and mod list separate. The game still runs the code, so use only files you trust.",
+        "Reproduce the problem and check the Doctor’s report. Reaching the world confirms that it loaded. Test the feature itself, especially if the log identifies no mod.",
+        "Close the game. Compare the original code with the proposed changes before you confirm. Studio creates a backup first. You can undo the last change if the files still match, then test again.",
+        "The Doctor can check your project locally. If you ask ChatGPT for a fix, review the request before sending. OpenAI receives the code and error details shown in the preview. Remove confidential text and share only code you have permission to send. Requests are limited to 8,000 characters. You can edit the files locally instead."
+      ]],
       ['Starting and checking a mod', [
         '<b>New mod</b> creates the folders and files Build 42 reads, with a first Lua file, ready to switch on.',
         '<b>Check every file</b> runs every Lua file through the same parser the Merger uses, and every script file through a brace check (the game silently drops a script at its first unbalanced block). Click a problem to open the line in your editor.',
@@ -269,7 +286,7 @@ const MODULES = [
       ]],
       ['Reloading while the game runs', [
         'Save a Lua file and it is checked and sent into the running game within moments: on the main menu, in game or paused.',
-        'A file that does not parse is not sent, so the game never runs broken code.',
+        "Studio skips files with syntax errors. Code that passes this check can still fail in the game.",
         'Event handlers and global tables are kept across reloads, so open windows run the new code with their state.'
       ]],
       ['More tools', [

@@ -1,11 +1,57 @@
 {
- "latest": "2.2.0",
- "count": 48,
- "built": "2026-12-23",
+ "latest": "2.3.0",
+ "count": 49,
+ "built": "2026-12-29",
  "releases": [
   {
+   "version": "2.3.0",
+   "date": "2026-12-29",
+   "notes": [
+    "Open Ask the Doctor in the top bar to describe a problem, check a mod or review your last session. Diagnostics keeps the findings and fixes.",
+    "Studio keeps cached Workshop results visible while Steam limits requests. Downloads now show when a request failed and which mod needs a dependency.",
+    "Guardian checks installed mods and startup files locally. Guardian Live helps reconstruct what happened before an error. A warning alone does not prove harmful behaviour.",
+    "Monitor Center distinguishes game updates from rendered frames. The Doctor can compare builds and check a local storage fix for Companion Dogs on 42.22.2 without changing the Workshop original.",
+    "New profiles start with their own single-player saves, game options, controls and mod settings. Installed mod files and multiplayer saves stay shared.",
+    "To migrate an existing profile, close the game and servers, then choose which shared worlds to move. Studio backs up the profile, shared settings and all shared single-player saves first.",
+    "Duplicate a profile with its settings and selected worlds. To copy settings or worlds into an existing independent profile, activate another profile first.",
+    "The Doctor suggests checks based on your profile and recent sessions. Minimise it to a floating avatar and pick up where you left off.",
+    "Chat with an installed Ollama model or sign in to ChatGPT through Codex. Choose a model and reasoning effort from the options your account offers.",
+    "Check recent messages before including them. Read-only tool permissions apply to one request. Read-aloud uses a local voice for your language when available.",
+    "Create a Build 42 mod with several files. Review each file in Developer, then launch a test with a separate save and mod list.",
+    "The Doctor shows errors the game attributes to your mod. Edit the code yourself or ask ChatGPT for a proposal. Review and confirm the changes, then test again. Studio backs up the files before applying changes.",
+    "Monitor Center shows live performance and errors. Diagnostics keeps the memory, startup, frame, disk and server checks.",
+    "Review and edit suggestions for authors and reports for assistants before copying. You decide where to share them.",
+    "In Mod List, select a group and use Add shared group on the right to copy a shared group into the active profile.",
+    "Read the local list immediately and request missing Workshop notes in batches. Steam delays leave saved results visible.",
+    "Right-click a group heading to share it between local profiles. Add a copy with or without enabling its mods and installed dependencies.",
+    "Export a profile with its mod list and optional Merger patches for private play. Studio blocks Workshop uploads of Merger packages.",
+    "Check disk space, prepare a Frozen copy and test the return to the current game before switching back.",
+    "Review Java mod permissions in ZombieBuddy. Studio leaves approval decisions to you.",
+    "Validate map files, explore the updated modding guides and prepare a Steam collection from Workshop links.",
+    "Start with the silent Legacy intro. In Settings, choose the video and music separately, import your own files and adjust the volume."
+   ],
+   "assets": {
+    "win": {
+     "size": 67817679,
+     "sha256": "b9ae91a0937eba0b56fae8f22688b72aa1f6ec618f26acbbb5f1259e73244428"
+    },
+    "appimage": {
+     "size": 154290680,
+     "sha256": "3bc319ddbfd485e1198cd3f843f6e35db1734b2d3a8155f6d4343d4c358e09cc"
+    },
+    "deb": {
+     "size": 69328314,
+     "sha256": "9a949ff70cfe24e13e705c165efe58b636358640248d340ab3cb6ad3cf53d3ed"
+    },
+    "mcp": {
+     "size": 23894408,
+     "sha256": "daea05870c507420d46a1a68aabf5ebb0623972ce42f38d080dfd820e1a98dd5"
+    }
+   }
+  },
+  {
    "version": "2.2.0",
-   "date": "2026-12-23",
+   "date": "",
    "notes": [
     "Home shows a preview while you drag a card. Other cards stay in place. Press Escape to cancel.",
     "Open Project Zomboid news and public Steam guides in Studio. If a page is unavailable, you can open it in your browser.",
