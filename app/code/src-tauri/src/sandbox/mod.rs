@@ -1375,6 +1375,10 @@ pub struct ModErrorStat {
     /// Its distinct trouble lines and the stack lines under them (a few dozen), to tell what failed.
     #[serde(default, skip_serializing)]
     pub samples: Vec<String>,
+    #[serde(skip)]
+    pub sourced_blocks: usize,
+    #[serde(skip)]
+    pub source_files: Vec<String>,
 }
 
 /// Distinct lines kept per mod in `ModErrorStat::samples`.
@@ -1397,6 +1401,7 @@ pub fn error_stats_per_mod(lines: impl Iterator<Item = String>) -> Vec<ModErrorS
     let mut blame = ModBlame::default();
     let mut stats: std::collections::BTreeMap<String, ModErrorStat> = Default::default();
     // The mod whose ERROR / WARN the lines below belong to (its stack), until the next level line.
+    let mut awaiting_frame = false;
     let mut block: Option<String> = None;
     for line in lines {
         // A saved session log stamps each line with its time; console.txt does not.
@@ -1412,6 +1417,20 @@ pub fn error_stats_per_mod(lines: impl Iterator<Item = String>) -> Vec<ModErrorS
                 block = None;
             }
             if let Some(entry) = block.as_ref().and_then(|name| stats.get_mut(name)) {
+                if awaiting_frame && trimmed.contains("Lua((MOD:") {
+                    awaiting_frame = false;
+                    if let Some((prefix, suffix)) = trimmed.rsplit_once(".lua:") {
+                        if let Some((_, base)) = prefix.rsplit_once('(') {
+                            if suffix.starts_with(|c: char| c.is_ascii_digit()) && !base.is_empty() && !base.contains(['/', '\\', ')']) {
+                                let file = format!("{base}.lua");
+                                if entry.source_files.len() < 64 {
+                                    entry.sourced_blocks += 1;
+                                    if !entry.source_files.contains(&file) { entry.source_files.push(file); }
+                                }
+                            }
+                        }
+                    }
+                }
                 entry.lines += 1;
                 keep_sample(entry, trimmed);
             }
@@ -1425,6 +1444,7 @@ pub fn error_stats_per_mod(lines: impl Iterator<Item = String>) -> Vec<ModErrorS
             continue;
         }
         let Some(name) = blame.of(trimmed) else { continue };
+        awaiting_frame = true;
         block = Some(name.clone());
         let entry = stats.entry(name.clone()).or_insert_with(|| ModErrorStat { mod_name: name, ..Default::default() });
         entry.lines += 1;

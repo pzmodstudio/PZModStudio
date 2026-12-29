@@ -343,7 +343,7 @@
     "UI_StudioLink_modsReloaded": "Mods read again: {1} installed.",
     "UI_StudioLink_modsReloadedMore": "Mods read again: {1} installed, {2} more than before.",
     "UI_StudioLink_liveTitle": "PZ Mod Studio - live",
-    "UI_StudioLink_liveFps": "FPS {1}   frame {2} ms   longest {3} ms (10 s)",
+    "UI_StudioLink_liveFps": "{1} updates/s   {2} ms   max {3} ms (10 s)",
     "UI_StudioLink_liveMem": "Java memory {1} of {2} GB",
     "UI_StudioLink_liveMemNoLimit": "Java memory {1} GB ({2} GB reserved)",
     "UI_StudioLink_liveMemProcess": "Game memory {1} GB",
@@ -364,7 +364,7 @@
     "UI_StudioLink_liveCost": "This overlay: {1} ms/s ({2})",
     "UI_StudioLink_liveShow": "Live overlay",
     "UI_StudioLink_liveHide": "Hide live overlay",
-    "UI_StudioLink_liveTip": "FPS, memory, the mods whose Lua takes the most time and this session's Lua errors, over the game. A key for it: Options > Mods > PZ Mod Studio Link.",
+    "UI_StudioLink_liveTip": "updates/s, memory, the mods whose Lua takes the most time and this session's Lua errors, over the game. A key for it: Options > Mods > PZ Mod Studio Link.",
     "UI_StudioLink_liveKeyName": "Show / hide the live overlay",
-    "UI_StudioLink_liveKeyTip": "FPS, memory, the mods whose Lua takes the most time and the session's Lua errors, over the game. No key by default: choose one the game does not use."
+    "UI_StudioLink_liveKeyTip": "updates/s, memory, the mods whose Lua takes the most time and the session's Lua errors, over the game. No key by default: choose one the game does not use."
 }

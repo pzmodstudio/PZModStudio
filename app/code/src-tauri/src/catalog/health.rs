@@ -37,11 +37,24 @@ fn added_since(before: &[HealthIssue], now: &[HealthIssue]) -> Vec<HealthIssue> 
 
 fn slow_key(paths: &crate::vfs::StudioPaths, active: &[String]) -> String {
     let ids: Vec<&str> = active.iter().map(|s| s.trim()).collect();
-    format!("{}\n{}", paths.user_zomboid_dir, ids.join("\n"))
+    format!("{:?}\n{}", (&paths.user_zomboid_dir, &paths.workshop_dir, &paths.pz_install_dir, &paths.mod_list_ini_path, &paths.carrier_workshop_id), ids.join("\n"))
 }
 
 fn order_dependent(code: &str) -> bool {
     code == "function_overridden" || code.starts_with("file_conflict") || code.starts_with("script_definition") || code.starts_with("translation_")
+}
+
+#[test]
+fn quick_cache_scope_changes_with_library_and_installation() {
+    let mut paths = crate::vfs::StudioPaths::default();
+    let scope = |p: &crate::vfs::StudioPaths, ids: &[String]| slow_key(p, ids).split('\n').next().unwrap().to_string();
+    let initial = scope(&paths, &[]);
+    assert_eq!(scope(&paths, &["new".to_string()]), initial);
+    paths.workshop_dir = "workshop-other".into();
+    let changed = scope(&paths, &[]);
+    assert_ne!(changed, initial);
+    paths.pz_install_dir = "other-build".into();
+    assert_ne!(scope(&paths, &[]), changed);
 }
 
 pub fn mod_health(workshop_dir: &str, user_zomboid_dir: &str, active: &[String]) -> ModHealth {
@@ -81,6 +94,9 @@ pub fn health_inputs(paths: &crate::vfs::StudioPaths, active: &[String]) -> Heal
     };
     let mut mods = std::collections::BTreeMap::new();
     for id in active {
+        if mods.contains_key(id.trim()) {
+            continue;
+        }
         let stamp = match catalog.resolve(id.trim()) {
             None => "missing".to_string(),
             Some(m) => match m.workshop_state.as_ref().and_then(|s| s.installed_time) {
@@ -145,19 +161,20 @@ pub fn mod_health_for_build(paths: &crate::vfs::StudioPaths, active: &[String], 
     lap("rules + install");
     add_user_rule_issues(&mut report, &catalog, active, &crate::rules::load_rules(&paths.user_zomboid_dir));
     add_community_rule_issues(&mut report, &catalog, active, crate::rules::community::current());
+    let session = std::cell::LazyCell::new(|| {
+        let z = crate::zomboid_folder::resolve(&paths.user_zomboid_dir).ok()?;
+        let bytes = std::fs::read(z.join("console.txt")).ok()?;
+        Some(String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
+    });
     {
         let index = crate::rules::index::current(&paths.user_zomboid_dir);
         let switches = crate::patch_generator::read_patch_switches(&paths.user_zomboid_dir);
         let shim_on = |name: &str| switches.get(name).copied().unwrap_or(true);
         let package_root = crate::vfs::active_package_dir(&catalog, active).map(|(_, root)| root).unwrap_or_default();
-        let session = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)
-            .ok()
-            .and_then(|d| std::fs::read(d.join("console.txt")).ok())
-            .map(|b| String::from_utf8_lossy(&b).into_owned());
-        add_index_issues(&mut report, &catalog, active, &index, &shim_on, &package_root, session.as_deref());
+        add_index_issues_with_log(&mut report, &catalog, active, &index, &shim_on, &package_root, || session.as_deref());
         if let Ok(zomboid) = crate::zomboid_folder::resolve(&paths.user_zomboid_dir) {
-            let learned = crate::rules::learned::current_issues(&zomboid, &catalog);
             let facts = crate::rules::learned::load(&zomboid);
+            let learned = crate::rules::learned::issues_from_snapshot(&facts, &catalog);
             let now = crate::rules::brain::ModsNow::of(&catalog);
             let onset = |i: &crate::rules::learned::LearnedIssue| crate::rules::brain::error_onset(&facts, &i.mod_id, &i.key, &now);
             add_learned_issues(&mut report, &catalog, active, &index, &learned, &crate::rules::index::dismissed(&paths.user_zomboid_dir), &onset);
@@ -170,11 +187,7 @@ pub fn mod_health_for_build(paths: &crate::vfs::StudioPaths, active: &[String], 
     } else {
         let before = report.issues.clone();
         let conflicts = crate::vfs::file_conflict_states(paths, &catalog, active);
-        let console = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)
-            .ok()
-            .and_then(|d| std::fs::read(d.join("console.txt")).ok())
-            .map(|b| String::from_utf8_lossy(&b).into_owned());
-        let seen = console.as_deref().and_then(|text| logged_file_winners(text, &catalog, active));
+        let seen = if conflicts.is_empty() { None } else { session.as_deref().and_then(|text| logged_file_winners(text, &catalog, active)) };
         add_file_conflict_issues(&mut report, &conflicts, seen.as_ref());
         add_tiledef_issues(&mut report, &catalog, active);
         let mut shared = crate::overrides::shared_functions(std::path::Path::new(&paths.pz_install_dir), &catalog, active);
@@ -189,6 +202,7 @@ pub fn mod_health_for_build(paths: &crate::vfs::StudioPaths, active: &[String], 
         add_override_issues(&mut report, &catalog, &shared);
         found.0 = added_since(&before, &report.issues);
     }
+    drop(session);
     lap("file conflicts (vfs)");
     add_package_file_issues(&mut report, &catalog, active);
     lap("package files");
@@ -208,7 +222,7 @@ pub fn mod_health_for_build(paths: &crate::vfs::StudioPaths, active: &[String], 
         let seen = crate::java_seen::seen_for(&z, &catalog, &links);
         report.issues.extend(crate::java_links::issues(&links, radar.zombiebuddy_in_list, &seen));
         lap("java links");
-        report.issues.extend(crate::integrity::issues(&z));
+        report.issues.extend(crate::integrity::issues(&z, std::path::Path::new(&paths.pz_install_dir)));
         let servers = crate::server_manager::mod_sync::server_mod_lists(&z);
         let copies = crate::server_manager::java_mods::mod_copies(&catalog, active);
         report.issues.extend(crate::server_manager::java_mods::mod_copy_issues(&copies, &servers));

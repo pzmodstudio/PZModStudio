@@ -1,7 +1,7 @@
 ---
 id: recover-world
 part: game
-version: 2
+version: 3
 order: 12
 aliases: partida perdida, save missing, apop, db, pre-release, recovery, restore, recuperar partida, Recuperar partida após atualização
 related: play-builds, save-mod-list, backups, saves
@@ -11,6 +11,8 @@ related: play-builds, save-mod-list, backups, saves
 Project Zomboid 42.23.0 · Mundo de teste
 
 Feche o jogo. Guarde o original e verifique uma cópia. Anote versão, ramo e pasta de dados. Instalação e dados são separados.
+
+Se o mundo abrir com outro mapa, saia sem explorar. Confira map_ver.bin na cópia do jogo salvo e compare as pastas de mapas registradas com os mods ativos. Não edite o arquivo binário nem remova um mapa para dispensar um aviso.
 
 ## Experimente
 

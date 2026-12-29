@@ -52,6 +52,10 @@ pub fn sources(paths: &StudioPaths) -> Sources {
 /// the old places of a move that switched in the last run (in the background).
 pub fn at_start() {
     let e = env();
+    if let Some(id) = super::recovery::problem(&e) {
+        crate::diagnostics::log("WARN", &format!("Studio folder recovery: {id}"));
+        return;
+    }
     let r = resolve(&e);
     let answer = super::answer(&e);
     if r.home.is_none() && !answer.moving_to.is_empty() {
@@ -82,7 +86,7 @@ pub fn at_start() {
 /// A first start that has not been answered: the heavy background work waits for the choice so it
 /// writes in the right place.
 pub fn waiting_for_choice() -> bool {
-    FRESH.load(Ordering::SeqCst) && resolve(&env()).home.is_none() && !super::answer(&env()).declined
+    super::recovery::problem(&env()).is_some() || (FRESH.load(Ordering::SeqCst) && resolve(&env()).home.is_none() && !super::answer(&env()).declined)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -104,6 +108,7 @@ pub struct Status {
     pub home: Option<String>,
     pub source: Source,
     pub home_exists: bool,
+    pub recovery: Option<String>,
     pub declined: bool,
     /// Nothing of the Studio was anywhere when it started (the welcome asks).
     pub fresh_start: bool,
@@ -145,6 +150,7 @@ pub fn status(paths: &StudioPaths) -> Status {
         home: r.home.as_deref().map(s),
         source: r.source,
         home_exists: r.home.as_deref().is_some_and(Path::is_dir),
+        recovery: super::recovery::problem(&e),
         declined: answer.declined,
         fresh_start: FRESH.load(Ordering::SeqCst),
         waiting_for_choice: waiting_for_choice(),
@@ -225,6 +231,7 @@ pub fn plan_watched(paths: &StudioPaths, chosen: &str, sink: impl Fn(moving::Tic
 /// The move, as a job the window follows: it measures, prepares, copies and switches inside the
 /// job, so Downloads shows it from the first second. Then the app starts again.
 pub fn move_now(paths: &StudioPaths, chosen: &str) -> Result<moving::Outcome, String> {
+    super::recovery::require(&env())?;
     let src = sources(paths);
     let chosen = PathBuf::from(chosen.trim());
     let home = moving::target_for(&chosen);
@@ -250,12 +257,14 @@ pub(super) fn mark_switched() {
 /// "Keep everything where it is": asked again only from Settings.
 pub fn decline() -> Result<(), String> {
     let e = env();
+    super::recovery::require(&e)?;
     let mut a = super::answer(&e);
     a.declined = true;
     super::write_answer(&e, &a)
 }
 
 pub fn cancel() -> Result<u64, String> {
+    super::recovery::require(&env())?;
     moving::cancel(&env())
 }
 

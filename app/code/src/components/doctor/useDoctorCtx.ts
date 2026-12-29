@@ -4,9 +4,11 @@ import type { StudioPathsUI } from '../settings/SettingsModule';
 import { BrainOverview, ModInfo, ModMeta } from '../../types';
 import { TauriService } from '../../services/tauri';
 import { sharedBrainOverview } from '../../services/brainShared';
+import { doctorUndo } from './doctorActions';
 import { DoctorCard, DoctorCtx } from './doctorCard';
 
 export interface DoctorHandlers {
+  scope?: DoctorCtx['scope'];
   onShowInModList?: (modId: string) => void;
   onToggleMod?: (modId: string) => void;
   onOpenSection?: (section: 'mods' | 'game' | 'server') => void;
@@ -34,6 +36,15 @@ export const useDoctorCtx = (paths: StudioPathsUI, mods: ModInfo[], handlers: Do
     return () => {
       live = false;
     };
+  }, [paths]);
+
+  useEffect(() => {
+    let live = true;
+    const off = doctorUndo.subscribe((undo) => {
+      void TauriService.modMeta(paths).then(value => { if (live) setMeta(value); }).catch(() => {});
+      if (undo) setCard(null);
+    });
+    return () => { live = false; off(); };
   }, [paths]);
 
   const ctx: DoctorCtx = useMemo(() => {

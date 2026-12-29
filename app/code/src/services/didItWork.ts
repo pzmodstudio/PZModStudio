@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore, useMemo } from 'react';
+import { followChanges, receipts, scopedChecks } from './doctorFollowThrough';
 import type { StudioPathsUI } from '../components/settings/SettingsModule';
 import type { Answer, FeedbackTarget } from './doctorMemory';
 
@@ -55,7 +56,8 @@ export const DidItWork = {
 export const isWaiting = (c: Check): boolean =>
   c.ask && !c.answer && c.recheck !== 'checking' && (c.target.kind !== 'fix' || c.played >= 1);
 
-export const useChecks = (paths: StudioPathsUI): Check[] => {
+export const useChecks = (paths: StudioPathsUI, profile?: string | null): Check[] => {
+  const changes = useSyncExternalStore(followChanges, () => receipts(profile ? { id: profile, dir: paths.user_zomboid_dir, name: '' } : undefined));
   const [list, setList] = useState<Check[]>(() => cache ?? []);
   useEffect(() => {
     const off = DidItWork.subscribe(setList);
@@ -63,6 +65,6 @@ export const useChecks = (paths: StudioPathsUI): Check[] => {
     return () => {
       off();
     };
-  }, [paths]);
-  return list;
+  }, [paths, profile]);
+  return useMemo(() => scopedChecks(list, profile ?? undefined, changes), [list, profile, changes]);
 };

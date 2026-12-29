@@ -155,7 +155,7 @@ export const GameLivePanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => 
   const { memory, boots } = useGameFacts(paths);
   const games = procs?.processes.filter((p) => p.role === 'player') ?? [];
   return (
-    <div className="flex flex-col gap-3">
+    <div className="pz-grid pz-live-grid">
       <ResourceMeter paths={paths} />
       {!procs && (
         <span className="pz-quiet flex items-center gap-1.5 text-[11px] text-slate-500">
@@ -166,7 +166,7 @@ export const GameLivePanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => 
         <Panel className="p-4 flex flex-col gap-2 text-xs">
           <div className="font-bold text-slate-200">{t('diag.live.gameClosed')}</div>
           <div className="text-slate-400">{t('diag.live.gameClosedHint')}</div>
-          <dl className="grid grid-cols-[180px_1fr] gap-x-3 gap-y-1 text-[11.5px] mt-1">
+          <dl className="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-x-3 gap-y-1 text-[11.5px] mt-1">
             {boots?.[0] && (
               <>
                 <dt className="text-slate-500">{t('diag.live.lastBoot')}</dt>
@@ -197,7 +197,7 @@ export const GameLivePanel: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => 
         </Panel>
       )}
       {games.length > 0 && (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3">
           {games.map((p) => (
             <ProcessCard key={p.pid} paths={paths} p={p} testPlayer={false} />
           ))}

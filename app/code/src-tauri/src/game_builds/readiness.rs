@@ -167,7 +167,7 @@ mod tests {
         let st = |id: &str| r.mods.iter().find(|m| m.mod_id == id).unwrap().clone();
         assert_eq!((st("Fishing").status.as_str(), st("Fishing").folder.as_deref()), ("ships_folder", Some("42.23")));
         let vp = st("Viewpoint");
-        assert_eq!((vp.status.as_str(), vp.version_max.as_deref()), ("blocked", Some("42.22")));
+        assert_eq!((vp.status.as_str(), vp.version_max.as_deref()), ("blocked", Some("42.22.2")));
         assert_eq!(vp.takes_down, vec!["Addon".to_string(), "ViewpointStars".to_string()]);
         assert_eq!((st("ViewpointStars").status.as_str(), st("ViewpointStars").by.as_deref()), ("taken_down", Some("Viewpoint")));
         assert_eq!(st("Addon").status, "taken_down");

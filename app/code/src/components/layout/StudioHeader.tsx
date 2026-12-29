@@ -8,18 +8,22 @@ import { runOnce } from '../../utils/playMemory';
 import { useTaskbar } from '../../services/taskbar';
 import { openModDiagnosis, useModFocus } from '../../services/modFocus';
 import { diagnosisButton } from '../diagnosis/modDiagnosis';
-import { Play, Activity, ChevronDown, Layout, Zap, Check, Layers, Crosshair, Home, Stethoscope, Gauge, Square, CheckSquare } from 'lucide-react';
+import { openCompanion } from '../windows/open';
+import { MessageCircleQuestion, Play, Activity, ChevronDown, Layout, Zap, Check, Layers, Crosshair, Home, Stethoscope, Gauge, Square, CheckSquare } from 'lucide-react';
 import { TauriService } from '../../services/tauri';
 import { GameLaunchMode, GameInstall, LaunchTarget } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { CustomLaunchDialog } from './CustomLaunchDialog';
+import { isWindows } from '../../utils/platform';
+import { reviewJava } from '../common/javaReview';
 import { useTranslation } from 'react-i18next';
+import { protectionWords } from '../builds/protection';
 import { useUiMode } from '../../hooks/useUiMode';
 import { chosenLaunchMode, defaultLaunchMode, simpleLaunchMode } from '../../utils/uiMode';
 import { useGameBuilds } from '../builds/useGameBuilds';
 import { BuildPicker } from '../builds/BuildPicker';
 import { OPEN_PLAY_MENU_EVENT } from '../health/WaitingAuthorCard';
-import { LAUNCHED_EVENT, SAVED_KEY, choiceLabel, pickChoice, selectorShown } from '../builds/gameBuilds';
+import { LAUNCHED_EVENT, SAVED_KEY, choiceLabel, pickChoice, selectorShown, openGameBuilds } from '../builds/gameBuilds';
 import { GameRunChip } from './GameRunChip';
 import './topbar.css';
 
@@ -75,7 +79,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   onOpenPerformance,
   onOpenDoctor,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Simple leaves out the Merger's conflict count and the resource meter: Complete has them.
   const [uiMode] = useUiMode();
   const simple = uiMode === 'simple';
@@ -125,6 +129,11 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   const builds = useGameBuilds(paths, true, 30000, 3000);
   const [buildKey, setBuildKey] = useState<string | null>(() => localStorage.getItem(SAVED_KEY));
   const chosenBuild = pickChoice(builds.view, buildKey);
+  useEffect(() => {
+    const picked = () => setBuildKey('steam');
+    window.addEventListener('pz-stable-picked', picked);
+    return () => window.removeEventListener('pz-stable-picked', picked);
+  }, []);
   const showBuild = selectorShown(builds.view);
   const readBuilds = builds.read;
   const pickBuild = (key: string) => {
@@ -296,6 +305,9 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
         {/* With the bar on, its tray says the server runs. */}
         {paths && !simple && !taskbarOn && <ResourceMeter paths={paths} compact only="server" onOpen={onOpenPerformance} />}
 
+        {paths && <button type="button" data-tone="go" data-window-keep onClick={openCompanion} title={t('doctorChat.title')} aria-label={t('doctorChat.title')} className="pz-btn pz-chip pz-chip-s pz-top-chip flex items-center gap-1 px-2 py-1 rounded-full">
+          <MessageCircleQuestion size={15} /><span className="hidden xl:inline">{t('doctorChat.title')}</span>
+        </button>}
         {onOpenDoctor && (
           <button data-tone="go"
             type="button"
@@ -318,6 +330,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
       {/* Right Actions: Launch Sandbox */}
       <div className="shrink-0 flex items-center gap-2.5">
         <GameRunChip />
+        {builds.view?.steam?.queued && <button type="button" data-tone="neutral" className="pz-btn text-warn-300 text-xs max-w-40 truncate" onClick={()=>openGameBuilds('')} title={protectionWords(i18n.language).title}>{protectionWords(i18n.language).queued}</button>}
         {playStep && (
           <span role="status" className="pz-quiet max-w-[220px] truncate text-[11px] text-ink-4">
             {playStep}
@@ -335,7 +348,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
             {/* Main Action Button */}
             <button
               onClick={() => run(selectedMode, target)}
-              disabled={launching}
+              disabled={launching || customOpen}
               {...busyAttr(launching)}
               data-shortcut="play"
               aria-keyshortcuts="Control+Enter"
@@ -361,6 +374,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
 
             {/* Dropdown Chevron Button */}
             <button
+              disabled={customOpen || launching}
               onClick={() => setIsDropdownOpen((prev) => !prev)}
               className="pz-play-more px-2 py-2 bg-teal-700 hover:bg-teal-600 text-teal-100 transition cursor-pointer border-l border-teal-600/50 flex items-center justify-center"
               title={t('header.selectMode')}
@@ -497,6 +511,12 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
               <div className="pz-label px-2.5 pt-2 pb-1 text-[10px] font-bold text-sky-400 uppercase tracking-wider font-mono border-t border-slate-800/80 mt-1">
                 {t('header.target.section')}
               </div>
+              {paths && <button type="button" className="pz-card w-full text-left px-3 py-2 text-xs text-info hover:bg-surface-up"
+                onClick={() => { setIsDropdownOpen(false); void reviewJava({ paths, build: chosenBuild, manual: true }); }}>
+                {t('javaReview.title')}
+              </button>}
+              {paths && <button type="button" className="pz-card w-full text-left px-3 py-2 text-xs text-info hover:bg-surface-up"
+                onClick={() => { setIsDropdownOpen(false); openGameBuilds('sessions'); }}>{t('fz.title')}</button>}
               <button
                 type="button"
                 onClick={() => {
@@ -529,7 +549,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold text-slate-200">{t('header.target.custom')}</div>
                   <p className="pz-quiet text-[10px] text-slate-400 leading-tight truncate">
-                    {target.kind === 'menu' ? t('header.target.customBlurb') : t(`header.target.${target.kind}Now`, { name: targetName })}
+                    {target.kind === 'menu' ? t(!simple && isWindows ? 'externalLaunch.blurb' : 'header.target.customBlurb') : t(`header.target.${target.kind}Now`, { name: targetName })}
                   </p>
                 </div>
                 {target.kind !== 'menu' && <Check className="w-4 h-4 text-emerald-400 shrink-0" />}
@@ -539,6 +559,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
           {customOpen && paths && (
             <CustomLaunchDialog
               paths={paths}
+              allowExternal={!simple && isWindows}
               activeProfileId={activeProfileId}
               initial={target}
               modes={shownModes.map((m) => m.id)}

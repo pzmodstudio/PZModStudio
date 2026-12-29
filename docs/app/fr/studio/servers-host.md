@@ -58,3 +58,4 @@ Chaque option du serveur et du bac à sable, comme le jeu les affiche : par page
 - [Redémarrages et joueurs](help:servers-restarts) : redémarrages programmés, expulser et bannir.
 - [Mods et synchro](help:servers-mods-sync) : écrivez votre liste de mods dans le `.ini` du serveur.
 - [Discord et le bot du serveur](help:servers-discord) : publiez les nouvelles du serveur dans un salon.
+- [Autorisations Java · ZombieBuddy](help:java-permissions)

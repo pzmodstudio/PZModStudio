@@ -8,7 +8,7 @@ import type { DownloadRow, StudioPathsUI } from '../../types';
 import { PageHeader } from '../../theme/ui';
 import { TONE } from '../../theme/ui-browse';
 import { JobRows } from './JobRows';
-import { canMoveUp, downloadCounts, failReason, originLabel, removableIds, rowPercent } from '../../utils/downloads';
+import { canMoveUp, downloadCounts, downloadTime, failReason, originLabel, removableIds, rowPercent } from '../../utils/downloads';
 import { formatBytes } from '../../utils/bytes';
 import { ask } from '../common/ask';
 
@@ -82,8 +82,8 @@ export const DownloadsModule: React.FC<DownloadsModuleProps> = ({ paths, onRemov
   const button = 'pz-btn pz-pill-s flex items-center gap-1 px-2 py-1 rounded-md border border-slate-700 text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer disabled:opacity-50';
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
-      <PageHeader icon={<Download className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('downloads.title')}>
+    <div className="pz-renew flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
+      <PageHeader className="pz-workhead" icon={<Download className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('downloads.title')}>
         <span className="pz-quiet flex-1 min-w-[260px] text-[11px] text-slate-400 leading-relaxed">{t('downloads.blurb')}</span>
         {removable.length > 1 && (
           <button type="button" disabled={busy !== null} onClick={() => void remove(removable, '')} className={`${button} border-red-800/60 text-red-200 hover:bg-red-950/50`} title={t('downloads.removeAllTitle')}>
@@ -97,9 +97,17 @@ export const DownloadsModule: React.FC<DownloadsModuleProps> = ({ paths, onRemov
         )}
       </PageHeader>
 
-      <div className="pz-quiet flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
-        <span>{t('downloads.counts', { active: counts.active, waiting: counts.waiting, failed: counts.failed, installed: counts.installed })}</span>
-      </div>
+      {view && <div className="pz-metrics shrink-0" role="group" aria-label={t('downloads.counts', counts)}>
+        {(['downloading', 'waiting', 'installed', 'failed'] as const).map(state => {
+          const Icon = stateIcon[state];
+          const amount = state === 'downloading' ? counts.active : counts[state];
+          return <div key={state} className={`pz-card pz-card-s pz-metric flex items-center gap-2 border px-3 py-2 text-xs font-semibold ${amount ? stateTone[state] : 'border-line-soft text-ink-3'}`}>
+            <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t('downloads.state.' + state)}{state === 'downloading' && ' / ' + t('downloads.state.installing')}</span>
+            <strong className="ml-auto text-lg">{amount}</strong>
+          </div>;
+        })}
+      </div>}
 
       <JobRows />
 
@@ -112,9 +120,9 @@ export const DownloadsModule: React.FC<DownloadsModuleProps> = ({ paths, onRemov
       {/* What Steam does not let a program do, said once, with no button. */}
       <div className="pz-quiet pz-note pz-surface-paper rounded-md border border-slate-800 bg-slate-900/40 px-3 py-2 text-[11px] text-slate-400 flex gap-2 leading-relaxed">
         <Info className="w-4 h-4 shrink-0 text-sky-400 mt-0.5" aria-hidden="true" />
-        <div className="space-y-1">
-          <div>{t('downloads.howPause')}</div>
-          <div>{t('downloads.howOrder')}</div>
+        <div className="pz-grid flex-1">
+          <div className="pz-half">{t('downloads.howPause')}</div>
+          <div className="pz-half">{t('downloads.howOrder')}</div>
         </div>
       </div>
 
@@ -127,7 +135,7 @@ export const DownloadsModule: React.FC<DownloadsModuleProps> = ({ paths, onRemov
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t('downloads.reading')}
         </div>
       )}
-      {view && rows.length === 0 && <div className="pz-quiet p-8 text-center text-slate-500 text-xs">{t('downloads.empty')}</div>}
+      {view && rows.length === 0 && <div className="pz-empty pz-quiet p-8 text-center text-slate-500 text-xs">{t('downloads.empty')}</div>}
 
       <ul data-help="downloads.rows" className="space-y-2">
         {rows.map((row) => {
@@ -146,22 +154,28 @@ export const DownloadsModule: React.FC<DownloadsModuleProps> = ({ paths, onRemov
                 { label: t('browse.workshop.openPage'), icon: ExternalLink, separatorBefore: true, onSelect: () => void TauriService.openExternalUrl(`https://steamcommunity.com/sharedfiles/filedetails/?id=${row.id}`) },
                 { label: t('browse.workshop.copyId'), icon: Copy, onSelect: () => void navigator.clipboard?.writeText(row.id).catch(() => undefined) },
               ])}
-              className={`pz-list-row pz-card-flat pz-card-flat-s border border-slate-800 bg-slate-900/60 px-3 py-2 flex items-center gap-3 ${row.state === 'installed' ? 'opacity-70' : ''}`}>
+              className={`pz-list-row pz-card-flat pz-card-flat-s border border-slate-800 bg-slate-900/60 px-3 py-2 flex flex-wrap items-center gap-3 ${row.state === 'installed' ? 'opacity-70' : ''}`}>
               {item?.preview ? (
                 <img src={item.preview} alt="" className="w-10 h-10 rounded object-cover shrink-0 bg-slate-800" loading="lazy" />
               ) : (
                 <div className="w-10 h-10 rounded bg-slate-800 shrink-0" />
               )}
-              <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex-[1_1_14rem] min-w-0 space-y-1">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-semibold text-sm text-slate-100 truncate" title={row.id}>{item?.title ?? row.id}</span>
                   {item?.size ? <span className="text-[10px] font-mono text-slate-500 shrink-0">{formatBytes(item.size)}</span> : null}
                   {row.update && <span className="pz-quiet text-[10px] px-1.5 rounded border border-slate-700 text-slate-400 shrink-0">{t('downloads.update')}</span>}
                 </div>
-                <div className="pz-quiet text-[11px] text-slate-400 truncate">{t('downloads.from', { origin: originLabel(row.origin, t) })}</div>
+                <div className="pz-quiet text-[11px] text-slate-400 flex flex-wrap gap-x-3">
+                  <time className="tabular-nums">{downloadTime(row)}</time>
+                  <span>{t('downloads.from', { origin: originLabel(row.origin, t) })}</span>
+                </div>
+                {!!row.required_by?.length && (
+                  <div className="text-[11px] text-ink-2 break-words">{t('browse.requirements.neededBy', { names: row.required_by.join(', ') })}</div>
+                )}
                 {(row.state === 'downloading' || row.state === 'installing') && (
                   <div className="space-y-0.5">
-                    <div className="h-1.5 rounded bg-slate-800 overflow-hidden">
+                    <div role="progressbar" aria-label={item?.title ?? row.id} aria-valuenow={pct ?? undefined} className="h-1.5 rounded bg-slate-800 overflow-hidden">
                       {pct != null ? <div className="h-full bg-sky-500 transition-[width] duration-700" style={{ width: `${pct}%` }} /> : <div className="h-full w-1/3 bg-sky-500/70 animate-pulse" />}
                     </div>
                     <div className="text-[10px] font-mono text-slate-500">
@@ -178,7 +192,7 @@ export const DownloadsModule: React.FC<DownloadsModuleProps> = ({ paths, onRemov
                 {t(`downloads.state.${row.state}`)}
                 {row.state === 'downloading' && pct != null ? ` ${pct}%` : ''}
               </span>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="pz-actions ml-auto empty:hidden">
                 {working && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" aria-hidden="true" />}
                 {canMoveUp(rows, row) && (
                   <button type="button" disabled={busy !== null} onClick={() => void next(row)} className={button} title={t('downloads.nextTitle')}>

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { protectionWords } from '../builds/protection';
 import { FolderSync, X } from 'lucide-react';
 import { StudioHomeAdoptReport, StudioHomeService } from '../../services/studioHome';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 
 export const StudioHomeAdopt: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [report, setReport] = useState<StudioHomeAdoptReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -61,7 +62,7 @@ export const StudioHomeAdopt: React.FC<{ paths: StudioPathsUI }> = ({ paths }) =
         <div key={m.zomboid} role="status" className={row}>
           <FolderSync className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
           <div className="flex-1 min-w-[260px] space-y-1">
-            <div>{t('studioHome.ambiguous_body', { folder: m.zomboid })}</div>
+            <div>{protectionWords(i18n.language).confirm} <b>{m.zomboid}</b></div>
             {m.candidates.map((c) => (
               <div key={c.key} className="flex items-center gap-2">
                 <span className="font-mono">{c.key}</span>

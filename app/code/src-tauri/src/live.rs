@@ -41,6 +41,17 @@ pub struct ErrorMod {
 /// What the Link said last.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct LinkLive {
+    #[serde(default)]
+    pub sampled_ms: u64,
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub gap_ms: u64,
+    #[serde(default)]
+    pub intervals: Vec<u64>,
+    pub ticks_s: Option<f64>,
+    pub sim_pct: Option<f64>,
+    pub ui_delay_ms: Option<u64>,
     pub age_ms: u64,
     pub link_version: String,
     /// Frames per second and the average frame, over the last 2 s.
@@ -72,6 +83,16 @@ pub fn parse_link_live(text: &str, now_ms: u64) -> Option<LinkLive> {
         let num = || value.trim().parse::<f64>().ok();
         match key {
             "at" => at = value.trim().parse::<u64>().ok(),
+            "mode" if matches!(value, "normal"|"mp"|"paused"|"sleep"|"fast"|"unknown") => out.mode=value.into(),
+            "gap_ms" => out.gap_ms=value.parse::<u64>().unwrap_or_default().min(86400000),
+            "intervals" => {
+                if let Ok(bins)=value.split(',').take(11).map(str::parse::<u64>).collect::<Result<Vec<_>,_>>() {
+                    if bins.len()==10 && bins.iter().all(|v| *v<=100000) { out.intervals=bins; }
+                }
+            }
+            "ticks_s" => out.ticks_s=num().filter(|v| (0.0..=10000.0).contains(v)),
+            "sim_pct" => out.sim_pct=num().filter(|v| (0.0..=1000.0).contains(v)),
+            "ui_delay_ms" => out.ui_delay_ms=value.parse::<u64>().ok().filter(|v| *v<=60000),
             "link" => out.link_version = value.trim().to_string(),
             "fps" => out.fps = num().unwrap_or(0.0),
             "frame_ms" => out.frame_ms = num().unwrap_or(0.0),
@@ -92,6 +113,7 @@ pub fn parse_link_live(text: &str, now_ms: u64) -> Option<LinkLive> {
         }
     }
     let at = at?;
+    out.sampled_ms = at;
     out.age_ms = now_ms.saturating_sub(at);
     out.cost_ms_per_s = if window > 0.0 { cost * 1000.0 / window } else { 0.0 };
     Some(out)
@@ -149,6 +171,8 @@ pub struct LiveMod {
 /// The profiler's last 10 s.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct ProfilerLive {
+    #[serde(default)]
+    pub sampled_ms: u64,
     pub age_ms: u64,
     pub in_game: bool,
     pub window_ms: u64,
@@ -172,6 +196,7 @@ pub fn parse_profiler_live(text: &str, now_ms: u64) -> Option<ProfilerLive> {
     let per_s = |ms: u64| if window > 0 { ms as f64 * 1000.0 / window as f64 } else { 0.0 };
     let share = |ms: u64| if window > 0 { ms as f64 * 100.0 / window as f64 } else { 0.0 };
     Some(ProfilerLive {
+        sampled_ms: raw.now,
         age_ms: now_ms.saturating_sub(raw.now),
         in_game: raw.in_game,
         window_ms: window,
@@ -228,6 +253,10 @@ pub struct LiveSnapshot {
     pub pc_total_mb: u64,
     /// What the Link says; None when it wrote nothing lately (not in a game, an older Link).
     pub link: Option<LinkLive>,
+    #[serde(default)]
+    pub jvm_metrics: Option<crate::jvm_metrics::JvmMetrics>,
+    #[serde(default)]
+    pub display_metrics: Option<crate::display_metrics::DisplayMetrics>,
     /// The profiler is in the active list: it runs from the next start.
     pub profiler_on: bool,
     /// The game running now loaded the profiler (its log says so): it measures once in a game.
@@ -331,15 +360,16 @@ pub fn cachedir_of(cmd: &str) -> Option<String> {
 /// The data folder a game with that command line uses: its `-cachedir=` when that folder exists
 /// (the pre-release's `Zomboid_prerelease`, player 2's `Zomboid2`), else the Zomboid folder.
 pub fn data_dir_for(cmd: Option<&str>, primary: &Path) -> PathBuf {
-    cmd.and_then(cachedir_of).map(PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(|| primary.to_path_buf())
+    cmd.and_then(cachedir_of).map(PathBuf::from).filter(|d| d.is_dir() && !crate::load_order::ini_parser::same_folder(d, primary)).unwrap_or_else(|| primary.to_path_buf())
 }
 
 /// The command line of a process, read once per process id (it does not change while it runs).
 /// A few are kept: a multiplayer test runs two games.
 fn command_line_of(pid: u32) -> Option<String> {
-    static SEEN: Mutex<Vec<(u32, String)>> = Mutex::new(Vec::new());
+    static SEEN: Mutex<Vec<(u32, u64, String)>> = Mutex::new(Vec::new());
+    let Some(started) = crate::platform::process_started_unix(pid) else { return read_command_line(pid) };
     if let Ok(seen) = SEEN.lock() {
-        if let Some((_, cmd)) = seen.iter().find(|(p, _)| *p == pid) {
+        if let Some((_, _, cmd)) = seen.iter().find(|(p, s, _)| *p == pid && *s == started) {
             return Some(cmd.clone());
         }
     }
@@ -347,7 +377,7 @@ fn command_line_of(pid: u32) -> Option<String> {
     // A failed read is tried again at the next beat.
     if let Some(c) = &cmd {
         if let Ok(mut seen) = SEEN.lock() {
-            seen.push((pid, c.clone()));
+            seen.push((pid, started, c.clone()));
             if seen.len() > 8 {
                 seen.remove(0);
             }
@@ -382,16 +412,40 @@ fn game_data_dir(pid: Option<u32>, primary: &Path) -> PathBuf {
     data_dir_for(pid.and_then(command_line_of).as_deref(), primary)
 }
 
+pub(crate) fn measurement_path(z: &Path, owner: &str, name: &str) -> Option<PathBuf> {
+    let storage = z.join("mod_storage");
+    let modern = storage.join(owner);
+    [z.join("Lua"), modern].into_iter()
+        .filter(|dir| dir.file_name().is_some_and(|n| n=="Lua") || !crate::platform::is_reparse_point(&storage))
+        .filter(|dir| !crate::platform::is_reparse_point(dir))
+        .filter_map(|dir| {
+            let path = dir.join(name);
+            let meta = std::fs::symlink_metadata(&path).ok()?;
+            if !meta.is_file() || crate::platform::is_reparse_meta(&meta) || meta.len()>16*1024*1024 { return None; }
+            Some((meta.modified().ok()?,path))
+        })
+        .max_by_key(|(time,_)| *time).map(|(_,path)| path)
+}
+
 /// Reads everything now (no history).
 fn read_now(paths: &crate::vfs::StudioPaths) -> LiveSnapshot {
     let res = crate::resources::read(paths);
     let games: Vec<&crate::resources::ProcessUsage> = res.processes.iter().filter(|p| p.kind == "game").collect();
     // With two games (a multiplayer test) the numbers are the main game's, as its Link file is.
-    let main = if games.len() > 1 { main_game(&games.iter().map(|g| (g.pid, command_line_of(g.pid))).collect::<Vec<_>>()) } else { games.first().map(|g| g.pid) };
+    let main = if games.len() > 1 {
+        let primary = zomboid(paths);
+        let commands: Vec<_> = games.iter().map(|g| (g.pid, command_line_of(g.pid))).collect();
+        primary.and_then(|dir| commands.iter().find_map(|(pid, cmd)| {
+            let data = cachedir_of(cmd.as_deref()?)?;
+            crate::load_order::ini_parser::same_folder(Path::new(&data), &dir).then_some(*pid)
+        })).or_else(|| main_game(&commands))
+    } else { games.first().map(|g| g.pid) };
     let game = games.iter().copied().find(|g| Some(g.pid) == main);
     let mut snap = LiveSnapshot {
         running: game.is_some(),
         pid: game.map(|p| p.pid),
+        jvm_metrics: main.map(crate::jvm_metrics::sample),
+        display_metrics: main.map(crate::display_metrics::sample),
         ram_mb: game.map(|p| p.ram_mb),
         ram_max_mb: game.and_then(|p| p.ram_max_mb),
         cpu_percent: game.and_then(|p| p.cpu_percent),
@@ -409,10 +463,10 @@ fn read_now(paths: &crate::vfs::StudioPaths) -> LiveSnapshot {
     snap.profiler_on = crate::sandbox::profiler::is_on(&z);
     // Whatever the list says now: the game may run it although the list changed since it started.
     snap.profiler_loaded = session_loaded(&z.join("console.txt"), crate::sandbox::profiler::PROFILER_ID);
-    let lua = z.join("Lua");
     let now = now_ms();
-    snap.link = std::fs::read_to_string(lua.join(LINK_LIVE_FILE)).ok().and_then(|t| parse_link_live(&t, now)).filter(|l| l.age_ms <= FRESH_MS);
-    snap.profiler = std::fs::read_to_string(lua.join(PROFILER_LIVE_FILE)).ok().and_then(|t| parse_profiler_live(&t, now)).filter(|p| p.age_ms <= FRESH_MS);
+    let read = |owner, name| measurement_path(&z,owner,name).and_then(|p| std::fs::read_to_string(p).ok());
+    snap.link = read("z_studiolink",LINK_LIVE_FILE).and_then(|t| parse_link_live(&t, now)).filter(|l| l.age_ms <= FRESH_MS && l.sampled_ms<=now+1000);
+    snap.profiler = read("pzmodstudio_profiler",PROFILER_LIVE_FILE).and_then(|t| parse_profiler_live(&t, now)).filter(|p| p.age_ms <= FRESH_MS && p.sampled_ms<=now+1000);
     snap
 }
 
@@ -475,7 +529,7 @@ pub fn tick(paths: &crate::vfs::StudioPaths) -> bool {
                     let _ = crate::load_order::ini_parser::atomic_write(lua.join(METER_FILE), meter_text(&snap, t / 1000));
                 }
                 // For the MCP server, every 10 s.
-                if history.len() % 5 == 1 {
+                if history.len() == 1 || history.get(history.len()-2).is_some_and(|last| last.t/10000 != t/10000) {
                     let path = history_path(&z);
                     if let Some(parent) = path.parent() {
                         let _ = std::fs::create_dir_all(parent);
@@ -542,6 +596,33 @@ mod tests {
         assert_eq!(main_game(&[(20, None), (10, None)]), Some(20));
         assert_eq!(main_game(&[(20, p2)]), Some(20));
         assert_eq!(main_game(&[]), None);
+    }
+
+    #[test]
+    fn measurement_follows_the_latest_storage_for_each_mod() {
+        let root=std::env::temp_dir().join(format!("pzms-meter-{}-{}",std::process::id(),now_ms()));
+        for (owner,name) in [("z_studiolink",LINK_LIVE_FILE),("pzmodstudio_profiler",PROFILER_LIVE_FILE)] {
+            let old=root.join("Lua").join(name);
+            let current=root.join("mod_storage").join(owner).join(name);
+            std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+            std::fs::create_dir_all(current.parent().unwrap()).unwrap();
+            std::fs::write(&old,"old").unwrap();
+            assert_eq!(measurement_path(&root,owner,name).as_ref(),Some(&old));
+            std::fs::write(&current,"now").unwrap();
+            assert_eq!(measurement_path(&root,owner,name).as_ref(),Some(&current));
+            std::fs::File::options().write(true).open(&current).unwrap().set_modified(UNIX_EPOCH+std::time::Duration::from_secs(1000)).unwrap();
+            assert_eq!(measurement_path(&root,owner,name).as_ref(),Some(&old));
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn read_update_metrics_without_inventing_display_frames() {
+        let l=parse_link_live("at=1000\nmode=normal\nintervals=1,2,3,4,5,6,7,8,9,10\nticks_s=30\nui_delay_ms=0\nsim_pct=100\ngap_ms=6000",1020).unwrap();
+        assert_eq!((l.sampled_ms,l.gap_ms,l.intervals.len()),(1000,6000,10));
+        assert_eq!((l.ticks_s,l.ui_delay_ms,l.sim_pct),(Some(30.0),Some(0),Some(100.0)));
+        let old=parse_link_live("at=1000\nintervals=1,2\nsim_pct=NaN",1020).unwrap();
+        assert!(old.intervals.is_empty() && old.sim_pct.is_none() && old.mode.is_empty());
     }
 
     #[test]

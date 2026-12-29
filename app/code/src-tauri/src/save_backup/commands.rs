@@ -154,6 +154,21 @@ pub fn set_save_backup_kept_cmd(paths: StudioPaths, save_id: String, file: Strin
 }
 
 #[tauri::command]
+pub fn check_maps_cmd(paths: StudioPaths, picked: bool) -> Result<Vec<map_cells::validation::Report>, String> {
+    let z = zomboid_dir_of(&paths)?;
+    let saved = vfs::studio_paths();
+    let mut roots = std::collections::BTreeMap::new();
+    if picked {
+        let path = crate::platform::commands::MAP_EXPORT.lock().map_err(|_| "map")?.take().ok_or("map")?;
+        roots.insert((String::new(), path.file_name().unwrap_or_default().to_string_lossy().into_owned()), path);
+    }
+    let maps = map_cells::collect_maps(&saved.pz_install_dir, &saved.workshop_dir, &z, if picked { None } else { Some(&mut roots) });
+    let build = crate::load_order::mod_info::read_installed_game_version(&paths.user_zomboid_dir);
+    let base = std::path::Path::new(&saved.pz_install_dir).join("media/maps").join(map_cells::VANILLA_MAP);
+    Ok(roots.into_iter().map(|((id, folder), path)| map_cells::validation::check(&path, id, folder, build, &maps.maps, &base)).collect())
+}
+
+#[tauri::command]
 pub fn map_cells_cmd(paths: StudioPaths) -> Result<map_cells::MapCells, String> {
     let z = zomboid_dir_of(&paths)?;
     let saved = vfs::studio_paths();

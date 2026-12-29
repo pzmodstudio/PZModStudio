@@ -393,8 +393,22 @@ fn check_tree(root: &Path) -> Result<(), String> {
         if !(ty.is_file() || ty.is_dir()) || entry.path_is_symlink() || entry.file_name().to_str().is_none() {
             return Err("rights.unreadable".into());
         }
-        if entry.file_name().eq_ignore_ascii_case("patch_metadata.json") {
+        if entry.file_name().eq_ignore_ascii_case("patch_metadata.json")
+            || (ty.is_file() && entry.path().extension().is_some_and(|ext| ext.eq_ignore_ascii_case("pzmerge") || ext.eq_ignore_ascii_case("pzpack")))
+        {
             return Err("rights.local".into());
+        }
+        if ty.is_file() && entry.file_name().eq_ignore_ascii_case("mod.info") {
+            let bytes = std::fs::read(entry.path()).map_err(|_| "rights.unreadable")?;
+            let info = crate::catalog::modinfo::parse_game_mod_info(&String::from_utf8_lossy(&bytes));
+            if info.id.as_deref().is_some_and(crate::studio_mods::is_package)
+                || info.name.as_deref().is_some_and(|name| {
+                    name.starts_with(crate::studio_mods::PACKAGE_NAME_PREFIX)
+                        || name.starts_with(crate::studio_mods::OLD_PACKAGE_NAME_PREFIX)
+                })
+            {
+                return Err("rights.local".into());
+            }
         }
     }
     Ok(())
@@ -739,6 +753,31 @@ mod tests {
         assert_eq!(description_for_steam(&m, Some(42)), "Hello\n\nWorkshop ID: 42\nMod ID: MyMod\n");
         m.description = "Hello\n\nWorkshop ID: 42\nMod ID: MyMod".into();
         assert_eq!(description_for_steam(&m, Some(42)), "Hello\n\nWorkshop ID: 42\nMod ID: MyMod");
+    }
+
+    #[test]
+    fn merger_without_metadata_stays_local_even_in_a_mixed_item() {
+        let z = std::env::temp_dir().join(format!("studio-merger-upload-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let root = z.join("Workshop/Test/Contents/mods/Renamed");
+        let build = root.join("42");
+        std::fs::create_dir_all(&build).unwrap();
+        std::fs::write(root.join("mod.info"), "id=Original\nname=Original").unwrap();
+        for text in [
+            "id=Z_PZModStudio_Test_MergePatch\nname=Renamed",
+            "id=Renamed\nname=PZ Mod Studio - Merged Package - Test",
+            "id=Renamed\nname=PZ Mod Studio Patch: Test",
+        ] {
+            std::fs::write(build.join("mod.info"), text).unwrap();
+            assert_eq!(prepare_upload(&z, "", &root).unwrap_err(), "rights.local");
+            assert_eq!(preview(&z, "", "Test").unwrap_err(), "rights.local");
+            assert_eq!(game_folder(&z, "", "Test", "").unwrap_err(), "rights.local");
+            assert_eq!(publish("", &z, "", "Test", "", "", |_| {}).err().as_deref(), Some("rights.local"));
+        }
+        std::fs::write(build.join("mod.info"), "id=Z_PZModStudio_Bridge\nname=Bridge").unwrap();
+        check_tree(&root).unwrap();
+        std::fs::write(root.join("friends.PZMERGE"), "{}").unwrap();
+        assert_eq!(preview(&z, "", "Test").unwrap_err(), "rights.local");
+        std::fs::remove_dir_all(z).unwrap();
     }
 
     #[test]

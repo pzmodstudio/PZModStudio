@@ -281,7 +281,7 @@ export const PackageList: React.FC<PackageListProps> = ({
   return (
   <div data-help="merger.packages" className="flex-1 flex flex-col overflow-hidden">
     {/* Top Bar for Level 1 */}
-    <div className="pz-bar pz-bar-s bg-slate-900 border-b border-slate-800 p-3.5 flex items-center justify-between gap-4 shrink-0 shadow-md">
+    <div className="pz-bar pz-bar-s bg-slate-900 border-b border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-md">
       <div className="flex items-center gap-2.5">
         <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
           <Box className="w-4 h-4" />
@@ -299,7 +299,7 @@ export const PackageList: React.FC<PackageListProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="pz-actions ml-auto">
         {activeProfileName && (otherProfilesCount > 0 || showOtherProfiles) && (
           <button data-tone="look"
             onClick={onToggleOtherProfiles}
@@ -357,7 +357,7 @@ export const PackageList: React.FC<PackageListProps> = ({
             </div>
             <h3 className="pz-section-title text-base font-bold text-slate-200">{activeProfileName ? i18next.t('merger.list.noneForProfile', { name: activeProfileName }) : i18next.t('merger.list.none')}</h3>
             <p className="pz-quiet text-xs text-slate-400 max-w-lg leading-relaxed">{i18next.t('merger.list.noneWhen')}</p>
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <div className="pz-actions justify-center pt-1">
               <button data-tone="good" onClick={onCreate} className="pz-btn pz-btn-primary pz-go-s px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
                 <Plus className="w-4 h-4" />
                 <span>{i18next.t('merger.list.createFirst')}</span>
@@ -371,7 +371,7 @@ export const PackageList: React.FC<PackageListProps> = ({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{mergePackages.map(card)}</div>
+          <div className="pz-packages grid gap-4">{mergePackages.map(card)}</div>
         )}
 
         {studioMods.length > 0 && (
@@ -382,7 +382,7 @@ export const PackageList: React.FC<PackageListProps> = ({
               <span className="font-bold">{i18next.t('merger.list.studioMods', { count: studioMods.length })}</span>
               <span className="text-slate-500">{i18next.t('merger.list.studioModsNote')}</span>
             </summary>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 pt-1">{studioMods.map(card)}</div>
+            <div className="pz-packages grid gap-4 p-4 pt-1">{studioMods.map(card)}</div>
           </details>
         )}
       </div>

@@ -89,6 +89,26 @@ fn actions(i: &HealthIssue) -> Vec<String> {
     i.fixes.iter().filter_map(|f| serde_json::to_value(f).ok()?.get("action")?.as_str().map(str::to_string)).collect()
 }
 
+fn extra_actions(offered: &[String], wanted: &[String]) -> usize {
+    let mut remaining = wanted.to_vec();
+    offered.iter().filter(|action| {
+        if let Some(index) = remaining.iter().position(|w| w == *action) {
+            remaining.swap_remove(index);
+            false
+        } else {
+            true
+        }
+    }).count()
+}
+
+#[test]
+fn action_excess_includes_replacements_and_duplicates_but_not_reordering() {
+    let expected = ["enable".into(), "move".into()];
+    assert_eq!(extra_actions(&["move".into(), "enable".into()], &expected), 0);
+    assert_eq!(extra_actions(&["move".into(), "move".into()], &expected), 1);
+    assert_eq!(extra_actions(&["remove".into()], &expected), 1);
+}
+
 pub fn findings(case: &Case) -> Vec<HealthIssue> {
     let root: PathBuf = std::env::temp_dir().join("pzms-brain-judge").join(format!("{}-{}", std::process::id(), case.id));
     let _ = std::fs::remove_dir_all(&root);
@@ -129,7 +149,10 @@ pub fn run(case: &Case) -> Vec<Check> {
         out.push(Check::new("finding", right.is_some(), format!("{}: {}", want, got)));
         if let (Some(wanted), Some(issue)) = (&spec.actions, right) {
             let offered = actions(issue);
-            out.push(Check::new("action", &offered == wanted, format!("{} offers [{}], want [{}]", describe(spec), offered.join(", "), wanted.join(", "))).alarm(offered.len() > wanted.len()));
+            let mut check = Check::new("action", &offered == wanted, format!("{} offers [{}], want [{}]", describe(spec), offered.join(", "), wanted.join(", ")));
+            check.extra_actions = extra_actions(&offered, wanted);
+            check.alarm = check.extra_actions > 0;
+            out.push(check);
         } else if spec.actions.is_some() {
             out.push(Check::new("action", false, format!("{}: no finding to offer anything", describe(spec))));
         }

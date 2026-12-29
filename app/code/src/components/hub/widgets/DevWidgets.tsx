@@ -1,10 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { MoreDetails } from '../../common/MoreDetails';
+import { goTo } from '../../common/goTo';
 import { Go, GoTo, Muted } from './common';
 
 /** Where the MCP server is; an AI app starts it over stdio, so the Studio cannot see a connection. */
-export const McpWidget: React.FC<{ path: string | null; go: GoTo }> = ({ path, go }) => {
+export const McpWidget: React.FC<{ path: string | null; go: GoTo }> = ({ path }) => {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2 text-[12px]">
@@ -12,7 +13,7 @@ export const McpWidget: React.FC<{ path: string | null; go: GoTo }> = ({ path, g
       <MoreDetails label={t('hub.mcp.program')}>
         <span className="select-text">{path ?? '…'}</span>
       </MoreDetails>
-      <Go to={() => go('SETTINGS')} className="text-[11.5px] underline text-slate-300">
+      <Go to={() => void goTo({screen:'SETTINGS',sub:'MCP'})} className="text-[11.5px] underline text-slate-300">
         {t('hub.mcp.settings')}
       </Go>
     </div>

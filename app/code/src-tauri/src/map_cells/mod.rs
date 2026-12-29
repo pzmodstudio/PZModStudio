@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 pub mod images;
+pub mod validation;
 
 /// The game's own world.
 pub const VANILLA_MAP: &str = "Muldraugh, KY";
@@ -202,6 +203,10 @@ pub fn clashes(maps: &[MapFolder]) -> Vec<Clash> {
 
 /// The game's world and every installed map mod's cells, and their clashes.
 pub fn map_cells(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path) -> MapCells {
+    collect_maps(pz_install_dir, workshop_dir, user_zomboid_dir, None)
+}
+
+pub fn collect_maps(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path, mut exports: Option<&mut BTreeMap<(String, String), PathBuf>>) -> MapCells {
     let vanilla = folder_cells(&Path::new(pz_install_dir).join("media").join("maps").join(VANILLA_MAP));
     let vanilla_set: BTreeSet<[i32; 2]> = vanilla.iter().copied().collect();
     let game = crate::load_order::mod_info::read_installed_game_version(&user_zomboid_dir.to_string_lossy());
@@ -242,6 +247,11 @@ pub fn map_cells(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Pa
                 }
                 let folder = dir.file_name().to_string_lossy().to_string();
                 let cells = folder_cells(&dir.path());
+                if let Some(out) = exports.as_deref_mut() {
+                    if !cells.is_empty() || validation::has_parts(&dir.path()) {
+                        out.insert((mod_id.clone(), folder.clone()), dir.path());
+                    }
+                }
                 if cells.is_empty() {
                     // Spawn points or a map list: no cells of its own, still about maps.
                     note("spawn", folder.clone());
@@ -358,8 +368,20 @@ mod tests {
     #[test]
     #[ignore]
     fn live_map_cells() {
-        let p = crate::vfs::studio_paths();
-        let m = map_cells(&p.pz_install_dir, &p.workshop_dir, &crate::zomboid_folder::resolve(&p.user_zomboid_dir).unwrap());
+        let game = std::env::var("PZMS_PZ_DIR").expect("Set PZMS_PZ_DIR");
+        let workshop = std::env::var("PZMS_WORKSHOP_DIR").expect("Set PZMS_WORKSHOP_DIR");
+        let user = std::env::var("PZMS_ZOMBOID_DIR").expect("Set PZMS_ZOMBOID_DIR to an isolated test folder");
+        let z = crate::zomboid_folder::resolve(&user).unwrap();
+        let mut roots = BTreeMap::new();
+        let m = collect_maps(&game, &workshop, &z, Some(&mut roots));
+        let base = Path::new(&game).join("media/maps").join(VANILLA_MAP);
+        assert!(!m.vanilla.is_empty());
+        let build = crate::load_order::mod_info::read_installed_game_version(&user);
+        let reports: Vec<_> = roots.into_iter().map(|((id, folder), path)| validation::check(&path, id, folder, build, &m.maps, &base)).collect();
+        assert!(reports.len() >= m.maps.len());
+        if let Ok(out) = std::env::var("PZMS_REPORT") {
+            std::fs::write(out, serde_json::to_vec(&reports).unwrap()).unwrap();
+        }
         println!("vanilla {} cells", m.vanilla.len());
         if let Ok(out) = std::env::var("PZMS_DUMP") {
             std::fs::write(out, serde_json::to_string(&m).unwrap()).unwrap();

@@ -1,3 +1,5 @@
+import { workshop, type WorkshopQuery } from './workshopSession';
+import { steamDelay, useSteamWait } from '../common/useSteamWait';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHelpReveal } from '../common/helpPlaces';
 import {
@@ -5,7 +7,7 @@ import {
   AlertTriangle, CheckCircle2, Copy, Download, ExternalLink, FileArchive, FolderOpen, Globe, Heart, KeyRound, Layers, Library, Link2, Loader2, Languages, Plus, Search, Trash2, Users, X,
 } from 'lucide-react';
 import {
-  CatalogModSummary, DownloadOrigin, InstallResult, ModOrigin, NexusCategory, NexusMod, NexusSort, WorkshopInstallState, WorkshopItem, WorkshopLookup, WorkshopSort,
+  CatalogModSummary, DownloadOrigin, InstallResult, ModOrigin, NexusCategory, NexusMod, NexusSort, WorkshopInstallState, WorkshopItem, WorkshopLookup, WorkshopSearchResult, WorkshopSort,
   AppInstance,
   profileMembers,
 } from '../../types';
@@ -21,7 +23,7 @@ import {
   BuildChips, CardGrid, CategoryBar, Dial, StickyFilters, cardHover, workshopItemMenu, workshopPin, Chip, InstalledChip, ModCard, PAGE_SIZE, Pagination, SCROLL_ID, Toolbar, UpdateChips, formatCount, formatIsoDate, formatUnixDate, scrollBrowseToTop, selectClass,
 } from './common';
 import { DetailTarget, ModDetail } from './ModDetail';
-import { DEFAULT_PER_PAGE, PER_PAGE_OPTIONS, STEAM_PAGE_MAX, loadPerPage, savePerPage, searchPaged } from './perPage';
+import { DEFAULT_PER_PAGE, PER_PAGE_OPTIONS, loadPerPage, savePerPage, searchPaged } from './perPage';
 import { searchSubject } from '../common/subjectMenus';
 import { openWorkshopWindow } from '../windows/open';
 import { useContextMenu } from '../common/ContextMenu';
@@ -315,8 +317,6 @@ const SteamKeyForm: React.FC<{ onSaved: () => void; reason: string }> = ({ onSav
   );
 };
 
-type WorkshopQuery = { text: string; sort: WorkshopSort; build: string; category: string; days: number; collections: boolean };
-
 /** The filters as the backend wants them (collections are not filtered by build or category). */
 const toBrowseQuery = (q: WorkshopQuery, page: number) => ({
   text: q.text,
@@ -347,18 +347,20 @@ const WorkshopTab: React.FC<{
   onCollectionToProfile?: (name: string, workshopIds: string[], collectionId?: string) => void;
 }> = ({ installedByItem, stateByItem, onOpen, steamReady, onSubscribe, keep, searchFor, onSearchHandled, onCollectionToProfile }) => {
   const showContextMenu = useContextMenu();
-  const [text, setText] = useState('');
-  const [query, setQuery] = useState<WorkshopQuery>(WORKSHOP_DEFAULT_QUERY);
-  const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  const [items, setItems] = useState<WorkshopItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const [viaSteam, setViaSteam] = useState(() => localStorage.getItem('pz_workshop_via_steam') === 'true');
+  const [perPage, setPerPage] = useState(loadPerPage);
+  const [restored] = useState(() => searchFor ? undefined : workshop.restore(viaSteam, perPage));
+  const [text, setText] = useState(restored?.query.text ?? '');
+  const [query, setQuery] = useState<WorkshopQuery>(restored?.query ?? WORKSHOP_DEFAULT_QUERY);
+  const [displayed, setDisplayed] = useState(query);
+  const [page, setPage] = useState(restored?.result.page ?? 1);
+  const [pages, setPages] = useState(restored?.result.pages ?? 1);
+  const [items, setItems] = useState<WorkshopItem[]>(restored?.result.items ?? []);
+  const [total, setTotal] = useState(restored?.result.total ?? 0);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [hasSavedKey, setHasSavedKey] = useState(false);
   // Search through the running Steam client: exact numbers, 50 a page; Steam shows "playing" a moment.
-  const [viaSteam, setViaSteam] = useState(() => localStorage.getItem('pz_workshop_via_steam') === 'true');
-  const [perPage, setPerPage] = useState(loadPerPage);
   const perPageRef = useRef(perPage);
   const [lookup, setLookup] = useState<WorkshopLookup | null>(null);
   const [lookupPage, setLookupPage] = useState(1);
@@ -404,38 +406,63 @@ const WorkshopTab: React.FC<{
   // Only the latest search may fill the list: one sent from another screen can overtake the
   // default one the tab starts with.
   const searchTicket = useRef(0);
-  const runSearch = useCallback(async (q: WorkshopQuery, p: number) => {
+  const invalidateSearch = useCallback(() => { searchTicket.current++; }, []);
+  useEffect(() => invalidateSearch, [invalidateSearch]);
+  const failed = useRef<{ q: WorkshopQuery; p: number } | null>(null);
+  const { wait, schedule } = useSteamWait(() => {
+    if (failed.current) void runSearch(failed.current.q, failed.current.p, true);
+  }, !lookup);
+  const runSearch = useCallback(async (q: WorkshopQuery, p: number, retry = false) => {
     const ticket = ++searchTicket.current;
-    setSearching(true);
-    try {
-      const n = perPageRef.current;
-      const r = viaSteam && !q.collections
-        ? await TauriService.workshopSearch(toBrowseQuery(q, p), true)
-        : await searchPaged((sp, size) => TauriService.workshopSearch({ ...toBrowseQuery(q, sp), perPage: size }), n, p);
-      if (ticket !== searchTicket.current) return;
+    const remember = workshop.start();
+    const n = perPageRef.current;
+    const cached = workshop.page(q, p, viaSteam, n);
+    const show = (r: WorkshopSearchResult) => {
+      setDisplayed(q);
       setTotal(r.total);
       setPages(r.pages);
       setItems(r.items);
       setPage(r.page || p);
       setSearchError(null);
+    };
+    if (cached) {
+      show(cached.result);
+      if (cached.fresh) {
+        failed.current = null;
+        setSearching(false);
+        return;
+      }
+    }
+    if (wait && !retry && !(viaSteam && !q.collections)) {
+      setSearching(false);
+      failed.current = { q, p };
+      setSearchError(i18next.t('backend.explain.steamBusy'));
+      return;
+    }
+    schedule(null, false);
+    setSearchError(null);
+    setSearching(true);
+    try {
+      const r = viaSteam && !q.collections
+        ? await TauriService.workshopSearch(toBrowseQuery(q, p), true)
+        : await searchPaged((sp, size) => TauriService.workshopSearch({ ...toBrowseQuery(q, sp), perPage: size }), n, p, () => ticket === searchTicket.current);
+      if (ticket !== searchTicket.current) return;
+      remember({ query: q, result: { ...r, page: r.page || p }, viaSteam, size: n });
+      show(r);
       TauriService.steamKeyStatus().then(setHasSavedKey).catch(() => undefined);
-      // The next page is usually where the user goes: fetch it while they read this one.
-      const next = { ...toBrowseQuery(q, p + 1), perPage: n };
-      // Not through Steam: each page there opens Steam for a moment, so only the one asked for; a
-      // page made of several of Steam's is not warmed either (that would be a burst).
-      if (p + 1 <= r.pages && n <= STEAM_PAGE_MAX && !(viaSteam && !q.collections)) TauriService.prefetch(TauriService.workshopSearchKey(next), () => TauriService.workshopSearch(next));
     } catch (err) {
       if (ticket !== searchTicket.current) return;
-      setSearchError(explainError(err));
-      setItems([]);
-      setTotal(0);
+      failed.current = { q, p };
+      const delay = steamDelay(err);
+      schedule(err, !retry);
+      setSearchError(delay ? i18next.t('backend.explain.steamBusy') : explainError(err));
     } finally {
       if (ticket === searchTicket.current) setSearching(false);
     }
-  }, [viaSteam]);
+  }, [viaSteam, schedule, wait]);
 
   useEffect(() => {
-    if (!lookup) runSearch(query, 1);
+    if (!lookup && (!searchFor || query.text === searchFor)) void runSearch(query, restored?.query === query ? restored.result.page : 1);
     // Re-run when a filter changes; the text only on submit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
@@ -443,9 +470,11 @@ const WorkshopTab: React.FC<{
   const submit = async (value?: string) => {
     const t = (value ?? text).trim();
     if (t && looksLikeWorkshopLinks(t)) {
+      const ticket = ++searchTicket.current;
       setSearching(true);
       try {
         const found = await TauriService.workshopLookup(t);
+        if (ticket !== searchTicket.current) return;
         setLookup(found);
         setLookupPage(1);
         // A collection's link opens its page (with "New profile with this collection"); one mod's
@@ -453,9 +482,9 @@ const WorkshopTab: React.FC<{
         if (found.collection) onOpen({ kind: 'collection', id: found.collection.workshop_id, preview: found.collection });
         else if (found.items.length === 1) onOpen({ kind: 'workshop', id: found.items[0].workshop_id, preview: found.items[0] });
       } catch (err) {
-        reportBackendError('Looking up the Workshop link', err);
+        if (ticket === searchTicket.current) reportBackendError('Looking up the Workshop link', err);
       } finally {
-        setSearching(false);
+        if (ticket === searchTicket.current) setSearching(false);
       }
       return;
     }
@@ -486,7 +515,7 @@ const WorkshopTab: React.FC<{
   const resetWorkshopFilters = () => {
     setText('');
     setLookup(null);
-    setQuery(WORKSHOP_DEFAULT_QUERY);
+    setQuery({ ...WORKSHOP_DEFAULT_QUERY });
   };
 
   const cardMenu = (e: React.MouseEvent, item: WorkshopItem) =>
@@ -618,7 +647,7 @@ const WorkshopTab: React.FC<{
       </Toolbar>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div data-part="mode" className="pz-seg-group flex gap-1 p-0.5 rounded-lg bg-slate-900 border border-slate-800" role="group" data-menu-subject="filter" aria-label={i18next.t('browse.workshop.whatToList')}>
+        <div data-part="mode" className="pz-seg-group flex flex-wrap gap-1 p-0.5 rounded-lg bg-slate-900 border border-slate-800" role="group" data-menu-subject="filter" aria-label={i18next.t('browse.workshop.whatToList')}>
           {[
             { id: false, label: i18next.t('browse.workshop.mods') },
             { id: true, label: i18next.t('browse.workshop.collections') },
@@ -638,8 +667,8 @@ const WorkshopTab: React.FC<{
         // Steam itself is refusing searches: a key would not help, trying again later will.
         <div className="pz-card pz-card-s pz-tone-amber flex flex-wrap items-center gap-3 px-3 py-2.5 border border-amber-700/60 bg-amber-950/30 text-xs text-amber-100">
           <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-          <span className="flex-1 min-w-[240px]">{searchError}</span>
-          <button data-tone="go" type="button" onClick={() => runSearch(query, page)} className="pz-btn pz-btn-primary pz-go-s px-3 py-1 rounded-md bg-amber-700 hover:bg-amber-600 text-white font-bold cursor-pointer">
+          <span role="status" className="flex-1 min-w-[240px]">{wait ? i18next.t('flow.' + wait.kind) : searchError} {wait && i18next.t(wait.auto ? 'flow.retry' : 'flow.wait', { seconds: wait.seconds })} {items.length > 0 && i18next.t('flow.previous')}</span>
+          <button data-tone="go" type="button" disabled={!!wait || searching} onClick={() => runSearch(failed.current?.q ?? query, failed.current?.p ?? page)} className="pz-btn pz-btn-primary pz-go-s px-3 py-1 rounded-md bg-amber-700 hover:bg-amber-600 text-white font-bold cursor-pointer">
             {i18next.t('browse.workshop.tryAgain')}
           </button>
         </div>
@@ -681,11 +710,11 @@ const WorkshopTab: React.FC<{
             <span>
               {searching && items.length === 0
                 ? i18next.t('browse.workshop.searching')
-                : i18next.t('browse.workshop.results', { total: total.toLocaleString(), what: query.collections ? i18next.t('browse.workshop.collections').toLowerCase() : i18next.t('browse.workshop.mods').toLowerCase(), text: query.text ? i18next.t('browse.workshop.forText', { text: query.text }) : '', category: query.category ? i18next.t('browse.workshop.inCategory', { category: query.category }) : '' })}
+                : i18next.t('browse.workshop.results', { total: total.toLocaleString(), what: displayed.collections ? i18next.t('browse.workshop.collections').toLowerCase() : i18next.t('browse.workshop.mods').toLowerCase(), text: displayed.text ? i18next.t('browse.workshop.forText', { text: displayed.text }) : '', category: displayed.category ? i18next.t('browse.workshop.inCategory', { category: displayed.category }) : '' })}
               {searching && items.length > 0 && <Loader2 className="inline w-3 h-3 ml-2 animate-spin" aria-hidden="true" />}
             </span>
             <span className="flex items-center gap-3">
-              {!query.collections && items.some((i) => i.found && (i.summary || i.title)) && (
+              {!displayed.collections && items.some((i) => i.found && (i.summary || i.title)) && (
                 <button type="button" onClick={() => void translateSummaries()} title={i18next.t('browse.detail.translateSummariesTitle')}
                   disabled={translatingSummaries || items.every((i) => !i.found || summaries.has(i.workshop_id))}
                   className="flex items-center gap-1 text-sky-300 hover:text-sky-200 cursor-pointer disabled:opacity-40 disabled:cursor-default">
@@ -697,15 +726,15 @@ const WorkshopTab: React.FC<{
               <span>{i18next.t('browse.workshop.page', { page, pages: pages.toLocaleString() })}</span>
             </span>
           </div>
-          <Pagination page={page} pageCount={pages} onPage={(p) => runSearch(query, p)} disabled={searching} />
+          <Pagination page={page} pageCount={pages} onPage={(p) => runSearch(displayed, p)} disabled={searching} />
           <CardGrid>
             {items.map((i) =>
-              query.collections
+              displayed.collections
                 ? collectionCard(i, installedByItem, onOpen, collectionMenu)
                 : workshopCard(i, installedByItem.get(i.workshop_id) ?? [], stateByItem.get(i.workshop_id), onOpen, cardMenu, summaries.get(i.workshop_id), undefined, keep)
             )}
           </CardGrid>
-          <Pagination page={page} pageCount={pages} onPage={(p) => runSearch(query, p)} disabled={searching} />
+          <Pagination page={page} pageCount={pages} onPage={(p) => runSearch(displayed, p)} disabled={searching} />
         </>
       )}
     </div>
@@ -1184,14 +1213,14 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
   };
 
   return (
-    <div id={SCROLL_ID} className="flex-1 flex flex-col min-h-0 overflow-y-auto font-sans">
+    <div id={SCROLL_ID} className="pz-renew pz-browser flex-1 flex flex-col min-h-0 overflow-y-auto font-sans">
       {workshop.requirementsNode}
       <div ref={barRef} className="pz-bar pz-bar-s sticky top-0 z-10 flex flex-wrap items-center gap-3 px-6 py-3 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
         <div className="flex items-center gap-2 mr-2">
           <Globe className="w-5 h-5 text-emerald-400" aria-hidden="true" />
           <h1 className="pz-page-title text-sm font-bold text-slate-100">{t('browse.title')}</h1>
         </div>
-        <div role="tablist" aria-label={t('browse.sourceLabel')} data-help="browse.tabs" className="flex gap-1.5">
+        <div role="tablist" aria-label={t('browse.sourceLabel')} data-help="browse.tabs" className="pz-tabs">
           {TABS.map((tab_) => (
             <button key={tab_.id} type="button" role="tab" aria-selected={tab === tab_.id} onClick={() => openTab(tab_.id)}
               className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold border cursor-pointer transition ${tab === tab_.id ? tab_.active : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'}`}>
@@ -1201,7 +1230,7 @@ export const BrowseModule: React.FC<BrowseModuleProps> = ({ paths, onShowInModLi
           ))}
         </div>
         <div className="flex-1" />
-        <div className="flex items-center gap-1.5" title={t('browse.installTitle')} data-help="browse.install">
+        <div className="pz-actions" title={t('browse.installTitle')} data-help="browse.install">
           <button data-tone="go" type="button" onClick={installer.pickZip} disabled={installer.busy || !paths.is_valid}
             className="pz-btn pz-btn-primary pz-go-s flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50">
             {installer.busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <FileArchive className="w-3.5 h-3.5" aria-hidden="true" />}

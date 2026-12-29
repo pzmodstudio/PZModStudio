@@ -1,9 +1,23 @@
 ---
 id: mod-list-organize
 version: 1
-aliases: grupos, notas, nota, botão direito, menu de contexto, regras de ordem, mods do perfil, todos os instalados
+aliases: grupos, notas, nota, botão direito, menu de contexto, regras de ordem, mods do perfil, todos os instalados, Steam Workshop, Viewpoint, Merger
 ---
 # Grupos, notas e o menu do botão direito
+
+## Adicionar grupo compartilhado
+
+Clique com o botão direito no título do grupo e escolha «Compartilhar com outros perfis». Adicione o grupo em outro perfil para criar uma cópia independente. Parar de compartilhar ou excluir o original mantém as cópias. Nada é enviado à internet. A ativação inclui as dependências instaladas. No perfil de destino, selecione o cabeçalho de um grupo. Tanto o painel direito quanto a barra superior abrem o seletor de grupos compartilhados.
+
+**Escolha um grupo → Só copiar / Copiar e ativar**
+
+## Preparar coleção do Steam
+
+Escolha mods ativos ou um grupo. A consulta envia apenas IDs do Workshop ao Steam. Copie os links verificados como guia. No Steam, crie a coleção, adicione os itens manualmente e escolha a visibilidade. O Studio não publica nada. Perfil, ordem e patches do Merger ficam locais.
+
+**Consultar o Steam → Copiar links → Abrir coleções do Steam**
+
+## Organizar grupos
 
 Grupos e notas são só seus: um jeito de arrumar uma lista longa do seu modo sem mexer na ordem de carregamento. Esta página também cobre os mods do perfil e o menu do botão direito. [Mostre-me](show:module.MOD_LIST)
 

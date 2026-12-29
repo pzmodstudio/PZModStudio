@@ -12,7 +12,7 @@ Your Project Zomboid saves and their backups. The Studio backs a save up on its 
 
 ## Each profile's saves
 
-Every profile has its own saves. A save belongs to the profile that was active when you last played it with the Studio open; a save played without it belongs to a profile only if that profile's mods are exactly the save's. A save is never moved to another profile.
+A save’s profile label helps filter the list. Only worlds in the current game folder can be loaded. Switch profiles with the game closed to see another independent profile’s worlds.
 
 - This screen shows the active profile's saves. **Show all (N more)** adds the other profiles' saves and those with no profile, each with a **Profile: <name>** or **No profile** chip. **Only <name>'s** goes back to the active profile's saves.
 - A server's save shows as its address (`ip:port`) with an **Online** chip, and belongs to the profile you joined that server with from **Servers** (the Link does not run on a server, so the Studio goes by its own list of servers).

@@ -95,6 +95,9 @@ pub fn update(zomboid_dir: &Path, mut change: impl FnMut(&str, &mut OriginRecord
 fn save(zomboid_dir: &Path, all: &BTreeMap<String, OriginRecord>) -> Result<(), String> {
     let text = serde_json::to_string_pretty(all).map_err(|e| e.to_string())?;
     let path = origins_path(zomboid_dir);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("Cannot create {}: {}", parent.display(), e))?;
+    }
     crate::load_order::ini_parser::atomic_write(&path, text).map_err(|e| format!("Cannot write {}: {}", path.display(), e))
 }
 

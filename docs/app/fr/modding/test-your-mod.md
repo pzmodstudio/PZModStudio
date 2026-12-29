@@ -1,9 +1,24 @@
 ---
 id: test-your-mod
 version: 2
-aliases: tester, déboguer, essais, vérifier les fichiers, rechargement à chaud, erreurs, console
+aliases: tester, déboguer, essais, vérifier les fichiers, rechargement à chaud, erreurs, console, F7, F8, F9, F10, F11, Seam Editor, World Map Editor, Animation Viewer
 ---
 # Tester votre mod
+
+## Éditeurs de débogage de la Build 42
+
+Lancez le jeu en mode Debug dans une partie solo jetable. Les raccourcis varient selon la version et le champ actif. Fermez la discussion et les zones de saisie.
+
+- **F7** · Éditeur de véhicules. Vérifiez les roues et la géométrie.
+- **Ctrl + F7** · Visionneuse d’animations. Vérifiez les poses et transitions.
+- **Shift + F7** · Éditeur de points de fixation. Contrôlez la position en main et sur le corps.
+- **F8** · Éditeur de carte du monde. Inspectez les éléments et les coordonnées.
+- **F9** · Éditeur de raccords. Vérifiez les jonctions entre les tuiles.
+- **F10** · Capture d’écran par défaut. F11 active le débogueur Lua.
+
+Évitez d’enregistrer sur les originaux. Comparez le mod dans un profil vierge et consultez le journal dans Studio.
+
+## Préparer le test
 
 Testez dans une petite configuration, pour qu'un échec pointe vers votre mod. L'écran Développeur a les outils pour cela. [Montre-moi](show:dev.check)
 

@@ -43,11 +43,12 @@ export const joinPages = (parts: WorkshopSearchResult[], perPage: number, page: 
 export const searchPaged = async (
   fetchPage: (page: number, perPage: number) => Promise<WorkshopSearchResult>,
   perPage: number,
-  page: number
+  page: number,
+  current: () => boolean = () => true
 ): Promise<WorkshopSearchResult> => {
   const parts: WorkshopSearchResult[] = [];
   for (const step of steamPagesFor(perPage, page)) {
-    if (parts.length > 0 && step.page > parts[0].pages) break;
+    if (!current() || (parts.length > 0 && step.page > parts[0].pages)) break;
     parts.push(await fetchPage(step.page, step.perPage));
     if (parts[parts.length - 1].items.length < step.perPage) break;
   }

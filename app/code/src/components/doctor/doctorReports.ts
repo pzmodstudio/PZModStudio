@@ -2,9 +2,11 @@ import { BrainSessionReport, LearnedIssue } from '../../types';
 import { TauriService } from '../../services/tauri';
 import { changesText, crashesText, day, doubtText, fixText, onsetText, prelaunchText, sessionText, sessionWentBadly, when } from '../../utils/brain';
 import { crashAdvice, fixAdvice, loadAdvice, onsetAdvice, suspectOffOffered } from '../../utils/doctorAdvice';
+import i18next from 'i18next';
+import { doctorReviewWords } from './doctorReviewWords';
 import { suggestGroups } from '../../utils/doctorPick';
 import { BuildEvent, eventLine } from '../hub/gameNews';
-import { DoctorCard, DoctorCtx, acts, change, learnedLine, openSection, showMod, titleOf, toggle } from './doctorCard';
+import { DoctorCard, DoctorCtx, acts, notesAction, learnedLine, openSection, showMod, titleOf, toggle } from './doctorCard';
 import { huntOffer } from './doctorHunt';
 
 export type ReportKey = 'week' | 'changed' | 'errors' | 'slowest' | 'culprit';
@@ -114,7 +116,7 @@ const errors = (ctx: DoctorCtx): DoctorCard => {
       showMod(ctx, modOf(ctx, list[0].mod_id)),
       openSection(ctx, 'mods', t('doctorChat.nav.openMods')),
       free.length
-        ? change(ctx, t('doctorAsk.noteLearned', { count: free.length }), free.map(([id, notes]) => ({ tool: 'studio_note', args: { mod_id: id, text: notes.join('\n') } })), free.map(([id]) => ({ tool: 'studio_note', args: { mod_id: id, text: '' } })))
+        ? notesAction(ctx, t('doctorAsk.noteLearned', { count: free.length }), free.map(([id, notes]) => [id, notes.join('\n')]))
         : null,
     ),
     source: 'learned_on_this_pc',
@@ -156,22 +158,19 @@ const culprit = async (ctx: DoctorCtx): Promise<DoctorCard> => {
     lines: [...list.slice(1).map(line), ...open, ...(offer ? [t('doctorChat.offSaveCaveat', { mod: offer.name })] : [])],
     actions: acts(showMod(ctx, m), offer ? toggle(ctx, offer, false) : null, huntOffer(ctx)),
     source: 'brain_suspects',
-    judge: { kind: 'suspect', code: 'brain_suspect', mod_id: top.mod_id, extra: { confidence: top.confidence, together: (top.together ?? []).join(',') } },
   };
 };
 
-export const groupsCard = (ctx: DoctorCtx): DoctorCard => {
-  const { t } = ctx;
-  const grouped = new Set((ctx.meta?.groups ?? []).flatMap((g) => g.mods));
-  const sugg = suggestGroups(ctx.mods.filter((m) => m.enabled), grouped, ctx.mods);
-  if (sugg.length === 0) return { text: t('doctorChat.suggestNone') };
+export const groupsCard = async (ctx: DoctorCtx): Promise<DoctorCard> => {
+  const meta = await TauriService.modMeta(ctx.paths).catch(() => null);
+  if (!meta) return { text: doctorReviewWords(i18next.language).failed };
+  const grouped = new Set(meta.groups.flatMap((g) => g.mods));
+  const mods = ctx.modsNow();
+  const suggestions = suggestGroups(mods.filter((m) => m.enabled), grouped, mods);
+  if (!suggestions.length) return { text: ctx.t('doctorChat.suggestNone') };
   return {
-    text: t('doctorChat.suggestHead', { count: sugg.length }),
-    lines: sugg.map((s) => t('doctorChat.suggest', { count: s.mods.length, group: s.group, mods: s.mods.slice(0, 10).map((m) => m.name).join(', ') + (s.mods.length > 10 ? '…' : '') })),
-    actions: sugg.map((s) => {
-      const ids = s.mods.map((m) => m.mod_id);
-      return change(ctx, `${t('doctorChat.confirm')}: ${s.group}`, [{ tool: 'mod_group', args: { action: 'add', group: s.group, mod_ids: ids } }], [{ tool: 'mod_group', args: { action: 'remove', group: s.group, mod_ids: ids } }]);
-    }),
+    text: ctx.t('doctorChat.suggestHead', { count: suggestions.length }),
+    suggestions,
     source: 'mod_notes_and_groups',
   };
 };

@@ -89,3 +89,5 @@ Die [Diagnose](ui:shell.diagnostics) prüft deine Mods für den Build, den dein 
 - [Neuigkeiten](help:whats-new): dieselben Schritte, der Reihe nach, wenn ein Update kommt.
 - [Aufbewahrte Versionen](help:kept-versions): ältere Versionen von Workshop-Mods.
 - Wo es im Studio ist: [Zeig es mir](show:spot.shell.play)
+- [Java-Berechtigungen · ZombieBuddy](help:java-permissions)
+- [Frozen-Sitzungen und Rückkehr auf die Stabile](help:frozen-workflow)

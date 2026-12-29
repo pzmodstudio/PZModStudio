@@ -4,6 +4,7 @@ import { CatalogModSummary, HealthInputs, HealthReport, ModInfo } from '../types
 import { HealthChanges, healthChanges } from '../utils/healthChanges';
 import { StudioPathsUI } from '../components/settings/SettingsModule';
 import { TauriService, reportBackendError } from '../services/tauri';
+import { refreshFindings } from '../utils/refreshFindings';
 import { watchGameOpen } from '../services/gameOpen';
 
 /**
@@ -41,6 +42,8 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
   const recheck = useCallback(async () => {
     if (!paths.is_valid || mods.length === 0) return;
     const id = ++requestId.current;
+    window.clearTimeout(behindTimer.current);
+    let retryAt: number | undefined;
     setChecking(true);
     setStage(hasReport.current ? 'quick' : 'full');
     try {
@@ -61,20 +64,23 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
         if (id !== requestId.current) return;
       }
       // What this check reads, taken before it reads: a change made while it runs shows as a change.
+      const clock = () => Math.round(performance.now());
+      const start = clock();
       const inputs = await TauriService.healthInputs(paths, active).catch(() => null);
+      if (id !== requestId.current) return;
+      const inputsAt = clock();
       const health = await TauriService.getModHealth(paths, active);
+      const reportAt = clock();
+      if (id !== requestId.current) return;
       hasReport.current = true;
       if (id === requestId.current) {
         checkedInputs.current = inputs ? { inputs, order: activeKey } : null;
         setCheckedAt(Date.now());
         setChanges(null);
       }
-      // A part read behind (a cold disk, a long list): look again shortly, a few times.
-      window.clearTimeout(behindTimer.current);
       if ((health.report.incomplete ?? []).length > 0 && behindTries.current < 4) {
-        behindTries.current += 1;
-        behindTimer.current = window.setTimeout(() => void recheckRef.current(), 15000);
-      } else if ((health.report.incomplete ?? []).length === 0) {
+        retryAt = Date.now() + 15000;
+      } else if (!health.report.incomplete?.length) {
         behindTries.current = 0;
       }
       if (id === requestId.current) {
@@ -86,6 +92,7 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
       // List is waiting on instead of holding it up.
       const declaredTwice = await TauriService.scriptConflicts(paths, active);
       if (id === requestId.current) {
+        void TauriService.recordDiagnostic([start, inputsAt, reportAt, clock(), health.report.incomplete?.length ?? 0]).catch(() => undefined);
         declaredTwiceLast.current = declaredTwice;
         setReport({ ...health.report, issues: [...health.report.issues, ...declaredTwice] });
       }
@@ -93,6 +100,13 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
       if (id === requestId.current) reportBackendError('Checking mod health', err);
     } finally {
       if (id === requestId.current) {
+        if (retryAt !== undefined) {
+          behindTimer.current = window.setTimeout(() => {
+            if (id !== requestId.current) return;
+            behindTries.current += 1;
+            void recheckRef.current();
+          }, Math.max(0, retryAt - Date.now()));
+        }
         setChecking(false);
         setStage(null);
       }
@@ -100,9 +114,26 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths, activeKey, mods.length, changeRev]);
 
+  const refreshCards = useCallback(async () => {
+    if (!report || !paths.is_valid || checking) return null;
+    const id = requestId.current;
+    const quick = await TauriService.getModHealth(paths, activeKey ? activeKey.split('\n') : [], true);
+    if (id !== requestId.current) return null;
+    const next = refreshFindings(report, quick.report);
+    if (next) {
+      setReport(next);
+      setCatalog(quick.catalog.mods);
+    }
+    return next;
+  }, [paths, activeKey, checking, report]);
+
   const recheckRef = useRef(recheck);
   recheckRef.current = recheck;
-  useEffect(() => () => window.clearTimeout(behindTimer.current), []);
+  useEffect(() => () => {
+    requestId.current += 1;
+    window.clearTimeout(behindTimer.current);
+    behindTries.current = 0;
+  }, [recheck]);
 
   useEffect(() => {
     const t = setTimeout(recheck, 300); // toggles come in bursts
@@ -155,5 +186,5 @@ export function useModHealth(paths: StudioPathsUI, mods: ModInfo[]) {
     }
   }, [paths, activeKey]);
 
-  return { report, checking, stage, recheck, catalog, catalogById, checkedAt, changes, lookForChanges };
+  return { report, checking, stage, recheck, refreshCards, catalog, catalogById, checkedAt, changes, lookForChanges };
 }

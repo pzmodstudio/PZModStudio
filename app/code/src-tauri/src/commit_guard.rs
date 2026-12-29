@@ -72,7 +72,7 @@ pub fn list_peak_mb(zomboid: &Path, catalog: &crate::catalog::ModCatalog, active
 }
 
 #[cfg(windows)]
-fn free_commit_mb() -> Option<u64> {
+pub(crate) fn free_commit_mb() -> Option<u64> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
     status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
@@ -83,7 +83,7 @@ fn free_commit_mb() -> Option<u64> {
 }
 
 #[cfg(not(windows))]
-fn free_commit_mb() -> Option<u64> {
+pub(crate) fn free_commit_mb() -> Option<u64> {
     None
 }
 

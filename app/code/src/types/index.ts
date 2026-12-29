@@ -206,6 +206,11 @@ export interface ProfilerStatus {
 
 /** What the Studio Link says while the game runs (Lua/PZModStudio_LinkLive.txt, every 2 s). */
 export interface LinkLive {
+  mode?: 'mp'|'paused'|'fast'|'normal'|'sleep'|'unknown'|'';
+  sim_pct?: number|null;
+  ticks_s?: number|null;
+  ui_delay_ms?: number|null;
+  gap_ms?: number;
   age_ms: number;
   link_version: string;
   fps: number;
@@ -259,6 +264,22 @@ export interface LivePoint {
 
 /** The game as it runs now (game_live_cmd, the MCP tool game_live). */
 export interface LiveSnapshot {
+  jvm_metrics?: {
+    available: boolean;
+    uptime_s: number | null;
+    threads: number | null;
+    peak_threads: number | null;
+    gc_count: number | null;
+    gc_ms: number | null;
+    gc_delta_ms: number | null;
+    gc_delta_count: number | null;
+    collector: string | null;
+  } | null;
+  display_metrics?: {
+    dedicated_mb: number | null;
+    shared_mb: number | null;
+    gpu_3d_pct: number | null;
+  } | null;
   running: boolean;
   pid: number | null;
   ram_mb: number | null;
@@ -555,6 +576,7 @@ export interface PresetModEntry {
 }
 
 export interface ModPreset {
+  packages?: {id: string; position: number; sources: string[]; files: { relative_path: string; content: string }[]}[];
   id: string;
   name: string;
   description?: string;
@@ -776,6 +798,7 @@ export interface MapCells {
 
 /** The player's notes on mods and groups of mods (mod_meta::ModMeta). */
 export interface ModGroup {
+  shared?: boolean;
   name: string;
   mods: string[];
   note?: string;
@@ -986,6 +1009,7 @@ export interface RequiredChain {
   cut_short: boolean;
   /** Items whose page could not be read: the list may be incomplete. */
   unread: string[];
+  read_errors?: Record<string, string>;
   asked: { workshop_id: string; title: string }[];
 }
 
@@ -1250,6 +1274,8 @@ export interface MapTools {
 
 /** What a new mod is made from. */
 export interface NewMod {
+  client_lua?: string;
+  project_files?: { path: string; content: string }[];
   id: string;
   name: string;
   author: string;
@@ -2110,6 +2136,8 @@ export interface DownloadRow {
   done_bytes: number | null;
   total_bytes: number | null;
   finished_at: string | null;
+  started_at?: string | null;
+  required_by?: string[];
   queued_at: number | null;
   asked_next: boolean;
   can_remove: boolean;
@@ -2136,6 +2164,7 @@ export interface WorkshopItem {
   tags: string[];
   builds: string[];
   is_project_zomboid: boolean;
+  public_item?: boolean;
   banned: boolean;
   page_url: string;
   /** A collection's items, in the author's order (empty for a normal mod). */
@@ -2169,6 +2198,7 @@ export interface WorkshopRequiredItem {
 
 export interface WorkshopItemDetails {
   guide_sections?: [string, string][];
+  guide_issue?: 'limited' | 'paced' | 'unavailable' | 'network' | null;
   is_guide?: boolean;
   item: WorkshopItem;
   /** Steam BBCode. */
@@ -2448,6 +2478,7 @@ export interface MpAutomation {
 export interface MpTestStatus {
   pc_total_mb: number;
   pc_free_mb: number;
+  commit_free_mb?: number | null;
   processes: MpTestProcess[];
   second_dir: string;
   second_dir_ready: boolean;

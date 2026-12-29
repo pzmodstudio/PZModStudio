@@ -26,7 +26,7 @@
   "hero.trustLabel": "En resumen",
   "hero.trust": [
     "Código abierto (MPL 2.0)",
-    "Sin cuenta",
+    "Sin cuenta de Studio",
     "Sin telemetría",
     "Nunca edita tus mods del Workshop",
     "7 idiomas"
@@ -43,7 +43,7 @@
   "num.releases": "versiones hasta hoy",
   "num.languages": "idiomas",
   "num.screens": "pantallas",
-  "num.zero": "cuentas · publicidad · telemetría",
+  "num.zero": "publicidad · telemetría",
   "errors.kicker": "01 · Cuando algo se rompe",
   "errors.h2": "Qué mod está detrás<br>de cada error",
   "errors.lede": "Cuando el registro identifica un mod, Studio te muestra cuál es, qué ocurrió y qué podés hacer.",
@@ -76,7 +76,7 @@
   ],
   "doctor.kicker": "02 · El Doctor",
   "doctor.h2": "¿Por qué se cerró<br>el juego?",
-  "doctor.lede": "Preguntalo así. El Doctor responde con lo que muestran las propias sesiones de juego de esta PC, sin IA y sin mandar nada a ningún lado.",
+  "doctor.lede": "El Doctor analiza tus partidas en esta PC. Consultá por un cierre, un mod o un cambio. La IA es opcional.",
   "doctor.ticks": [
     "<b>Qué mod acompaña a las sesiones malas</b>: compara sesiones con y sin cada mod, y dice qué tan seguro está.",
     "<b>Qué cambió</b> cuando empezó un error: mods agregados, actualizados, movidos, o una actualización del juego.",
@@ -178,19 +178,19 @@
   "how.alt": "Vista simple: el perfil en uso con un botón Jugar, y un chequeo que dice Tus mods están en orden: nada que hacer",
   "how.caption": "Vista simple: la pantalla de Inicio",
   "trust.kicker": "08 · De tu lado",
-  "trust.h2": "Código abierto.<br>Datos locales.",
+  "trust.h2": "Código abierto.<br>Diagnóstico local.",
   "trust.items": [
     [
       "Código abierto",
       "MPL 2.0, la app y el mod Link. El código fuente está <a href=\"https://github.com/pzmodstudio/PZModStudio\">en GitHub</a>."
     ],
     [
-      "Sin cuenta, sin telemetría",
-      "Sin registro, sin publicidad, sin rastreo. Lo que aprende de tus sesiones queda en tu PC."
+      "Diagnóstico local sin cuenta",
+      "El Doctor revisa tus mods en esta PC sin pedirte una cuenta. Si elegís usar ChatGPT, se envía a OpenAI el contenido que selecciones."
     ],
     [
-      "Los mods quedan intactos",
-      "Nunca edita mods del Workshop. Cada arreglo es una carpeta aparte que podés borrar."
+      "Originales del Workshop intactos",
+      "Studio guarda las correcciones del Workshop por separado. Si editás tu propio proyecto con el Doctor, Studio respalda los archivos antes de aplicar el cambio que confirmaste."
     ],
     [
       "Las partidas necesitan tu sí",
@@ -371,7 +371,8 @@
         "Studio no requiere una cuenta propia ni envía telemetría o informes de errores automáticos.",
         "<b>La búsqueda de actualizaciones</b>: un pedido simple a la API pública de GitHub (itch.io como respaldo). Se puede apagar.",
         "<b>Solo cuando los usás</b>: el buscador del Workshop y las noticias del juego (Steam), la búsqueda en Nexus, instalar un mod desde un enlace, traducir una descripción que pediste, descargar SteamCMD para hostear un servidor.",
-        "<b>Discord</b>: avisos y comandos, solo si los activás con tu propio webhook."
+        "<b>Discord</b>: avisos y comandos, solo si los activás con tu propio webhook.",
+        "El Doctor revisa tus mods en esta PC sin pedirte una cuenta. Si elegís usar ChatGPT, se envía a OpenAI el contenido que selecciones."
       ]
     ],
     [
@@ -393,9 +394,11 @@
     [
       "Privacidad",
       [
-        "Lo que la app aprende de tus sesiones, perfiles y notas queda en tu PC, en las carpetas de arriba.",
+        "Studio guarda la configuración, los registros, los diagnósticos locales, los perfiles y las copias de seguridad en tu computadora. Las carpetas de Studio y del juego pueden estar separadas. Si usás una carpeta sincronizada, su proveedor también puede guardar copias. Conservá los respaldos hasta que decidas borrarlos. Cerrar Studio no elimina los archivos locales.",
         "Las claves que le das (un webhook de Discord, una clave de traducción o de Steam) van al Administrador de credenciales de Windows; en Linux a <code>~/.config/PZModStudio/secrets.json</code>, que solo vos podés leer.",
-        "Este sitio no usa cookies ni analíticas. Para mostrar los archivos más nuevos, los botones de descarga le preguntan a la API pública de GitHub desde tu navegador y guardan la respuesta solo para esta pestaña."
+        "Este sitio no usa cookies ni analíticas. Para mostrar los archivos más nuevos, los botones de descarga le preguntan a la API pública de GitHub desde tu navegador y guardan la respuesta solo para esta pestaña.",
+        "ChatGPT usa Codex. OpenAI recibe tu pregunta, el resumen que adjuntes y los resultados de las herramientas de lectura que autorices. Revisá el texto antes de enviarlo. El modo local envía la pregunta y el resumen elegido a Ollama en esta PC. Señalar controles de Studio no comparte tu pantalla. El Doctor conserva el historial en memoria mientras el panel esté abierto. Podés revisar o excluir mensajes recientes antes de reenviarlos. Borrar un chat en Studio no elimina los datos ya enviados al proveedor. La lectura en voz alta usa una voz local disponible.",
+        "El Doctor puede revisar tu proyecto en esta PC. Si le pedís una corrección a ChatGPT, revisá la consulta antes de enviarla. OpenAI recibe el código y los detalles del error que ves en la vista previa. Quitá los datos confidenciales y compartí solo código que tengas permiso para enviar. Cada consulta admite hasta 8.000 caracteres. También podés editar los archivos localmente."
       ]
     ],
     [
@@ -447,6 +450,8 @@
   "404.metaTitle": "Página no encontrada · PZ Mod Studio",
   "privacy": [
     "Studio guarda la configuración, los registros, los diagnósticos locales, los perfiles y las copias de seguridad en tu computadora. Las carpetas de Studio y del juego pueden estar separadas. Si usás una carpeta sincronizada, su proveedor también puede guardar copias. Conservá los respaldos hasta que decidas borrarlos. Cerrar Studio no elimina los archivos locales.",
+    "ChatGPT usa Codex. OpenAI recibe tu pregunta, el resumen que adjuntes y los resultados de las herramientas de lectura que autorices. Revisá el texto antes de enviarlo. El modo local envía la pregunta y el resumen elegido a Ollama en esta PC. Señalar controles de Studio no comparte tu pantalla. El Doctor conserva el historial en memoria mientras el panel esté abierto. Podés revisar o excluir mensajes recientes antes de reenviarlos. Borrar un chat en Studio no elimina los datos ya enviados al proveedor. La lectura en voz alta usa una voz local disponible.",
+    "El Doctor puede revisar tu proyecto en esta PC. Si le pedís una corrección a ChatGPT, revisá la consulta antes de enviarla. OpenAI recibe el código y los detalles del error que ves en la vista previa. Quitá los datos confidenciales y compartí solo código que tengas permiso para enviar. Cada consulta admite hasta 8.000 caracteres. También podés editar los archivos localmente.",
     "El modo web opcional impide que Studio inicie sesiones nuevas de Steamworks. Sigue permitiendo las consultas a Steam. Gestioná las suscripciones en Steam. Para publicar desde el juego, Studio prepara una carpeta local en <code>Zomboid/Workshop</code>. Si excluís archivos, crea una copia aparte. Antes de subirla, elegí la carpeta exacta que indica Studio y revisá su contenido, el identificador del artículo y la visibilidad en el juego. Conservá la carpeta que reciba el identificador para futuras actualizaciones.",
     "Steam recibe las búsquedas del Workshop, los identificadores de artículos y las consultas sobre detalles, comentarios, noticias y servidores. Las respuestas públicas pueden quedar en la caché de tu equipo en el país donde lo usás. El vencimiento de la caché no garantiza que los datos se borren. Las operaciones de tu cuenta usan tu sesión de Steam. Las suscripciones y publicaciones pueden permanecer en Steam aunque borres Studio. Revisá los archivos y la visibilidad antes de publicar. Si elegís recordar una cuenta del juego, el juego la guarda en Favoritos. Nunca ingreses tu contraseña de Steam en el campo de clave de API.",
     "Al abrir la sección multimedia de una noticia, se solicitan imágenes a los servidores de Steam. Si elegís un video de YouTube, se carga un reproductor de youtube-nocookie.com y se contacta a servicios de Google. Dejá la sección cerrada para evitar esas consultas. Consultá la <a href=\"https://policies.google.com/privacy\">política de privacidad de Google</a>.",
@@ -486,7 +491,8 @@
             "Activar todo y Apagar todo actúan solo sobre las filas que se ven ahora (después del buscador y los filtros), y preguntan antes.",
             "Deshacer / Rehacer (las flechas al lado, o Ctrl+Z / Ctrl+Y) van para atrás y para adelante por los cambios hechos acá: movimientos, arrastres, activar o apagar, ordenar. Cada perfil tiene los suyos, también después de cerrar la app.",
             "Ctrl+clic elige varios mods, Shift+clic elige un rango, Esc los suelta. Clic derecho sobre los elegidos: activarlos o apagarlos, sacarlos del perfil, o desuscribirte de sus ítems del Workshop.",
-            "Un paquete abierto en borrador en el Fusionador no se puede prender hasta empaquetarlo."
+            "Un paquete abierto en borrador en el Fusionador no se puede prender hasta empaquetarlo.",
+            "En Lista de mods, seleccioná un grupo y usá Agregar grupo compartido en el panel derecho para copiar un grupo compartido al perfil activo."
           ]
         ],
         [
@@ -516,7 +522,7 @@
     "health": {
       "name": "Diagnóstico",
       "tagline": "Diagnóstico junta lo que la app sabe de tus mods, del juego y del servidor.",
-      "intro": "Diagnóstico junta lo que la app sabe de tus mods, del juego y del servidor. Tiene cuatro botones arriba: Resumen, Mods, Juego y Servidor. Al entrar siempre abre en Resumen; cada parte recuerda la última pestaña que miraste.",
+      "intro": "Diagnóstico separa las acciones de los avisos informativos y agrupa los casos relacionados. Podés ver la evidencia, volver a comprobar una tarjeta o seguir un plan guiado. El Centro de monitoreo muestra la partida en vivo.",
       "sections": [
         [
           "Resumen y el Doctor",
@@ -546,13 +552,17 @@
         [
           "El juego y el servidor",
           [
-            "La parte Juego de Diagnóstico es lo que la app sabe del juego en sí, aparte de los mods. Cinco pestañas: En vivo, Memoria, Arranque, Frames y Disco. La parte Servidor está al final. Mostrame"
+            "El Centro de monitoreo muestra el rendimiento y los errores en vivo. Diagnóstico conserva las revisiones de memoria, arranque, cuadros, disco y servidor."
           ]
         ],
         [
           "El Doctor y lo que aprende esta PC",
           [
-            "Cada app aprende de su propia PC, y el Doctor responde preguntas con lo que aprendió, sin IA. Nada sale de tu PC. Mostrame"
+            "El Doctor sugiere comprobaciones según tu perfil y tus últimas sesiones. Minimizalo al avatar flotante y retomá la revisión donde la dejaste.",
+            "Chateá con un modelo instalado en Ollama o iniciá sesión en ChatGPT mediante Codex. Elegí el modelo y el esfuerzo de razonamiento entre las opciones de tu cuenta.",
+            "Revisá los mensajes recientes antes de incluirlos. Los permisos de lectura valen para una sola consulta. La lectura en voz alta usa una voz local si hay una disponible en tu idioma.",
+            "ChatGPT usa Codex. OpenAI recibe tu pregunta, el resumen que adjuntes y los resultados de las herramientas de lectura que autorices. Revisá el texto antes de enviarlo. El modo local envía la pregunta y el resumen elegido a Ollama en esta PC. Señalar controles de Studio no comparte tu pantalla.",
+            "Revisá y editá sugerencias para autores e informes para asistentes antes de copiarlos. Vos decidís dónde compartirlos."
           ]
         ]
       ],
@@ -589,25 +599,23 @@
           ]
         ],
         [
-          "Aislar este perfil",
+          "Perfiles independientes",
           [
-            "Aislar este perfil deja aparte, para ese perfil:",
-            "sus partidas de un jugador;",
-            "las opciones del juego: gráficos, sonido y teclas;",
-            "la configuración de los mods: lo que cada mod guarda en la carpeta Zomboid (sus opciones, sus ajustes, sus datos).",
-            "Con el perfil activo el juego usa solo lo suyo, y con otro perfil, lo de ese (o lo compartido, si el otro no está aislado). Al aislarlo elegís cuáles de las partidas compartidas se lleva; el resto queda compartido. Las opciones y la configuración de los mods empiezan con una copia de las que tenés ahora, así que el perfil arranca igual que antes y los otros perfiles conservan las suyas.",
+            "Cada perfil nuevo tiene sus propias partidas individuales, opciones de juego, controles y ajustes de mods. Los archivos de los mods y las partidas multijugador siguen compartidos.",
+            "Para migrar un perfil existente, cerrá el juego y los servidores y elegí qué partidas compartidas mover. Primero Studio respalda el perfil, los ajustes compartidos y todas las partidas individuales compartidas.",
+            "Duplicá un perfil con sus ajustes y las partidas que elijas. Para copiar ajustes o partidas a otro perfil independiente, activá primero un perfil distinto del de destino.",
+            "Al volver al modo compartido, las partidas del perfil pasan a las compartidas y sus ajustes se respaldan en Zomboid/PZModStudio_Backups/ProfileSettings.",
             "Los mods en sí son los mismos para todos los perfiles: no se copian ni se mueven, y no hay que instalar nada de nuevo. Que un mod (o una parte de un mod) esté prendido en un perfil y apagado en otro funciona como siempre. Tampoco se separan las partidas de servidores (Saves/Multiplayer), los registros del juego, los servidores, ni los archivos de la app y del Link.",
             "Lo que pesa mucho y no es un ajuste no se copia al aislar un perfil: un archivo de más de 20 MB o una carpeta de más de 50 MB (la caché de un mod, grabaciones, volcados) queda compartido, igual para todos los perfiles desde ese momento, así aislar nunca llena el disco. Las opciones y las teclas del juego se copian siempre, pesen lo que pesen. Lo que quedó compartido se anota en Zomboid/PZModStudio_ProfileSavesShared.json.",
             "Al cambiar de perfil la app pone cada cosa en su lugar con un renombre, sin copiar nada. Solo lo hace con Project Zomboid cerrado: el juego, y también cualquier servidor de Project Zomboid en esta PC (el servidor del Studio de la pantalla Servidores, o uno abierto a mano). Si hay uno abierto, la app dice cuál y te pide que lo cierres primero. Lo de los otros perfiles espera en Zomboid/PZModStudio_ProfileSaves. Si la PC se apaga a mitad de un cambio, la app lo termina la próxima vez que abre.",
-            "Cada partida y cada ajuste que la app mueve, copia o guarda en los respaldos queda anotado en el registro del Studio (Zomboid/PZModStudio_Logs/studio.log, las líneas con [Profiles]), de dónde a dónde, así que si parece faltar una partida podés ver adónde fue.",
-            "Dejar de aislar junta sus partidas con las compartidas y vuelve a poner las opciones y la configuración compartidas; las del perfil se guardan en Zomboid/PZModStudio_Backups/ProfileSettings, sin pisar nada. Borrar el perfil hace lo mismo, así que nunca se pierde una partida ni un ajuste."
+            "Cada partida y cada ajuste que la app mueve, copia o guarda en los respaldos queda anotado en el registro del Studio (Zomboid/PZModStudio_Logs/studio.log, las líneas con [Profiles]), de dónde a dónde, así que si parece faltar una partida podés ver adónde fue."
           ]
         ],
         [
           "Editar, compartir y borrar",
           [
             "El botón del lápiz (Renombrar este perfil) abre Editar perfil: cambiá el nombre, la descripción y la Build del juego. Dejá la build en La última jugada o fijá Build 41 / Build 42. Con una build fijada, el Studio pregunta antes de iniciar este perfil en otra build, aun antes de haberlo jugado. Tocá Guardar cambios.",
-            "El botón de compartir guarda el perfil en un archivo .pzpack que podés mandarle a quien quieras. Lleva solo los mods prendidos, en orden, con sus IDs del Workshop. Quien lo abra puede suscribirse a lo que le falte.",
+            "Exportá los mods activos en orden de carga con sus IDs del Workshop en un archivo .pzpack. Podés incluir parches de Merger para jugar en privado. Quien lo reciba puede suscribirse a los mods que le falten.",
             "El botón de la papelera borra el perfil después de confirmar. Si algunos de sus ítems del Workshop no los usa ningún otro perfil, la confirmación es una ventana que los lista (Solo los usa este perfil), marcados, con Marcar todos / Desmarcar todos. Borrar y desuscribir borra el perfil y te desuscribe de los ítems marcados (Steam tiene que estar abierto); Borrar solo el perfil los conserva. Los ítems que usa otro perfil, y los mods locales, nunca se tocan. Si el perfil usa paquetes de parche del Fusionador (Z_PZModStudio_...), una segunda pregunta ofrece borrarlos también; Cancelar los conserva. Los borrados van a la papelera del Studio con sus archivos hechos a mano, y Diagnóstico &gt; Disco &gt; Las copias del Studio los devuelve."
           ]
         ]
@@ -799,10 +807,10 @@
         [
           "Las partidas de cada perfil",
           [
-            "Cada perfil tiene sus propias partidas. Una partida pertenece al perfil que estaba activo la última vez que la jugaste con el Studio abierto; una partida jugada sin él pertenece a un perfil solo si los mods de ese perfil son exactamente los de la partida. Una partida nunca se pasa a otro perfil.",
+            "Al cambiar de perfil, se recuperan sus partidas individuales. Las partidas de servidor siguen compartidas.",
             "Esta pantalla muestra las partidas del perfil activo. Ver todas (N más) agrega las de otros perfiles y las que no tienen perfil, cada una con la etiqueta Perfil: &lt;nombre&gt; o Sin perfil. Solo las de &lt;nombre&gt; vuelve a las partidas del perfil activo.",
             "La partida de un servidor se muestra con su dirección (ip:puerto) y la etiqueta Online, y pertenece al perfil con el que entraste a ese servidor desde Servidores (el Link no corre en un servidor, así que el Studio se guía por su propia lista de servidores).",
-            "En el juego, con el mod Studio Link: la pantalla Cargar lista las partidas del perfil activo, con Ver todas al lado de la búsqueda, y Continuar carga la partida más reciente del perfil activo (no aparece si el perfil no tiene ninguna). Sin el Studio, el juego lista todas las partidas como siempre."
+            "En el juego, con el mod Studio Link: la pantalla Cargar lista las partidas del perfil activo, con Ver todas al lado de la búsqueda, y Continuar carga la partida más reciente del perfil activo (no aparece si el perfil no tiene ninguna). Para jugar con las partidas de otro perfil independiente, cerrá el juego y activá ese perfil en Studio."
           ]
         ],
         [
@@ -881,7 +889,7 @@
         [
           "Notas de cambios",
           [
-            "La lista aparece primero sin notas (leída solo de tu PC), y después se leen las notas de Steam.",
+            "Consultá la lista local al instante y pedí por tandas las notas que falten del Workshop. Si Steam tarda en responder, los resultados guardados siguen visibles.",
             "Mientras tanto se ve Leyendo las notas de cambios....",
             "Para no saturar a Steam, se leen pocas páginas por vez. Las tarjetas todavía sin leer lo dicen, y un botón Leer las notas de N más lee las siguientes.",
             "Si Steam está limitando los pedidos, la tarjeta dice que pruebes en unos minutos.",
@@ -988,6 +996,15 @@
       "intro": "La pantalla Desarrollador es para quienes hacen mods. Podés crear un mod nuevo, revisar todos los archivos de un mod antes de que lo haga el juego, iniciar el juego solo con ese mod activo, recargar su Lua mientras el juego corre, revisarlo para multijugador y contra la build instalada, escribir borradores de traducción, publicarlo en el Steam Workshop y abrir los editores de mapas.",
       "sections": [
         [
+          "Cómo probar un proyecto de la Build 42",
+          [
+            "Empezá con un borrador local o pedile a ChatGPT que genere varios archivos. Revisá el código antes de ejecutarlo. Cada proyecto admite hasta 16 archivos de texto, con 16.000 caracteres por archivo y 64.000 en total.",
+            "Iniciá una prueba aislada y creá una partida o continuá una prueba anterior. Las partidas y la lista de mods de prueba quedan separadas de las habituales. El juego ejecuta el código, así que usá solo archivos de confianza.",
+            "Reproducí el problema y consultá el informe del Doctor. Entrar al mundo confirma que cargó. Probá la función en cuestión, incluso si el registro no identifica ningún mod.",
+            "Cerrá el juego. Compará el código original con los cambios propuestos antes de confirmar. Studio crea un respaldo primero. Podés deshacer el último cambio si los archivos siguen coincidiendo y volver a probar."
+          ]
+        ],
+        [
           "Crear un mod nuevo",
           [
             "La pestaña Mod nuevo arma las carpetas y los archivos de un mod nuevo en Zomboid/mods y lo deja elegido como el mod en el que trabajás. Los pasos y lo que crea están en Hacer un mod."
@@ -1010,7 +1027,7 @@
             "Recargar todos los Lua de este mod ahora manda todos los archivos Lua del mod de una vez.",
             "El registro debajo de los botones muestra cada paso:",
             "cambió: se mandó un archivo al juego.",
-            "no se mandó, no parsea: el archivo tiene un error de sintaxis, con su línea, columna y mensaje. No se manda, así el juego nunca corre código roto.",
+            "Studio omite los archivos con errores de sintaxis. Un código que pasa esta revisión igual puede fallar en el juego.",
             "La respuesta del juego para cada archivo, en verde cuando anduvo y en rojo cuando falló.",
             "Los tiempos: detectado, enviado, aplicado en el juego y de vuelta en el Studio, en milisegundos.",
             "El juego no está corriendo o Sin respuesta del juego en 6 s cuando no había dónde recargar (fijate que el mod puente esté activo).",
@@ -1102,6 +1119,30 @@
     }
   },
   "notes": {
+    "2.3.0": [
+      "Abrí Preguntale al Doctor en la barra superior para describir un problema, consultar un mod o revisar la última sesión. Diagnóstico conserva los hallazgos y las correcciones.",
+      "Studio mantiene visibles los resultados guardados cuando Steam limita las consultas. Descargas indica cuándo falló una solicitud y qué mod necesita cada dependencia.",
+      "Guardian revisa los mods instalados y los archivos de arranque en tu PC. Guardian Live ayuda a reconstruir qué pasó antes de un error. Un aviso por sí solo no demuestra que un mod sea malicioso.",
+      "Monitor Center distingue las actualizaciones del juego de los fotogramas renderizados. El Doctor compara versiones y permite comprobar una corrección local de almacenamiento para Companion Dogs en 42.22.2 sin modificar el original de Workshop.",
+      "Cada perfil nuevo tiene sus propias partidas individuales, opciones de juego, controles y ajustes de mods. Los archivos de los mods y las partidas multijugador siguen compartidos.",
+      "Para migrar un perfil existente, cerrá el juego y los servidores y elegí qué partidas compartidas mover. Primero Studio respalda el perfil, los ajustes compartidos y todas las partidas individuales compartidas.",
+      "Duplicá un perfil con sus ajustes y las partidas que elijas. Para copiar ajustes o partidas a otro perfil independiente, activá primero un perfil distinto del de destino.",
+      "El Doctor sugiere comprobaciones según tu perfil y tus últimas sesiones. Minimizalo al avatar flotante y retomá la revisión donde la dejaste.",
+      "Chateá con un modelo instalado en Ollama o iniciá sesión en ChatGPT mediante Codex. Elegí el modelo y el esfuerzo de razonamiento entre las opciones de tu cuenta.",
+      "Revisá los mensajes recientes antes de incluirlos. Los permisos de lectura valen para una sola consulta. La lectura en voz alta usa una voz local si hay una disponible en tu idioma.",
+      "Creá un mod para la Build 42 con varios archivos. Revisalos en Desarrollador y probá el mod con una partida y una lista de mods independientes.",
+      "El Doctor muestra los errores que el juego atribuye a tu mod. Editá el código o pedile una propuesta a ChatGPT. Revisá y confirmá los cambios y volvé a probar. Studio guarda un respaldo antes de aplicarlos.",
+      "El Centro de monitoreo muestra el rendimiento y los errores en vivo. Diagnóstico conserva las revisiones de memoria, arranque, cuadros, disco y servidor.",
+      "Revisá y editá sugerencias para autores e informes para asistentes antes de copiarlos. Vos decidís dónde compartirlos.",
+      "En Lista de mods, seleccioná un grupo y usá Agregar grupo compartido en el panel derecho para copiar un grupo compartido al perfil activo.",
+      "Consultá la lista local al instante y pedí por tandas las notas que falten del Workshop. Si Steam tarda en responder, los resultados guardados siguen visibles.",
+      "Hacé clic derecho en el título de un grupo para compartirlo entre perfiles locales. Podés copiarlo y elegir si activás sus mods y dependencias instaladas.",
+      "Exportá un perfil con su lista de mods y, si querés, los parches de Merger para jugar en privado. Studio bloquea la subida de estos paquetes al Workshop.",
+      "Revisá el espacio en disco, prepará una copia Frozen y probá la vuelta al juego actualizado antes de cambiar.",
+      "Revisá los permisos de los mods Java en ZombieBuddy. Vos decidís qué autorizar.",
+      "Validá los archivos de mapas, consultá las guías de modding actualizadas y prepará una colección de Steam con enlaces del Workshop.",
+      "La intro clásica empieza en silencio. En Configuración podés elegir el video y la música por separado, importar archivos propios y ajustar el volumen."
+    ],
     "2.2.0": [
       "Inicio muestra una vista previa cuando arrastrás una tarjeta. Las demás quedan en su lugar. Con Esc cancelás el movimiento.",
       "Leé noticias de Project Zomboid y guías públicas de Steam desde Studio. Si una página no carga, podés abrirla en tu navegador.",

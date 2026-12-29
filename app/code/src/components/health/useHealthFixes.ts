@@ -226,30 +226,8 @@ export const useHealthFixes = ({ paths, mods, report, checking, checks, onServer
     if (stale.length > 0) settle(undefined, stale);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checks, checking, report, profileCheckedAt]);
-  const trackFixes = (pairs: { issue: HealthIssue; fix: HealthFix }[]) => {
-    const at = Math.floor(Date.now() / 1000);
-    setDoneAt(at);
-    void trackFix(pairs.map(({ issue, fix }) => ({ target: fixTarget(issue, fix, issueKey(issue), at), ask: appCannotTell(issue) })), {
-      add: (target, ask) => DidItWorkStore.add(paths, target, ask),
-      gameOpen: () => TauriService.gameStatus().then((pid) => pid !== null),
-      markOpen: (target) => DidItWorkStore.markGameOpen(paths, target),
-    });
-  };
-  const noteFixes = (applied: HealthFix[], issues: HealthIssue[]) => {
-    rememberFixes(paths, notesFor(applied, issues));
-    trackFixes(issues.flatMap((issue) => {
-      const fix = applied.find((f) => issue.fixes.includes(f)) ?? (applied.length === 1 ? applied[0] : undefined);
-      return fix && fixNoteOf(fix, issue) ? [{ issue, fix }] : [];
-    }));
-  };
-  const copyAuthorSuggestion = async (modId: string) => {
-    try {
-      await navigator.clipboard.writeText(await TauriService.compatAuthorSuggestion(paths, modId));
-      setDone(t('health.authorNote.copied'));
-    } catch (err) {
-      setDone(t('health.authorNote.failed', { reason: String(err) }));
-    }
-  };
+  const { trackFixes, noteFixes } = doctorFixRecorder(paths, setDoneAt);
+  const authorSuggestion = (modId: string) => TauriService.compatAuthorSuggestion(paths, modId);
 
   const handleFix = (fix: HealthFix, issue?: HealthIssue) => {
     const opens = opensOnly(fix);
@@ -271,7 +249,6 @@ export const useHealthFixes = ({ paths, mods, report, checking, checks, onServer
     });
   };
 
-  const notesFor = (list: HealthFix[], issues: HealthIssue[]) => list.map((f) => fixNoteOf(f, issues.find((i) => i.fixes.includes(f)) ?? (issues.length === 1 ? issues[0] : undefined)));
 
   const handleFixes = (list: HealthFix[], issues: HealthIssue[] = []) => {
     let next = mods;
@@ -305,7 +282,28 @@ export const useHealthFixes = ({ paths, mods, report, checking, checks, onServer
     doneAt, done, setDone, say,
     compatBusy, compatResult, setCompatResult, mergeBusy, mergeResult, setMergeResult,
     mergeFiles, removeCompatibleCopies, adoptCopies, recopyAll,
-    markPending, unmarkPending, isPending, noteFixes, copyAuthorSuggestion,
+    markPending, unmarkPending, isPending, noteFixes, authorSuggestion,
     handleFix, handleFixes, undoFix,
   };
 };
+
+export function doctorFixRecorder(paths: StudioPathsUI, setDoneAt?: (at: number) => void) {
+  const notesFor = (list: HealthFix[], issues: HealthIssue[]) => list.map((f) => fixNoteOf(f, issues.find((i) => i.fixes.includes(f)) ?? (issues.length === 1 ? issues[0] : undefined)));
+  const trackFixes = (pairs: { issue: HealthIssue; fix: HealthFix }[]) => {
+    const at = Math.floor(Date.now() / 1000);
+    setDoneAt?.(at);
+    void trackFix(pairs.map(({ issue, fix }) => ({ target: fixTarget(issue, fix, issueKey(issue), at), ask: appCannotTell(issue) })), {
+      add: (target, ask) => DidItWorkStore.add(paths, target, ask),
+      gameOpen: () => TauriService.gameStatus().then((pid) => pid !== null),
+      markOpen: (target) => DidItWorkStore.markGameOpen(paths, target),
+    });
+  };
+  const noteFixes = (applied: HealthFix[], issues: HealthIssue[]) => {
+    rememberFixes(paths, notesFor(applied, issues));
+    trackFixes(issues.flatMap((issue) => {
+      const fix = applied.find((f) => issue.fixes.includes(f)) ?? (applied.length === 1 ? applied[0] : undefined);
+      return fix && fixNoteOf(fix, issue) ? [{ issue, fix }] : [];
+    }));
+  };
+  return { trackFixes, noteFixes };
+}

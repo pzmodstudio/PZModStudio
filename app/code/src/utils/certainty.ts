@@ -24,8 +24,8 @@
  */
 export type Certainty = 'seen' | 'verified' | 'rule' | 'suspicion';
 
-const SEEN = new Set(['floods_console', 'zb_excluded', 'learned_issue', 'function_seen_other', 'game_folder_changed']);
-const SUSPICION = new Set(['api_missing', 'function_overridden', 'java_patch_overlap', 'two_mod_managers']);
+const SEEN = new Set(['package_retest', 'floods_console', 'zb_excluded', 'learned_issue', 'function_seen_other', 'imgui_layout', 'game_folder_changed']);
+const SUSPICION = new Set(['api_missing', 'mod_storage_name', 'function_overridden', 'java_patch_overlap', 'two_mod_managers']);
 
 /** The backend's (`class.certainty`), else worked out here from the code (older data). */
 export const certaintyOf = (issue: { code: string; params?: Record<string, string>; class?: { certainty: Certainty } }): Certainty => {

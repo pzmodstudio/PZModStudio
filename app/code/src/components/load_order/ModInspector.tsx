@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AuthorLink, CatalogModSummary, HealthIssue, IssueState, ModChangelog, ModErrorStat, ModInfo, ModJavaPatches } from '../../types';
 import { SourceBadge } from '../common/SourceBadge';
+import { GuardianScanButton } from '../health/GuardianScan';
 import { ModWorkshopPage } from './ModWorkshopPage';
 import { ModBrainSection } from './ModBrainSection';
 import { FixContext, IssueCards } from './RowHealth';
@@ -427,6 +428,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
               </span>
             )}
             {!mod.not_installed && <SourceBadge modId={mod.mod_id} entry={catalogEntry} />}
+            {!mod.not_installed && <GuardianScanButton userZomboidDir={paths.user_zomboid_dir} modId={mod.mod_id}/>}
           </div>
           <h3
             onClick={() => onJumpToMod(mod.mod_id)}
@@ -484,7 +486,7 @@ export const ModInspector: React.FC<ModInspectorProps> = ({
 
       {/* Tabs: what the Studio knows about it in this list; its Workshop page (or the mod.info
           description for a mod with none); the Workshop comments */}
-      <div className="px-4 border-b border-line-soft flex items-end gap-1" role="tablist">
+      <div className="pz-tabs pz-subtabs px-3" role="tablist">
         {(mod.workshop_id ? (['studio', 'page', 'comments'] as const) : (['studio', 'page'] as const)).map((id) => (
           <button
             key={id}

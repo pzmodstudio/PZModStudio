@@ -2,6 +2,7 @@ pub mod brain_tools;
 pub mod commands;
 pub mod log_cards;
 pub mod protocol;
+pub(crate) mod profile_read;
 pub mod server;
 pub mod server_tools;
 pub mod tools;

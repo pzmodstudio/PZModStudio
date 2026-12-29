@@ -89,3 +89,5 @@ O [Diagnóstico](ui:shell.diagnostics) verifica os seus mods para a build que a 
 - [Novidades](help:whats-new): os mesmos passos, em ordem, quando chega uma atualização.
 - [Versões guardadas](help:kept-versions): versões anteriores dos mods da Workshop.
 - Onde fica no Studio: [Mostre-me](show:spot.shell.play)
+- [Permissões de Java · ZombieBuddy](help:java-permissions)
+- [Sessões Frozen e retorno à versão estável](help:frozen-workflow)

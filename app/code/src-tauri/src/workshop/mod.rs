@@ -42,6 +42,8 @@ pub struct WorkshopItem {
     pub builds: Vec<String>,
     /// False for items of another game.
     pub is_project_zomboid: bool,
+    #[serde(default)]
+    pub public_item: bool,
     pub banned: bool,
     /// The item's Workshop page (subscribe there when logged in on steamcommunity.com).
     pub page_url: String,
@@ -130,7 +132,15 @@ pub fn page_url(id: &str) -> String {
 /// How long Steam's answers are kept on disk, by kind.
 const DETAILS_TTL: Duration = Duration::from_secs(10 * 60);
 const PAGE_TTL: Duration = Duration::from_secs(30 * 60);
-const SEARCH_TTL: Duration = Duration::from_secs(5 * 60);
+fn search_ttl(sort: WorkshopSort, text: Option<&str>) -> Duration {
+    let minutes = match sort {
+        _ if text.is_some_and(|s| !s.trim().is_empty()) => 5,
+        WorkshopSort::MostSubscribed | WorkshopSort::TopRated => 30,
+        WorkshopSort::Trending => 15,
+        _ => 5,
+    };
+    Duration::from_secs(minutes * 60)
+}
 
 
 
@@ -212,7 +222,8 @@ fn parse_item(v: &Value) -> Option<WorkshopItem> {
         favorited: num("favorited").unwrap_or(0),
         file_size: num("file_size").unwrap_or(0),
         is_project_zomboid: num("consumer_app_id").or_else(|| num("consumer_appid")) == Some(PZ_APP_ID),
-        banned: num("banned").unwrap_or(0) != 0,
+        public_item: num("visibility") == Some(0),
+        banned: num("banned").unwrap_or(0) != 0 || v.get("banned").and_then(Value::as_bool) == Some(true),
         page_url: page_url(&id),
         // A collection browse result carries its items; GetPublishedFileDetails does not.
         children: v
@@ -410,20 +421,25 @@ pub fn search_public(q: &BrowseQuery) -> Result<WorkshopSearchResult, String> {
         url_query.push(("requiredtags[]".into(), tag));
     }
     // Through the shared limiter (retries, Steam's pace, the disk cache).
-    let html = polite::fetch(polite::Request::Get { url: "https://steamcommunity.com/workshop/browse/", query: &url_query }, SEARCH_TTL).map_err(|r| match r {
+    let request = || polite::Request::Get { url: "https://steamcommunity.com/workshop/browse/", query: &url_query };
+    let html = polite::fetch(request(), search_ttl(sort, q.text.as_deref())).map_err(|r| match r {
         polite::Refusal::Network(e) => format!("The Steam Workshop could not be reached: {}", e),
         other => other.say(),
     })?;
     let results = page_state(&html)
         .as_ref()
         .and_then(|v| find_results(v, 0))
-        .ok_or("The Steam Workshop page could not be read (Steam may have changed it).")?;
+        .ok_or_else(|| {
+            polite::forget(request());
+            "The Steam Workshop page could not be read (Steam may have changed it)."
+        })?;
     let num = |key: &str| results.get(key).and_then(|x| x.as_u64());
     // Steam's search sometimes refuses the query itself: `eresult` 10 with "Rejected CRE query,
     // because there are already 501 jobs and the max we allow are 500" and no results (seen
     // 2026-10-20 for every mod listing; its site shows "There was a problem performing that
     // action. (10)"). Said as such, not as "0 mods".
     if num("eresult").is_some_and(|r| r != 1) || results.get("error").and_then(|e| e.as_str()).is_some_and(|e| !e.is_empty()) {
+        polite::forget(request());
         return Err("Steam Workshop busy: Steam's own Workshop search is refusing queries right now (its site shows the same error). Try again in a while.".to_string());
     }
     Ok(WorkshopSearchResult {
@@ -541,6 +557,8 @@ pub struct RequiredItem {
 /// Everything the detail page shows for one Workshop item.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkshopItemDetails {
+    #[serde(default)]
+    pub guide_issue: Option<String>,
     #[serde(default)]
     pub guide_sections: Vec<(String, String)>,
     #[serde(default)]
@@ -690,10 +708,19 @@ pub fn item_details(id: &str) -> Result<WorkshopItemDetails, String> {
     if !item.found {
         return Err("Steam has no public item with this id (removed, private or wrong id).".to_string());
     }
-    let html = fetch_page(&page_url(id)).unwrap_or_default();
+    let url = page_url(id);
+    let page = polite::fetch(polite::Request::Get { url: &url, query: &[] }, PAGE_TTL);
+    let issue = page.as_ref().err().map(|e| match e {
+        polite::Refusal::Busy(_) | polite::Refusal::Blocked(_) => "limited",
+        polite::Refusal::Pacing(_) => "paced",
+        polite::Refusal::Unavailable(_) | polite::Refusal::Status(_) => "unavailable",
+        polite::Refusal::Network(_) => "network",
+    });
+    let html = page.unwrap_or_default();
     let extras = parse_item_page(&html);
     let sections = if item.is_project_zomboid { guide_sections(&html) } else { Vec::new() };
     Ok(WorkshopItemDetails {
+        guide_issue: issue.map(str::to_owned),
         is_guide: !sections.is_empty() || guide_metadata(&raw, id) || html.contains("class=\"guideSubSectionSelectionLink "),
         guide_sections: sections,
         description: raw.get("description").and_then(|x| x.as_str()).unwrap_or("").to_string(),
@@ -731,6 +758,8 @@ pub struct RequiredChain {
     /// Items whose page could not be read (Steam busy, no connection): what they need is not in
     /// the list, which may be incomplete.
     pub unread: Vec<String>,
+    #[serde(default)]
+    pub read_errors: std::collections::BTreeMap<String, String>,
     /// The items asked for, with their titles (when Steam gave them).
     pub asked: Vec<RequiredItem>,
 }
@@ -751,7 +780,7 @@ fn page_required_items(id: &str) -> Result<Vec<RequiredItem>, String> {
             }
         }
     }
-    let html = fetch_page(&page_url(id)).map_err(|e| format!("Cannot read the Workshop page of {}: {}", id, e))?;
+    let html = fetch_page(&page_url(id))?;
     let items = parse_item_page(&html).required_items;
     if let Ok(mut guard) = PAGE_REQUIRED.lock() {
         guard.get_or_insert_with(Default::default).insert(id.to_string(), (std::time::Instant::now(), items.clone()));
@@ -822,9 +851,14 @@ pub fn required_chain_with(ids: &[String], mut pages: impl FnMut(&str) -> Result
 /// has it. Pages are read gently (a short pause between them).
 pub fn required_chain(ids: &[String]) -> Result<RequiredChain, String> {
     // Steam's pace, its slow-downs and the retries are the shared limiter's (polite).
-    let (mut items, cut_short, unread) = required_chain_with(ids, page_required_items);
+    let mut read_errors = std::collections::BTreeMap::new();
+    let (mut items, cut_short, unread) = required_chain_with(ids, |id| {
+        page_required_items(id).inspect_err(|reason| {
+            read_errors.insert(id.to_owned(), reason.clone());
+        })
+    });
     let mut asked: Vec<RequiredItem> = ids.iter().map(|id| RequiredItem { workshop_id: id.clone(), title: id.clone() }).collect();
-    if !items.is_empty() {
+    if !items.is_empty() || !unread.is_empty() {
         let wanted: Vec<String> = items.iter().map(|n| n.workshop_id.clone()).chain(ids.iter().cloned()).collect();
         if let Ok(details) = get_details(&wanted) {
             // The items asked for are named by their title, not their id.
@@ -853,7 +887,7 @@ pub fn required_chain(ids: &[String]) -> Result<RequiredChain, String> {
             }
         }
     }
-    Ok(RequiredChain { items, cut_short, unread, asked })
+    Ok(RequiredChain { items, cut_short, unread, read_errors, asked })
 }
 
 /// Looks up whatever the user pasted: item links/ids, or one collection link (expanded).
@@ -874,6 +908,15 @@ pub fn lookup(input: &str) -> Result<WorkshopLookup, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_rankings_keep_a_longer_cache() {
+        use WorkshopSort::*;
+        for (sort, minutes) in [(Newest,5), (RecentlyUpdated,5), (Trending,15), (MostSubscribed,30), (TopRated,30)] {
+            assert_eq!(search_ttl(sort, None).as_secs(), minutes * 60);
+            assert_eq!(search_ttl(sort, Some("map")).as_secs(), 300);
+        }
+    }
     use serde_json::json;
 
     #[test]
@@ -938,6 +981,16 @@ mod tests {
         let text = "https://steamcommunity.com/sharedfiles/filedetails/?id=2699828474&searchtext=x \
                     steam://url/CommunityFilePage/3437629766, 2699828474 ; nope 12";
         assert_eq!(parse_ids(text), vec!["2699828474", "3437629766"]);
+    }
+
+    #[test]
+    fn collections_require_explicit_public_visibility() {
+        let mut v = json!({"publishedfileid":"100","result":1,"consumer_app_id":108600});
+        assert!(!parse_item(&v).unwrap().public_item);
+        v["visibility"] = json!(2);
+        assert!(!parse_item(&v).unwrap().public_item);
+        v["visibility"] = json!(0);
+        assert!(parse_item(&v).unwrap().public_item);
     }
 
     #[test]

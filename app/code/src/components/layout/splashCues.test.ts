@@ -70,8 +70,8 @@ describe('splash phase', () => {
     expect(splashPhase({ ...base, reduced: true })).toBe('static');
     expect(splashPhase({ ...base, failed: true, ended: true })).toBe('static');
   });
-  it('is on unless switched off', () => {
-    expect(parseStartupFilm(null)).toBe(true);
+  it('uses the text intro unless the old film preference was explicitly enabled', () => {
+    expect(parseStartupFilm(null)).toBe(false);
     expect(parseStartupFilm('false')).toBe(false);
     expect(parseStartupFilm('true')).toBe(true);
   });

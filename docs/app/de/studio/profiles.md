@@ -39,30 +39,30 @@ Braucht eine Mod des Profils einen Java-Agenten in der Startdatei des Spiels (zu
 
 Solange eine Suche nach der schuldigen Mod läuft (Monitor, **Die Mod finden, die es auslöst**), lässt sich kein anderes Profil einschalten: stoppe zuerst die Suche. Es läuft immer nur ein Wechsel: währenddessen warten die Knöpfe **Aktivieren (1 Klick)** mit einem drehenden Symbol.
 
-## Profil abtrennen
+## Unabhängig · Gemeinsame Spielstände und Einstellungen
 
-**Profil abtrennen** hält für dieses Profil getrennt:
+Jedes neue Profil hat eigene Einzelspielerwelten, Optionen, Steuerung, Mod-Einstellungen und ein eigenes Speicherlimit. Ältere Profile nutzen bis zur Migration die gemeinsamen Daten.
 
-- seine Einzelspieler-**Spielstände**;
-- die **Optionen des Spiels**: Grafik, Ton und Tasten;
-- die **Einstellungen der Mods**: was jede Mod im Zomboid-Ordner speichert (ihre Optionen, ihre Einstellungen, ihre Daten).
+- **Profil duplizieren**. Das Spiel kann die Bildschirme zum ersten Start erneut anzeigen. Dupliziere ein Profil, um seine Mods, ihre Reihenfolge und die Einstellungen zu übernehmen. Wähle die zu kopierenden Spielstände und aktiviere das Duplikat bei Bedarf.
+- **Aus anderem Profil kopieren**. Aktiviere zuerst ein anderes Profil, um Einstellungen oder Spielstände in ein unabhängiges Profil zu kopieren. Wähle auf der Zielkarte die Quelle. Studio sichert die Einstellungen vor dem Ersetzen und behält gleichnamige Welten getrennt.
+- **Sichern und migrieren…** Wähle die Spielstände für dieses Profil. Die übrigen bleiben gemeinsam. Vor dem Verschieben sichert Studio das Profil, die gemeinsamen Einstellungen und alle gemeinsamen Einzelspieler-Spielstände unter `Zomboid/PZModStudio_Backups/ProfileSettings`.
 
-Mit diesem Profil nutzt das Spiel nur seine eigenen, mit einem anderen Profil dessen eigene (oder die gemeinsamen, wenn das andere nicht abgetrennt ist). Beim Abtrennen wählst du, welche gemeinsamen Spielstände es mitnimmt; der Rest bleibt gemeinsam. Die Optionen und die Einstellungen der Mods starten als **Kopie** der jetzigen, sodass das Profil genauso startet wie vorher und die anderen Profile ihre behalten.
+Schließe vor dem Wechsel das Spiel und lokale Server. Beim Aktivieren schreibt Studio die Mod-Liste in Zomboid/mods/default.txt und stellt Welten und Einstellungen des Profils wieder her. Installierte Mods und Mehrspielerdaten bleiben gemeinsam.
 
 Die **Mods selbst sind für jedes Profil dieselben**: Sie werden nicht kopiert oder verschoben, und es gibt nichts neu zu installieren. Eine Mod (oder ein Teil einer Mod), die in einem Profil an und in einem anderen aus ist, funktioniert wie immer. Die Spielstände von Servern (`Saves/Multiplayer`), die Logs des Spiels, Server und die Dateien der App und des Links werden auch nicht getrennt.
 
-Große Daten, die keine Einstellung sind, werden beim Abtrennen nicht kopiert: Eine einzelne Datei über 20 MB oder ein Ordner über 50 MB (der Cache einer Mod, Aufnahmen oder Dumps) bleibt **gemeinsam**, ab dann für jedes Profil gleich, damit Abtrennen nie die Festplatte füllt. Die eigenen Optionen und Tasten des Spiels werden immer kopiert, egal wie groß. Was gemeinsam geblieben ist, steht in `Zomboid/PZModStudio_ProfileSavesShared.json`.
+Beim Abtrennen eines Profils kopiert die App die Spieloptionen und Mod-Einstellungen, außer einer Datei über 20 MB oder einem Ordner über 50 MB, der keine Spieleinstellung ist: Den nutzen alle Profile gemeinsam. `Zomboid/PZModStudio_ProfileSavesShared.json`
 
 Beim Profilwechsel legt die App alles durch Umbenennen an seinen Platz, nichts wird kopiert. Das tut sie nur, während Project Zomboid geschlossen ist: das Spiel und auch jeder Project-Zomboid-Server auf diesem PC (der Server des Studios aus dem Bildschirm Server oder einer, der von Hand gestartet wurde). Läuft einer, sagt die App welcher und bittet dich, ihn zuerst zu schließen. Was zu den anderen Profilen gehört, wartet in `Zomboid/PZModStudio_ProfileSaves`. Geht der PC mitten in einem Wechsel aus, beendet die App ihn beim nächsten Öffnen.
 
 Jeder Spielstand und jede Einstellung, die die App verschiebt, kopiert oder in den Backups aufbewahrt, steht im Log des Studios (`Zomboid/PZModStudio_Logs/studio.log`, Zeilen mit `[Profiles]`), von wo nach wo, sodass du nachsehen kannst, wohin ein scheinbar fehlender Spielstand gegangen ist.
 
-**Nicht mehr abtrennen** legt seine Spielstände zu den gemeinsamen und holt die gemeinsamen Optionen und Mod-Einstellungen zurück; die eigenen des Profils werden in `Zomboid/PZModStudio_Backups/ProfileSettings` aufbewahrt, nichts wird überschrieben. Das Löschen des Profils tut dasselbe, sodass nie ein Spielstand oder eine Einstellung verloren geht.
+**Gemeinsame Spielstände und Einstellungen nutzen…** Die Einzelspielerwelten werden gemeinsam genutzt. Studio sichert die bisherigen Einstellungen und stellt die gemeinsamen wieder her. Auch beim Löschen eines unabhängigen Profils werden dessen Welten gemeinsam genutzt.
 
 ## Bearbeiten, teilen und löschen
 
 - Der Stift-Knopf (**Dieses Profil umbenennen**) öffnet **Mod-Profil bearbeiten**: Ändere den Namen, die Beschreibung und den **Spiel-Build**. Lass den Build auf **Wie zuletzt gespielt** oder setze **Build 41** / **Build 42**. Ist ein Build gesetzt, fragt das Studio, bevor es dieses Profil auf einem anderen Build startet, auch bevor es gespielt wurde. Drück **Änderungen speichern**.
-- Der Teilen-Knopf speichert das Profil in eine `.pzpack`-Datei, die du jedem schicken kannst. Sie enthält nur die Mods, die an sind, in Reihenfolge, mit ihren Workshop-IDs. Wer sie öffnet, kann abonnieren, was ihm fehlt.
+- Exportiere eine .pzpack-Datei mit den aktiven Mods in ihrer Reihenfolge und den Workshop-IDs. Aktive Merger-Pakete des Profils, eine Sandbox-Vorlage und lokale Korrekturen sind optional. Teile die Datei privat mit Freunden. Sie können fehlende Mods abonnieren. Lade keine Merger-Pakete in den Workshop hoch.
 - Der Papierkorb-Knopf löscht das Profil nach einer Bestätigung. Werden einige seiner Workshop-Artikel von keinem anderen Profil genutzt, ist die Bestätigung ein Fenster, das sie auflistet (**Nur dieses Profil nutzt**), angehakt, mit **Alle ankreuzen** / **Keine ankreuzen**. **Löschen und deabonnieren** löscht das Profil und deabonniert die angehakten Artikel (Steam muss laufen); **Nur Profil löschen** behält sie. Artikel, die ein anderes Profil nutzt, und lokale Mods werden nie angerührt. Nutzt das Profil Patch-Pakete aus dem Mod-Merger (`Z_PZModStudio_...`), fragt eine zweite Frage, ob sie auch gelöscht werden sollen; **Abbrechen** behält sie. Gelöschte kommen mit ihren von Hand gemachten Dateien in den Papierkorb des Studios, und **Diagnose > Speicher > Die Kopien des Studios** legt sie zurück.
 
 ## Gut zu wissen

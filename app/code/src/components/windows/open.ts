@@ -1,6 +1,8 @@
 import i18next from 'i18next';
 import { openWindow } from '../../services/windows';
 
+export const openCompanion = () => openWindow({ kind: 'doctor', target: 'doctor', title: i18next.t('doctorChat.title') });
+
 export const openNewsWindow = (gid: string, title: string) => {
   if (/^\d+$/.test(gid)) openWindow({ kind: 'news', target: gid, title });
 };

@@ -7,6 +7,7 @@ import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
 import { MapCells, MapImage } from '../../types';
 import { Button, PageHeader } from '../../theme/ui';
+import { MapValidator } from './MapValidator';
 
 interface MapsModuleProps {
   paths: StudioPathsUI;
@@ -300,10 +301,10 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
   const hoverVanilla = hover ? vanillaSet.has(`${hover.x},${hover.y}`) : false;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
+    <div className="pz-renew flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
       {/* Header: the screen's name, how many map mods, the filter and reload */}
       <PageHeader icon={<MapIcon className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('maps.title')}>
-        {data && <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-slate-700 text-slate-300">{t('maps.count', { count: data.maps.length })}</span>}
+        {data && <span className="pz-chip pz-metric text-[11px] font-mono px-2 py-0.5 rounded border border-slate-700 text-slate-300">{t('maps.count', { count: data.maps.length })}</span>}
         <span className="pz-quiet flex-1 min-w-[220px] text-[11px] text-slate-400">{t('maps.blurbShort')}</span>
         <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
           <input type="checkbox" checked={onlyActive} onChange={(e) => pickOnlyActive(e.target.checked)} className="accent-emerald-500" />
@@ -314,16 +315,19 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
         </Button>
       </PageHeader>
 
-      <details className="text-[11.5px] text-slate-400">
+      <div className="pz-grid shrink-0">
+        <div className="pz-wide"><MapValidator key={`${paths.user_zomboid_dir}:${activeKey}:${changeRev}:${loading}`} paths={paths} /></div>
+        <details className="pz-narrow pz-card pz-card-s border border-line-soft p-3 text-[11.5px] text-slate-400">
         <summary className="cursor-pointer select-none text-sky-300 hover:text-sky-200 w-fit">{t('maps.howToRead')}</summary>
         <p className="mt-1.5 max-w-4xl leading-relaxed">{t('maps.blurb')}</p>
         <p className="mt-1 text-slate-500">{t('maps.howToMove')}</p>
-      </details>
+        </details>
+      </div>
       {imagesLoading && <span className="pz-quiet text-[11px] text-slate-500 flex items-center gap-1"><RefreshCw className="w-3 h-3 animate-spin" />{t('maps.loadingImage')}</span>}
 
       {(nowClashes.length > 0 || nowTiledef.length > 0) && (
-        <div className="space-y-1.5">
-          <div className="pz-label text-[11px] font-bold uppercase tracking-wider text-red-300">{t('maps.actNow')}</div>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] gap-2 [overflow-wrap:anywhere]">
+          <div className="col-span-full pz-label text-[11px] font-bold uppercase tracking-wider text-red-300">{t('maps.actNow')}</div>
           {nowClashes.map((c) => (
             <div key={`${c.a}|${c.b}`} className={`pz-card rounded-md border px-3 py-2 text-xs ${c.both_active ? 'border-red-700/70 bg-red-950/40 text-red-200' : 'border-amber-700/60 bg-amber-950/30 text-amber-200'}`}>
               <div className="flex items-start gap-2">
@@ -353,7 +357,7 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
             <Info className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
             {t('maps.ifLine', { count: ifClashes.length + ifTiledef.length })}
           </summary>
-          <div className="border-t border-slate-800 px-3 py-2 space-y-2">
+          <div className="border-t border-slate-800 px-3 py-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] gap-3 [overflow-wrap:anywhere]">
             {ifClashes.map((c) => (
               <div key={`${c.a}|${c.b}`}>
                 <div>{t('maps.clashIf', { a: c.a, b: c.b, count: c.cells.length })}</div>
@@ -373,11 +377,11 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
         </details>
       )}
 
-      {data && data.maps.length === 0 && <div className="pz-quiet p-8 text-center text-slate-500 text-xs">{t('maps.none')}</div>}
+      {data && data.maps.length === 0 && <div className="pz-empty pz-quiet p-8 text-center text-slate-500 text-xs">{t('maps.none')}</div>}
 
       {data && (
-        <div className="flex flex-col xl:flex-row gap-4 items-start">
-          <div className="flex-[3] min-w-0 w-full">
+        <div className="pz-grid shrink-0">
+          <div className="pz-wide min-w-0 w-full">
             <div ref={box} data-help="maps.view" className="pz-panel pz-surface-solid relative overflow-hidden">
               <canvas
                 ref={canvas}
@@ -414,7 +418,7 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
             </div>
           </div>
 
-          <div data-help="maps.list" className="flex-1 min-w-[260px] space-y-1.5">
+          <div data-help="maps.list" className="pz-narrow min-w-0 space-y-1.5 overflow-y-auto pr-1 [overflow-wrap:anywhere]" style={{ maxHeight: VIEW_HEIGHT }}>
             {maps.map((m) => {
               const id = `${m.mod_id}/${m.folder}`;
               const off = hidden.has(id);
@@ -455,7 +459,7 @@ export const MapsModule: React.FC<MapsModuleProps> = ({ paths, activeKey, onShow
           {related.length === 0 ? (
             <div className="pz-quiet text-xs text-slate-500">{t('maps.noRelated')}</div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-2">
               {related.map((r) => (
                 <button data-tone="neutral" key={r.mod_id} onClick={() => onShowMod(r.mod_id)} title={t('maps.showInList')} className={`pz-btn text-left rounded-md border border-slate-800 bg-slate-900/70 px-3 py-2 hover:border-emerald-700/70 hover:bg-slate-900 cursor-pointer ${r.active ? '' : 'opacity-60'}`}>
                   <div className="flex items-center gap-2 min-w-0">
@@ -482,7 +486,7 @@ const ModButtons: React.FC<{ mods: [string, string, boolean][]; offer: boolean; 
   return (
     <div className="flex flex-wrap gap-1.5 mt-2 ml-6">
       {mods.map(([id, name, on]) => (
-        <span key={id} className="inline-flex rounded-md border border-slate-700/80 bg-slate-950/60 overflow-hidden">
+        <span key={id} className="inline-flex max-w-full flex-wrap rounded-md border border-slate-700/80 bg-slate-950/60 overflow-hidden">
           <button onClick={() => onShowMod(id)} title={t('maps.showInList')} className="flex items-center gap-1 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer">
             <ListOrdered className="w-3 h-3" />
             {name}

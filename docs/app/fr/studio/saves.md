@@ -9,7 +9,7 @@ Vos sauvegardes de Project Zomboid et leurs copies de secours. Le Studio fait to
 
 ## Les sauvegardes de chaque profil
 
-Chaque profil a ses propres sauvegardes. Une sauvegarde appartient au profil qui était actif quand vous y avez joué la dernière fois avec le Studio ouvert ; une sauvegarde jouée sans lui n'appartient à un profil que si les mods de ce profil sont exactement ceux de la sauvegarde. Une sauvegarde n'est jamais déplacée vers un autre profil.
+L’étiquette de profil aide à filtrer la liste. Seuls les mondes du dossier de jeu actuel peuvent être chargés. Fermez le jeu et changez de profil pour voir les mondes d’un autre profil indépendant.
 
 - Cet écran montre les sauvegardes du profil actif. **Tout afficher (N de plus)** ajoute les sauvegardes des autres profils et celles sans profil, chacune avec une pastille **Profil : <name>** ou **Aucun profil**. **Seulement celles de <name>** revient aux sauvegardes du profil actif.
 - La sauvegarde d'un serveur s'affiche sous son adresse (`ip:port`) avec une pastille **En ligne**, et appartient au profil avec lequel vous avez rejoint ce serveur depuis **Serveurs** (le Link ne tourne pas sur un serveur, donc le Studio se fie à sa propre liste de serveurs).

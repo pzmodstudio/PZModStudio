@@ -62,3 +62,4 @@ Every server and sandbox option, as the game shows them: by page, with its help,
 - [Restarts and players](help:servers-restarts): scheduled restarts, kicking and banning.
 - [Mods and sync](help:servers-mods-sync): write your mod list into the server's `.ini`.
 - [Discord and the server's bot](help:servers-discord): post the server's news to a channel.
+- [Java permissions · ZombieBuddy](help:java-permissions)

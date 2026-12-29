@@ -66,7 +66,7 @@ pub fn analyze(log: &str, packages: impl Fn(&str) -> Vec<String>) -> Vec<Exclude
     let mut out: Vec<ExcludedMod> = Vec::new();
     for line in log.lines() {
         let Some(rest) = after(line, "[ZB] Excluded: ") else { continue };
-        let Some(open) = rest.find(" (") else { continue };
+        let Some(open) = rest.rfind("mod.info (").map(|i| i + "mod.info".len()).or_else(|| rest.find(" (")) else { continue };
         // "(blocked by policy=prompt, modId=X)." ends with a full stop; "(invalid ZBS: ..., modId=X)" does not.
         let why = rest[open + 2..].trim_end().trim_end_matches('.').trim_end_matches(')');
         if why.starts_with("loaded as Java agent") {

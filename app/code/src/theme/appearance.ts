@@ -20,6 +20,7 @@ export const GLASS_TONES: GlassTone[] = ['classic', 'warm'];
 
 export interface Appearance {
   theme: ThemeId;
+  classicLayers: boolean;
   /** Glass's colours; kept when another look is chosen, so coming back to Glass finds them. */
   glassTone: GlassTone;
   /** A picture of the player's own is kept in the app's folder. */
@@ -56,6 +57,7 @@ export const APPEARANCE_EVENT = 'pzms-appearance-changed';
 
 export const defaultAppearance = (theme: ThemeId): Appearance => ({
   theme,
+  classicLayers: false,
   glassTone: 'classic',
   bgImage: false,
   bgStamp: 0,
@@ -87,6 +89,7 @@ export const parseAppearance = (raw: string | null, fallbackTheme: ThemeId): App
   }
   return {
     theme: THEMES.includes(v.theme as ThemeId) ? (v.theme as ThemeId) : base.theme,
+    classicLayers: v.classicLayers === true || (v.classicLayers === undefined && v.theme === 'classic' && v.bgImage === true),
     glassTone: v.glassTone === 'warm' ? 'warm' : 'classic',
     bgImage: v.bgImage === true,
     bgStamp: clamp(v.bgStamp, 0, Number.MAX_SAFE_INTEGER, 0),
@@ -218,6 +221,12 @@ export const resolveAppearance = (a: Appearance, env: Env, fontUrls: Record<stri
   };
 };
 
+export const layersEnabled = (a: Appearance) => a.theme === 'survival' || a.classicLayers;
+
+export const customizeLayers = (a: Appearance, patch: Partial<Appearance>): Appearance => ({
+  ...a, ...patch, classicLayers: a.theme === 'classic' || a.classicLayers,
+});
+
 const local = (): Storage | null => (typeof localStorage === 'undefined' ? null : localStorage);
 
 /** The look now. The first time on a PC it is written down at once. */
@@ -242,6 +251,7 @@ export const applyAppearance = (a: Appearance) => {
   if (typeof document === 'undefined') return;
   const { attrs, vars, textCss, fontFiles } = resolveAppearance(a, currentEnv(), loadedFontUrls());
   const root = document.documentElement;
+  root.toggleAttribute('data-classic-layers', a.theme === 'classic' && layersEnabled(a));
   for (const [k, v] of Object.entries(attrs)) root.setAttribute(k, v);
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   applyTextKindsCss(textCss, fontFiles, () => applyAppearance(a));

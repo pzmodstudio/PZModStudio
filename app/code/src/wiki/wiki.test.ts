@@ -153,6 +153,7 @@ describe('the playable workshop', () => {
   it('keeps the tested B42 map layout and recipe checks across languages', () => {
     for (const lang of WIKI_LANGS) {
       const map = wikiPage('field-map', lang)!.body;
+      for (const step of ['300 × 300', '256 × 256', 'BMP to TMX', 'Generate Lots', '.tbx', '.tmx']) expect(map).toContain(step);
       expect(map).toContain('common/media/maps/FieldLabTown');
       expect(map).not.toContain('42/media/maps/FieldLabTown');
       for (const file of ['42_40.lotheader', 'world_42_40.lotpack', 'chunkdata_42_40.bin']) expect(map).toContain(file);

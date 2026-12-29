@@ -6,7 +6,7 @@ import { STATE_STYLE } from '../../utils/issueState';
 import { STATE_TONE } from '../../theme/ui-browse';
 import { Button } from '../../theme/ui';
 
-export const PreReleaseCard: React.FC<{ call: PreReleaseCall; onOpenSteps: () => void }> = ({ call, onOpenSteps }) => {
+export const PreReleaseCard: React.FC<{ recheck?: React.ReactNode; call: PreReleaseCall; onOpenSteps: () => void }> = ({ call, onOpenSteps, recheck }) => {
   const { t } = useTranslation();
   const style = STATE_STYLE.recommended;
   const ready = call.notReady == null ? t('diag.call.pre.unknown') : call.notReady === 0 ? t('diag.call.pre.allReady') : t('diag.call.pre.notReady', { count: call.notReady });
@@ -22,6 +22,7 @@ export const PreReleaseCard: React.FC<{ call: PreReleaseCall; onOpenSteps: () =>
           <Button size="sm" onClick={onOpenSteps}>{t('diag.next.openSteps')}</Button>
         </div>
       </div>
+      {recheck}
     </div>
   );
 };

@@ -41,7 +41,7 @@ fn cell(s: &str) -> String {
     s.replace('|', "/").replace('\n', " ")
 }
 
-pub fn markdown(cases: &[Case], results: &[Vec<Check>], date: &str, version: &str, calibration: &str) -> String {
+pub fn markdown(cases: &[Case], results: &[Vec<Check>], date: &str, version: &str, calibration: &str, comparison: &super::baseline::Comparison) -> String {
     let sets = [Some("tune"), Some("held"), None];
     let n = |s: &str| cases.iter().filter(|c| c.set == s).count();
     let mut out = String::new();
@@ -63,12 +63,27 @@ pub fn markdown(cases: &[Case], results: &[Vec<Check>], date: &str, version: &st
     out.push_str(&format!("| **All checks** | {} | {} | {} |\n", all[0], all[1], all[2]));
     let tally = |f: &dyn Fn(&Check) -> bool| -> Vec<String> { sets.iter().map(|s| count(pick(cases, results, *s), f).to_string()).collect() };
     let alarms = tally(&|c: &Check| c.alarm);
+    let right = tally(&|c: &Check| c.ok);
+    let wrong = tally(&|c: &Check| !c.ok);
+    let extra: Vec<usize> = sets.iter().map(|s| pick(cases, results, *s).map(|c| c.extra_actions).sum()).collect();
+    let abstained: Vec<_> = sets.iter().map(|s| ratio(pick(cases, results, *s).filter(|c| c.abstention))).collect();
+    let effective: Vec<_> = sets.iter().map(|s| ratio(pick(cases, results, *s).filter(|c| c.expected_success))).collect();
+    out.push_str(&format!("| Correct answers | {} | {} | {} |\n", right[0], right[1], right[2]));
+    out.push_str(&format!("| Incorrect answers | {} | {} | {} |\n", wrong[0], wrong[1], wrong[2]));
+    out.push_str(&format!("| Unnecessary recommendations | {} | {} | {} |\n", extra[0], extra[1], extra[2]));
+    out.push_str(&format!("| Correct abstentions when no suspect was expected | {} | {} | {} |\n", abstained[0], abstained[1], abstained[2]));
+    out.push_str(&format!("| Effective fixes recognised in replays | {} | {} | {} |\n", effective[0], effective[1], effective[2]));
     let closed = tally(&|c: &Check| c.early && c.metric == "closed");
     let worked = tally(&|c: &Check| c.early && c.metric == "fix");
     out.push_str(&format!("| False alarms (lower is better) | {} | {} | {} |\n", alarms[0], alarms[1], alarms[2]));
     out.push_str(&format!("| Closed too early (lower is better) | {} | {} | {} |\n", closed[0], closed[1], closed[2]));
     out.push_str(&format!("| Fix called \"worked\" too early (lower is better) | {} | {} | {} |\n\n", worked[0], worked[1], worked[2]));
     out.push_str(&format!("{}\n\n", calibration));
+    out.push_str(&format!("## Version {} compared with {}\n\n{} baseline cases present, {} additional cases, {} regressions.\n\n", version, comparison.version, comparison.covered, comparison.additional, comparison.regressions.len()));
+    for entry in &comparison.regressions {
+        out.push_str(&format!("- {}\n", cell(entry)));
+    }
+    out.push('\n');
     out.push_str("## Cases\n\n| Case | Set | Right | What went wrong |\n|---|---|---|---|\n");
     for (case, checks) in cases.iter().zip(results) {
         let wrong: Vec<String> = checks.iter().filter(|c| !c.ok).map(|c| format!("{}: {}", c.metric, cell(&c.note))).collect();

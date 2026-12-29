@@ -7,6 +7,10 @@
 //! one row per problem: file, line, column, what the parser said.
 
 pub mod commands;
+mod project;
+pub mod lab;
+mod lab_files;
+pub use project::ProjectFile;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -714,6 +718,10 @@ pub struct NewMod {
     /// "42" always; "41" too when the root mod.info is wanted.
     #[serde(default)]
     pub builds: Vec<String>,
+    #[serde(default)]
+    pub client_lua: String,
+    #[serde(default)]
+    pub project_files: Vec<ProjectFile>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -751,8 +759,8 @@ pub fn mod_info_text(m: &NewMod, build: &str) -> String {
 
 /// A plain dark PNG, `w` by `h`, for the poster until the modder has one.
 fn plain_png(path: &Path, w: u32, h: u32) -> Result<(), String> {
-    let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
-    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), w, h);
+    let file = std::fs::File::create_new(path).map_err(|e| e.to_string())?;
+    let mut encoder = png::Encoder::new(file, w, h);
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
@@ -764,23 +772,45 @@ fn plain_png(path: &Path, w: u32, h: u32) -> Result<(), String> {
             data.extend_from_slice(if edge { &[16, 185, 129] } else { &[15, 23, 42] });
         }
     }
-    writer.write_image_data(&data).map_err(|e| e.to_string())
+    writer.write_image_data(&data).map_err(|e| e.to_string())?;
+    writer.finish().map_err(|e| e.to_string())
 }
 
 /// Makes the mod under `Zomboid/mods`, refusing an id that is not a plain name or a folder that exists.
 pub fn create_mod(user_zomboid_dir: &str, m: &NewMod) -> Result<CreatedMod, String> {
     let id = m.id.trim();
-    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+    if id.is_empty() || project::reserved(id) || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Err("The id is the folder and the list entry: letters, digits, _ and - only.".to_string());
     }
     if m.name.trim().is_empty() {
         return Err("The mod needs a name.".to_string());
     }
-    let mods_dir = crate::zomboid_folder::resolve(user_zomboid_dir)?.join("mods");
+    let home = crate::zomboid_folder::resolve(user_zomboid_dir)?;
+    let mods_dir = home.join("mods");
     let root = mods_dir.join(id);
-    if root.exists() {
+    if root.symlink_metadata().is_ok() {
         return Err(format!("There is already a folder {} in Zomboid/mods.", id));
     }
+    if !m.project_files.is_empty() {
+        if !m.client_lua.is_empty() || m.builds.iter().any(|b| b != "42") {
+            return Err("project".into());
+        }
+        if let Some(error) = project::check(&m.project_files)?.into_iter().find(|e| !e.is_empty()) {
+            return Err(error);
+        }
+    }
+    if !m.client_lua.trim().is_empty() {
+        if m.client_lua.len() > 65536 { return Err("Lua > 64 KiB".into()); }
+        if let Some(error) = crate::diff_engine::lua::validate_lua_syntax(&m.client_lua).error_message { return Err(error); }
+    }
+    std::fs::create_dir_all(&mods_dir).map_err(|e| e.to_string())?;
+    let files = project::stage(&root, |dir| write_template(dir, m))?;
+    Ok(CreatedMod { folder: root.to_string_lossy().to_string(), files })
+}
+
+fn write_template(root: &Path, m: &NewMod) -> Result<Vec<String>, String> {
+    use std::io::Write;
+    let id = m.id.trim();
     let want_41 = m.builds.iter().any(|b| b == "41");
     let mut files = Vec::new();
     let mut put = |rel: &str, text: &str| -> Result<(), String> {
@@ -788,7 +818,7 @@ pub fn create_mod(user_zomboid_dir: &str, m: &NewMod) -> Result<CreatedMod, Stri
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&path, text).map_err(|e| format!("{}: {}", path.display(), e))?;
+        std::fs::File::create_new(&path).and_then(|mut file| file.write_all(text.as_bytes())).map_err(|e| format!("{}: {}", path.display(), e))?;
         files.push(rel.replace('\\', "/"));
         Ok(())
     };
@@ -801,7 +831,13 @@ pub fn create_mod(user_zomboid_dir: &str, m: &NewMod) -> Result<CreatedMod, Stri
         quoted = lua_quoted_body(&one_line(&m.name)),
         id = id
     );
-    put(&format!("42/media/lua/client/{}_Client.lua", id), &hello)?;
+    if m.project_files.is_empty() {
+        put(&format!("42/media/lua/client/{}_Client.lua", id), if m.client_lua.trim().is_empty() { &hello } else { &m.client_lua })?;
+    } else {
+        for file in &m.project_files {
+            put(&file.path, &file.content)?;
+        }
+    }
     put("42/media/scripts/README.txt", "Item, recipe and vehicle scripts go here, as <name>.txt files in `module Base { ... }` blocks.\r\n")?;
     put("common/media/lua/shared/README.txt", "What every build shares: Lua loaded before client and server code, translations under translate/.\r\n")?;
     if want_41 {
@@ -815,7 +851,7 @@ pub fn create_mod(user_zomboid_dir: &str, m: &NewMod) -> Result<CreatedMod, Stri
         plain_png(&root.join(rel), 256, 256)?;
         files.push(rel.to_string());
     }
-    Ok(CreatedMod { folder: root.to_string_lossy().to_string(), files })
+    Ok(files)
 }
 
 #[cfg(test)]
@@ -829,7 +865,7 @@ mod template_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("mods")).unwrap();
         let z = dir.to_string_lossy().to_string();
-        let m = NewMod { id: "MyMod".into(), name: "My Mod".into(), author: "Me".into(), description: "Line one\n\nLine two".into(), builds: vec!["42".into()] };
+        let m = NewMod { project_files: Vec::new(), client_lua: String::new(), id: "MyMod".into(), name: "My Mod".into(), author: "Me".into(), description: "Line one\n\nLine two".into(), builds: vec!["42".into()] };
         let made = create_mod(&z, &m).unwrap();
         let root = dir.join("mods/MyMod");
         let info = std::fs::read_to_string(root.join("42/mod.info")).unwrap();
@@ -843,6 +879,9 @@ mod template_tests {
         assert!(looks_like_a_mod(&root));
         assert!(create_mod(&z, &m).is_err(), "the same folder twice is refused");
         assert!(create_mod(&z, &NewMod { id: "bad id".into(), ..m.clone() }).is_err());
+        assert!(create_mod(&z, &NewMod { id: "BadLua".into(), client_lua: "local =".into(), ..m.clone() }).is_err());
+        let draft = create_mod(&z, &NewMod { id: "Draft".into(), client_lua: "local x = 1".into(), ..m.clone() }).unwrap();
+        assert_eq!(std::fs::read_to_string(std::path::Path::new(&draft.folder).join("42/media/lua/client/Draft_Client.lua")).unwrap(), "local x = 1");
         let both = NewMod { id: "Both".into(), builds: vec!["41".into(), "42".into()], ..m.clone() };
         create_mod(&z, &both).unwrap();
         let root41 = std::fs::read_to_string(dir.join("mods/Both/mod.info")).unwrap();
@@ -872,7 +911,9 @@ const MAP_TOOL_EXES: [&str; 2] = if cfg!(windows) { ["TileZed.exe", "WorldEd.exe
 fn map_tool_dirs(configured: &[String]) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
     for c in configured.iter().map(|c| c.trim()).filter(|c| !c.is_empty()) {
-        dirs.push(PathBuf::from(c));
+            if let Ok(path) = std::path::absolute(c) {
+                dirs.push(path);
+            }
     }
     let homes: Vec<PathBuf> = [std::env::var_os("USERPROFILE"), std::env::var_os("HOME")].into_iter().flatten().map(PathBuf::from).collect();
     for home in &homes {
@@ -890,21 +931,28 @@ fn map_tool_dirs(configured: &[String]) -> Vec<PathBuf> {
 /// folder of its own more often than not).
 pub fn find_map_tools(configured: &[String]) -> MapTools {
     let mut tools = MapTools::default();
+    let preferred = configured.get(1).map(|s| s.trim()).filter(|s| !s.is_empty()).and_then(|p| std::path::absolute(p).ok());
+    let mut checked_preferred = preferred.is_none();
     for dir in map_tool_dirs(configured) {
+        let use_here = preferred.as_ref() == Some(&dir);
+        checked_preferred |= use_here;
         tools.searched.push(dir.to_string_lossy().to_string());
         let mut candidates = vec![dir.clone()];
         if let Ok(entries) = std::fs::read_dir(&dir) {
             candidates.extend(entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()));
         }
+        candidates[1..].sort();
+        let mut prefer_world = use_here;
         for c in candidates {
             if tools.tilezed.is_none() && c.join(MAP_TOOL_EXES[0]).is_file() {
                 tools.tilezed = Some(c.join(MAP_TOOL_EXES[0]).to_string_lossy().to_string());
             }
-            if tools.worlded.is_none() && c.join(MAP_TOOL_EXES[1]).is_file() {
+            if (tools.worlded.is_none() || prefer_world) && c.join(MAP_TOOL_EXES[1]).is_file() {
+                prefer_world = false;
                 tools.worlded = Some(c.join(MAP_TOOL_EXES[1]).to_string_lossy().to_string());
             }
         }
-        if tools.tilezed.is_some() && tools.worlded.is_some() {
+        if checked_preferred && tools.tilezed.is_some() && tools.worlded.is_some() {
             break;
         }
     }
@@ -918,7 +966,7 @@ pub fn launch_map_tool(exe: &str) -> Result<(), String> {
     if !MAP_TOOL_EXES.iter().any(|e| e.eq_ignore_ascii_case(name)) {
         return Err("Only TileZed.exe and WorldEd.exe are started from here.".to_string());
     }
-    if !path.is_file() {
+    if !path.is_absolute() || !path.is_file() {
         return Err(format!("{} is not there.", exe));
     }
     let mut cmd = std::process::Command::new(path);
@@ -940,7 +988,13 @@ mod map_tool_tests {
         std::fs::write(dir.join("TileZed-2024").join(MAP_TOOL_EXES[0]), b"").unwrap();
         let found = find_map_tools(&[dir.to_string_lossy().to_string()]);
         assert!(found.tilezed.as_deref().map(|p| p.ends_with(MAP_TOOL_EXES[0])).unwrap_or(false), "{:?}", found);
-        assert!(found.worlded.is_none());
+        std::fs::write(dir.join(MAP_TOOL_EXES[1]), b"").unwrap();
+        let other = dir.join("second");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join(MAP_TOOL_EXES[1]), b"").unwrap();
+        let both = find_map_tools(&[dir.display().to_string(), other.display().to_string()]);
+        assert_eq!(both.worlded, Some(other.join(MAP_TOOL_EXES[1]).display().to_string()));
+        assert_eq!(both.tilezed, found.tilezed);
         assert_eq!(found.searched[0], dir.to_string_lossy());
         assert!(launch_map_tool(&dir.join("TileZed-2024/notepad.exe").to_string_lossy()).is_err());
         assert!(launch_map_tool(&dir.join("nowhere/WorldEd.exe").to_string_lossy()).is_err());

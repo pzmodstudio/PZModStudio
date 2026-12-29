@@ -343,7 +343,7 @@
     "UI_StudioLink_modsReloaded": "已重新读取模组：已安装 {1} 个。",
     "UI_StudioLink_modsReloadedMore": "已重新读取模组：已安装 {1} 个，比之前多 {2} 个。",
     "UI_StudioLink_liveTitle": "PZ Mod Studio - 实时",
-    "UI_StudioLink_liveFps": "FPS {1}   帧 {2} ms   最长 {3} ms（10 秒）",
+    "UI_StudioLink_liveFps": "{1} 次更新/秒   {2} 毫秒   max {3} 毫秒 (10 s)",
     "UI_StudioLink_liveMem": "Java 内存 {1} / {2} GB",
     "UI_StudioLink_liveMemNoLimit": "Java 内存 {1} GB（已预留 {2} GB）",
     "UI_StudioLink_liveMemProcess": "游戏内存 {1} GB",
@@ -364,7 +364,7 @@
     "UI_StudioLink_liveCost": "此浮层：{1} ms/s（{2}）",
     "UI_StudioLink_liveShow": "实时浮层",
     "UI_StudioLink_liveHide": "隐藏实时浮层",
-    "UI_StudioLink_liveTip": "在游戏画面上显示 FPS、内存、Lua 耗时最多的模组和本次游戏的 Lua 错误。快捷键：游戏选项 > 模组 > PZ Mod Studio Link。",
+    "UI_StudioLink_liveTip": "在游戏画面上显示 次更新/秒、内存、Lua 耗时最多的模组和本次游戏的 Lua 错误。快捷键：游戏选项 > 模组 > PZ Mod Studio Link。",
     "UI_StudioLink_liveKeyName": "显示 / 隐藏实时浮层",
-    "UI_StudioLink_liveKeyTip": "在游戏画面上显示 FPS、内存、Lua 耗时最多的模组和本次游戏的 Lua 错误。默认没有快捷键：请选一个游戏没在用的键。"
+    "UI_StudioLink_liveKeyTip": "在游戏画面上显示 次更新/秒、内存、Lua 耗时最多的模组和本次游戏的 Lua 错误。默认没有快捷键：请选一个游戏没在用的键。"
 }

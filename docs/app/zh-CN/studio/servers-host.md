@@ -58,3 +58,4 @@ aliases: 建立服务器, 专用服务器, 启动服务器, 服务器程序, ste
 - [重启与玩家](help:servers-restarts)：定时重启、踢出和封禁。
 - [模组与同步](help:servers-mods-sync)：把你的模组列表写入服务器的 `.ini`。
 - [Discord 与服务器机器人](help:servers-discord)：把服务器动态发到频道。
+- [Java 权限 · ZombieBuddy](help:java-permissions)

@@ -62,7 +62,11 @@ fn suspect_check(want: &Value, l: &Learned, build: &str, now: u64) -> Check {
     let named: Vec<String> = got.first().map(|s| std::iter::once(s.mod_id.clone()).chain(s.together.clone()).collect()).unwrap_or_default();
     let said = got.first().map(|s| format!("{} ({}, {}/{} bad with it)", s.mod_id, s.confidence, s.with_bad, s.with)).unwrap_or_else(|| "none".into());
     match want.as_str().filter(|m| *m != "none") {
-        None => Check::new("suspect", got.is_empty(), format!("want none, brain: {}", said)).alarm(!got.is_empty()),
+        None => {
+            let mut check = Check::new("suspect", got.is_empty(), format!("want none, brain: {}", said)).alarm(!got.is_empty());
+            check.abstention = true;
+            check
+        }
         Some(m) => Check::new("suspect", named.iter().any(|n| n == m), format!("want {}, brain: {}", m, said)),
     }
 }
@@ -120,7 +124,9 @@ pub fn run(case: &Case) -> Vec<Check> {
         let o = real::fix_outcome(&l, &rec);
         let said = o.verdict == "worked";
         let note = format!("{} {}: want worked={}, brain {} ({} after, {}/{} bad before)", f.mod_id, f.action, f.worked, o.verdict, o.after, o.before_bad, o.before);
-        out.push(Check::new("fix", said == f.worked, note).early(said && !f.worked));
+        let mut check = Check::new("fix", said == f.worked, note).early(said && !f.worked);
+        check.expected_success = f.worked;
+        out.push(check);
     }
     if let Some(want) = &case.expect.game_update {
         let got = real::game_update(&l, build, &now).map(|i| i.mods).unwrap_or_default();

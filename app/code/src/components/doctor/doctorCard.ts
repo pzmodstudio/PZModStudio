@@ -1,16 +1,15 @@
+import type { SuggestedGroup } from '../../utils/doctorPick';
 import type { TFunction } from 'i18next';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import type { BrainOverview, ModInfo, ModMeta } from '../../types';
-import type { FeedbackTarget } from '../../services/doctorMemory';
-import { TauriService } from '../../services/tauri';
-import { noteChange } from '../../services/changes';
+import { applyDoctor, toggleDoctor, type Scope } from './doctorActions';
 import { cardText } from '../../i18n/backendText';
 import { day } from '../../utils/brain';
 
 export interface DoctorAction {
   label: string;
   kind: 'nav' | 'change';
-  run: () => Promise<string | void>;
+  run: () => Promise<string | void | null>;
 }
 
 export interface DoctorCard {
@@ -19,10 +18,12 @@ export interface DoctorCard {
   lines?: string[];
   actions?: DoctorAction[];
   source?: string;
-  judge?: FeedbackTarget;
+  modId?: string;
+  suggestions?: SuggestedGroup[];
 }
 
 export interface DoctorCtx {
+  scope?: Scope;
   paths: StudioPathsUI;
   mods: ModInfo[];
   modsNow: () => ModInfo[];
@@ -38,58 +39,22 @@ export interface DoctorCtx {
   onModsChanged?: () => void;
 }
 
-type Call = { tool: string; args: Record<string, unknown> };
-interface Undo {
-  label: string;
-  calls: Call[];
-  toggle?: string;
-}
-
-const stack: Undo[] = [];
-const subs = new Set<() => void>();
-const emit = () => subs.forEach((f) => f());
-
-export const doctorUndo = {
-  last: (): Undo | undefined => stack[stack.length - 1],
-  push: (u: Undo) => {
-    stack.push(u);
-    emit();
-  },
-  pop: () => {
-    stack.pop();
-    emit();
-  },
-  subscribe: (fn: () => void) => {
-    subs.add(fn);
-    return () => void subs.delete(fn);
-  },
-};
-
-const runCalls = async (ctx: DoctorCtx, calls: Call[]) => {
-  for (const c of calls) await TauriService.doctorTool(c.tool, { user_zomboid_dir: ctx.paths.user_zomboid_dir, ...c.args }, true);
-  noteChange('other');
-  await ctx.refreshMeta();
-};
-
 export const nav = (label: string, run: () => void): DoctorAction => ({ label, kind: 'nav', run: async () => run() });
 
-export const change = (ctx: DoctorCtx, label: string, calls: Call[], inverse?: Call[]): DoctorAction => ({
+export function annotation(ctx: DoctorCtx, label: string, details: string[], value: Record<string, unknown>) {
+  if (!ctx.scope) throw new Error(ctx.t('execution.failed'));
+  return applyDoctor(ctx.t, ctx.scope, label, [label, ...details], 'doctor_annotation_cmd', { annotation: value }, ctx.refreshMeta);
+}
+
+export const notesAction = (ctx: DoctorCtx, label: string, rows: [string, string][]): DoctorAction => ({
   label,
   kind: 'change',
   run: async () => {
-    await runCalls(ctx, calls);
-    if (inverse) doctorUndo.push({ label, calls: inverse });
-    return ctx.t('doctorChat.done');
+    const entries = rows.map(([id, text]) => [id, ctx.meta?.studio_notes?.[id] ?? '', text]);
+    const folder = await annotation(ctx, label, [ctx.t('execution.notes'), ...entries.map(([id, was, text]) => id + '\n' + (was ? was + ' → ' : '') + text)], { kind: 'notes', entries });
+    return folder ? ctx.t('execution.saved') + ' ' + folder : null;
   },
 });
-
-export const undoLast = async (ctx: DoctorCtx) => {
-  const last = doctorUndo.last();
-  if (!last) return;
-  doctorUndo.pop();
-  if (last.toggle) ctx.onToggleMod?.(last.toggle);
-  if (last.calls.length) await runCalls(ctx, last.calls);
-};
 
 export const showMod = (ctx: DoctorCtx, m: ModInfo | undefined): DoctorAction | null =>
   m && ctx.onShowInModList ? nav(ctx.t('doctorChat.nav.showInList', { mod: m.name }), () => ctx.onShowInModList?.(m.mod_id)) : null;
@@ -101,12 +66,9 @@ export const toggle = (ctx: DoctorCtx, m: ModInfo, on: boolean): DoctorAction | 
     label,
     kind: 'change',
     run: async () => {
-      const now = ctx.modsNow().find((x) => x.mod_id === m.mod_id);
-      if (now && now.enabled !== on) {
-        ctx.onToggleMod?.(m.mod_id);
-        doctorUndo.push({ label, calls: [], toggle: m.mod_id });
-      }
-      return ctx.t('doctorChat.done');
+      if (!ctx.scope || !ctx.onModsChanged) throw new Error(ctx.t('execution.failed'));
+      const folder = await toggleDoctor(ctx.t, ctx.scope, ctx.modsNow(), m.mod_id, on, ctx.onModsChanged);
+      return folder ? ctx.t('execution.saved') + ' ' + folder : null;
     },
   };
 };

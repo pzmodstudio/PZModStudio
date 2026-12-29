@@ -5,6 +5,10 @@ use std::fs;
 
 fn m(session: u64, fps: f64, p95: u64, vanilla: bool, profile: Option<&str>, mods: &[&str]) -> Measurement {
     Measurement {
+        metric_version: METRIC_VERSION,
+        source: "link".into(),
+        mode: "normal".into(),
+        interval_p95_upper_ms: Some(p95),
         session,
         ended: session + 600,
         build: "42.22.2".into(),
@@ -16,20 +20,24 @@ fn m(session: u64, fps: f64, p95: u64, vanilla: bool, profile: Option<&str>, mod
         folder: if vanilla { "vanilla".into() } else { "zomboid".into() },
         fps_median: fps,
         fps_low: fps * 0.8,
-        frame_p95_ms: Some(p95),
         worst_ms: Some(p95 * 2),
         minutes: 10.0,
         ..Default::default()
     }
 }
 
-fn snap(fps: f64, worst: u64, heap: u64, ram: u64) -> LiveSnapshot {
+fn snap(at: u64, fps: f64, worst: u64, heap: u64, ram: u64) -> LiveSnapshot {
     LiveSnapshot {
         running: true,
         pid: Some(42),
         ram_mb: Some(ram),
         ram_max_mb: Some(8192),
-        link: Some(LinkLive { fps, worst_ms: worst, heap_mb: Some(heap), ..Default::default() }),
+        link: Some(LinkLive {
+            sampled_ms: at * 1000,
+            mode: "normal".into(),
+            intervals: vec![0, 95, 4, 0, 1, 0, 0, 0, 0, 0],
+            fps, worst_ms: worst, heap_mb: Some(heap), ..Default::default()
+        }),
         ..Default::default()
     }
 }
@@ -90,15 +98,16 @@ fn a_session_sums_up_only_its_time_in_a_game() {
     for i in 0..100u64 {
         let fps = if i < 5 { 20.0 } else { 60.0 };
         let worst = if i == 50 { 400 } else { 30 + (i % 10) };
-        acc.add(&snap(fps, worst, 2000 + i, 5000 + i), 1002 + i * 2);
+        acc.add(&snap(1002 + i * 2, fps, worst, 2000 + i, 5000 + i), 1002 + i * 2);
     }
-    assert!((acc.minutes() - 100.0 * 2.0 / 60.0).abs() < 1e-9);
+    assert!((acc.minutes() - 99.0 * 2.0 / 60.0).abs() < 1e-9);
     let ctx = Context { build: "42.22.2".into(), loaded: vec!["Z_StudioLink".into(), "ModA".into(), "PZModStudio_Profiler".into()], log_read: true, ..Default::default() };
     let r = acc.measurement(&ctx);
     assert_eq!(r.fps_median, 60.0);
     assert_eq!(r.fps_low, 20.0, "the slowest 5 %");
     assert_eq!(r.worst_ms, Some(400));
-    assert_eq!(r.frame_p95_ms, Some(39));
+    assert_eq!(r.frame_p95_ms, None);
+    assert_eq!(r.interval_p95_upper_ms, Some(16));
     assert_eq!(r.heap_peak_mb, Some(2099));
     assert_eq!(r.ram_peak_mb, Some(5099), "the menu's reading does not count");
     assert_eq!(r.ram_max_mb, Some(8192));
@@ -109,6 +118,71 @@ fn a_session_sums_up_only_its_time_in_a_game() {
     assert!(acc.measurement(&alone).vanilla);
     // A log not read says nothing of the mods.
     assert!(!acc.measurement(&Context::default()).vanilla);
+}
+
+#[test]
+fn counts_unique_writes_and_excludes_mixed_paused_or_unobserved_time() {
+    let mut a = Acc::new(3, 100, "z".into(), "zomboid");
+    let s = snap(100, 45.0, 44, 100, 1024);
+    a.add(&s, 100);
+    a.add(&s, 102);
+    a.add(&snap(103, 50.0, 40, 200, 2048), 104);
+    let mut paused = snap(105, 2.0, 1000, 500, 4000);
+    paused.link.as_mut().unwrap().mode = "paused".into();
+    a.add(&paused, 105);
+    a.add(&snap(107, 55.0, 60, 300, 2048), 107);
+    let mut gap = snap(115, 0.0, 0, 0, 0);
+    let l = gap.link.as_mut().unwrap();
+    l.mode = "unknown".into();
+    l.gap_ms = 7500;
+    a.add(&gap, 115);
+    a.add(&snap(116, 60.0, 20, 250, 2048), 116);
+    a.add(&snap(200, 65.0, 20, 250, 2048), 200);
+    assert_eq!(a.measured_ms, 3000);
+    assert_eq!(a.fps, [45.0, 50.0, 55.0, 60.0, 65.0]);
+    assert_eq!(a.intervals[1], 475);
+    assert_eq!(a.measurement(&Context::default()).gap_ms, 7500);
+}
+
+#[test]
+fn old_data_stays_readable_and_out_of_comparisons() {
+    let mut row = serde_json::to_value(m(1, 60.0, 16, true, None, &[])).unwrap();
+    for key in ["metric_version", "source", "mode", "interval_p95_upper_ms", "gap_ms"] {
+        row.as_object_mut().unwrap().remove(key);
+    }
+    row["frame_p95_ms"] = 300.into();
+    let old: Measurement = serde_json::from_value(row).unwrap();
+    let mut file = PerformanceFile::default();
+    record(&mut file, old);
+    record(&mut file, m(2, 40.0, 25, false, Some("a"), &["A"]));
+    let v = view(&file, None, None);
+    assert_eq!(v.history[1].frame_p95_ms, Some(300));
+    assert!(v.profiles[0].vs_baseline.is_none() && v.baseline.is_none());
+    assert_eq!(v.suggestion.unwrap().code, "measure_vanilla");
+}
+
+#[test]
+fn a_missing_match_or_unexplained_slowdown_never_gives_an_all_clear() {
+    let mut f = PerformanceFile::default();
+    record(&mut f, m(1, 60.0, 16, true, None, &[]));
+    let mut slow = m(2, 35.0, 50, false, Some("a"), &["A"]);
+    slow.profiler = true;
+    record(&mut f, slow.clone());
+    assert_eq!(view(&f, None, None).suggestion.unwrap().code, "inconclusive");
+    slow.mode = "mp".into();
+    record(&mut f, slow);
+    let v = view(&f, None, None);
+    assert!(v.profiles[0].vs_baseline.is_none());
+    assert_eq!(v.suggestion.unwrap().code, "inconclusive");
+}
+
+#[test]
+fn a_last_spike_or_change_in_build_cannot_establish_a_trend() {
+    let mut s = vec![m(1, 60.0, 16, false, Some("a"), &[]), m(2, 60.0, 16, false, Some("a"), &[]), m(3, 30.0, 50, false, Some("a"), &[])];
+    assert!(trend(&s.iter().collect::<Vec<_>>()).is_none());
+    s.push(m(4, 30.0, 50, false, Some("a"), &[]));
+    s[3].build = "42.23.0".into();
+    assert!(trend(&s.iter().collect::<Vec<_>>()).is_none());
 }
 
 #[test]
@@ -126,7 +200,8 @@ fn the_profilers_readings_give_the_mods_costing_most() {
         ..Default::default()
     };
     for i in 0..10 {
-        acc.add(&LiveSnapshot { running: true, pid: Some(1), profiler: Some(prof(2.0, 6.0 + i as f64)), ..Default::default() }, i * 2);
+        let sample = ProfilerLive { sampled_ms: (i + 1) * 2000, ..prof(2.0, 6.0 + i as f64) };
+        acc.add(&LiveSnapshot { running: true, pid: Some(1), profiler: Some(sample), ..Default::default() }, (i + 1) * 2);
     }
     let r = acc.measurement(&Context::default());
     assert!(r.profiler);
@@ -298,7 +373,7 @@ fn a_session_in_the_studios_folder_is_kept_as_the_game_alone_when_it_closes() {
     let before = tree(&primary);
     // Four minutes in a game, then the game closes.
     for i in 0..120u64 {
-        observe(&primary, Some(&d), &snap(60.0, 25, 1500, 4000), 10_000 + i * 2);
+        observe(&primary, Some(&d), &snap(10_000 + i * 2, 60.0, 25, 1500, 4000), 10_000 + i * 2);
     }
     assert!(current().is_some_and(|c| c.enough && c.folder == "vanilla"));
     observe(&primary, None, &LiveSnapshot::default(), 10_300);

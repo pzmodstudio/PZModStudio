@@ -3,11 +3,26 @@ id: test-your-mod
 part: modding
 version: 2
 order: 6
-aliases: test, debug, testing, check files, live reload, errors, console
+aliases: test, debug, testing, check files, live reload, errors, console, F7, F8, F9, F10, F11, Seam Editor, World Map Editor, Animation Viewer
 help: 
 related: developer, monitor, save-mod-list
 ---
 # Test your mod
+
+## Debug editors in Build 42
+
+Launch in Debug and enter a disposable solo world. These shortcuts depend on the game version and keyboard focus. Close chat and text fields first.
+
+- **F7** · Vehicle editor. Inspect wheel positions and vehicle geometry.
+- **Ctrl + F7** · Animation viewer. Check poses and transitions.
+- **Shift + F7** · Attachment editor. Check how an object sits in the hand or on the body.
+- **F8** · World map editor. Inspect map features and their coordinates.
+- **F9** · Seam editor. Inspect the joins between tiles.
+- **F10** · Screenshot by default. F11 toggles the Lua debugger.
+
+Avoid saving changes to original files. Compare your mod in a clean profile and check the log in Studio.
+
+## Test setup
 
 Test in a small setup, so a failure points at your mod. The Developer screen has the tools for it. [Show me](show:dev.check)
 

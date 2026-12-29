@@ -1,4 +1,5 @@
 import React from 'react';
+import { DoctorLab } from './DoctorLab';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, FileCode2, Play, Upload } from 'lucide-react';
 
@@ -7,6 +8,8 @@ export type GuideTab = 'reload' | 'check' | 'publish';
 interface Props {
   id: string;
   name: string;
+  lua?: string;
+  project?: { path: string; content: string }[];
   created: { folder: string; id: string } | null;
   form: React.ReactNode;
   onTab: (tab: GuideTab) => void;
@@ -34,7 +37,7 @@ const Step: React.FC<{ n: number; title: string; makes: string; why: string; don
   </li>
 );
 
-export const NewModGuide: React.FC<Props> = ({ id, name, created, form, onTab, onLaunchOnly, onOpenFile }) => {
+export const NewModGuide: React.FC<Props> = ({ id, name, lua, project, created, form, onTab, onLaunchOnly, onOpenFile }) => {
   const { t } = useTranslation();
   const made = !!created;
   const modId = created?.id ?? id;
@@ -46,15 +49,22 @@ export const NewModGuide: React.FC<Props> = ({ id, name, created, form, onTab, o
         <pre className={code}>{modInfoOf(modId, name)}</pre>
         {form}
       </Step>
-      <Step n={2} done={made} title={t('developer.guide.s2')} makes={t('developer.guide.s2Makes', { file: luaPath(modId) })} why={t('developer.guide.s2Why')}>
-        <pre className={code}>{luaOf(modId, name)}</pre>
+      {project?.length ? <Step n={2} done={made} title={t('projectDraft.title')} makes={t('projectDraft.file')} why={t('projectDraft.notice')}>
+        {project.map((file,i)=><div className="flex gap-2 items-center flex-wrap" key={i}>
+          <span className="font-mono break-all">{file.path}</span>
+          {made && <button type="button" className={btn} data-tone="go" onClick={()=>onOpenFile(file.path)}>{t('developer.guide.openLua')}</button>}
+        </div>)}
+      </Step> : <Step n={2} done={made} title={t('developer.guide.s2')} makes={lua?.trim() ? luaPath(modId) : t('developer.guide.s2Makes', { file: luaPath(modId) })} why={t(lua?.trim() ? 'luaDraft.test' : 'developer.guide.s2Why')}>
+        <pre className={code + ' max-h-52 overflow-auto'}>{lua?.trim() ? lua : luaOf(modId, name)}</pre>
         <div className="flex flex-wrap gap-1.5">
           <button type="button" disabled={!made} onClick={() => onOpenFile(luaPath(modId))} className={btn} title={made ? undefined : t('developer.guide.makeFirst')}>
             <FileCode2 className="w-3 h-3" aria-hidden="true" /> {t('developer.guide.openLua')}
           </button>
         </div>
-      </Step>
+      </Step>}
       <Step n={3} title={t('developer.guide.s3')} makes={t('developer.guide.s3Makes')} why={t('developer.guide.s3Why')}>
+        {created && <DoctorLab id={created.id} key={created.id} fresh />}
+        <details><summary className="cursor-pointer">{t('developer.guide.classicTest')}</summary>
         <div className="flex flex-wrap gap-1.5">
           <button type="button" disabled={!made} onClick={() => onLaunchOnly(modId)} className={btn} title={made ? undefined : t('developer.guide.makeFirst')}>
             <Play className="w-3 h-3" aria-hidden="true" /> {t('developer.guide.launchOnly')}
@@ -63,6 +73,7 @@ export const NewModGuide: React.FC<Props> = ({ id, name, created, form, onTab, o
             {t('developer.tabs.reload')}
           </button>
         </div>
+        </details>
       </Step>
       <Step n={4} title={t('developer.guide.s4')} makes={t('developer.guide.s4Makes')} why={t('developer.guide.s4Why')}>
         <div className="flex flex-wrap gap-1.5">

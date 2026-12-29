@@ -3,11 +3,25 @@ id: mod-list-organize
 part: studio
 version: 1
 order: 12
-aliases: groups, notes, note, right-click, context menu, load-order rules, profile mods, all installed
+aliases: groups, notes, note, right-click, context menu, load-order rules, profile mods, all installed, Steam Workshop, Viewpoint, Merger
 help: 
 related: mod-list, profiles
 ---
 # Groups, notes and the right-click menu
+
+## Add shared group
+
+Right-click a group heading and choose “Share with other profiles”. In another profile, add a shared group to make an independent copy. Stopping sharing or deleting the original keeps existing copies. Nothing is uploaded. Enable to include installed dependencies. In the destination profile, select a group heading. The right panel and the top bar both open the shared group picker.
+
+**Choose a group → Copy only / Copy and enable**
+
+## Prepare Steam collection
+
+Choose active mods or a group. Check sends only Workshop IDs to Steam. Copy the verified links as a checklist. In Steam, create a collection, add the items manually and choose visibility. Studio publishes nothing. Profiles, load order and Merger patches stay local.
+
+**Check with Steam → Copy links → Open Steam collections**
+
+## Manage groups
 
 Groups and notes are yours alone: a way to arrange a long list your own way without touching the load order. This page also covers the profile's mods and the right-click menu. [Show me](show:module.MOD_LIST)
 

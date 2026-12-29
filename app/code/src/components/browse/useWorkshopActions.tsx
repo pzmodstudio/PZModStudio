@@ -62,14 +62,15 @@ export function useWorkshopActions({ paths, catalog, onInstalled, onSubscribed, 
    * What a subscription needs too, asked before it is made: the dialog resolves with the extra
    * items to subscribe to, or null when the player cancels.
    */
-  const [requirements, setRequirements] = useState<{ chain: RequiredChain; resolve: (extra: string[] | null) => void; ids: string[] } | null>(null);
+  type Parents = Record<string, string[]>;
+  const [requirements, setRequirements] = useState<{ chain: RequiredChain; resolve: (extra: Parents | null) => void; ids: string[] } | null>(null);
   const askRequirements = useCallback(
-    async (ids: string[]): Promise<string[] | null> => {
+    async (ids: string[]): Promise<Parents | null> => {
       const chain = await TauriService.workshopRequirements(ids);
-      if (!chain) return [];
+      if (!chain) return {};
       const missing = chain.items.filter((n) => !installedByItem.has(n.workshop_id));
-      if (missing.length === 0 && chain.unread.length === 0) return [];
-      return await new Promise<string[] | null>((resolve) => setRequirements({ chain, resolve, ids }));
+      if (missing.length === 0 && chain.unread.length === 0 && !chain.cut_short) return {};
+      return await new Promise<Parents | null>((resolve) => setRequirements({ chain, resolve, ids }));
     },
     [installedByItem]
   );
@@ -82,17 +83,17 @@ export function useWorkshopActions({ paths, catalog, onInstalled, onSubscribed, 
           throw new Error('cancelled');
         }
         // What it needs comes in the same subscription, if the player says so.
-        let extra: string[] = [];
+        let parents: Parents = {};
         // A collection going into a profile of its own brings its requirements itself (its author
         // put them in), and reading hundreds of pages only gets Steam to refuse most of them.
         if (subscribe && !target) {
           const answer = await askRequirements(ids);
           if (answer === null) throw new Error('cancelled');
-          extra = answer.filter((id) => !ids.includes(id));
+          parents = answer;
         }
-        const all = [...ids, ...extra];
+        const all = [...ids, ...Object.keys(parents).filter((id) => !ids.includes(id))];
         // Where it came from, for the Downloads page: Explore unless a collection or list says otherwise.
-        const outcome = await TauriService.workshopSubscribe(paths, all, subscribe, subscribe ? origin ?? { kind: 'explore' } : undefined);
+        const outcome = await TauriService.workshopSubscribe(paths, all, subscribe, subscribe ? origin ?? { kind: 'explore' } : undefined, parents);
         if (outcome.failed.length > 0) {
           reportBackendError(
             subscribe ? 'Subscribing' : 'Unsubscribing',
@@ -148,24 +149,12 @@ export function useWorkshopActions({ paths, catalog, onInstalled, onSubscribed, 
       chain={requirements.chain}
       installed={new Set(installedByItem.keys())}
       onSubscribe={(extra) => {
-        requirements.resolve(extra);
+        requirements.resolve(Object.fromEntries(requirements.chain.items.filter((item) => extra.includes(item.workshop_id)).map((item) => [item.workshop_id, item.required_by])));
         setRequirements(null);
       }}
       onRetry={async () => {
-        // Only the pages that could not be read, added to what was.
-        const unread = requirements.chain.unread;
-        const again = await TauriService.workshopRequirements(unread);
-        if (!again) return;
-        const known = new Set(requirements.chain.items.map((n) => n.workshop_id));
-        setRequirements({
-          ...requirements,
-          chain: {
-            ...requirements.chain,
-            items: [...requirements.chain.items, ...again.items.filter((n) => !known.has(n.workshop_id))],
-            unread: again.unread,
-            cut_short: requirements.chain.cut_short || again.cut_short,
-          },
-        });
+        const again = await TauriService.workshopRequirements(requirements.ids);
+        if (again) setRequirements((open) => open === requirements ? { ...open, chain: again } : open);
       }}
       onCancel={() => {
         requirements.resolve(null);

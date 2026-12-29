@@ -318,7 +318,7 @@ export const HelpHost: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
       onMinimise={() => minimise(true)}
       more={more}
       nav={{ canBack: canBack(hist), canForward: canForward(hist), onBack: stepBack, onForward: stepForward }}
-      top={<WikiTop page={page} lang={i18next.language} search={search} onSearch={setSearch} inputRef={searchRef} titleOf={titleOf} />}
+      top={<WikiTop currentScreen={PAGE_OF_TAB[tab]} page={page} lang={i18next.language} search={search} onSearch={setSearch} inputRef={searchRef} titleOf={titleOf} />}
       panelRef={panelRef}
       bodyRef={bodyRef}
       z={z}
@@ -331,12 +331,14 @@ export const HelpHost: React.FC<{ tab: ActiveTab }> = ({ tab }) => {
       ) : (
         <>
           {guide && <PageGuide page={guide} />}
-          <HelpScreenContext.Provider value={tab}>
-            <HelpLinksContext.Provider value={uiLinks}>
-              <MiniMarkdown text={text} terms page={page} />
-            </HelpLinksContext.Provider>
-          </HelpScreenContext.Provider>
-          <SeeAlso page={page} lang={i18next.language} />
+          <article className="pz-wiki-reading">
+            <HelpScreenContext.Provider value={tab}>
+              <HelpLinksContext.Provider value={uiLinks}>
+                <MiniMarkdown text={text} terms page={page} />
+              </HelpLinksContext.Provider>
+            </HelpScreenContext.Provider>
+            <SeeAlso page={page} lang={i18next.language} />
+          </article>
         </>
       )}
     </WikiFrame>

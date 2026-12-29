@@ -1,9 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import i18next from 'i18next';
-import { Volume2 } from 'lucide-react';
-import { uiSoundStore } from '../../services/uiSound';
-import { turnUiOn } from '../../utils/soundQuick';
-import { type SplashFilmInfo, cueOpacity, cueShift, cueTop, filmVolume, parseSplashInfo } from './splashCues';
+import { introStore, introSrc } from '../../services/intro';
+import { type SplashFilmInfo, cueOpacity, cueShift, cueTop, parseSplashInfo } from './splashCues';
 import { SPLASH_PHRASE_LOOK } from './splashLook';
 
 interface SplashFilmProps {
@@ -22,11 +20,10 @@ const splashUrl = (file: string) => `${base()}splash/${file}`;
 
 export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail }) => {
   const film = useRef<HTMLVideoElement>(null);
-  const score = useRef<HTMLAudioElement>(null);
+  const [videoName] = useState(()=>introStore.get().video);
   const [info, setInfo] = useState<SplashFilmInfo | null>(null);
   const [t, setT] = useState(0);
 
-  const [silent, setSilent] = useState(() => filmVolume(uiSoundStore.get()) === 0);
   const [room, setRoom] = useState<{ viewH: number; floor: number; heights: number[] } | null>(null);
   const phrases = useRef<(HTMLHeadingElement | null)[]>([]);
   const failRef = useRef(onFail);
@@ -60,21 +57,13 @@ export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail }) => {
     v.addEventListener('playing', onPlaying);
     v.addEventListener('error', fail);
     const wait = window.setTimeout(() => !started && fail(), START_WAIT_MS);
-    const audio = score.current;
-    const startScore = () => {
-      if (!audio || !alive) return;
-      audio.volume = filmVolume(uiSoundStore.get());
-      if (audio.volume > 0) audio.play().catch(() => alive && setSilent(true));
-    };
-    v.addEventListener('playing', startScore, { once: true });
     v.play().catch(fail);
     return () => {
       alive = false;
       window.clearTimeout(wait);
       v.removeEventListener('playing', onPlaying);
       v.removeEventListener('error', fail);
-      v.removeEventListener('playing', startScore);
-      audio?.pause();
+
       v.pause();
     };
   }, []);
@@ -90,15 +79,6 @@ export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail }) => {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, []);
-
-  useEffect(() => {
-    if (!leaving) return;
-    const step = window.setInterval(() => {
-      const audio = score.current;
-      if (audio) audio.volume = Math.max(0, audio.volume - 0.08);
-    }, 50);
-    return () => window.clearInterval(step);
-  }, [leaving]);
 
   useLayoutEffect(() => {
     if (!info) return;
@@ -118,24 +98,12 @@ export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail }) => {
     };
   }, [info]);
 
-  const soundOn = (e: React.SyntheticEvent) => {
-    e.stopPropagation();
-    const next = turnUiOn(uiSoundStore.get());
-    uiSoundStore.set(next);
-    const volume = filmVolume(next);
-    const audio = score.current;
-    if (!audio) return;
-    audio.volume = volume;
-    audio.play().then(() => setSilent(false), () => setSilent(true));
-  };
-
   const video = 'absolute inset-0 w-full h-full object-cover';
 
   return (
     <>
       <div className="absolute inset-0 overflow-hidden bg-black pointer-events-none" aria-hidden="true">
-        <audio ref={score} src={splashUrl('run.ogg')} loop preload="auto" />
-        <video ref={film} src={splashUrl('splash.webm')} className={video} loop playsInline muted preload="auto" />
+        <video ref={film} src={introSrc('video',videoName)} className={video} style={{opacity:leaving?0.8:1}} loop playsInline muted preload="auto" />
         {info?.phrases.map((c, i) => {
           const look = SPLASH_PHRASE_LOOK[c.line];
           return (
@@ -160,18 +128,6 @@ export const SplashFilm: React.FC<SplashFilmProps> = ({ leaving, onFail }) => {
           );
         })}
       </div>
-      {silent && !leaving && (
-        <button
-          type="button"
-          onClick={soundOn}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
-          title={i18next.t('splash.soundOnHint')}
-          className="pz-splash-sound absolute z-10 right-4 bottom-4 flex items-center gap-1.5 rounded-full border border-neutral-700/80 bg-black/60 px-3 py-1.5 text-[11px] font-mono tracking-wider uppercase text-neutral-300 hover:text-white hover:border-neutral-500 outline-none focus-visible:ring-2 focus-visible:ring-red-500 cursor-pointer"
-        >
-          <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-          {i18next.t('splash.soundOn')}
-        </button>
-      )}
     </>
   );
 };

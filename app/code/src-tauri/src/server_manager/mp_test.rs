@@ -57,6 +57,7 @@ pub struct MpProcess {
 pub struct MpStatus {
     pub pc_total_mb: u64,
     pub pc_free_mb: u64,
+    pub commit_free_mb: Option<u64>,
     pub processes: Vec<MpProcess>,
     /// The second player's Zomboid folder, and whether it is there yet.
     pub second_dir: String,
@@ -285,7 +286,7 @@ fn snapshot() -> Snapshot {
         // counter class reads 0 on its first sample of a new process, and is slower).
         let script = r#"$os = Get-CimInstance Win32_OperatingSystem
 $cores = [Environment]::ProcessorCount
-$list = @(Get-CimInstance Win32_Process -Filter "Name='ProjectZomboid64.exe' OR Name='java.exe'")
+$list = @(Get-CimInstance Win32_Process -Filter "Name='ProjectZomboid64.exe' OR Name='java.exe' OR Name='javaw.exe'")
 $t0 = @{}; foreach ($p in $list) { $g = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue; if ($g) { $t0[[int]$p.ProcessId] = $g.TotalProcessorTime.TotalSeconds } }
 $w = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 500; $secs = $w.Elapsed.TotalSeconds
 $procs = @($list | ForEach-Object { $g = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; $cpu = 0; if ($g -and $t0.ContainsKey([int]$_.ProcessId)) { $cpu = ($g.TotalProcessorTime.TotalSeconds - $t0[[int]$_.ProcessId]) / $secs / $cores * 100 }; [pscustomobject]@{ Id = [int]$_.ProcessId; Name = $_.Name; Cmd = $_.CommandLine; Ram = [uint64]$_.WorkingSetSize; Cpu = [math]::Round($cpu, 1); Up = [uint64][math]::Max(0, ((Get-Date) - $_.CreationDate).TotalSeconds) } })
@@ -330,23 +331,20 @@ $procs = @($list | ForEach-Object { $g = Get-Process -Id $_.ProcessId -ErrorActi
 
 /// The command lines of the running games and servers (what folder each runs from and in).
 pub(crate) fn running_command_lines() -> Vec<String> {
-    snapshot().procs.into_iter().filter_map(|p| p.cmd).collect()
+    snapshot().procs.into_iter().filter_map(|p| {
+        let cmd = p.cmd?;
+        (is_game_name(&p.name, &cmd) || is_server_process(&p.name, &cmd)).then_some(cmd)
+    }).collect()
 }
 
-/// The game's client among the listed processes: ProjectZomboid64.exe on Windows; on Linux the
-/// ProjectZomboid64 launcher or a Java running the game's main class.
 fn is_game_name(name: &str, cmd: &str) -> bool {
-    if cfg!(windows) {
-        name.eq_ignore_ascii_case("ProjectZomboid64.exe")
-    } else {
-        crate::platform::is_game_process(name, cmd)
-    }
+    crate::platform::is_game_process(name, cmd)
 }
 
 /// Whether a process is a Project Zomboid server: Java running `zombie.network.GameServer` (the
 /// Studio's, the game's StartServer64.bat, a co-op host's).
 pub(crate) fn is_server_process(name: &str, cmd: &str) -> bool {
-    (name.eq_ignore_ascii_case("java.exe") || name.eq_ignore_ascii_case("javaw.exe") || name == "java") && (cmd.contains("-servername") || cmd.contains("GameServer"))
+    crate::platform::java_image(name) && crate::platform::java_entry(cmd).as_deref() == Some("zombie.network.GameServer")
 }
 
 /// Every Project Zomboid server running on this PC: its process id and `-servername` (empty when
@@ -408,7 +406,7 @@ fn arg_value(cmd: &str, name: &str) -> Option<String> {
 }
 
 /// A Windows command line in its arguments (quotes kept together, quotes removed).
-fn split_args(cmd: &str) -> Vec<String> {
+pub(crate) fn split_args(cmd: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut quoted = false;
@@ -436,14 +434,24 @@ pub(crate) fn xmx_mb(text: &str) -> Option<u64> {
     let (num, unit) = rest.split_at(rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len()));
     let n: u64 = num.parse().ok()?;
     Some(match unit.to_ascii_lowercase().as_str() {
-        "g" => n * 1024,
+        "g" => n.checked_mul(1024)?,
         "k" => n / 1024,
         "" => n / (1024 * 1024),
         _ => n,
     })
 }
 
-/// What a log says about where its game or server is, and how many ERROR lines it has.
+fn current_screen(screen: Option<String>, log: &str) -> Option<String> {
+    if matches!(screen.as_deref(), None | Some("menu" | "launching")) {
+        if let Some((_, tail)) = log.rsplit_once("[KnoxLives] creator screen: the creator's page is shown") {
+            if !tail.contains("[KnoxLives] creator: on the game's pages") && !tail.contains("game loading took") && !tail.contains("ConnectToServerState: Start") {
+                return Some("custom_creator".into());
+            }
+        }
+    }
+    screen
+}
+
 pub fn read_log_state(text: &str, server: bool) -> (String, u32) {
     let errors = text.lines().filter(|l| l.starts_with("ERROR")).count() as u32;
     let state = if server {
@@ -502,7 +510,7 @@ pub(crate) fn roles_of(pids: &[u32]) -> std::collections::HashMap<u32, (String, 
         if is_server_process(&p.name, &cmd) {
             out.insert(p.id, ("server".to_string(), arg_value(&cmd, "-servername").unwrap_or_default()));
         } else if is_game_name(&p.name, &cmd) {
-            out.insert(p.id, ("game".to_string(), if arg_value(&cmd, "-cachedir").is_some() { "2".to_string() } else { String::new() }));
+            out.insert(p.id, ("game".to_string(), if arg_value(&cmd, "-cachedir").is_some_and(|d| !crate::zomboid_folder::chosen().is_ok_and(|primary| crate::load_order::ini_parser::same_folder(Path::new(&d), &primary))) { "2".to_string() } else { String::new() }));
         }
     }
     out
@@ -530,7 +538,7 @@ pub fn status(primary: &Path, pz_install_dir: &Path) -> MpStatus {
         let same_dir = |a: &Path, b: &Path| a.to_string_lossy().replace('/', "\\").trim_end_matches('\\').eq_ignore_ascii_case(b.to_string_lossy().replace('/', "\\").trim_end_matches('\\'));
         let name = if is_server {
             arg_value(&cmd, "-servername").unwrap_or_else(|| "?".into())
-        } else if same_dir(&dir, &second) {
+        } else if same_dir(&dir, &second) || crate::load_order::ini_parser::same_folder(&dir, &second) {
             "2".into()
         } else {
             "1".into()
@@ -543,20 +551,21 @@ pub fn status(primary: &Path, pz_install_dir: &Path) -> MpStatus {
             zomboid_dir: dir.to_string_lossy().to_string(),
             log_path: log.to_string_lossy().to_string(),
             ram_mb: p.ram / (1024 * 1024),
-            ram_max_mb: if is_server { xmx_mb(&cmd) } else { game_xmx },
+            ram_max_mb: if is_server || crate::platform::java_image(&p.name) { xmx_mb(&cmd) } else { game_xmx },
             cpu_percent: p.cpu,
             state,
             errors,
             connect,
             step,
             uptime_s: p.up,
-            screen: if is_server { None } else { read_game_state(&dir) },
+            screen: if is_server { None } else { current_screen(read_game_state(&dir), &text) },
         });
     }
     processes.sort_by(|a, b| (a.role != "server", a.name.clone()).cmp(&(b.role != "server", b.name.clone())));
     MpStatus {
         pc_total_mb: snap.total_kb / 1024,
         pc_free_mb: snap.free_kb / 1024,
+        commit_free_mb: crate::commit_guard::free_commit_mb(),
         processes,
         second_dir: second.to_string_lossy().to_string(),
         second_dir_ready: second.join("mods").is_dir(),
@@ -574,8 +583,7 @@ pub fn memory_needed(server_gb: u32, players: u32, game_xmx_mb: u64) -> u64 {
 /// (`Lua/PZModStudio_MpLogin.txt`): once the connect window shows this address, the Link fills
 /// it in, connects, and empties the file. (The game's own way, its saved server list, never fills
 /// the window with +connect: it compares the saved port, a number, with the given one, text.)
-pub fn write_login(zomboid: &Path, ip: &str, port: u16, username: &str, password: &str) -> Result<(), String> {
-    let dir = zomboid.join("Lua");
+fn write_login(dir: &Path, ip: &str, port: u16, username: &str, password: &str) -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let text = format!("ip={}\nport={}\nuser={}\npassword={}\nconnect=1\n", ip, port, username, password);
     std::fs::write(dir.join(LOGIN_FILE), text).map_err(|e| format!("Cannot write the login file: {}", e))
@@ -588,6 +596,7 @@ const LOGIN_FILE: &str = "PZModStudio_MpLogin.txt";
 /// covers a game that never got there (closed, crashed, out of memory) and the test's end.
 pub fn forget_login(zomboid: &Path) {
     let _ = std::fs::remove_file(zomboid.join("Lua").join(LOGIN_FILE));
+    let _ = std::fs::remove_file(zomboid.join("mod_storage/z_studiolink").join(LOGIN_FILE));
 }
 
 /// At the app's start, with no game running: no test needs an account any more.
@@ -643,9 +652,7 @@ pub fn launch_player(pz_install_dir: &Path, primary: &Path, slot: u32, address: 
     crate::sandbox::configure_options_ini(&dir.to_string_lossy(), true);
     let mut cmd = std::process::Command::new(&exe);
     cmd.current_dir(pz_install_dir);
-    if slot == 2 {
-        cmd.arg(format!("-cachedir={}", dir.to_string_lossy().replace('\\', "/")));
-    }
+    cmd.arg(crate::sandbox::linked_cache_arg(&dir, &[]).unwrap_or_else(|| format!("-cachedir={}", dir.to_string_lossy().replace('\\', "/"))));
     if !steam {
         cmd.arg("-nosteam");
     }
@@ -686,14 +693,17 @@ impl Default for MpAutomation {
 
 /// Where a game of the test is, as its Studio Link last said (`Lua/PZModStudio_MpState.txt`).
 pub fn read_game_state(zomboid: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(zomboid.join("Lua").join("PZModStudio_MpState.txt")).ok()?;
+    let file = ["Lua", "mod_storage/z_studiolink"].into_iter()
+        .map(|dir| zomboid.join(dir).join("PZModStudio_MpState.txt"))
+        .filter_map(|file| Some((file.metadata().ok()?.modified().ok()?, file)))
+        .max_by_key(|v| v.0)?.1;
+    let text = std::fs::read_to_string(file).ok()?;
     text.lines().find_map(|l| l.trim().strip_prefix("state=").map(|v| v.trim().to_string())).filter(|v| !v.is_empty())
 }
 
 /// The choices for the Studio Link inside this game (`Lua/PZModStudio_MpAuto.txt`), and a fresh
 /// state file so an old "in_game" is not read as this launch's.
-fn write_automation(zomboid: &Path, auto: &MpAutomation, name: &str) -> Result<(), String> {
-    let dir = zomboid.join("Lua");
+fn write_automation(dir: &Path, auto: &MpAutomation, name: &str) -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let character = match auto.character.as_str() {
         "random" | "first" => auto.character.as_str(),
@@ -770,19 +780,36 @@ fn settings_file(primary: &Path) -> PathBuf {
     primary.studio("PZModStudio_MpTestSettings.json")
 }
 
+fn automation_dir(root: &Path, build: Option<u32>) -> PathBuf {
+    let current = root.join("mod_storage/z_studiolink");
+    if build.map_or_else(|| current.is_dir(), |version| version >= 42023) {
+        current
+    } else {
+        root.join("Lua")
+    }
+}
+
 /// Leaves one game's choices and account in its folder and starts it; the game to watch.
 fn launch_one(pz_install_dir: &Path, primary: &Path, settings: &TestSettings, slot: u32, admin_password: Option<&str>) -> Result<Watched, String> {
     let dir = if slot == 2 { second_dir(primary) } else { primary.to_path_buf() };
     let account = test_account(&settings.server, slot, admin_password);
     let surname = account.as_ref().map(|(u, _)| u.clone()).unwrap_or_else(|| format!("Player{}", slot));
-    let _ = write_automation(&dir, &settings.automation, &surname);
+    let link = automation_dir(&dir, crate::load_order::mod_info::jar_game_version(&pz_install_dir.join("projectzomboid.jar")));
+    forget_login(&dir);
+    for folder in ["Lua", "mod_storage/z_studiolink"] {
+        let _ = std::fs::remove_file(dir.join(folder).join("PZModStudio_MpState.txt"));
+        let _ = std::fs::remove_file(dir.join(folder).join("PZModStudio_MpAuto.txt"));
+    }
+    write_automation(&link, &settings.automation, &surname)?;
     if settings.automation.login {
         // The account the Studio Link fills in and connects with, for this player.
         if let Some((user, password)) = &account {
-            let _ = write_login(&dir, &settings.host, settings.port, user, password);
+            write_login(&link, &settings.host, settings.port, user, password)
+                .inspect_err(|_| forget_login(&dir))?;
         }
     }
-    let game_pid = launch_player(pz_install_dir, primary, slot, &format!("{}:{}", settings.host, settings.port), settings.steam)?;
+    let game_pid = launch_player(pz_install_dir, primary, slot, &format!("{}:{}", settings.host, settings.port), settings.steam)
+        .inspect_err(|_| forget_login(&dir))?;
     Ok(Watched { slot, pid: game_pid, dir, clicks: 0, user: account.map(|(u, _)| u), made_admin: false })
 }
 
@@ -975,6 +1002,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn creator_replacing_the_menu_needs_manual_input() {
+        let log = "[KnoxLives] creator screen: the creator's page is shown";
+        assert_eq!(current_screen(Some("menu".into()), log).as_deref(), Some("custom_creator"));
+        assert_eq!(current_screen(Some("in_game".into()), log).as_deref(), Some("in_game"));
+        assert_eq!(current_screen(None, &format!("{log}\ngame loading took 3 seconds")), None);
+    }
+
+    #[test]
     fn a_test_password_comes_from_the_system_and_differs_each_time() {
         let (a, b) = (random_password(12).unwrap(), random_password(12).unwrap());
         assert_eq!(a.len(), 12);
@@ -990,15 +1025,19 @@ mod tests {
             row(2, "java.exe", r#"java -jar gradle-wrapper.jar build"#),
             row(3, "javaw.exe", r#"javaw.exe -cp x zombie.network.GameServer"#),
             row(4, "ProjectZomboid64.exe", r#"ProjectZomboid64.exe -servername x"#),
+            row(5, "javaw.exe", r#"javaw.exe -cp game.jar zombie.gameStates.MainScreenState -servername x"#),
+            row(6, "java.exe", r#"java.exe -jar other.jar -servername x GameServer"#),
         ];
         assert_eq!(servers_in(&rows), vec![(1, "myserver".to_string()), (3, String::new())]);
+        assert!(is_game_name(&rows[4].name, rows[4].cmd.as_deref().unwrap()));
+        assert!(!is_game_name(&rows[2].name, rows[2].cmd.as_deref().unwrap()));
     }
 
     #[test]
     fn the_login_is_left_where_the_link_reads_it() {
         let dir = std::env::temp_dir().join(format!("pzms-mplogin-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        write_login(&dir, "127.0.0.1", 16261, "jugador2", "pw").unwrap();
+        write_login(&automation_dir(&dir, Some(41078)), "127.0.0.1", 16261, "jugador2", "pw").unwrap();
         let text = std::fs::read_to_string(dir.join("Lua").join("PZModStudio_MpLogin.txt")).unwrap();
         assert_eq!(text, "ip=127.0.0.1\nport=16261\nuser=jugador2\npassword=pw\nconnect=1\n");
         forget_login(&dir);
@@ -1026,11 +1065,20 @@ mod tests {
         assert!(std::fs::read_to_string(dir.join("t.ini.bak-before-studio-link")).unwrap().contains("Mods=\\A;\\B\r\n"));
 
         let auto = MpAutomation { login: true, start_click: true, character: "first".into(), spawn: true, admin_all: true };
-        write_automation(&dir, &auto, "jugador2").unwrap();
+        write_automation(&automation_dir(&dir, Some(41078)), &auto, "jugador2").unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("Lua").join("PZModStudio_MpAuto.txt")).unwrap(), "character=first\nspawn=1\nname=jugador2\n");
         assert_eq!(read_game_state(&dir).as_deref(), Some("launching"));
         std::fs::write(dir.join("Lua").join("PZModStudio_MpState.txt"), "state=in_game\n").unwrap();
         assert_eq!(read_game_state(&dir).as_deref(), Some("in_game"));
+        let storage = automation_dir(&dir, Some(42023));
+        assert_eq!(storage, dir.join("mod_storage/z_studiolink"));
+        write_login(&storage, "127.0.0.1", 16261, "test", "pw").unwrap();
+        write_automation(&storage, &auto, "test").unwrap();
+        assert_eq!(read_game_state(&dir).as_deref(), Some("launching"));
+        assert!(storage.join(LOGIN_FILE).is_file());
+        assert!(!dir.join("Lua").join(LOGIN_FILE).exists());
+        forget_login(&dir);
+        assert!(!storage.join(LOGIN_FILE).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

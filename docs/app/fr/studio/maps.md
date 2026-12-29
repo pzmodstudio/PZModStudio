@@ -1,11 +1,19 @@
 ---
 id: maps
-version: 1
+version: 2
 aliases: 
 ---
 # Cartes
 
 Cartes montre le monde du jeu et chaque mod de carte installé sur une seule image, pour que vous voyiez quelles parties de Knox Country une carte remplace et où deux mods de carte se disputent le même terrain. Il liste aussi les mods de carte qui n'ajoutent pas de terrain à eux, et avertit des conflits de tuiles.
+
+## Vérifier avant de jouer
+
+La vérification inclut les cartes avec cellules des mods désactivés. Pour tester votre export, choisissez le dossier contenant map.info. Studio lit les fichiers sans exécuter Lua ni modifier la carte. Une paire indique la présence des noms de l’en-tête et du lotpack, même si un fichier est vide.
+
+Corrigez les erreurs en priorité. Régénérez la cellule depuis les sources. Examinez les avertissements concernant objects.lua, les en-têtes identiques au jeu de base et les chevauchements. Vérifiez l’ordre, créez un monde et recherchez duplicate RoomDef.metaID et buildingDef.ID dans le moniteur. Le contrôle des fichiers ne garantit pas le bon fonctionnement du monde.
+
+[Créer une carte de test](help:field-map)
 
 ## Ce que vous voyez
 

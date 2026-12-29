@@ -8,6 +8,7 @@ import { DiskTotals } from '../diskTotals';
 import { Go, GoTo } from './common';
 import { lastCopies } from '../../../services/studioCopies';
 import { copiesTotal } from '../../../utils/copies';
+import { openGameBuilds } from '../../builds/gameBuilds';
 
 const COLORS: Record<SegmentKey, string> = { inUse: '#9ccc5a', idle: '#d9a066', unused: '#4b5160', versions: '#6f9fc7' };
 
@@ -40,6 +41,7 @@ export const CollectionWidget: React.FC<Props> = ({ data, totals, measuredAt, bu
       <div className="flex flex-col gap-3 min-w-0">
       <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
         {stat(data.onDisk, t('hub.collection.onDisk'), list)}
+        <button type="button" data-tone="look" className="pz-btn text-info text-xs" onClick={() => openGameBuilds('space')}>{t('fz.space')} ↗</button>
         {data.active !== null && stat(data.active, t('hub.collection.active'), list)}
         {data.modsBytes !== null ? (
           stat(formatBytes(data.modsBytes), t('hub.collection.bytes'), disk)

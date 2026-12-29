@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { BrainOverview } from '../../../types';
 import { doctorBrief } from '../../../utils/brain';
 import { Stethoscope } from 'lucide-react';
+import { openCompanion } from '../../windows/open';
 import { Button } from '../../../theme/ui';
 import { GoTo, Muted } from './common';
 import { Span, isWide, itemsFor } from '../hubReflow';
@@ -23,7 +24,7 @@ export const DoctorWidget: React.FC<{ overview: BrainOverview | null; activeIds:
       </div>
       {go && (
         <div>
-          <Button size="sm" onClick={() => go('HEALTH', 'home')}>
+          <Button size="sm" onClick={openCompanion}>
             <Stethoscope className="w-3.5 h-3.5" aria-hidden="true" />
             {t('hub.doctor.ask')}
           </Button>

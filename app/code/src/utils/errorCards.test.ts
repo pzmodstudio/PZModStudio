@@ -22,6 +22,16 @@ function window() {
 }
 
 describe('followErrorCards', () => {
+  it('keeps the live update when a snapshot with the same id arrives late', async () => {
+    const w = window();
+    await followErrorCards(w.listen, async () => {
+      w.emit({ ...card('a'), title: 'latest' });
+      return [card('a'), card('b')];
+    }, w.show);
+    expect(w.shown().find(c => c.id === 'a')?.title).toBe('latest');
+    expect(w.shown()).toHaveLength(2);
+  });
+
   it('shows the cards sent before the window listened', async () => {
     const w = window();
     await followErrorCards(w.listen, async () => [card('a'), card('b')], w.show);

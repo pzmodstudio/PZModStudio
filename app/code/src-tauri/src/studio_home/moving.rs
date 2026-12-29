@@ -583,12 +583,7 @@ pub fn copy_and_switch(
     journal.phase = "switched".into();
     journal.switched_at = now();
     write_journal(&home, &journal)?;
-    out.pointer = write_pointer(env, &home)?;
-    let mut answer = super::answer(env);
-    answer.moving_to.clear();
-    answer.declined = false;
-    answer.home = s(&home);
-    super::write_answer(env, &answer)?;
+    out.pointer = super::recovery::switch(env, Some(&home))?;
     guard.armed = false;
     super::reload();
     Ok(out)

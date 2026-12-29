@@ -456,17 +456,18 @@ pub fn whats_new(user_zomboid_dir: &Path, workshop_dir: &str, with_notes: bool, 
     }
     items.sort_by(|a, b| b.active.cmp(&a.active).then(b.latest_time.cmp(&a.latest_time)));
 
-    if with_notes {
+    {
         let mut cache = read_cache(user_zomboid_dir);
         let mut asked = 0;
-        let mut refused = false;
-        for item in items.iter_mut() {
+        let mut refused: Option<String> = None;
+        for item in items.iter_mut().filter(|item| !item.local) {
             let newest = item.latest_time.or(item.installed_time).unwrap_or(0);
             let cached = cache.get(&item.workshop_id).filter(|c| c.fetched_for >= newest).cloned();
             let notes = match cached {
                 Some(c) => Ok(c.notes),
                 // Once Steam says "slow down", the rest wait for another read.
-                None if refused => Err("busy".to_string()),
+                None if !with_notes => Err("later".to_string()),
+                None if refused.is_some() => Err(refused.clone().unwrap_or_default()),
                 None if asked >= PAGES_PER_READ => Err("later".to_string()),
                 None => {
                     // Spaced out by the shared limiter (polite).
@@ -475,12 +476,12 @@ pub fn whats_new(user_zomboid_dir: &Path, workshop_dir: &str, with_notes: bool, 
                     let read = crate::workshop::fetch_page(&url).map(|html| parse_changelog(&html)).inspect(|notes| {
                         cache.insert(item.workshop_id.clone(), CachedNotes { fetched_for: newest, notes: notes.clone() });
                     });
-                    if read.as_ref().is_err_and(|e| e.contains("429")) {
-                        refused = true;
-                        Err("busy".to_string())
-                    } else {
-                        read
+                    if let Err(e) = &read {
+                        if e.contains("(429)") || e.contains("(503)") || e.contains("(403)") || e.contains("pacing its Steam") {
+                            refused = Some(e.clone());
+                        }
                     }
+                    read
                 }
             };
             match notes {
@@ -492,7 +493,7 @@ pub fn whats_new(user_zomboid_dir: &Path, workshop_dir: &str, with_notes: bool, 
                 Err(e) => item.notes_error = Some(e),
             }
         }
-        write_cache(user_zomboid_dir, &cache);
+        if asked > 0 { write_cache(user_zomboid_dir, &cache); }
     }
 
     for item in items.iter_mut() {
@@ -623,6 +624,22 @@ mod tests {
 
 #[cfg(test)]
 mod real {
+    #[test]
+    fn offline_notes_distinguish_unread_and_empty() {
+        let root = std::env::temp_dir().join(format!("pz-news-offline-{}-{:?}", std::process::id(), std::thread::current().id()));
+        std::fs::create_dir(&root).unwrap();
+        let w = root.join("content/108600");
+        let m = w.join("123/mods/Test");
+        std::fs::create_dir_all(&m).unwrap();
+        std::fs::write(m.join("mod.info"), "name=Test\nid=Test\n").unwrap();
+        std::fs::write(root.join("appworkshop_108600.acf"), r#""AppWorkshop" { "WorkshopItemsInstalled" { "123" { "timeupdated" "100" } } }"#).unwrap();
+        let read = || super::whats_new(&root, w.to_str().unwrap(), false, Some(10)).items.remove(0).notes_error;
+        assert_eq!(read().as_deref(), Some("later"));
+        super::write_cache(&root, &[("123".to_string(), super::CachedNotes { fetched_for: 100, notes: vec![] })].into());
+        assert_eq!(read(), None);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     /// Read-only, no network: PZMS_ZOMBOID_DIR=... PZMS_WORKSHOP_DIR=... cargo test real_whats_new_logs -- --ignored --nocapture
     #[test]
     #[ignore]

@@ -5,7 +5,7 @@ import { useHelpReveal } from '../common/helpPlaces';
 
 export const SECTION_TABS: Record<DiagSection, HealthTab[]> = {
   mods: ['problems', 'conflicts', 'security', 'audit', 'modtime'],
-  game: ['live', 'performance', 'memory', 'boot', 'frames', 'disk'],
+  game: ['performance', 'memory', 'boot', 'frames', 'disk'],
   server: ['server'],
 };
 export const SECTIONS: DiagSection[] = ['mods', 'game', 'server'];

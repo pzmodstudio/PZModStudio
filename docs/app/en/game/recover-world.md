@@ -1,7 +1,7 @@
 ---
 id: recover-world
 part: game
-version: 2
+version: 3
 order: 12
 aliases: partida perdida, save missing, apop, db, pre-release, recovery, restore, recuperar partida, A missing save after an update
 related: play-builds, save-mod-list, backups, saves
@@ -11,6 +11,8 @@ related: play-builds, save-mod-list, backups, saves
 Project Zomboid 42.23.0 · Test world
 
 Close the game. Keep the original and make a verified copy. Record the build, branch and active data directory. Game files and user data are separate.
+
+If the world opens with the wrong map, quit without exploring. Check map_ver.bin in the copied save and compare the registered map folders with the enabled mods. Do not edit this binary or remove a map just to dismiss a warning.
 
 ## Try it
 

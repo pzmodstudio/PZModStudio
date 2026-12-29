@@ -1,0 +1,28 @@
+.settings-layout .settings-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .75rem;
+}
+.settings-layout [data-room="settings-mode"] { align-items: center; }
+.settings-layout :is(.settings-paths, .settings-alerts, .settings-app-options) { align-items: stretch; }
+.settings-layout .settings-paths > [data-help] {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.settings-layout .settings-paths > [data-help] > * { margin-block: 0; }
+.settings-layout .settings-paths > [data-help] > :last-child { margin-top: auto; }
+.settings-layout .settings-paths > [data-help="settings.paths.user"]:last-child { grid-column: 1 / -1; }
+.settings-layout .settings-app-options select { min-width: 0; max-width: 100%; }
+.settings-layout .settings-app-options > .flex:has(> select),
+.settings-layout .settings-app-options label:has(select) { flex-wrap: wrap; gap: .5rem; }
+.settings-layout .settings-app-options > .flex > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.settings-layout :is(.settings-choices, .settings-look-options, .settings-app-options, .settings-alerts) { overflow-wrap: anywhere; }
+.settings-layout :is(.settings-choices, .settings-look-options, .settings-app-options, .settings-alerts) .pz-btn { white-space: normal; }
+.settings-layout .settings-choices > [role=radio] { align-self: stretch; }
+.settings-layout [data-part="intro-media"] .pz-half { border-inline-start: 2px solid var(--work-accent); padding-inline-start: .875rem; }
+.settings-layout [data-part="intro-media"] .pz-actions > label:first-child { display: flex; align-items: center; gap: .5rem; min-width: 0; flex-wrap: wrap; }
+.settings-layout [data-part="intro-media"] .pz-actions input[type=range] { min-width: 5rem; flex: 1; }
+.settings-layout .settings-look-options .pz-range { min-width: 5rem; }
+.settings-layout .settings-look-options label:has(.pz-range) { flex-wrap: wrap; }
+.settings-layout .settings-look-options label:has(.pz-range) > span:first-child { width: min(11rem, 100%); }

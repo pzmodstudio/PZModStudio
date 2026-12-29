@@ -92,7 +92,8 @@
         "Studio requires no account and sends no telemetry or automatic crash reports.",
         "<b>The update check</b>: a plain request to GitHub's public API (itch.io as a fallback). It can be switched off.",
         "<b>Only when you use them</b>: the Workshop browser and game news (Steam), the Nexus search, installing a mod from a link, translating a description you asked for, downloading SteamCMD to host a server.",
-        "<b>Discord</b> notices and commands, only if you turn them on with your own webhook."
+        "<b>Discord</b> notices and commands, only if you turn them on with your own webhook.",
+        "The Doctor checks your mods locally without an account. Optional ChatGPT requests send the content you choose to OpenAI."
       ]
     ],
     [
@@ -114,9 +115,11 @@
     [
       "Privacy",
       [
-        "What the app learns about your sessions, profiles and notes stays on your PC, in the folders listed above.",
+        "Studio stores settings, logs, local diagnostics, profiles and backups on your computer. Your Studio and game folders may be separate. A synced folder can also be copied by your sync provider. Keep backups until you decide to remove them. Closing Studio does not erase local files.",
         "Keys you give it (a Discord webhook, a translation or Steam key) go to Windows Credential Manager; on Linux to <code>~/.config/PZModStudio/secrets.json</code>, readable only by you.",
-        "This website sets no cookies and runs no analytics. To show the newest files, the download buttons ask GitHub's public API from your browser and keep the answer for this tab only."
+        "This website sets no cookies and runs no analytics. To show the newest files, the download buttons ask GitHub's public API from your browser and keep the answer for this tab only.",
+        "ChatGPT uses Codex. OpenAI receives your question, any attached summary and results from the read-only tools you allow. Check the text before sending. Local mode sends your prompt and selected summary to Ollama on this PC. Pointing at Studio controls does not share your screen. The Doctor keeps chat history in memory while the panel is open. Review or exclude recent messages before sending them again. Clearing a conversation in Studio does not erase data already sent to a provider. Read-aloud uses an available local voice.",
+        "The Doctor can check your project locally. If you ask ChatGPT for a fix, review the request before sending. OpenAI receives the code and error details shown in the preview. Remove confidential text and share only code you have permission to send. Requests are limited to 8,000 characters. You can edit the files locally instead."
       ]
     ],
     [
@@ -181,7 +184,7 @@
   "hero.trustLabel": "In short",
   "hero.trust": [
     "Open source (MPL 2.0)",
-    "No account",
+    "No Studio account needed",
     "No telemetry",
     "Never edits your Workshop mods",
     "7 languages"
@@ -198,7 +201,7 @@
   "num.releases": "releases so far",
   "num.languages": "languages",
   "num.screens": "screens",
-  "num.zero": "accounts · ads · telemetry",
+  "num.zero": "ads · telemetry",
   "errors.kicker": "01 · When something breaks",
   "errors.h2": "Understand mod errors<br>in plain English.",
   "errors.lede": "The game's log says <i>something</i> failed. PZ Mod Studio says which mod, what it means and what to do about it.",
@@ -231,7 +234,7 @@
   ],
   "doctor.kicker": "02 · The Doctor",
   "doctor.h2": "Why did my game<br>crash?",
-  "doctor.lede": "Ask it like that. The Doctor answers from what this PC's own game sessions show, with no AI and nothing sent anywhere.",
+  "doctor.lede": "The Doctor checks your game sessions on this PC. Ask about a crash, a mod or a change. AI is optional.",
   "doctor.ticks": [
     "<b>Which mod goes with the bad sessions</b>: it compares sessions with and without each mod, and says how sure it is.",
     "<b>What changed</b> when an error began: mods added, updated, moved, or a game update.",
@@ -333,19 +336,19 @@
   "how.alt": "Simple view: the profile in use with a Play button, and a check-up that says Your mods are in order: nothing to do",
   "how.caption": "Simple view: the Home screen",
   "trust.kicker": "08 · On your side",
-  "trust.h2": "Open source.<br>Local data.",
+  "trust.h2": "Open source.<br>Local diagnostics.",
   "trust.items": [
     [
       "Open source",
       "MPL 2.0, the app and the Link mod. Source code is <a href=\"https://github.com/pzmodstudio/PZModStudio\">on GitHub</a>."
     ],
     [
-      "No account, no telemetry",
-      "No sign-up, no ads, no tracking. What it learns about your sessions stays on your PC."
+      "Local checks without an account",
+      "The Doctor checks your mods locally without an account. Optional ChatGPT requests send the content you choose to OpenAI."
     ],
     [
-      "Mods stay untouched",
-      "It never edits Workshop mods. Every fix is a separate folder you can delete."
+      "Workshop originals stay intact",
+      "Studio keeps Workshop fixes separate. When you edit your own project with the Doctor, Studio backs up its files before applying a confirmed change."
     ],
     [
       "Saves need your yes",
@@ -446,6 +449,8 @@
   "404.home": "Back to the home page",
   "privacy": [
     "Studio stores settings, logs, local diagnostics, profiles and backups on your computer. Your Studio and game folders may be separate. A synced folder can also be copied by your sync provider. Keep backups until you decide to remove them. Closing Studio does not erase local files.",
+    "ChatGPT uses Codex. OpenAI receives your question, any attached summary and results from the read-only tools you allow. Check the text before sending. Local mode sends your prompt and selected summary to Ollama on this PC. Pointing at Studio controls does not share your screen. The Doctor keeps chat history in memory while the panel is open. Review or exclude recent messages before sending them again. Clearing a conversation in Studio does not erase data already sent to a provider. Read-aloud uses an available local voice.",
+    "The Doctor can check your project locally. If you ask ChatGPT for a fix, review the request before sending. OpenAI receives the code and error details shown in the preview. Remove confidential text and share only code you have permission to send. Requests are limited to 8,000 characters. You can edit the files locally instead.",
     "The optional web-only setting prevents new Steamworks sessions in Studio. It still allows network requests to Steam. Manage subscriptions in Steam. For in-game uploads, Studio prepares a local folder under Zomboid/Workshop. When files are excluded, it creates a separate filtered copy. Select the exact folder shown by Studio and check its contents, item ID and visibility in the game before uploading. Keep the folder that receives the published ID for future updates.",
     "Steam receives Workshop searches, item IDs and requests for details, comments, news and server information. Public responses can be cached on this device in the country where you use it. Cache freshness limits do not guarantee deletion. Steam account operations use your Steam session. Subscriptions and uploaded content can remain on Steam after you remove Studio. Check the visibility and files before publishing. When you choose to remember a game account, the game saves it in Favorites. Never enter your Steam password in a Studio API key field.",
     "Opening the media section of a news article requests its images from Steam's content servers. Selecting a YouTube video loads an embedded player from youtube-nocookie.com and contacts Google services. Leave the section closed to avoid those media requests. See <a href=\"https://policies.google.com/privacy\">Google's privacy policy</a>.",
@@ -474,7 +479,8 @@
           [
             "Switching on a mod that needs others lists the whole chain: turn it all on, or only that one.",
             "Ctrl+click and Shift+click pick several mods; right-click them to switch, remove or unsubscribe together.",
-            "Off mods keep their place, so switching one back on puts it where it was."
+            "Off mods keep their place, so switching one back on puts it where it was.",
+            "In Mod List, select a group and use Add shared group on the right to copy a shared group into the active profile."
           ]
         ],
         [
@@ -500,7 +506,7 @@
     "health": {
       "name": "Diagnostics",
       "tagline": "Every problem in your mods, the game and your server, each with what to do.",
-      "intro": "Diagnostics checks your active mods the way the game reads them and lists every problem with a button to fix it. It also shows how the game and your server are doing, and opens on the Doctor, which answers \"what is wrong?\" from what this PC learned.",
+      "intro": "Diagnostics separates actions from information and groups related findings. See the evidence, recheck a card or follow a guided plan. Monitor Center shows the live game.",
       "sections": [
         [
           "What it finds",
@@ -518,13 +524,16 @@
             "<b>Fix N problems automatically</b> turns on what is missing and moves what loads too early. It never switches anything off, and the Mod List can undo it.",
             "<b>Merge N files automatically</b> settles file conflicts without overlapping changes, in a patch package that loads last.",
             "<b>Make compatible copy</b> adapts a Workshop mod to your build in a local copy, and says what it changed.",
-            "<b>Copy for an assistant</b> on every row, to ask any chat assistant what it means; nothing is sent from the Studio."
+            "Review and edit suggestions for authors and reports for assistants before copying. You decide where to share them."
           ]
         ],
         [
           "The Doctor",
           [
-            "A chat with no AI: ask \"why did my game close?\", \"what changed?\" or \"which mod causes it?\" in any of the app’s seven languages.",
+            "The Doctor suggests checks based on your profile and recent sessions. Minimise it to a floating avatar and pick up where you left off.",
+            "Chat with an installed Ollama model or sign in to ChatGPT through Codex. Choose a model and reasoning effort from the options your account offers.",
+            "Check recent messages before including them. Read-only tool permissions apply to one request. Read-aloud uses a local voice for your language when available.",
+            "ChatGPT uses Codex. OpenAI receives your question, any attached summary and results from the read-only tools you allow. Check the text before sending. Local mode sends your prompt and selected summary to Ollama on this PC. Pointing at Studio controls does not share your screen.",
             "It answers from this PC’s own sessions: which mods go with the sessions that went wrong, what changed when an error began, whether a fix worked, real crashes told apart from closing the window.",
             "It can hunt a problem by halves, and anything that changes something asks you first."
           ]
@@ -532,7 +541,7 @@
         [
           "The game and the server",
           [
-            "Live: memory against the Java limit, CPU, which screen the game is on and its errors; the same for the server running on this PC.",
+            "Monitor Center shows live performance and errors. Diagnostics keeps the memory, startup, frame, disk and server checks.",
             "How much memory the game may use, with a suggestion for your list; each profile keeps its own value.",
             "Time per mod: a small profiler times every event handler of every mod and adds it up per mod, with the costliest handlers by file and line.",
             "Start-up stage by stage, frames and hitches, and disk: what each mod takes and which ones nothing uses."
@@ -569,14 +578,22 @@
           "Switching",
           [
             "<b>Activate</b> writes the profile's mods into the list the game reads and opens the Mod List with its order.",
-            "Each profile keeps its own memory setting, groups, undo history and saves.",
+            "New profiles start with their own single-player saves, game options, controls and mod settings. Installed mod files and multiplayer saves stay shared.",
             "With the Studio Link mod, the game's own Mods screen shows the active profile, and changes made there come back into it."
+          ]
+        ],
+        [
+          "Independent profiles",
+          [
+            "To migrate an existing profile, close the game and servers, then choose which shared worlds to move. Studio backs up the profile, shared settings and all shared single-player saves first.",
+            "Duplicate a profile with its settings and selected worlds. To copy settings or worlds into an existing independent profile, activate another profile first.",
+            "Returning to shared settings moves the profile’s worlds into the shared saves and backs up its settings in Zomboid/PZModStudio_Backups/ProfileSettings."
           ]
         ],
         [
           "Sharing",
           [
-            "Save a profile as a <code>.pzpack</code> file: the mods that are on, in order, with their Workshop ids. Whoever opens it can subscribe to what they are missing.",
+            "Export the active mods in load order with their Workshop IDs in a .pzpack file. You can include Merger patches for private play. Recipients can subscribe to missing mods.",
             "A deleted profile is moved to a backups folder, not lost. Deleting one can also unsubscribe from the Workshop items no other profile uses, which you tick."
           ]
         ]
@@ -709,7 +726,7 @@
             "What changed in its mods since its last session: added, taken out, updated, reordered.",
             "Mods its list needs that are not installed, each with a button to find it.",
             "Map mods it does not load (a save keeps the maps it was made with), with <b>Add the maps to the save</b>.",
-            "Each profile has its own saves; servers you joined show by address."
+            "Switching profiles restores that profile’s single-player saves. Server saves remain shared."
           ]
         ],
         [
@@ -736,6 +753,7 @@
         [
           "Each updated mod",
           [
+            "Read the local list immediately and request missing Workshop notes in batches. Steam delays leave saved results visible.",
             "Its change notes from the Workshop, newest first, and the entries of the changelog it ships in its own folder.",
             "Which of your profiles have it on, the active one first.",
             "Time spans: since you last played, the last 7 days or the last 30."
@@ -830,6 +848,15 @@
       "intro": "For people who make mods: one tab for each tool. Shown when <b>Developer features</b> is on in the settings.",
       "sections": [
         [
+          "Testing a Build 42 project",
+          [
+            "Start with a local draft or ask ChatGPT to draft several files. Review the code before running it. A project supports up to 16 text files, 16,000 characters per file and 64,000 in total.",
+            "Start an isolated test, then create a world or continue a previous test. This keeps the test saves and mod list separate. The game still runs the code, so use only files you trust.",
+            "Reproduce the problem and check the Doctor’s report. Reaching the world confirms that it loaded. Test the feature itself, especially if the log identifies no mod.",
+            "Close the game. Compare the original code with the proposed changes before you confirm. Studio creates a backup first. You can undo the last change if the files still match, then test again."
+          ]
+        ],
+        [
           "Starting and checking a mod",
           [
             "<b>New mod</b> creates the folders and files Build 42 reads, with a first Lua file, ready to switch on.",
@@ -849,7 +876,7 @@
           "Reloading while the game runs",
           [
             "Save a Lua file and it is checked and sent into the running game within moments: on the main menu, in game or paused.",
-            "A file that does not parse is not sent, so the game never runs broken code.",
+            "Studio skips files with syntax errors. Code that passes this check can still fail in the game.",
             "Event handlers and global tables are kept across reloads, so open windows run the new code with their state."
           ]
         ],
@@ -907,6 +934,30 @@
     }
   },
   "notes": {
+    "2.3.0": [
+      "Open Ask the Doctor in the top bar to describe a problem, check a mod or review your last session. Diagnostics keeps the findings and fixes.",
+      "Studio keeps cached Workshop results visible while Steam limits requests. Downloads now show when a request failed and which mod needs a dependency.",
+      "Guardian checks installed mods and startup files locally. Guardian Live helps reconstruct what happened before an error. A warning alone does not prove harmful behaviour.",
+      "Monitor Center distinguishes game updates from rendered frames. The Doctor can compare builds and check a local storage fix for Companion Dogs on 42.22.2 without changing the Workshop original.",
+      "New profiles start with their own single-player saves, game options, controls and mod settings. Installed mod files and multiplayer saves stay shared.",
+      "To migrate an existing profile, close the game and servers, then choose which shared worlds to move. Studio backs up the profile, shared settings and all shared single-player saves first.",
+      "Duplicate a profile with its settings and selected worlds. To copy settings or worlds into an existing independent profile, activate another profile first.",
+      "The Doctor suggests checks based on your profile and recent sessions. Minimise it to a floating avatar and pick up where you left off.",
+      "Chat with an installed Ollama model or sign in to ChatGPT through Codex. Choose a model and reasoning effort from the options your account offers.",
+      "Check recent messages before including them. Read-only tool permissions apply to one request. Read-aloud uses a local voice for your language when available.",
+      "Create a Build 42 mod with several files. Review each file in Developer, then launch a test with a separate save and mod list.",
+      "The Doctor shows errors the game attributes to your mod. Edit the code yourself or ask ChatGPT for a proposal. Review and confirm the changes, then test again. Studio backs up the files before applying changes.",
+      "Monitor Center shows live performance and errors. Diagnostics keeps the memory, startup, frame, disk and server checks.",
+      "Review and edit suggestions for authors and reports for assistants before copying. You decide where to share them.",
+      "In Mod List, select a group and use Add shared group on the right to copy a shared group into the active profile.",
+      "Read the local list immediately and request missing Workshop notes in batches. Steam delays leave saved results visible.",
+      "Right-click a group heading to share it between local profiles. Add a copy with or without enabling its mods and installed dependencies.",
+      "Export a profile with its mod list and optional Merger patches for private play. Studio blocks Workshop uploads of Merger packages.",
+      "Check disk space, prepare a Frozen copy and test the return to the current game before switching back.",
+      "Review Java mod permissions in ZombieBuddy. Studio leaves approval decisions to you.",
+      "Validate map files, explore the updated modding guides and prepare a Steam collection from Workshop links.",
+      "Start with the silent Legacy intro. In Settings, choose the video and music separately, import your own files and adjust the volume."
+    ],
     "2.2.0": [
       "Home shows a preview while you drag a card. Other cards stay in place. Press Escape to cancel.",
       "Open Project Zomboid news and public Steam guides in Studio. If a page is unavailable, you can open it in your browser.",

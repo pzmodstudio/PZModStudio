@@ -219,7 +219,7 @@ mod tests {
         let old = std::fs::read(release.join(SUMS)).unwrap();
         let signature = std::fs::read_to_string(release.join(format!("{SUMS}.sig"))).unwrap();
         verify_sums(&old, &signature, &public_key().unwrap()).unwrap();
-        let name = "PZ-Mod-Studio-Portable-v2.1.1.zip";
+        let name = "PZ-Mod-Studio-Portable-v2.2.0.zip";
         let zip = std::fs::read(release.join(name)).unwrap();
         assert_eq!(listed_hash(&String::from_utf8_lossy(&old), name), Some(sha256_hex(&zip)));
         let files = from_zip(&zip, &[ZIP_APP_EXE, MCP_EXE]).unwrap();
@@ -228,9 +228,13 @@ mod tests {
         let marker = dest.join("PZModStudio.home.json");
         let pointer = serde_json::json!({"home": fixture.join("home")}).to_string();
         std::fs::write(&marker, &pointer).unwrap();
-        let name = "PZ-Mod-Studio-Portable-v2.2.0.zip";
+        let name = "PZ-Mod-Studio-Portable-v2.3.0.zip";
         let zip = std::fs::read(fixture.join(name)).unwrap();
         assert!(zip.len() <= MAX_DOWNLOAD as usize);
+        let signed = std::fs::read(fixture.join(SUMS)).unwrap();
+        let signature = std::fs::read_to_string(fixture.join(format!("{SUMS}.sig"))).unwrap();
+        verify_sums(&signed, &signature, &public_key().unwrap()).unwrap();
+        assert_eq!(listed_hash(&String::from_utf8_lossy(&signed), name), Some(sha256_hex(&zip)));
         let signer = ed25519_dalek::SigningKey::from_bytes(&[38; 32]);
         let sums = format!("{}  {}\n", sha256_hex(&zip), name);
         let sig = base64::engine::general_purpose::STANDARD.encode(signer.sign(sums.as_bytes()).to_bytes());

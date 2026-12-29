@@ -62,7 +62,7 @@ fn plan_for(paths: &StudioPaths, dest: Option<String>) -> Result<(FreezePlanView
     let dest = dest.filter(|d| !d.trim().is_empty()).map(PathBuf::from).unwrap_or_else(|| def.clone());
     let p = plan::make_plan(&game, &dest)?;
     let problem = plan::dest_problem(&dest, &game, &primary)
-        .or_else(|| steam.as_ref().filter(|s| s.updating).map(|_| "steam_updating: Steam is still updating the game: wait until it finishes.".to_string()))
+        .or_else(|| steam.as_ref().filter(|s| !s.ready && !s.queued).map(|_| "steam_updating: Steam is still updating the game: wait until it finishes.".to_string()))
         .or_else(|| crate::sandbox::find_running_pz_pid().map(|_| "game_running: Close the game first.".to_string()));
     let view = FreezePlanView {
         dest: dest.to_string_lossy().to_string(),
@@ -94,10 +94,13 @@ pub fn game_builds_freeze_plan_cmd(paths: StudioPaths, dest: Option<String>) -> 
 }
 
 #[tauri::command]
-pub fn game_builds_freeze_start_cmd(paths: StudioPaths, dest: String, hardlinks: bool) -> Result<freeze::FreezeProgress, String> {
+pub fn game_builds_freeze_start_cmd(paths: StudioPaths, dest: String, hardlinks: bool, expected: Option<String>) -> Result<freeze::FreezeProgress, String> {
     // Taken before anything is checked or spawned; let go when the copy ends (or on refusal here).
     let slot = freeze::claim()?;
     let (v, p) = plan_for(&paths, Some(dest))?;
+    if expected.is_some_and(|old|old!=v.build_id.as_deref().unwrap_or("")) {
+        return Err("steam_updating: build changed".into());
+    }
     if let Some(problem) = v.problem {
         return Err(problem);
     }
@@ -163,6 +166,7 @@ pub fn game_builds_remove_cmd(paths: StudioPaths, dir: String) -> Result<String,
     }
     let d = frozen_dir_known(&dir)?;
     if !d.exists() {
+        if super::sessions::has_sessions(&d) { return Err("in_use:sessions".into()); }
         let mut cfg = load_config();
         cfg.frozen.retain(|x| !x.eq_ignore_ascii_case(&dir));
         save_config(&cfg)?;

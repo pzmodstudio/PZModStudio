@@ -70,5 +70,5 @@ export const useServerList = ({ t, paths, mods, profileReport, profileChecking, 
     void writeServerList(serverIds.filter((id) => id !== modId), t('health.list.takenOff', { mod: nameOf(modId) }));
   };
 
-  return { servers, listTarget, setListTarget, serverIds, report, checking, checkStage, onRecheck, serverDiff, serverBusy, writeProfileToServer, takeOffServer };
+  return { refreshServerCards: serverHealth.refreshCards, servers, listTarget, setListTarget, serverIds, report, checking, checkStage, onRecheck, serverDiff, serverBusy, writeProfileToServer, takeOffServer };
 };

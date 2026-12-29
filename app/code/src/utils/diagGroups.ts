@@ -1,4 +1,4 @@
-import type { HealthIssue, IssueState } from '../types';
+import type { CatalogModSummary, HealthIssue, IssueState } from '../types';
 import { issueStateOf } from './issueState';
 import { inDoFirstOrder } from './healthVerdict';
 
@@ -15,7 +15,17 @@ export interface WaitCard {
   build: string;
   culprit: HealthIssue;
   dependents: HealthIssue[];
+  staleCopy: boolean;
 }
+
+export const freezeNoticeKey = (profile: string | null, folder: string, wait: WaitCard, version: string): string =>
+  'pzms:hideFrozen:' + JSON.stringify([folder, profile, wait.modId, wait.build, wait.min, wait.max, version]);
+
+export const alternateWorkshopCopy = (wait: WaitCard, catalog: CatalogModSummary[]): CatalogModSummary | undefined => {
+  const local = catalog.find((m) => m.id === wait.modId && !m.shadowed_by && m.source.kind === 'local');
+  if (local?.loadability.status !== 'outside_version_range') return;
+  return catalog.find((m) => m.id === wait.modId && m.source.kind === 'workshop' && m.shadowed_by && m.loadability.status === 'loadable');
+};
 
 const minor = (v: string | null | undefined): number | null => {
   const m = (v ?? '').match(/^(\d+)\.(\d+)/);
@@ -31,7 +41,7 @@ export const buildAllowed = (build: string | null | undefined, min: string, max:
 };
 
 export const frozenToPlay = <F extends { version: string; frozen_at: number }>(wait: Pick<WaitCard, 'min' | 'max'>, frozen: F[]): F | undefined =>
-  frozen.filter((f) => buildAllowed(f.version, wait.min, wait.max)).sort((a, b) => b.frozen_at - a.frozen_at)[0];
+  frozen.filter((f) => minor(f.version) != null && buildAllowed(f.version, wait.min, wait.max)).sort((a, b) => b.frozen_at - a.frozen_at)[0];
 
 const waitsOnAuthor = (i: HealthIssue): boolean => {
   if (i.code !== 'outside_version_range' || !i.mod_id || i.params?.variant === 'newer') return false;
@@ -46,7 +56,8 @@ export const waitingForAuthor = (issues: HealthIssue[]): WaitCard[] =>
     const dependents = issues.filter((i) => i.code === 'dependency_unavailable' && i.params?.variant === 'cannot_load' && (i.params?.culprit === said || (!said && i.related.includes(culprit.mod_id!))));
     if (dependents.length === 0) return [];
     const p = culprit.params ?? {};
-    return [{ modId: culprit.mod_id!, name: p.mod?.replace(/\s*\([^)]*\)\s*$/, '') || culprit.mod_id!, min: p.min ?? '', max: p.max ?? '', build: p.build ?? '', culprit, dependents }];
+    const staleCopy = issues.some((i) => i.code === 'workshop_copy_stale' && i.mod_id === culprit.mod_id);
+    return [{ modId: culprit.mod_id!, name: p.mod?.replace(/\s*\([^)]*\)\s*$/, '') || culprit.mod_id!, min: p.min ?? '', max: p.max ?? '', build: p.build ?? '', culprit, dependents, staleCopy }];
   });
 
 export const withoutWaiting = (issues: HealthIssue[], waits: WaitCard[]): HealthIssue[] => {
@@ -66,10 +77,10 @@ export const diagGroups = (issues: HealthIssue[]): DiagGroups => {
   const groups: Record<DiagGroup, HealthIssue[]> = { doNow: [], yourCall: [], goodToKnow: [], handled: [] };
   shown.forEach((i) => groups[GROUP_OF_STATE[issueStateOf(i)]].push(i));
   for (const g of GROUP_ORDER) groups[g] = inDoFirstOrder(groups[g]);
-  return { groups, waits, shown };
+  return { groups, waits: waits.filter(w => !shown.some(i => i.mod_id === w.modId && i.params?.variant === 'server_range')), shown };
 };
 
-export const groupCount = (d: DiagGroups, g: DiagGroup): number => d.groups[g].length + (g === 'yourCall' ? d.waits.length : 0);
+export const groupCount = (d: DiagGroups, g: DiagGroup): number => d.groups[g].length + (g === 'goodToKnow' ? d.waits.length : 0);
 
 export const todoCount = (issues: HealthIssue[]): number => {
   const d = diagGroups(issues);

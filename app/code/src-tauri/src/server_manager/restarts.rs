@@ -785,7 +785,7 @@ mod tests {
         let item = |id: &str, t: u64| crate::workshop::WorkshopItem {
             workshop_id: id.into(), found: true, title: format!("Mod {}", id), summary: String::new(), preview_url: None,
             time_updated: Some(t), time_created: None, subscriptions: 0, favorited: 0, file_size: 0, tags: vec![], builds: vec![],
-            is_project_zomboid: true, banned: false, page_url: String::new(), children: vec![], is_collection: false, support: vec![], creator: None,
+            is_project_zomboid: true, public_item: true, banned: false, page_url: String::new(), children: vec![], is_collection: false, support: vec![], creator: None,
         };
         let mut seen = BTreeSet::new();
         let items = [item("1", 900), item("2", 1100)];

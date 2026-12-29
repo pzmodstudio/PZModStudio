@@ -1,3 +1,5 @@
+pub mod doctor_plan;
+pub mod independent;
 pub mod commands;
 pub mod forget_missing;
 pub mod unsubscribed;
@@ -517,6 +519,14 @@ pub fn create_instance(
     active_mod_ids: Vec<String>,
     load_order: Vec<String>,
 ) -> Result<AppInstance, String> {
+    create_with_packages(user_zomboid_dir, name, description, active_mod_ids, load_order, |_| Ok(()))
+}
+
+pub(crate) fn create_with_packages(
+    user_zomboid_dir: String, name: String, description: Option<String>,
+    active_mod_ids: Vec<String>, load_order: Vec<String>,
+    prepare: impl FnOnce(&AppInstance) -> Result<(), String>,
+) -> Result<AppInstance, String> {
     let _held = lock_profiles_of(&user_zomboid_dir)?;
     let dir = get_instances_dir(&user_zomboid_dir)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -534,6 +544,7 @@ pub fn create_instance(
     let created_at = format!("{}", timestamp);
 
     // A new profile holds the mods it starts with switched on, and the Studio Link mod.
+    let active_count = active_mod_ids.len();
     let mut instance = AppInstance {
         id: id.clone(),
         name: clean_name.to_string(),
@@ -545,13 +556,16 @@ pub fn create_instance(
         load_order,
         last_played_build: None,
         target_build: None,
-        game_memory_mb: None,
-        own_saves: false,
+        game_memory_mb: Some(independent::memory(active_count)),
+        own_saves: true,
     };
     instance.with_link();
 
     let file_path = dir.join(format!("{}.json", id));
     let json = serde_json::to_string_pretty(&instance).map_err(|e| e.to_string())?;
+    let z = crate::zomboid_folder::resolve(&user_zomboid_dir)?;
+    crate::profile_saves::transfer::empty(&z, &instance.id)?;
+    prepare(&instance)?;
     crate::load_order::ini_parser::atomic_write(&file_path, json).map_err(|e| e.to_string())?;
 
     Ok(instance)
@@ -582,6 +596,14 @@ pub fn activate_instance(user_zomboid_dir: String, instance_id: String) -> Resul
         }
     }
     // 0. Its saves in place (own, or the shared ones): refused while the game runs, before anything.
+    if target_instance.own_saves {
+        let mods = z_dir.join("mods");
+        fs::create_dir_all(&mods).map_err(|e| e.to_string())?;
+        let marker = mods.join("reset-mods-42_00.txt");
+        if !marker.is_file() {
+            fs::File::create_new(marker).map_err(|e| e.to_string())?;
+        }
+    }
     let saves_before = crate::profile_saves::state(&z_dir).current;
     let moved = crate::profile_saves::switch_to(&z_dir, &crate::profile_saves::set_of(target_instance.own_saves, &target_instance.id))?;
 
@@ -831,7 +853,10 @@ pub fn set_own_saves(user_zomboid_dir: String, instance_id: String, own: bool, b
         return Ok(instance);
     }
     if own {
+        if instance.id != instance_id { return Err("profile".into()); }
+        crate::profile_saves::transfer::backup(&z, &instance.id, &instance_file)?;
         crate::profile_saves::take_own(&z, &instance.id, instance.is_active, &bring)?;
+        instance.game_memory_mb = instance.game_memory_mb.or_else(|| crate::game_memory::read_last_chosen(&z)).or_else(|| Some(independent::memory(instance.active_mod_ids.len())));
     } else {
         crate::profile_saves::give_back(&z, &instance.id)?;
     }
@@ -1156,6 +1181,14 @@ mod build_tests {
         assert!(take_server_mods(&user, &made.id, &ids(&["A", "B", "C"]), &ids(&["D"]), &[]).unwrap().is_none(), "nothing new, nothing written");
         let _ = fs::remove_dir_all(&z);
     }
+    fn legacy_profile(user: String, name: &str) -> AppInstance {
+        let mut profile = create_instance(user.clone(), name.into(), None, vec![], vec![]).unwrap();
+        profile.own_saves = false;
+        profile.game_memory_mb = None;
+        write_instance(&file_of(&user, &profile.id), &profile).unwrap();
+        profile
+    }
+
     /// The whole flow of a profile with saves of its own, through the same calls the app makes:
     /// give it its own saves (taking one shared world), switch profiles both ways, take them back,
     /// delete it. No world is ever lost or duplicated.
@@ -1185,8 +1218,8 @@ mod build_tests {
             v.sort();
             v
         };
-        let shared = create_instance(user.clone(), "Shared".into(), None, vec![], vec![]).unwrap();
-        let mine = create_instance(user.clone(), "Mine".into(), None, vec![], vec![]).unwrap();
+        let shared = legacy_profile(user.clone(), "Shared");
+        let mine = legacy_profile(user.clone(), "Mine");
         activate_instance(user.clone(), shared.id.clone()).unwrap();
 
         // Mine (not active) gets its own saves, taking one shared world.
@@ -1244,8 +1277,8 @@ mod build_tests {
         fs::create_dir_all(z.join("mods")).unwrap();
         fs::create_dir_all(z.join("Saves/Sandbox/Shared World")).unwrap();
         let user = z.to_string_lossy().to_string();
-        let shared = create_instance(user.clone(), "Shared".into(), None, vec![], vec![]).unwrap();
-        let mine = create_instance(user.clone(), "Mine".into(), None, vec![], vec![]).unwrap();
+        let shared = legacy_profile(user.clone(), "Shared");
+        let mine = legacy_profile(user.clone(), "Mine");
         activate_instance(user.clone(), shared.id.clone()).unwrap();
         set_own_saves(user.clone(), mine.id.clone(), true, vec![]).unwrap();
 
@@ -1358,9 +1391,9 @@ mod build_tests {
         let user = z.to_string_lossy().to_string();
         let world = |name: &str| fs::create_dir_all(z.join("Saves/Sandbox").join(name)).unwrap();
         world("Shared");
-        let shared = create_instance(user.clone(), "Shared".into(), None, vec![], vec![]).unwrap();
-        let p1 = create_instance(user.clone(), "P1".into(), None, vec![], vec![]).unwrap();
-        let p2 = create_instance(user.clone(), "P2".into(), None, vec![], vec![]).unwrap();
+        let shared = legacy_profile(user.clone(), "Shared");
+        let p1 = legacy_profile(user.clone(), "P1");
+        let p2 = legacy_profile(user.clone(), "P2");
         activate_instance(user.clone(), shared.id.clone()).unwrap();
         set_own_saves(user.clone(), p1.id.clone(), true, vec![]).unwrap();
         set_own_saves(user.clone(), p2.id.clone(), true, vec![]).unwrap();
@@ -1525,6 +1558,7 @@ mod isolation_on_real_data {
         let bring: Vec<String> = if long { dummy.to_vec() } else { vec![] };
 
         let test = create_instance(user.clone(), format!("PZMS Isolation Test {}", stamp), None, keep.active_mod_ids.clone(), keep.load_order.clone()).unwrap();
+        let test = set_own_saves(user.clone(), test.id.clone(), false, vec![]).unwrap();
         let test = set_own_saves(user.clone(), test.id.clone(), true, bring.clone()).unwrap();
         assert!(test.own_saves);
         let left: Vec<String> = ps::left_shared(z).into_iter().map(|l| l.rel).collect();

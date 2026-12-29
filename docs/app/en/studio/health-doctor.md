@@ -1,19 +1,19 @@
 ---
 id: health-doctor
 part: studio
-version: 2
+version: 3
 order: 33
 aliases: doctor, brain, ask the doctor, learned on this pc, what changed, mark this moment, hunt by halves, crash report
 help:
-related: health, health-mods, health-problems, monitor
+related: doctor-guides, health, health-mods, health-problems, monitor
 ---
 # The Doctor and what this PC learns
 
-Each app learns from its own PC, and the Doctor answers questions from what it learned, with no AI. Nothing leaves your PC. [Show me](show:module.HEALTH)
+Local reports use this PC’s data. ChatGPT is optional and sends your request to OpenAI. Workshop and updates use the internet. Only your question and any summary you select go to Ollama on this PC. No Studio tools. [Show me](show:module.HEALTH)
 
 ## What this PC learns
 
-Besides the index it ships with, each app learns from its own PC. In the background it reads the game and server session logs the game keeps (`Zomboid/Logs`) and notes which mods were on, in which version, and which errors the game blamed on them (the same ones the Monitor shows). It keeps this in `Zomboid/PZModStudio_Learned.json` and sends nothing.
+Besides the index it ships with, each app learns from its own PC. In the background it reads the game and server session logs the game keeps and notes which mods were on, in which version, and which errors the game blamed on them (the same ones the Monitor shows).
 
 When a mod gives the same error in 3 or more sessions, with the same version and on the installed build, it shows in Diagnostics as **Learned on this PC** (`learned_issue`), with the count as its evidence: "in 8 of 14 of your sessions". When the app's index already speaks of that problem, only the index's row shows. A Java patch the log blames on several mods at once is not learned, as it cannot tell whose it is.
 
@@ -21,32 +21,22 @@ When the mod updates, the count starts from zero; when its last 5 sessions that 
 
 ## Ask the Doctor
 
-The Diagnostics front page has **Ask the Doctor**, a chat that answers with no AI: it tells what you ask by its words and builds the answer from what this PC learned and from the app's tools (the same as the MCP server's). Each answer says which tool it came from. Ask it what it knows, why the game closed, what changed when an error began, which mods fail, whether loading is slower, whether fixes worked, what the last game update did, or name a mod to see its history.
+In the top bar, open **Ask the Doctor** and select **What is wrong?** to describe a problem. Choose a mod for its history or enter a name, ID or topic. Check requirements, affected mods, log entries and Wiki sources. A mod appearing in a trace is a clue. **Suggest groups** lets you review the members before confirming.
 
-## How it understands you
+## Review a plan
 
-It forgives typos and other ways of saying it ("it crashed", "it froze", "waht changed"), reads dates ("what changed since yesterday?", "this week", "since 12/11"), "which one takes longest to load?" or "which mod gives the most errors?", and follows the conversation: after a mod you can say "and since when?", "switch it off", "note it" or "show it". When unsure it asks "which of these?" with buttons; when it does not understand and you show it with a button what you meant, it remembers that phrase on this PC.
+Start with the first step. Automatic mode can include consecutive eligible steps to enable dependencies or correct load order. Review the active profile and changes, then confirm. Opening a screen makes no changes. Studio saves a backup before applying the plan. Use Undo in the same profile, even after restarting Studio.
 
-Each answer leads with the conclusion, then one piece of advice with its evidence (for instance that almost all crashes were the PC running out of memory with the game and a server open), the details folded, and buttons to go to the Mod List or the part of Diagnostics it is about.
+## Test the result
 
-## What else it answers
-
-- **Which mod causes it?** It compares the sessions with and without each mod: "with X 3 of 7 went badly; without it, 24 of 196", and says how sure it is (fairly sure, likely, could be chance). A mod that is in nearly every session cannot be compared and is not named.
-- **Hunt it by halves** from the chat: it switches half your mods off (what the others need stays on), lets you play the trial and you answer "it still happens" or "it no longer happens" until one is left. Your list is kept and comes back at the end. Diagnostics' **Next step** offers it too after you answer **No** to a fix for a learned or known error, or to the Doctor's last crash step, with about how many launches it takes.
-- **The report**: when you open the chat after playing, it tells how your last session went (time played, how it ended, new errors, fixes that worked). "What happened this week?" does the same for a period.
-- **Questions about the app** ("how do I make a profile?", "what is a fixed copy?"): it answers with the paragraph of this guide and a button to that screen.
-- **Groups, profiles and the Workshop**: "VP Base" tells how that group is doing, "profile Survival" whether its last sessions went well; "is there a new version of X?" and "what do the comments of X say?" read its page.
-- **Several questions at once** ("what changed and which mods fail?"), **nicknames** it learns when you pick among several mods, **"undo that"** for its last change, and **memory**: next time it reminds you which mod you talked about and how it is now.
+Repeat the action in the same profile on a copy of your save. Report whether it worked, still fails or remains unclear. Applying a change alone does not confirm a fix. Use [guided checks](help:doctor-guides) for crashes, performance or a return from Frozen.
 
 ## With the game (Studio Link)
 
 - On the game's main menu, the PZ Mod Studio card (top right) shows what the Doctor would say first: whether the last sessions with this list went badly, whether the last one crashed, which errors repeat. The app writes it every time it checks, so the card says the last thing it knew even when the app is closed.
 - The Link keeps a diary of which save you loaded and whether you went back to the menu (rather than closing the window). So each session says "save X · went back to the menu", also those played with the app closed.
-- On the pause menu (Esc) there is **Mark this moment**: when something odd happens, press it. Then ask the Doctor "what happened when I marked?" and it tells you what the game's log wrote in that minute (a minute and a half before to half a minute after).
-
-## What it can change
-
-It can also change things, always with your **Do it**: make, rename or delete groups of the active profile and put mods in or take them out ("group A, B in Maps", "take A out of group Maps", "rename group Maps to World", "delete group Maps"), suggest groups for your active mods with none (those that share a name or what they require), and write or remove **Studio notes** ("note on A: text", "remove the Studio note of A", "note what you learned"). Studio notes are kept apart from yours and shown in violet with their own button to remove them; your notes it never writes, changes or removes.
+- In the pause menu, **Mark this moment** records when you noticed the problem. Compare the time with the log in Monitor Center.
+- If Diagnostics suggests testing half the list at a time, repeat the same action after each launch. Keep a copy of your save.
 
 ## What the brain tells from the sessions
 

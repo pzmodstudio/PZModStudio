@@ -94,7 +94,12 @@ mod linux {
             .and_then(|t| t.split_whitespace().nth(1).and_then(|v| v.parse::<u64>().ok()))
             .unwrap_or(0);
         let cmd = std::fs::read(base.join("cmdline"))
-            .map(|b| b.split(|c| *c == 0).filter(|a| !a.is_empty()).map(|a| String::from_utf8_lossy(a).to_string()).collect::<Vec<_>>().join(" "))
+            .map(|b| {
+                b.split(|c| *c == 0).filter(|a| !a.is_empty()).map(|a| {
+                    let arg = String::from_utf8_lossy(a);
+                    if arg.contains([' ', '\t']) { format!("\"{arg}\"") } else { arg.into_owned() }
+                }).collect::<Vec<_>>().join(" ")
+            })
             .unwrap_or_default();
         // The program's file name: the executable's, else the first argument's, else comm (15 chars).
         let name = std::fs::read_link(base.join("exe"))
@@ -139,45 +144,117 @@ pub fn process(pid: u32) -> Option<Proc> {
     }
 }
 
-/// Whether a process is the game's client: the launcher, or a Java running its main class.
-pub fn is_game_process(name: &str, cmd: &str) -> bool {
-    let n = name.to_ascii_lowercase();
-    n == "projectzomboid64.exe"
-        || n == "projectzomboid64"
-        || n == "projectzomboid32"
-        || ((n == "java" || n == "java.exe") && cmd.contains("zombie.gameStates.MainScreenState"))
+pub(crate) fn java_image(name: &str) -> bool {
+    matches!(name.to_ascii_lowercase().as_str(), "java" | "java.exe" | "javaw.exe")
 }
 
-/// The ids of the running game clients, oldest first.
-pub fn game_pids() -> Vec<u32> {
+pub(crate) fn java_entry(cmd: &str) -> Option<String> {
+    let mut args = crate::server_manager::mp_test::split_args(cmd).into_iter();
+    args.next()?;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-cp" | "-classpath" | "--class-path" | "-p" | "--module-path" | "--upgrade-module-path"
+            | "--add-modules" | "--limit-modules" | "--add-reads" | "--add-exports" | "--add-opens"
+            | "--patch-module" | "--enable-native-access" => { args.next()?; }
+            "-jar" | "--module" | "-m" | "--source" | "--dry-run" | "-version" | "--version" | "-help" | "--help" | "--list-modules" => return None,
+            _ if arg.starts_with("--module=") || arg.starts_with("--source=") => return None,
+            _ if arg.starts_with('-') => {}
+            _ => return Some(arg),
+        }
+    }
+    None
+}
+
+pub fn is_game_process(name: &str, cmd: &str) -> bool {
+    matches!(name.to_ascii_lowercase().as_str(), "projectzomboid64.exe" | "projectzomboid64" | "projectzomboid32")
+        || (java_image(name) && java_entry(cmd).as_deref() == Some("zombie.gameStates.MainScreenState"))
+}
+
+#[derive(Clone)]
+pub(crate) struct Client {
+    pub pid: u32,
+    pub image: String,
+    pub heap: Option<u64>,
+}
+
+impl Client {
+    pub fn memory_limit(&self, configured: Option<u64>) -> Option<u64> {
+        if java_image(&self.image) { self.heap } else { configured }
+    }
+}
+
+#[cfg(windows)]
+fn java_clients(candidates: &[(u32, String)]) -> Vec<Client> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    type Verdicts = HashMap<(u32, u64), Option<Client>>;
+    static CACHE: OnceLock<Mutex<Verdicts>> = OnceLock::new();
+    let mut cache = CACHE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let keys: Vec<_> = candidates.iter().filter(|(_, name)| java_image(name))
+        .filter_map(|(pid, _)| Some((*pid, process_creation_time(*pid)?))).collect();
+    cache.retain(|k, _| keys.contains(k));
+    let unknown: Vec<_> = keys.iter().filter(|k| !cache.contains_key(*k)).map(|k| k.0).collect();
+    if !unknown.is_empty() {
+        let script = r#"$ErrorActionPreference='Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$rows = @(Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" | Where-Object { $_.CommandLine } | ForEach-Object {
+  $line = if ($_.CommandLine.Contains('zombie.gameStates.MainScreenState')) { $_.CommandLine } else { '' }
+  [pscustomobject]@{pid=[uint32]$_.ProcessId;name=$_.Name;cmd=$line}
+})
+ConvertTo-Json -InputObject $rows -Compress"#;
+        #[derive(serde::Deserialize)]
+        struct Row { pid: u32, name: String, cmd: String }
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-NonInteractive", "-Command", script]);
+        if let Ok(out) = crate::child_process::run_with_deadline(no_window(&mut cmd), std::time::Duration::from_secs(4)) {
+            for row in serde_json::from_slice::<Vec<Row>>(&out.stdout).unwrap_or_default() {
+                if !unknown.contains(&row.pid) || !java_image(&row.name) { continue; }
+                let Some(created) = process_creation_time(row.pid) else { continue };
+                let key = (row.pid, created);
+                if !keys.contains(&key) { continue; }
+                let found = is_game_process(&row.name, &row.cmd).then(|| Client {
+                    pid: row.pid, image: row.name, heap: crate::server_manager::mp_test::xmx_mb(&row.cmd),
+                });
+                cache.insert(key, found);
+            }
+        }
+    }
+    cache.values().flatten().cloned().collect()
+}
+
+pub(crate) fn game_clients() -> Vec<Client> {
     #[cfg(windows)]
     {
-        tasklist_pids(GAME_EXE)
+        let rows = crate::resources::client_candidates().unwrap_or_else(tasklist_candidates);
+        let mut clients = java_clients(&rows);
+        clients.extend(rows.into_iter().filter(|(_, name)| name.eq_ignore_ascii_case(GAME_EXE))
+            .map(|(pid, image)| Client { pid, image, heap: None }));
+        clients.sort_by_key(|c| process_creation_time(c.pid).unwrap_or(u64::MAX));
+        clients
     }
     #[cfg(not(windows))]
     {
         let mut games: Vec<Proc> = processes().into_iter().filter(|p| is_game_process(&p.name, &p.cmd)).collect();
         games.sort_by(|a, b| b.up_secs.cmp(&a.up_secs));
-        games.into_iter().map(|p| p.pid).collect()
+        games.into_iter().map(|p| Client { pid:p.pid, image:p.name, heap:crate::server_manager::mp_test::xmx_mb(&p.cmd) }).collect()
     }
 }
 
-/// The ids of processes whose program is `image` ("ProjectZomboid64.exe").
+pub fn game_pids() -> Vec<u32> {
+    game_clients().into_iter().map(|c| c.pid).collect()
+}
+
 #[cfg(windows)]
-fn tasklist_pids(image: &str) -> Vec<u32> {
+fn tasklist_candidates() -> Vec<(u32, String)> {
     let mut cmd = Command::new("tasklist");
-    cmd.args(["/FI", &format!("IMAGENAME eq {}", image), "/FO", "CSV", "/NH"]);
-    no_window(&mut cmd);
-    let Ok(out) = crate::child_process::run_with_deadline(&mut cmd, crate::child_process::QUICK_TOOL) else { return crate::resources::processes_named(image) };
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter_map(|l| {
-            let mut cols = l.split(',').map(|c| c.trim().trim_matches('"'));
-            let name = cols.next()?;
-            let pid = cols.next()?.parse::<u32>().ok()?;
-            name.eq_ignore_ascii_case(image).then_some(pid)
-        })
-        .collect()
+    cmd.args(["/FO", "CSV", "/NH"]);
+    let Ok(out) = crate::child_process::run_with_deadline(no_window(&mut cmd), crate::child_process::QUICK_TOOL) else { return Vec::new() };
+    String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| {
+        let mut cols = l.split(',').map(|c| c.trim().trim_matches('"'));
+        let name = cols.next()?;
+        let pid = cols.next()?.parse::<u32>().ok()?;
+        (name.eq_ignore_ascii_case(GAME_EXE) || java_image(name)).then(|| (pid, name.to_string()))
+    }).collect()
 }
 
 /// The lowercase program name of a running process, or None when no process has that id.
@@ -201,9 +278,8 @@ pub fn process_image_name(pid: u32) -> Option<String> {
     }
 }
 
-/// When the process started, in Unix seconds; None when it does not run or cannot be asked.
-pub fn process_started_unix(pid: u32) -> Option<u64> {
-    #[cfg(windows)]
+#[cfg(windows)]
+fn process_creation_time(pid: u32) -> Option<u64> {
     {
         use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
         use windows_sys::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
@@ -221,8 +297,15 @@ pub fn process_started_unix(pid: u32) -> Option<u64> {
             }
             // 100-ns units since 1601-01-01.
             let ft = ((created.dwHighDateTime as u64) << 32) | created.dwLowDateTime as u64;
-            (ft / 10_000_000).checked_sub(11_644_473_600)
+            Some(ft)
         }
+    }
+}
+
+pub fn process_started_unix(pid: u32) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        (process_creation_time(pid)? / 10_000_000).checked_sub(11_644_473_600)
     }
     #[cfg(not(windows))]
     {
@@ -380,6 +463,26 @@ mod tests {
         assert!(is_game_process("java", "java -cp projectzomboid.jar zombie.gameStates.MainScreenState"));
         assert!(!is_game_process("java", "java -cp projectzomboid.jar zombie.network.GameServer"));
         assert!(!is_game_process("bash", "bash projectzomboid.sh"));
+        assert!(!is_game_process("java-test.exe", "javaw.exe zombie.gameStates.MainScreenState"));
+        assert!(is_game_process("JAVA.EXE", r#""F:\Path with space\java.exe" -Xmx4g -classpath ".;game file.jar" "zombie.gameStates.MainScreenState" -debug"#));
+        assert!(is_game_process("javaw.exe", "javaw.exe --add-opens java.base/java.util=ALL-UNNAMED zombie.gameStates.MainScreenState"));
+        for cmd in [
+            "", "java.exe zombie.gameStates.MainScreenStateTest", "javaw.exe -cp zombie.gameStates.MainScreenState unrelated.Main",
+            "java.exe -jar game.jar zombie.gameStates.MainScreenState", "java.exe other.Main zombie.gameStates.MainScreenState",
+            "java.exe -Dtest=zombie.gameStates.MainScreenState zombie.network.GameServer -servername myserver",
+        ] {
+            assert!(!is_game_process("javaw.exe", cmd));
+        }
+    }
+
+    #[test]
+    fn a_java_client_never_inherits_the_launchers_heap() {
+        let mut c = Client { pid: 1, image:"javaw.exe".into(), heap:None };
+        assert_eq!(c.memory_limit(Some(4096)), None);
+        c.heap = Some(8192);
+        assert_eq!(c.memory_limit(Some(4096)), Some(8192));
+        c.image = GAME_EXE.into();
+        assert_eq!(c.memory_limit(Some(4096)), Some(4096));
     }
 
     fn link_fixture(tag: &str) -> PathBuf {

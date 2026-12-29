@@ -1309,7 +1309,12 @@ pub fn watch_mod_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
             // The app is here: the game counts it gone when this is some seconds old.
             let now = now_secs();
             if now.saturating_sub(app_written) >= 4 && lua_dir.is_dir() {
-                if crate::load_order::ini_parser::atomic_write(lua_dir.join(APP_FILE), app_file_text(now)).is_ok() {
+                let mut message = app_file_text(now);
+                let until = crate::guardian::observations::context_until();
+                if until > now {
+                    message.push_str(&format!("guardianUntil={until}\n"));
+                }
+                if crate::load_order::ini_parser::atomic_write(lua_dir.join(APP_FILE), message).is_ok() {
                     app_written = now;
                 }
                 // The multiplayer test's second game has its own Zomboid folder: its Link knows the
@@ -1326,6 +1331,7 @@ pub fn watch_mod_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
                 }
             }
 
+            crate::guardian::live::tick();
             if game_live || ticks % 5 == 0 {
                 if live_paths.is_none() || ticks % 30 == 0 {
                     live_paths = Some(crate::vfs::studio_paths());

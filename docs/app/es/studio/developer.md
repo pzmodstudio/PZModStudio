@@ -7,6 +7,14 @@ aliases: desarrollo, crear un mod, publicar, lua
 
 La pantalla Desarrollador es para quienes hacen mods. Podés crear un mod nuevo, revisar todos los archivos de un mod antes de que lo haga el juego, iniciar el juego solo con ese mod activo, recargar su Lua mientras el juego corre, revisarlo para multijugador y contra la build instalada, escribir borradores de traducción, publicarlo en el Steam Workshop y abrir los editores de mapas.
 
+## Probar y corregir un proyecto de la versión 42
+
+1. Creá un proyecto o elegí un mod local propio en **Comprobar archivos**. Para un proyecto existente, confirmá que es tuyo e importá una copia de trabajo. El nombre de su carpeta en Zomboid/mods debe coincidir con su ID. Usá proyectos de texto pequeños, sin enlaces, Java ni recursos adicionales. Al editar la copia importada, el original queda intacto.
+2. Anotá el objetivo del proyecto. Por ejemplo, mostrar un mensaje al entrar a la partida. La nota queda en esta PC entre sesiones. Revisá qué incluye la consulta antes de enviarla a ChatGPT.
+3. Probá en un entorno aislado. Para incluir otros mods locales de confianza, ingresá hasta 12 ID de la versión 42 en orden de carga, separados por comas. Cada combinación tiene partidas propias. Jugá en solitario, probá la función, volvé a Studio y cerrá el juego. Entrar al mundo no garantiza que todo funcione.
+4. Revisá el archivo y la línea del informe. Editá localmente o elegí archivos o líneas y revisá el pedido a ChatGPT. Puede incluir código, errores y el contexto elegido. No incluyas secretos. El límite es de 8.000 caracteres por consulta y 16 archivos por proyecto, con 16.000 caracteres por archivo y 64.000 en total.
+5. Revisá cada edición, alta, cambio de ruta y eliminación. Confirmá para crear un respaldo y aplicar. Probá otra vez la misma partida. Deshacer restaura el último cambio si los archivos aún coinciden. Publicar es un paso aparte.
+
 ## Qué ves
 
 La pantalla solo aparece en la barra lateral cuando el interruptor **Dev** está encendido (vista Completo, abajo de la barra lateral), y, como las demás pantallas, una vez que hay un perfil activo. Arriba, **El mod en el que estás trabajando** tiene el mod sobre el que trabajan todas las herramientas, con **Abrir su carpeta** e **Iniciar el juego solo con este mod**. Debajo hay una pestaña por herramienta: **Revisar archivos**, **Recarga en vivo**, **Multijugador**, **Contra la build**, **Traducciones**, **Workshop**, **Mapas** y **Mod nuevo**. Una pestaña muestra una pequeña marca cuando tiene algo que decir (problemas encontrados, vigilando, el veredicto multijugador). El Studio recuerda la última pestaña que abriste. Todas las pestañas menos **Workshop**, **Mapas** y **Mod nuevo** necesitan primero un mod elegido.

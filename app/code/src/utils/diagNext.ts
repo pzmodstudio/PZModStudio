@@ -2,7 +2,7 @@ import type { HealthIssue } from '../types';
 import type { Cycle, CycleView } from '../components/whatsnew/cycle/cycleApi';
 import { currentStep, isStepCycle, notReadyFor, progress } from '../components/whatsnew/cycle/cycle';
 import { playBlockers, stopsPlay } from './playGate';
-import { diagGroups } from './diagGroups';
+import { diagGroups, waitingForAuthor } from './diagGroups';
 import type { Check } from '../services/didItWork';
 import { huntKey } from './huntAfterNo';
 
@@ -18,10 +18,17 @@ export interface ModsVerdict {
   todo: number;
 }
 
-export const modsVerdict = (issues: HealthIssue[]): ModsVerdict => ({
-  stops: playBlockers(issues).length,
-  todo: diagGroups(issues).groups.doNow.filter((i) => !stopsPlay(i)).length,
-});
+export const modsVerdict = (issues: HealthIssue[]): ModsVerdict => {
+  const blockers = new Set(playBlockers(issues));
+  const roots = new Set<string>();
+  for (const wait of waitingForAuthor(issues)) {
+    for (const dep of wait.dependents) if (blockers.delete(dep)) roots.add(wait.modId);
+  }
+  return {
+    stops: blockers.size + roots.size,
+    todo: diagGroups(issues).groups.doNow.filter((i) => !stopsPlay(i) && !(i.params?.variant === 'server_range' && roots.has(i.mod_id ?? ''))).length,
+  };
+};
 
 export type NextStep =
   | { kind: 'cycle'; cycle: Cycle; stepId: string; key: string }

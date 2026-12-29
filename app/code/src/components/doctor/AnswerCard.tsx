@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, Lightbulb, Loader2, X } from 'lucide-react';
 import type { StudioPathsUI } from '../settings/SettingsModule';
-import { WasItRight } from './WasItRight';
 import { MoreDetails } from '../common/MoreDetails';
 import { menuSubjectProps } from '../common/ContextMenu';
 import { DoctorCard } from './doctorCard';
@@ -10,7 +9,7 @@ import { Button } from '../../theme/ui';
 
 type Step = 'ask' | 'busy' | 'done' | 'no';
 
-export const AnswerCard: React.FC<{ paths: StudioPathsUI; card: DoctorCard; onClose?: () => void }> = ({ paths, card, onClose }) => {
+export const AnswerCard: React.FC<{ paths: StudioPathsUI; card: DoctorCard; onClose?: () => void; children?: React.ReactNode }> = ({ card, onClose, children }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [steps, setSteps] = useState<Record<number, { step: Step; result?: string }>>({});
@@ -28,9 +27,11 @@ export const AnswerCard: React.FC<{ paths: StudioPathsUI; card: DoctorCard; onCl
     if (a.kind === 'nav') return void a.run();
     set(i, 'busy');
     try {
-      set(i, 'done', (await a.run()) || t('doctorChat.done'));
+      const result = await a.run();
+      if (result === null) return set(i, 'ask');
+      set(i, 'done', result || t('doctorChat.done'));
     } catch (err) {
-      set(i, 'done', t('doctorChat.failed', { reason: String(err) }));
+      set(i, 'ask', t('doctorChat.failed', { reason: String(err) }));
     }
   };
 
@@ -50,13 +51,13 @@ export const AnswerCard: React.FC<{ paths: StudioPathsUI; card: DoctorCard; onCl
           </button>
         )}
       </div>
+      {children}
       {card.advice && (
         <div className="pz-note mt-1.5 flex items-start gap-1.5 border border-amber-800/50 bg-amber-950/20 px-2 py-1 text-amber-100">
           <Lightbulb className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
           <span>{card.advice}</span>
         </div>
       )}
-      {card.judge && <WasItRight paths={paths} target={card.judge} className="mt-1" />}
       {many && (
         <button type="button" onClick={() => setOpen(!open)} className="pz-btn-quiet mt-1 flex items-center gap-1 text-[11px] text-sky-300 hover:text-sky-200 cursor-pointer">
           {shown ? <ChevronDown className="w-3 h-3" aria-hidden="true" /> : <ChevronRight className="w-3 h-3" aria-hidden="true" />}
@@ -85,6 +86,7 @@ export const AnswerCard: React.FC<{ paths: StudioPathsUI; card: DoctorCard; onCl
             if (s !== 'ask') return <span key={i} className={`text-[11px] ${s === 'done' ? 'text-emerald-300' : 'text-slate-400'}`}>{a.label}: {steps[i]?.result}</span>;
             return (
               <span key={i} className="flex items-center gap-1">
+                {steps[i]?.result && <span role="alert" className="text-warn-300">{steps[i].result}</span>}
                 <Button kind="primary" size="sm" tone="go" onClick={() => void run(i)}>
                   {a.label}
                 </Button>

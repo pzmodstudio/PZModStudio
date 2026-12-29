@@ -90,6 +90,11 @@ mod file_store {
         let tmp = path.with_extension("json.tmp");
         let _ = std::fs::remove_file(&tmp);
         let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&tmp).map_err(|e| format!("Cannot write {}: {}", tmp.display(), e))?;
+        if f.metadata().map_err(|e| e.to_string())?.permissions().mode() & 0o777 != 0o600 {
+            drop(f);
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("{}: {}", path.display(), std::io::Error::from(std::io::ErrorKind::PermissionDenied)));
+        }
         f.write_all(serde_json::to_string_pretty(all).unwrap_or_default().as_bytes()).map_err(|e| e.to_string())?;
         f.sync_all().map_err(|e| e.to_string())?;
         drop(f);

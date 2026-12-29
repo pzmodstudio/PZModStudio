@@ -59,7 +59,7 @@ const PLACES: Record<string, HelpPlace> = {
   'health.tab.security': diagTab('security', true),
   'health.tab.audit': diagTab('audit', true),
   'health.tab.modtime': diagTab('modtime', true),
-  'health.tab.live': diagTab('live', true),
+  'health.tab.live': { screen: 'MONITOR', screenLabel: 'nav.monitor', sub: 'gameLive', subLabel: 'health.tabs.live' },
   'health.tab.memory': diagTab('memory', true),
   'health.tab.boot': diagTab('boot', true),
   'health.tab.frames': diagTab('frames', true),

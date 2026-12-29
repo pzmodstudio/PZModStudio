@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APPEARANCE_KEY, DEFAULT_THEME, activeGlassTone, defaultAppearance, parseAppearance, pickGlassTone, pickLook, readAppearance, resolveAppearance, textThemeOf } from './appearance';
+import { APPEARANCE_KEY, DEFAULT_THEME, activeGlassTone, customizeLayers, layersEnabled, defaultAppearance, parseAppearance, pickGlassTone, pickLook, readAppearance, resolveAppearance, textThemeOf } from './appearance';
 import { defaultText } from './text';
 import en from '../locales/en.json';
 import es from '../locales/es.json';
@@ -165,4 +165,20 @@ describe('the name Glass', () => {
     for (const k of ['glassTone', 'glassTone_classic', 'glassTone_warm']) expect(typeof a[k] === 'string' && (a[k] as string).length > 0, k).toBe(true);
     expect(JSON.stringify(a)).not.toMatch(/Survival glass|Vidrio de supervivencia|Überlebensglas|Verre de survie|Vidro de sobrevivência|Стекл[оа] выживания|生存玻璃/);
   });
+});
+
+it('customizes Classic layers without selecting Glass or changing the untouched Classic shell', () => {
+  const classic = defaultAppearance('classic');
+  expect(layersEnabled(classic)).toBe(false);
+  const active = customizeLayers(classic, { bgImage: true, bgBlur: 22, glassClear: 80, paperClear: 10 });
+  expect(layersEnabled(active)).toBe(true);
+  expect(active.theme).toBe('classic');
+  expect(parseAppearance(JSON.stringify(active),'classic')).toEqual(active);
+  const css = resolveAppearance(active,env);
+  expect(css.vars['--pz-bg-blur']).toBe('22px');
+  expect(css.vars['--pz-glass-a']).toBe('0.57');
+  expect(css.vars['--pz-paper-a']).toBe('0.95');
+  const glass = customizeLayers(pickLook(classic, 'survival'), { bgImage: true });
+  expect(layersEnabled(glass)).toBe(true);
+  expect(layersEnabled(parseAppearance(JSON.stringify(pickLook(glass, 'classic')), 'classic'))).toBe(false);
 });

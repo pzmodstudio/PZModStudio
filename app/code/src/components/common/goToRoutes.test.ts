@@ -23,7 +23,6 @@ describe('every in-app redirect goes through goTo', () => {
 
   it('nothing scrolls to a target of another place by itself', () => {
     expect(usersOf(/\.scrollIntoView\(/)).toEqual([
-      'components/builds/GameBuildsDialog.tsx',
       'components/common/HelpPanel.tsx',
       'components/common/HelpSpotlight.tsx',
       'components/common/goToCore.ts',

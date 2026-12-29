@@ -26,7 +26,7 @@ PZ Mod Studio reads the game's own log, names the mod behind each error in plain
 
 - **The mod behind every error.** Each error in the game's log becomes a card: which mod, what it means, whether the game carried on, and a report you can send its author.
 - **Your list checked the way the game loads it.** Missing or switched-off requirements, a wrong order, mods your build can't load, two mods replacing the same file or the same function. Each finding says whether you need to act, and offers the fix.
-- **The Doctor.** Ask "why did my game close?" or "what changed since yesterday?" in your language. It answers from what this PC saw in your own sessions, with the evidence. No AI, and nothing is sent anywhere.
+- **The Doctor.** Ask "why did my game close?" or "what changed since yesterday?" in your language. It answers from what this PC saw in your own sessions, with the evidence. Optional AI uses ChatGPT through Codex or a local Ollama model. See [what gets shared](PRIVACY.md).
 - **Saves you don't lose.** A backup before a save loads with changed mods (made by the app, so keep it open while you play); add the mods you switched on since, or play on a copy.
 - **A way back from a bad update.** Steam keeps only the newest version of a Workshop mod. The app can keep the one you played with (it asks first, and says how much space it would use), so an update that breaks your save can be undone.
 - **Profiles.** Light, heavy and co-op mod lists side by side; the game's Mods screen follows the active one.

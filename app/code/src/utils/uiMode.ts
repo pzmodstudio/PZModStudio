@@ -124,7 +124,7 @@ export const launchModeFor = (mode: UiMode, storage?: Storage | null): GameLaunc
 };
 
 /** The screens Simple shows, in the sidebar's order. Home is the Hub, both modes' front page. */
-export const SIMPLE_TABS: ActiveTab[] = ['HOME', 'PROFILES', 'MOD_LIST', 'BROWSE', 'DOWNLOADS', 'SAVES', 'HEALTH', 'SETTINGS'];
+export const SIMPLE_TABS: ActiveTab[] = ['HOME', 'PROFILES', 'MOD_LIST', 'BROWSE', 'DOWNLOADS', 'SAVES', 'HEALTH', 'MONITOR', 'SETTINGS'];
 
 export const tabShown = (tab: ActiveTab, mode: UiMode): boolean => (mode === 'simple' ? SIMPLE_TABS.includes(tab) : true);
 

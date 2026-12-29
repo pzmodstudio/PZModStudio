@@ -13,6 +13,10 @@ function walk(dir) {
     const name = path.relative(root,file).split(path.sep).join('/')
     const source = name==='splash/run.ogg'?'splash-music.mts':sources[name.split('/')[0]]
     const bytes=fs.readFileSync(file)
+    if(name==='survival/refugio.webp'){
+      rows.push({name,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,trace:'Survival / refugio.png',origin:'Studio / OpenAI ImageGen',rights:'Original AI-assisted illustration for Studio'})
+      continue
+    }
     rows.push({name,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,trace:source||null,origin:'Studio / Core',rights:'Project owner confirms original work produced with Core'})
   }
 }

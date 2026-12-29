@@ -9,7 +9,7 @@ Deine Spielstände aus Project Zomboid und ihre Backups. Das Studio sichert eine
 
 ## Die Spielstände jedes Profils
 
-Jedes Profil hat seine eigenen Spielstände. Ein Spielstand gehört zu dem Profil, das aktiv war, als du ihn zuletzt bei offenem Studio gespielt hast; ein ohne Studio gespielter Spielstand gehört nur dann zu einem Profil, wenn die Mods dieses Profils genau die des Spielstands sind. Ein Spielstand wird nie in ein anderes Profil verschoben.
+Die Profilbezeichnung hilft beim Filtern. Nur Welten im aktuellen Spielordner lassen sich laden. Schließe das Spiel und wechsle das Profil, um die Welten eines anderen unabhängigen Profils zu sehen.
 
 - Dieser Bildschirm zeigt die Spielstände des aktiven Profils. **Alle zeigen (N weitere)** fügt die Spielstände der anderen Profile und die ohne Profil hinzu, jeder mit einem Etikett **Profil: <Name>** oder **Kein Profil**. **Nur die von <Name>** geht zurück zu den Spielständen des aktiven Profils.
 - Der Spielstand eines Servers erscheint als seine Adresse (`ip:port`) mit einem Etikett **Online** und gehört zu dem Profil, mit dem du diesem Server unter **Server** beigetreten bist (der Link läuft nicht auf einem Server, also richtet sich das Studio nach seiner eigenen Serverliste).

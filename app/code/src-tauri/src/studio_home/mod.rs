@@ -35,6 +35,7 @@ pub mod app;
 pub mod layout;
 pub mod move_back;
 pub mod moving;
+mod recovery;
 
 fn s(p: &Path) -> String {
     p.to_string_lossy().to_string()
@@ -229,6 +230,8 @@ pub fn settings_path(name: &str) -> Option<PathBuf> {
 
 /// The settings files and folders that move into `settings/`.
 pub const SETTINGS_ITEMS: &[&str] = &[
+    "launcher-watch.json",
+    "external-launcher.json",
     "paths.json",
     "background_subscriptions.json",
     "steam_web_only.json",
@@ -300,6 +303,8 @@ pub const ZOMBOID_ITEMS: &[(&str, &str)] = &[
     ("PZModStudio_ChangelogSeen.json", "brain/changelog_seen.json"),
     ("PZModStudio_BrainFeedback.jsonl", "brain/feedback.jsonl"),
     ("PZModStudio_BrainAsked.json", "brain/asked.json"),
+    ("PZModStudio_Guardian", "brain/guardian"),
+    ("PZModStudio_GuardianHistory", "brain/guardian-history"),
     ("PZModStudio_DiaryLessons.json", "brain/diary_lessons.json"),
     ("PZModStudio_DiaryJournal.jsonl", "brain/diary_journal.jsonl"),
     ("PZModStudio_DiaryEdits.json", "brain/diary_edits.json"),
@@ -434,6 +439,9 @@ fn record_folder(home: &Path, z: &Path) {
     }
     let part = zomboid_part(home, z);
     let file = part.join(FOLDER_RECORD);
+    if !home.is_dir() || recovery::problem(&env()).is_some() {
+        return;
+    }
     let stamped = std::fs::read_to_string(&file).is_ok_and(|t| t.contains("\"resolved\""));
     if !stamped && z.is_dir() && std::fs::create_dir_all(&part).is_ok() {
         let _ = std::fs::write(&file, adopt::record_json(z));

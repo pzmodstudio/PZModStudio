@@ -2,6 +2,17 @@ use crate::rules::commands::start_learning_in_background;
 use crate::studio_home;
 use crate::vfs::StudioPaths;
 
+pub struct Recovery(pub Option<String>);
+
+pub fn boot_recovery() -> Recovery {
+    Recovery(super::recovery::problem(&super::env()))
+}
+
+#[tauri::command]
+pub fn storage_recovery_cmd(state: tauri::State<'_, Recovery>) -> Option<String> {
+    state.0.clone()
+}
+
 #[tauri::command]
 pub fn studio_home_status_cmd(paths: StudioPaths) -> studio_home::app::Status {
     studio_home::app::status(&paths)

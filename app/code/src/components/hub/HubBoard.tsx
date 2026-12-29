@@ -17,6 +17,7 @@ import { useBrain, useConsoleTail, useDisk, useMcpPath, useServers, useSessionDi
 import { GoTo } from './widgets/common';
 import { CollectionWidget } from './widgets/CollectionWidget';
 import { diskTotals } from './diskTotals';
+import { workshopItems } from './refugeData';
 import { FoldersWidget } from './widgets/FoldersWidget';
 import { AccountsWidget } from './widgets/AccountsWidget';
 import { WeekWidget } from './widgets/WeekWidget';
@@ -80,7 +81,7 @@ export const HubBoard: React.FC<BoardProps> = ({ level, board, onBoard, paths, m
   for (const [id, box] of Object.entries(boxes)) {
     spans[id] = box.width < 480 ? 'narrow' : box.width < 900 ? 'wide' : 'full';
   }
-  const workshopCount = useMemo(() => new Set(mods.filter((m) => !m.not_installed && m.workshop_id && /^[1-9]\d*$/.test(m.workshop_id)).map((m) => m.workshop_id)).size, [mods]);
+  const workshopCount = useMemo(() => workshopItems(mods), [mods]);
   const activeIds = useMemo(() => mods.filter((m) => m.enabled).map((m) => m.mod_id), [mods]);
 
   const disk = useDisk(paths, on.has('collection') || on.has('folders'));
@@ -157,7 +158,12 @@ export const HubBoard: React.FC<BoardProps> = ({ level, board, onBoard, paths, m
   };
   return (
     <>
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="pz-actions border-b border-line-soft pb-2">
+      {!board.frozen && (
+        <Button size="sm" onClick={() => onPicking(true)} aria-haspopup="dialog" disabled={choices.length === 0 || !!ghost} title={choices.length === 0 ? t('hub.add.allOn') : undefined}>
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t('hub.add.button')}
+        </Button>
+      )}
       <Button size="sm" aria-pressed={!!board.frozen} onClick={() => { setReset(false); setGhost(null); onPicking(false); onBoard({ ...board, frozen: !board.frozen }); }}>
         {board.frozen ? <Lock size={14} /> : <Unlock size={14} />}
         {t(board.frozen ? 'hub.layout.unlock' : 'hub.layout.lock')}
@@ -165,7 +171,7 @@ export const HubBoard: React.FC<BoardProps> = ({ level, board, onBoard, paths, m
       {!board.frozen && <>
         <Button size="sm" onClick={() => setReset(!reset)}><RotateCcw size={14} />{t('hub.layout.reset')}</Button>
         {reset ? <Button size="sm" tone="danger" onClick={() => { setReset(false); onBoard({ ...board, order: [], sizes: {}, canvas: undefined, narrow: undefined }); }}>{t('hub.layout.confirm')}</Button>
-          : <span className="pz-quiet text-xs">{t('hub.layout.hint')}</span>}
+          : <span className="pz-quiet flex-[1_1_18rem] text-xs">{t('hub.layout.hint')}</span>}
       </>}
     </div>
     <div ref={grid} className={`hub-board pz-stagger${simple ? ' hub-board-simple' : ''}`}

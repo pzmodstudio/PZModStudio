@@ -1,7 +1,7 @@
 ---
 id: recover-world
 part: game
-version: 2
+version: 3
 order: 12
 aliases: partida perdida, save missing, apop, db, pre-release, recovery, restore, recuperar partida, Retrouver une partie après mise à jour
 related: play-builds, save-mod-list, backups, saves
@@ -11,6 +11,8 @@ related: play-builds, save-mod-list, backups, saves
 Project Zomboid 42.23.0 · Partie de test
 
 Fermez le jeu. Gardez l’original et vérifiez une copie. Notez version, branche et dossier de données, distinct de l’installation.
+
+Si la mauvaise carte apparaît, quittez sans explorer. Vérifiez map_ver.bin dans la copie de la sauvegarde et comparez les dossiers de cartes enregistrés avec les mods actifs. Ne modifiez pas le fichier binaire et ne supprimez pas une carte pour masquer une alerte.
 
 ## À essayer
 

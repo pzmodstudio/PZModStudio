@@ -107,6 +107,10 @@ pub(crate) fn disk_name(path: &Path) -> String {
     if name.is_empty() { root } else { name.to_string() }
 }
 
+pub(crate) fn reported_disk_name(path: &Path) -> String {
+    disk_name(&crate::game_builds::data_dir::resolved(path))
+}
+
 pub(crate) fn size_text(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut v = bytes as f64;
@@ -316,7 +320,7 @@ pub fn report(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path,
         if dir.as_os_str().is_empty() {
             continue;
         }
-        let name = disk_name(dir);
+        let name = reported_disk_name(dir);
         if let Some(d) = disks.iter_mut().find(|d| d.name.eq_ignore_ascii_case(&name)) {
             d.holds.push(what.to_string());
             continue;
@@ -327,7 +331,7 @@ pub fn report(pz_install_dir: &str, workshop_dir: &str, user_zomboid_dir: &Path,
     }
 
     for f in &mut folders {
-        f.disk = disk_name(Path::new(&f.path));
+        f.disk = reported_disk_name(Path::new(&f.path));
     }
 
     let space = crate::save_backup::disk_space(if workshop_dir.is_empty() { user_zomboid_dir } else { workshop });

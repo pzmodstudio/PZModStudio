@@ -92,6 +92,14 @@ pub fn export_preset_file(
     sandbox_preset: Option<String>,
     include_fixes: Option<bool>,
 ) -> Result<ModPreset, String> {
+    let stamped = stamp(&paths, preset, sandbox_preset, include_fixes)?;
+    let json = serde_json::to_string_pretty(&stamped).map_err(|e| e.to_string())?;
+    fs::write(Path::new(&file_path), json)
+        .map_err(|e| format!("Cannot write {}: {}", file_path, e))?;
+    Ok(stamped)
+}
+
+fn stamp(paths: &crate::vfs::StudioPaths, preset: ModPreset, sandbox_preset: Option<String>, include_fixes: Option<bool>) -> Result<ModPreset, String> {
     let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
     let mut stamped = preset;
     stamped.game_version = catalog.game_version.clone();
@@ -102,6 +110,12 @@ pub fn export_preset_file(
     };
     for entry in &mut stamped.mods {
         if let Some(m) = catalog.resolve(&entry.mod_id) {
+            if stamped.id.starts_with("profile_") {
+                entry.name = m.name.clone();
+                if let crate::catalog::ModSource::Workshop { workshop_id } = &m.source {
+                    entry.workshop_id = Some(workshop_id.clone());
+                }
+            }
             entry.version = m.info.mod_version.clone();
             entry.updated_at = m.workshop_state.as_ref().and_then(|s| s.installed_time);
         }
@@ -113,14 +127,11 @@ pub fn export_preset_file(
     } else {
         Vec::new()
     };
-    let json = serde_json::to_string_pretty(&stamped).map_err(|e| e.to_string())?;
-    fs::write(Path::new(&file_path), json)
-        .map_err(|e| format!("Cannot write {}: {}", file_path, e))?;
     Ok(stamped)
 }
 
 #[tauri::command]
-pub fn import_preset_file(file_path: String) -> Result<ModPreset, String> {
+pub fn import_preset_file(file_path: String) -> Result<bundle::Bundle, String> {
     let content = fs::read_to_string(Path::new(&file_path))
         .map_err(|e| format!("Cannot read {}: {}", file_path, e))?;
     serde_json::from_str(&content).map_err(|e| format!("Invalid .pzpack format: {}", e))
@@ -398,3 +409,5 @@ mod live_tests {
         assert!(report.drift.iter().all(|d| d.direction == "older"));
     }
 }
+
+pub mod bundle;

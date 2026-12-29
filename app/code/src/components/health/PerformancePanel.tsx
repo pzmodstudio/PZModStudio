@@ -136,10 +136,20 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({ paths, mods,
     }
   };
 
+  function intervalText(s: PerfMeasurement) {
+    const p95 = s.interval_p95_upper_ms;
+    return [
+      s.metric_version !== 2 ? t('perf.previous') : s.mode ? t(`perf.mode.${s.mode}`, {defaultValue:s.mode}) : '',
+      p95 != null ? `P95 ≤ ${p95} ms` : s.frame_p95_ms != null ? `P95 (max) ${s.frame_p95_ms} ms` : '',
+      s.worst_ms != null ? `max ${s.worst_ms} ms` : '',
+      s.gap_ms ? t('perf.gap', {ms:s.gap_ms}) : '',
+    ].filter(Boolean).join(' · ');
+  }
+
   const numbers = (s: PerfMeasurement) => (
     <div className="pz-quiet flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-400">
       <span>{t('perf.n.fps', { median: fps(s.fps_median), low: fps(s.fps_low) })}</span>
-      {s.frame_p95_ms !== null && <span>{t('perf.n.frames', { p95: s.frame_p95_ms, worst: s.worst_ms ?? s.frame_p95_ms })}</span>}
+      <span>{intervalText(s)}</span>
       {s.heap_peak_mb !== null && <span>{t('perf.n.heap', { mb: s.heap_peak_mb })}</span>}
       {s.ram_peak_mb !== null && <span>{t('perf.n.ram', { mb: s.ram_peak_mb })}</span>}
       {s.load_menu_secs !== null && <span>{t('perf.n.loadMenu', { s: Math.round(s.load_menu_secs) })}</span>}
@@ -153,12 +163,12 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({ paths, mods,
     return (
       <div key={p.profile_id || 'none'} className="pz-card flex flex-col gap-1.5 border border-slate-800 bg-slate-950/40 px-3 py-2.5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-          <span className="text-sm font-bold text-slate-100">{say(profileLine(p, base))}</span>
+          <span className="text-sm font-bold text-slate-100">{say(profileLine(p, p.vs_baseline?.same_build ? base : null))}</span>
           {verdict && p.vs_baseline && <span className={VERDICT_TONE[p.vs_baseline.verdict]}>{say(verdict)}</span>}
           {!simple && <span className="text-slate-500">{t('perf.modsOn', { count: p.latest.mods_on })}</span>}
         </div>
         {!simple && numbers(p.latest)}
-        {!simple && p.vs_baseline && !p.vs_baseline.same_build && <div className="text-[11px] text-amber-300/80">{t('perf.otherBuild')}</div>}
+        {base && !p.vs_baseline?.same_build && <div className="text-[11px] text-amber-300/80">{t('perf.suggest.inconclusive')}</div>}
         {p.trend && (
           <div className="pz-body text-xs text-slate-300">
             <div>{say(trendWords(p.trend, day(p.trend.since)))}</div>
@@ -223,7 +233,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({ paths, mods,
         <div className="text-xs font-bold text-slate-300">{t('perf.gameAlone')}</div>
         {base ? (
           <>
-            <div className="text-sm text-slate-100">{t('perf.baseline', { fps: fps(base.fps_median), p95: base.frame_p95_ms ?? '?', date: day(base.session) })}</div>
+            <div className="text-sm text-slate-100">{day(base.session)} · {t('monitor.live.fpsValue',{fps:fps(base.fps_median)})} · {intervalText(base)}</div>
             {!simple && numbers(base)}
           </>
         ) : (
@@ -298,7 +308,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({ paths, mods,
                   <td className="pr-3">{s.vanilla ? t('perf.gameAlone') : s.profile_name ?? t('perf.yourList')}</td>
                   <td className="pr-3">{s.mods_on}</td>
                   <td className="pr-3">{`${fps(s.fps_median)} / ${fps(s.fps_low)}`}</td>
-                  <td className="pr-3">{s.frame_p95_ms !== null ? `${s.frame_p95_ms} / ${s.worst_ms ?? '?'} ms` : '?'}</td>
+                  <td className="pr-3">{intervalText(s)}</td>
                   <td className="pr-3">{Math.round(s.minutes)}</td>
                 </tr>
               ))}

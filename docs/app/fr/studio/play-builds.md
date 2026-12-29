@@ -89,3 +89,5 @@ Le menu de Jouer propose la même vérification sous la liste des builds.
 - [Nouveautés](help:whats-new) : les mêmes étapes, dans l'ordre, quand une mise à jour arrive.
 - [Versions gardées](help:kept-versions) : anciennes versions des mods du Workshop.
 - Où c'est dans le Studio : [Montre-moi](show:spot.shell.play)
+- [Autorisations Java · ZombieBuddy](help:java-permissions)
+- [Sessions Frozen et retour à la version stable](help:frozen-workflow)

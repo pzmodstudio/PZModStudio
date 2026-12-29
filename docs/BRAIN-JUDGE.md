@@ -8,15 +8,41 @@ before a release. Today's numbers are the baseline; the waves of the Doctor audi
 ## Run it
 
 - `npm run brain:judge`: every case; prints the scorecard and writes `work/ops/brain-scorecard.md`.
-- `npm run brain:judge -- --tune`: the tuning half only (writes nothing). Use this while changing the brain.
+- `npm run brain:judge -- --tune` runs the tuning half only and writes nothing. Use this while changing the brain.
 - `npm run brain:judge -- --held`: the held-out half only. Look at it once per release, never while tuning.
 - `--show`: also prints each case's Monitor cards, session facts and findings (to write expectations).
 - The scorecard's `## Runs` section is kept when it is written again: add one row per change measured.
 
 It is a cargo test (`cargo test --lib brain_judge -- --nocapture` in `app/code/src-tauri`), test build only:
 nothing it runs can write to the PC's Zomboid folder, the Studio folder or app-data. Same input, same score:
-the test runs every case twice and fails if the two results differ. A wrong answer never fails the test; a
-broken case file does.
+the test runs every case twice and fails if the two results differ. A broken case file fails the test.
+Wrong answers appear on the scorecard. Set `BRAIN_JUDGE_STRICT=1` to fail on baseline regressions
+before writing the scorecard. For a local check in PowerShell from `app/code/src-tauri`, run
+
+```powershell
+$env:BRAIN_JUDGE_SET = 'tune'
+$env:BRAIN_JUDGE_STRICT = '1'
+cargo test --lib brain_judge -- --nocapture
+Remove-Item Env:BRAIN_JUDGE_SET, Env:BRAIN_JUDGE_STRICT
+```
+
+## Comparing versions
+
+`brain-judge/baseline.json` records the 40 cases that passed all 71 checks in the 2.0.0 scorecard
+on 2026-12-14. The judge compares each selected split and case ID separately. A missing case,
+fewer checks than recorded or any wrong answer in a previously perfect case counts as a regression.
+New cases contribute to current scores and appear separately in the comparison. They cannot offset
+a regression. Updating the baseline is a manual review after a release. Record only cases that
+passed every check, with their check counts. Replacing a check with a different one while keeping
+the same count still requires review.
+
+Correct and incorrect answers count individual checks. False alarms can overlap other errors.
+Unnecessary recommendations count extra actions against an explicit expected list, including
+duplicates and substitutions. Changing only the order fails the order check without adding extras.
+Abstention measures cases where the expected suspect was `none` and the Doctor named nobody.
+Effective fixes recognised measures how many known successful replays earned a successful verdict.
+It measures detection in recorded cases. It cannot establish real-world effectiveness for players.
+A dash means no eligible examples.
 
 ## The cases
 

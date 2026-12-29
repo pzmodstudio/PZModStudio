@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { protectionWords } from './protection';
 import { Snowflake, FolderOpen, RotateCcw } from 'lucide-react';
 import { Button } from '../../theme/ui';
 import { TauriService, reportNotice } from '../../services/tauri';
 import type { StudioPathsUI } from '../settings/SettingsModule';
 import { BuildsApi, errText } from './buildsApi';
-import { FreezePlanView, FrozenView, GameBuildsView, freezeOptions, isStable, problemText } from './gameBuilds';
+import { FreezePlanView, FrozenView, GameBuildsView, freezeOptions, isStable, problemText, openGameBuilds } from './gameBuilds';
 import { formatBytes } from '../../utils/bytes';
 import { CopyExplainer } from '../copies/CopyExplainer';
+import { buildGoals } from './buildGoals';
 import { ask } from '../common/ask';
 
 const FrozenRow: React.FC<{ paths: StudioPathsUI; f: FrozenView; view: GameBuildsView; onChanged: () => void; onRefresh: () => void }> = ({ paths, f, view, onChanged, onRefresh }) => {
@@ -48,7 +50,10 @@ const FrozenRow: React.FC<{ paths: StudioPathsUI; f: FrozenView; view: GameBuild
         <span className="text-slate-500">{new Date(f.frozen_at * 1000).toLocaleDateString(i18n.language)}</span>
         <span>{f.linked_bytes > 0 ? t('builds.frozen.sizeLinked', { size: formatBytes(f.total_bytes - f.linked_bytes), shared: formatBytes(f.linked_bytes) }) : t('builds.frozen.size', { size: formatBytes(f.total_bytes) })}</span>
       </div>
-      <span className="font-mono text-[10px] text-slate-500 break-all">{f.dir}</span>
+      <details>
+        <summary className="cursor-pointer text-ink-3">{t('fz.details')}</summary>
+        <p className="font-mono text-[11px] text-ink-3 break-all">{f.dir}</p>
+      </details>
       {behind && (
         <p className="text-amber-300">
           {t('builds.frozen.behind', { version: f.version, which, now: behind })}{' '}
@@ -67,7 +72,7 @@ const FrozenRow: React.FC<{ paths: StudioPathsUI; f: FrozenView; view: GameBuild
 
 /** "Freeze my stable": where, how much (all, or with hardlinks) and the free space first; then a button. */
 export const FreezePanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsView; onChanged: () => void }> = ({ paths, view, onChanged }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [plan, setPlan] = useState<FreezePlanView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +103,7 @@ export const FreezePanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsView;
     if (!plan || !mode) return;
     setError(null);
     try {
-      await BuildsApi.freezeStart(paths, plan.dest, mode === 'linked');
+      await BuildsApi.freezeStart(paths, plan.dest, mode === 'linked', plan.build_id ?? '');
       setPlan(null);
       onChanged();
     } catch (e) {
@@ -109,9 +114,12 @@ export const FreezePanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsView;
   const opts = plan ? freezeOptions(plan) : null;
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-bold text-slate-200 flex items-center gap-1.5"><Snowflake className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" /> {t('builds.freeze.title')}</h4>
+      <h4 className="text-xs font-bold text-slate-200 flex items-center gap-1.5"><Snowflake className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" /> {steamStable ? t('builds.freeze.title') : buildGoals(i18n.language).freeze}</h4>
       <p className="pz-quiet text-[11px] text-slate-400 leading-relaxed">{t('builds.freeze.blurb')}</p>
-      <CopyExplainer paths={paths} kind="frozen" />
+      <details className="space-y-1">
+        <summary className="cursor-pointer text-xs text-ink-2">{buildGoals(i18n.language).help}</summary>
+        <CopyExplainer paths={paths} kind="frozen" />
+      </details>
       {view.frozen.map((f) => <FrozenRow key={f.dir} paths={paths} f={f} view={view} onChanged={onChanged} onRefresh={() => void look(null)} />)}
       {job?.running && (
         <div className="pz-card border border-sky-800/60 bg-sky-950/30 p-2.5 flex flex-col gap-1.5 text-[11px] text-sky-100">
@@ -121,7 +129,8 @@ export const FreezePanel: React.FC<{ paths: StudioPathsUI; view: GameBuildsView;
           <Button size="sm" onClick={() => void BuildsApi.freezeCancel().then(onChanged)}>{t('builds.freeze.cancel')}</Button>
         </div>
       )}
-      {job && !job.running && job.phase === 'error' && <p className="text-[11px] text-red-300">{t('builds.freeze.failed', { error: job.error ?? '' })}</p>}
+      {job && !job.running && job.phase === 'error' && <p className="text-[11px] text-red-300">{t('builds.freeze.failed', { error: job.error?.startsWith('steam_updating') ? protectionWords(i18n.language).changed : job.error ?? '' })}</p>}
+      {job?.phase === 'done' && !plan && <Button size="sm" onClick={()=>openGameBuilds('sessions')}>{protectionWords(i18n.language).session}</Button>}
       {job && !job.running && job.phase === 'cancelled' && <p className="pz-quiet text-[11px] text-slate-400">{t('builds.freeze.cancelled')}</p>}
       {job && !job.running && job.phase === 'done' && job.link_fallbacks > 0 && <p className="text-[11px] text-amber-300">{t('builds.freeze.fallbacks', { count: job.link_fallbacks })}</p>}
 

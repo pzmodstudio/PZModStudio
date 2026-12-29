@@ -61,3 +61,12 @@ describe('bigger pages from Steam pages of 30', () => {
     expect(joinPages([{ total: 5000, page: 2, pages: 278, items: [] }], 18, 2).pages).toBe(278);
   });
 });
+
+it('stops requesting additional pages when the user changes the search', async () => {
+  const calls: number[] = [];
+  await searchPaged((p, n) => {
+    calls.push(p);
+    return steam(200)(p, n);
+  }, 90, 1, () => calls.length === 0);
+  expect(calls).toEqual([1]);
+});

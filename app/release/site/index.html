@@ -40,7 +40,7 @@
         </div>
       </div>
       <ul class="trust" aria-label="In short">
-        <li>Open source (MPL 2.0)</li><li>No account</li><li>No telemetry</li><li>Never edits your Workshop mods</li><li>7 languages</li>
+        <li>Open source (MPL 2.0)</li><li>No Studio account required</li><li>No telemetry</li><li>Never edits your Workshop mods</li><li>7 languages</li>
       </ul>
     </div>
     <div class="stage" aria-label="The app and the game">
@@ -62,7 +62,7 @@
     <div><b data-count>38</b><span>releases so far</span></div>
     <div><b>7</b><span>languages</span></div>
     <div><b>12</b><span>screens</span></div>
-    <div><b>0</b><span>accounts · ads · telemetry</span></div>
+    <div><b>0</b><span>required Studio accounts · ads · telemetry</span></div>
   </div>
 </div>
 
@@ -93,7 +93,7 @@
         <div class="reveal">
           <span class="kicker">02 · The Doctor</span>
           <h2>"Why did my<br>game close?"</h2>
-          <p class="lede">Ask it like that. The Doctor answers from what this PC's own game sessions show, with no AI and nothing sent anywhere.</p>
+          <p class="lede">The Doctor checks your game sessions on this PC. Ask about a crash, a mod or a change. AI is optional.</p>
         </div>
         <ul class="ticks reveal">
           <li><b>Which mod goes with the bad sessions</b>: it compares sessions with and without each mod, and says how sure it is.</li>
@@ -212,8 +212,8 @@
       </div>
       <div class="principles reveal">
         <div><b>Open source</b><span>MPL 2.0, the app and the Link mod. Source code is <a href="https://github.com/pzmodstudio/PZModStudio">on GitHub</a>.</span></div>
-        <div><b>No account, no telemetry</b><span>No sign-up, no ads, no tracking. What it learns about your sessions stays on your PC.</span></div>
-        <div><b>Mods stay untouched</b><span>It never edits Workshop mods. Every fix is a separate folder you can delete.</span></div>
+        <div><b>Local checks without an account</b><span>The Doctor checks your mods locally without an account. Optional ChatGPT requests send the content you choose to OpenAI.</span></div>
+        <div><b>Workshop originals stay intact</b><span>Studio keeps Workshop fixes separate. When you edit your own project with the Doctor, Studio backs up its files before applying a confirmed change.</span></div>
         <div><b>Saves need your yes</b><span>A save is only changed when you say so, and after a backup.</span></div>
         <div><b>Signed releases</b><span>Each release has <code>SHA256SUMS.txt</code> and a signature; the app checks both before it updates itself.</span></div>
         <div><b>Online only when needed</b><span>To browse the Workshop or Nexus, translate a description you asked for, and check for a new version (it can be switched off).</span></div>
@@ -231,7 +231,7 @@
       <div class="faq">
         <details>
           <summary>Is it safe?</summary>
-          <p>The code is open, the app has no account and sends no telemetry, and it never edits your Workshop mods: fixes go into separate folders you can delete. Each release comes with <code>SHA256SUMS.txt</code> and a signature you can check. The Windows build is not code-signed (that needs a paid certificate), so SmartScreen may warn about an app it has not seen often. The Link mod is plain Lua: no Java, no DLLs, nothing compiled.</p>
+          <p>Studio is open source, requires no Studio account and sends no telemetry. Local fixes leave your Workshop originals intact. Review any generated code before testing it. Each release comes with <code>SHA256SUMS.txt</code> and a signature you can check. The Windows build is not code-signed, so SmartScreen may warn about an app it has not seen often. The Link mod is plain Lua.</p>
         </details>
         <details>
           <summary>Does it work with the Steam Workshop? And without Steam?</summary>
@@ -390,6 +390,192 @@ document.querySelectorAll('.vid video').forEach((v) => {
       + r.notes.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul></details>';
   };
   document.getElementById('releases').innerHTML = rels.map(html).join('');
+  const translatedNotes = {
+  "en": [
+    "Open Ask the Doctor in the top bar to describe a problem, check a mod or review your last session. Diagnostics keeps the findings and fixes.",
+    "Studio keeps cached Workshop results visible while Steam limits requests. Downloads now show when a request failed and which mod needs a dependency.",
+    "Guardian checks installed mods and startup files locally. Guardian Live helps reconstruct what happened before an error. A warning alone does not prove harmful behaviour.",
+    "Monitor Center distinguishes game updates from rendered frames. The Doctor can compare builds and check a local storage fix for Companion Dogs on 42.22.2 without changing the Workshop original.",
+    "New profiles start with their own single-player saves, game options, controls and mod settings. Installed mod files and multiplayer saves stay shared.",
+    "To migrate an existing profile, close the game and servers, then choose which shared worlds to move. Studio backs up the profile, shared settings and all shared single-player saves first.",
+    "Duplicate a profile with its settings and selected worlds. To copy settings or worlds into an existing independent profile, activate another profile first.",
+    "The Doctor suggests checks based on your profile and recent sessions. Minimise it to a floating avatar and pick up where you left off.",
+    "Chat with an installed Ollama model or sign in to ChatGPT through Codex. Choose a model and reasoning effort from the options your account offers.",
+    "Check recent messages before including them. Read-only tool permissions apply to one request. Read-aloud uses a local voice for your language when available.",
+    "Create a Build 42 mod with several files. Review each file in Developer, then launch a test with a separate save and mod list.",
+    "The Doctor shows errors the game attributes to your mod. Edit the code yourself or ask ChatGPT for a proposal. Review and confirm the changes, then test again. Studio backs up the files before applying changes.",
+    "Monitor Center shows live performance and errors. Diagnostics keeps the memory, startup, frame, disk and server checks.",
+    "Review and edit suggestions for authors and reports for assistants before copying. You decide where to share them.",
+    "In Mod List, select a group and use Add shared group on the right to copy a shared group into the active profile.",
+    "Read the local list immediately and request missing Workshop notes in batches. Steam delays leave saved results visible.",
+    "Right-click a group heading to share it between local profiles. Add a copy with or without enabling its mods and installed dependencies.",
+    "Export a profile with its mod list and optional Merger patches for private play. Studio blocks Workshop uploads of Merger packages.",
+    "Check disk space, prepare a Frozen copy and test the return to the current game before switching back.",
+    "Review Java mod permissions in ZombieBuddy. Studio leaves approval decisions to you.",
+    "Validate map files, explore the updated modding guides and prepare a Steam collection from Workshop links.",
+    "Start with the silent Legacy intro. In Settings, choose the video and music separately, import your own files and adjust the volume."
+  ],
+  "es": [
+    "Abrí Preguntale al Doctor en la barra superior para describir un problema, consultar un mod o revisar la última sesión. Diagnóstico conserva los hallazgos y las correcciones.",
+    "Studio mantiene visibles los resultados guardados cuando Steam limita las consultas. Descargas indica cuándo falló una solicitud y qué mod necesita cada dependencia.",
+    "Guardian revisa los mods instalados y los archivos de arranque en tu PC. Guardian Live ayuda a reconstruir qué pasó antes de un error. Un aviso por sí solo no demuestra que un mod sea malicioso.",
+    "Monitor Center distingue las actualizaciones del juego de los fotogramas renderizados. El Doctor compara versiones y permite comprobar una corrección local de almacenamiento para Companion Dogs en 42.22.2 sin modificar el original de Workshop.",
+    "Cada perfil nuevo tiene sus propias partidas individuales, opciones de juego, controles y ajustes de mods. Los archivos de los mods y las partidas multijugador siguen compartidos.",
+    "Para migrar un perfil existente, cerrá el juego y los servidores y elegí qué partidas compartidas mover. Primero Studio respalda el perfil, los ajustes compartidos y todas las partidas individuales compartidas.",
+    "Duplicá un perfil con sus ajustes y las partidas que elijas. Para copiar ajustes o partidas a otro perfil independiente, activá primero un perfil distinto del de destino.",
+    "El Doctor sugiere comprobaciones según tu perfil y tus últimas sesiones. Minimizalo al avatar flotante y retomá la revisión donde la dejaste.",
+    "Chateá con un modelo instalado en Ollama o iniciá sesión en ChatGPT mediante Codex. Elegí el modelo y el esfuerzo de razonamiento entre las opciones de tu cuenta.",
+    "Revisá los mensajes recientes antes de incluirlos. Los permisos de lectura valen para una sola consulta. La lectura en voz alta usa una voz local si hay una disponible en tu idioma.",
+    "Creá un mod para la Build 42 con varios archivos. Revisalos en Desarrollador y probá el mod con una partida y una lista de mods independientes.",
+    "El Doctor muestra los errores que el juego atribuye a tu mod. Editá el código o pedile una propuesta a ChatGPT. Revisá y confirmá los cambios y volvé a probar. Studio guarda un respaldo antes de aplicarlos.",
+    "El Centro de monitoreo muestra el rendimiento y los errores en vivo. Diagnóstico conserva las revisiones de memoria, arranque, cuadros, disco y servidor.",
+    "Revisá y editá sugerencias para autores e informes para asistentes antes de copiarlos. Vos decidís dónde compartirlos.",
+    "En Lista de mods, seleccioná un grupo y usá Agregar grupo compartido en el panel derecho para copiar un grupo compartido al perfil activo.",
+    "Consultá la lista local al instante y pedí por tandas las notas que falten del Workshop. Si Steam tarda en responder, los resultados guardados siguen visibles.",
+    "Hacé clic derecho en el título de un grupo para compartirlo entre perfiles locales. Podés copiarlo y elegir si activás sus mods y dependencias instaladas.",
+    "Exportá un perfil con su lista de mods y, si querés, los parches de Merger para jugar en privado. Studio bloquea la subida de estos paquetes al Workshop.",
+    "Revisá el espacio en disco, prepará una copia Frozen y probá la vuelta al juego actualizado antes de cambiar.",
+    "Revisá los permisos de los mods Java en ZombieBuddy. Vos decidís qué autorizar.",
+    "Validá los archivos de mapas, consultá las guías de modding actualizadas y prepará una colección de Steam con enlaces del Workshop.",
+    "La intro clásica empieza en silencio. En Configuración podés elegir el video y la música por separado, importar archivos propios y ajustar el volumen."
+  ],
+  "pt-BR": [
+    "Abra Pergunte ao Doutor na barra superior para descrever um problema, verificar um mod ou revisar a última sessão. Os resultados e as correções continuam em Diagnóstico.",
+    "O Studio mantém os resultados salvos visíveis quando o Steam limita as consultas. A tela de downloads mostra quando um pedido falhou e qual mod precisa de cada dependência.",
+    "O Guardian verifica os mods instalados e os arquivos de inicialização no seu PC. O Guardian Live ajuda a reconstruir o que aconteceu antes de um erro. Um aviso isolado não prova que um mod seja malicioso.",
+    "O Monitor Center distingue as atualizações do jogo dos quadros renderizados. O Doutor compara versões e permite verificar uma correção local de armazenamento para Companion Dogs na versão 42.22.2 sem alterar o original da Oficina.",
+    "Cada perfil novo tem seus próprios jogos salvos de um jogador, opções de jogo, controles e configurações de mods. Os arquivos dos mods e os jogos salvos do multijogador continuam compartilhados.",
+    "Para migrar um perfil, feche o jogo e os servidores e escolha quais mundos compartilhados mover. Antes, o Studio faz backup do perfil, das configurações compartilhadas e de todos os jogos individuais salvos em comum.",
+    "Duplique um perfil com suas configurações e os mundos que escolher. Para copiar configurações ou mundos para um perfil independente existente, ative primeiro outro perfil.",
+    "O Doutor sugere verificações com base no perfil e nas sessões recentes. Minimize a janela para um avatar flutuante e continue de onde parou.",
+    "Converse com um modelo instalado no Ollama ou entre no ChatGPT pelo Codex. Escolha o modelo e o esforço de raciocínio entre as opções da sua conta.",
+    "Confira as mensagens recentes antes de incluí-las. As permissões de leitura valem para uma única consulta. A leitura em voz alta usa uma voz local disponível no seu idioma.",
+    "Crie um mod para a Build 42 com vários arquivos. Confira cada arquivo em Desenvolvedor e teste o mod com uma partida e uma lista de mods separadas.",
+    "O Doutor mostra os erros que o jogo atribui ao seu mod. Edite o código ou peça uma sugestão ao ChatGPT. Confira e confirme as alterações e teste de novo. O Studio faz um backup antes de aplicá-las.",
+    "O Centro de Monitoramento mostra o desempenho e os erros em tempo real. O Diagnóstico mantém as verificações de memória, inicialização, quadros, disco e servidor.",
+    "Revise e edite sugestões para autores e relatórios para assistentes antes de copiá-los. Você decide onde compartilhá-los.",
+    "Na lista de mods, selecione um grupo e use o painel direito para copiar um grupo compartilhado para o perfil ativo.",
+    "Consulte a lista local imediatamente e solicite em lotes as notas de atualização que faltam na Oficina. Se o Steam demorar, os resultados salvos continuam visíveis.",
+    "Clique com o botão direito no título do grupo para compartilhá-lo entre perfis locais. Copie com ou sem ativar os mods e dependências instaladas.",
+    "Exporte o perfil com a lista de mods e os patches opcionais do Merger para uso privado. O Studio bloqueia o envio desses pacotes ao Workshop.",
+    "Confira o espaço em disco, prepare uma cópia Frozen e teste a volta ao jogo atualizado antes de mudar.",
+    "Revise as permissões de mods Java no ZombieBuddy. Você decide o que autorizar.",
+    "Valide arquivos de mapas, consulte os guias de criação de mods e prepare uma coleção Steam com links do Workshop.",
+    "A introdução clássica começa sem som. Nas configurações, escolha o vídeo e a música separadamente, importe seus arquivos e ajuste o volume."
+  ],
+  "fr": [
+    "Dans la barre supérieure, ouvrez Demander au Docteur pour décrire un problème, vérifier un mod ou examiner la dernière session. Les résultats et les correctifs restent dans Diagnostic.",
+    "Studio garde les résultats en cache à l’écran lorsque Steam limite les requêtes. Les téléchargements indiquent quand une requête a échoué et quel mod nécessite chaque dépendance.",
+    "Guardian vérifie les mods installés et les fichiers de démarrage sur votre PC. Guardian Live aide à retracer les événements précédant une erreur. Une alerte seule ne prouve pas qu’un mod est malveillant.",
+    "Monitor Center distingue les cycles de mise à jour du jeu des images rendues. Le Docteur compare les versions et permet de vérifier un correctif local de stockage pour Companion Dogs en 42.22.2 sans modifier l’original du Workshop.",
+    "Chaque nouveau profil dispose de ses propres sauvegardes solo, options de jeu, commandes et réglages des mods. Les fichiers des mods et les sauvegardes multijoueurs restent partagés.",
+    "Pour migrer un profil, fermez le jeu et les serveurs, puis choisissez les mondes partagés à déplacer. Studio crée d’abord une copie de secours du profil, des réglages communs et de toutes les sauvegardes solo partagées.",
+    "Dupliquez un profil avec ses réglages et les mondes de votre choix. Pour copier des réglages ou des mondes vers un profil indépendant existant, activez d’abord un autre profil.",
+    "Le Docteur propose des vérifications selon votre profil et vos dernières sessions. Réduisez sa fenêtre en avatar flottant et reprenez là où vous en étiez.",
+    "Discutez avec un modèle installé dans Ollama ou connectez-vous à ChatGPT via Codex. Choisissez le modèle et l’effort de raisonnement parmi les options de votre compte.",
+    "Relisez les derniers messages avant de les joindre. Chaque autorisation de lecture vaut pour une seule demande. La lecture à voix haute utilise une voix locale si elle existe dans votre langue.",
+    "Créez un mod pour la Build 42 avec plusieurs fichiers. Vérifiez-les dans Développeur et testez le mod avec une partie et une liste de mods distinctes.",
+    "Le Docteur indique les erreurs que le jeu attribue à votre mod. Modifiez le code ou demandez une proposition à ChatGPT. Vérifiez et confirmez les changements, puis relancez le test. Studio sauvegarde les fichiers avant toute modification.",
+    "Le centre de surveillance affiche les performances et erreurs en direct. Le diagnostic conserve les contrôles de mémoire, de démarrage, de fluidité, de disque et de serveur.",
+    "Relisez et modifiez les suggestions aux auteurs et les rapports pour les assistants avant de les copier. Vous décidez où les partager.",
+    "Dans la liste des mods, sélectionnez un groupe puis ajoutez un groupe partagé depuis le volet droit pour le copier dans le profil actif.",
+    "Consultez immédiatement la liste locale et demandez les notes manquantes du Workshop par lots. Les résultats enregistrés restent visibles si Steam tarde à répondre.",
+    "Faites un clic droit sur le titre d’un groupe pour le partager entre profils locaux. Copiez-le avec ou sans activation des mods et des dépendances installées.",
+    "Exportez un profil avec ses mods et, au choix, ses correctifs Merger pour une partie privée. Studio bloque l’envoi de ces paquets au Workshop.",
+    "Vérifiez l’espace disque, créez une copie Frozen et testez le retour au jeu à jour avant de basculer.",
+    "Vérifiez les autorisations des mods Java dans ZombieBuddy. Vous décidez des accès.",
+    "Validez les fichiers des cartes, consultez les guides de création de mods et préparez une collection Steam avec les liens du Workshop.",
+    "L’introduction classique démarre en silence. Dans les paramètres, choisissez séparément la vidéo et la musique, importez vos fichiers et réglez le volume."
+  ],
+  "de": [
+    "Über Frag den Doktor in der oberen Leiste kannst du ein Problem beschreiben, eine Mod prüfen oder die letzte Sitzung ansehen. Befunde und Korrekturen bleiben in der Diagnose.",
+    "Studio zeigt gespeicherte Ergebnisse weiter an, wenn Steam Anfragen begrenzt. Unter Downloads siehst du, wann eine Anfrage fehlgeschlagen ist und welche Mod eine Abhängigkeit benötigt.",
+    "Guardian prüft installierte Mods und Startdateien lokal. Guardian Live hilft, den Ablauf vor einem Fehler nachzuvollziehen. Eine Warnung allein beweist nicht, dass eine Mod schädlich ist.",
+    "Monitor Center unterscheidet Spielaktualisierungszyklen von gerenderten Bildern. Der Doktor vergleicht Versionen und prüft eine lokale Speicherlösung für Companion Dogs unter 42.22.2. Das Workshop-Original bleibt unverändert.",
+    "Neue Profile haben eigene Einzelspielerspielstände, Spieloptionen, Tastenbelegungen und Mod-Einstellungen. Mod-Dateien und Mehrspielerspielstände bleiben gemeinsam nutzbar.",
+    "Schließe zum Umstellen eines Profils das Spiel und die Server. Wähle die gemeinsamen Welten aus, die du verschieben möchtest. Studio sichert vorher das Profil, die gemeinsamen Einstellungen und alle gemeinsamen Einzelspielerspielstände.",
+    "Dupliziere ein Profil mit seinen Einstellungen und ausgewählten Welten. Aktiviere ein anderes Profil, bevor du Einstellungen oder Welten in ein bestehendes unabhängiges Zielprofil kopierst.",
+    "Der Doktor schlägt Prüfungen für dein Profil und deine letzten Sitzungen vor. Minimiere das Fenster zum schwebenden Avatar und mach später an derselben Stelle weiter.",
+    "Chatte mit einem in Ollama installierten Modell oder melde dich über Codex bei ChatGPT an. Wähle Modell und Denkaufwand aus den Optionen deines Kontos.",
+    "Prüfe die letzten Nachrichten, bevor du sie mitsendest. Leserechte gelten für eine Anfrage. Zum Vorlesen dient eine lokale Stimme, sofern sie für deine Sprache verfügbar ist.",
+    "Erstelle eine Mod für Build 42 mit mehreren Dateien. Prüfe die Dateien unter „Entwickler“ und teste die Mod mit einem eigenen Spielstand und einer separaten Modliste.",
+    "Der Doktor zeigt Fehler, die das Spiel deiner Mod zuordnet. Bearbeite den Code selbst oder bitte ChatGPT um einen Vorschlag. Prüfe und bestätige die Änderungen und teste erneut. Studio legt vor dem Anwenden eine Sicherung an.",
+    "Das Überwachungszentrum zeigt Leistung und Fehler in Echtzeit. Speicher, Start, Bildzeiten, Festplatte und Server prüfst du weiterhin in der Diagnose.",
+    "Prüfe und bearbeite Vorschläge für Autoren und Berichte für Assistenten vor dem Kopieren. Du entscheidest, wo du sie teilst.",
+    "Wähle in der Mod-Liste eine Gruppe aus. Über die rechte Seitenleiste kannst du eine freigegebene Gruppe ins aktive Profil kopieren.",
+    "Die lokale Liste ist sofort verfügbar. Fordere fehlende Workshop-Änderungsnotizen in Gruppen an. Gespeicherte Ergebnisse bleiben sichtbar, wenn Steam langsam reagiert.",
+    "Teile Gruppen per Rechtsklick auf den Titel mit lokalen Profilen. Beim Kopieren kannst du Mods und installierte Abhängigkeiten aktivieren.",
+    "Exportiere ein Profil mit Modliste und optionalen Merger-Patches für private Spiele. Studio blockiert den Upload dieser Pakete in den Workshop.",
+    "Prüfe den Speicherplatz, erstelle eine Frozen-Kopie und teste die Rückkehr zur aktuellen Spielversion vor dem Wechsel.",
+    "Prüfe Java-Mods in ZombieBuddy. Du entscheidest über die Freigaben.",
+    "Prüfe Kartendateien, lies die aktualisierten Modding-Anleitungen und stelle eine Steam-Kollektion aus Workshop-Links zusammen.",
+    "Das klassische Intro startet ohne Ton. In den Einstellungen kannst du Video und Musik getrennt wählen, eigene Dateien importieren und die Lautstärke anpassen."
+  ],
+  "ru": [
+    "На верхней панели выберите «Спросить Доктора», чтобы описать проблему, проверить мод или изучить последний сеанс. Результаты и исправления остаются в разделе диагностики.",
+    "Studio продолжает показывать сохранённые результаты, когда Steam ограничивает запросы. В загрузках видно, когда произошла ошибка запроса и какому моду нужна зависимость.",
+    "Guardian проверяет установленные моды и файлы запуска на вашем компьютере. Guardian Live помогает восстановить события до ошибки. Одно предупреждение не доказывает, что мод вредоносный.",
+    "Monitor Center различает циклы обновления игры и отрисованные кадры. Доктор сравнивает версии и позволяет проверить локальное исправление записи данных для Companion Dogs в версии 42.22.2, не меняя оригинал из Мастерской.",
+    "У каждого нового профиля свои одиночные сохранения, параметры игры, управление и настройки модов. Файлы модов и сетевые сохранения остаются общими.",
+    "Для переноса профиля закройте игру и серверы, затем выберите общие миры для переноса. Сначала Studio создаст резервную копию профиля, общих настроек и всех общих сохранений одиночной игры.",
+    "Дублируйте профиль с настройками и выбранными мирами. Чтобы скопировать настройки или миры в существующий независимый профиль, сначала активируйте другой профиль.",
+    "«Доктор» предлагает проверки с учётом профиля и последних сеансов. Сверните окно до плавающего аватара и продолжите с того же места.",
+    "Общайтесь с локальной моделью Ollama или войдите в ChatGPT через Codex. Выберите модель и глубину рассуждений из доступных для вашего аккаунта.",
+    "Проверьте последние сообщения перед отправкой. Разрешения на чтение действуют один запрос. Для озвучивания используется локальный голос, если он доступен на вашем языке.",
+    "Создайте мод из нескольких файлов для сборки 42. Проверьте файлы в разделе «Разработчик» и запустите тест с отдельным сохранением и списком модов.",
+    "«Доктор» покажет ошибки, которые игра связывает с вашим модом. Исправьте код сами или попросите ChatGPT предложить правку. Проверьте и подтвердите изменения, затем повторите тест. Перед применением изменений Studio создаст резервную копию.",
+    "Центр мониторинга показывает производительность и ошибки в реальном времени. Проверки памяти, запуска, времени кадра, диска и сервера остаются в разделе диагностики.",
+    "Перед копированием можно проверить и изменить предложения авторам и отчёты для помощников. Вы сами решаете, где ими поделиться.",
+    "Выберите группу в списке модов и с помощью правой панели скопируйте общую группу в активный профиль.",
+    "Локальный список доступен сразу. Недостающие описания обновлений из Мастерской можно запросить порциями. При задержках Steam сохранённые результаты остаются на экране.",
+    "Щёлкните правой кнопкой по заголовку группы, чтобы поделиться ею с локальными профилями. При копировании можно включить моды и установленные зависимости.",
+    "Экспортируйте профиль со списком модов и при желании патчами Merger для частной игры. Studio блокирует загрузку пакетов Merger в Workshop.",
+    "Проверьте место на диске, создайте копию Frozen и протестируйте возврат к обновлённой игре перед переключением.",
+    "Проверьте разрешения модов Java в ZombieBuddy. Решение о допуске принимаете вы.",
+    "Проверяйте файлы карт, читайте обновлённые руководства по моддингу и готовьте коллекцию Steam по ссылкам Workshop.",
+    "Классическая заставка запускается без звука. В настройках можно отдельно выбрать видео и музыку, импортировать свои файлы и настроить громкость."
+  ],
+  "zh-CN": [
+    "点击顶部栏的“问医生”，描述问题、检查模组或查看上次游戏记录。诊断页面仍会显示检查结果和修复选项。",
+    "当 Steam 限制请求时，Studio 仍会显示缓存的结果。下载页面会列出请求失败的时间及需要各项依赖的模组。",
+    "Guardian 在本机检查已安装的模组和启动文件。Guardian Live 帮助还原出错前发生的事件。单凭一条警告不能断定模组有恶意。",
+    "Monitor Center 会区分游戏更新周期与渲染帧。医生可以比较游戏版本，并在 42.22.2 中验证 Companion Dogs 的本地存储修复，不会改动创意工坊原件。",
+    "每个新配置方案都有自己的单人存档、游戏选项、按键设置和模组设置。已安装的模组文件和多人存档仍然共享。",
+    "迁移已有配置方案时，请关闭游戏和服务器，再选择要移入的共享世界。Studio 会先备份配置方案、共享设置和所有共享单人存档。",
+    "复制配置方案时可以保留设置和选定的世界。如果要把设置或世界复制到已有的独立配置方案，请先激活另一个配置方案。",
+    "诊断助手会根据当前配置方案和近期游戏记录推荐检查步骤。将窗口最小化为悬浮头像后，随时可以从上次停下的地方继续。",
+    "可以使用本机安装的 Ollama 模型聊天，也可以通过 Codex 登录 ChatGPT，从账号支持的选项中选择模型和推理强度。",
+    "发送前可以查看要附带的近期消息。只读工具授权仅对一次请求有效。如果系统中有当前语言的本地语音，即可朗读。",
+    "为版本 42 创建包含多个文件的模组。在“开发者”中逐个检查文件，然后用独立的存档和模组列表进行测试。",
+    "诊断助手会显示游戏判定与该模组相关的错误。你可以自行编辑代码，也可以请 ChatGPT 提出修改建议。检查并确认更改后再次测试。Studio 会在应用更改前备份文件。",
+    "监控中心实时显示性能和错误。内存、启动、帧耗时、磁盘和服务器检查仍在诊断页面。",
+    "复制前可预览和编辑给作者的建议及给助手的报告。由你决定在哪里分享。",
+    "在模组列表中选择一个分组，然后通过右侧面板将共享分组复制到当前配置方案。",
+    "本地列表会立即显示，可分批请求缺少的创意工坊更新说明。即使 Steam 响应缓慢，也能继续查看已保存的结果。",
+    "右键点击组标题即可在本地配置间共享组。复制时可选择是否启用模组及已安装的依赖项。",
+    "导出配置时可附带模组列表和可选的 Merger 补丁，用于私人联机。Studio 会阻止将 Merger 包上传到创意工坊。",
+    "检查磁盘空间，创建 Frozen 副本，切换前先测试能否返回更新后的游戏。",
+    "在 ZombieBuddy 中检查 Java 模组权限，由你决定是否批准。",
+    "验证地图文件，查看更新后的模组制作指南，并通过创意工坊链接准备 Steam 合集。",
+    "默认使用无声的经典开场。你可以在设置中分别选择视频和音乐、导入自己的文件并调节音量。"
+  ]
+};
+  const localized = document.querySelectorAll('details.rel')[rels.findIndex(r => r.version === '2.3.0')];
+  if (localized) {
+    const picker = document.createElement('select');
+    picker.setAttribute('aria-label', 'Release notes language');
+    for (const [lang, name] of Object.entries({ en: 'English', es: 'Español', 'pt-BR': 'Português', de: 'Deutsch', fr: 'Français', ru: 'Русский', 'zh-CN': '简体中文' })) picker.add(new Option(name, lang));
+    const list = localized.querySelector('ul');
+    picker.onchange = () => {
+      list.lang = picker.value;
+      list.replaceChildren(...translatedNotes[picker.value].map(text => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      }));
+    };
+    localized.insertBefore(picker, list);
+  }
   const more = document.getElementById('moreRel');
   if (rels.length > SHOWN) { more.hidden = false; more.onclick = () => { document.querySelectorAll('details.rel[hidden]').forEach((d) => d.hidden = false); more.hidden = true; }; }
 })();

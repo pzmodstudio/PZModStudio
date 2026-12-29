@@ -1,4 +1,5 @@
 import { ZbExcludedNotice } from '../common/ZbExcludedNotice';
+import { reviewJava } from '../common/javaReview';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChangeRevision } from '../../services/changes';
@@ -129,7 +130,9 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
   const [copiedInvite, setCopiedInvite] = useState(false);
 
   // Quick Settings State
-  const [quickSettings, setQuickSettings] = useState<ServerQuickSettings | null>(null);
+  const [settingsFor, setSettingsFor] = useState<string | null>(null);
+  const [loadedSettings, setQuickSettings] = useState<ServerQuickSettings | null>(null);
+  const quickSettings = settingsFor === selectedServer?.file_path ? loadedSettings : null;
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   /** What the selected .ini says about mods, and what does not add up. */
   const [modReport, setModReport] = useState<ServerModReport | null>(null);
@@ -208,15 +211,6 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
     }
   }, [paths.user_zomboid_dir]);
 
-  const loadQuickSettings = useCallback(async (filePath: string) => {
-    try {
-      const s = await TauriService.getServerQuickSettings(filePath);
-      setQuickSettings(s);
-    } catch (err: any) {
-      if (!sayFolderError(err)) console.error('Error loading server quick settings:', err);
-    }
-  }, []);
-
   useEffect(() => {
     loadServerConfigs(false);
   }, [loadServerConfigs, changeRev]);
@@ -228,10 +222,18 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
   }, [refreshServerStatusAndPlayers]);
 
   useEffect(() => {
-    if (selectedServer) {
-      loadQuickSettings(selectedServer.file_path);
-    }
-  }, [selectedServer, loadQuickSettings, changeRev]);
+    const file = selectedServer?.file_path;
+    if (!file) return;
+    let current = true;
+    TauriService.getServerQuickSettings(file).then(value => {
+      if (!current) return;
+      setSettingsFor(file);
+      setQuickSettings(value);
+    }).catch(err => {
+      if (current && !sayFolderError(err)) console.error('Error loading server quick settings:', err);
+    });
+    return () => { current = false; };
+  }, [selectedServer, changeRev]);
 
   const handleCreateServer = async () => {
     if (!newServerName.trim()) {
@@ -247,7 +249,6 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
       setStatusMessage(t('servers.status.created', { name: created.name }));
       await loadServerConfigs();
       setSelectedServer(created);
-      await loadQuickSettings(created.file_path);
     } catch (err: any) {
       void tell(t('servers.status.errorCreating', { error: explainError(err) }));
     }
@@ -353,6 +354,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
     }
     setIsLaunching(true);
     try {
+      if (!(await reviewJava({ paths, server: selectedServer.name }))) return;
       const pid = await TauriService.launchDedicatedServer(
         paths.pz_install_dir,
         paths.user_zomboid_dir,
@@ -456,9 +458,9 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
   };
 
   return (
-    <div className="space-y-6">
+    <div className="pz-renew space-y-4">
       {/* The hosted server's state, and what to do with it */}
-      <div className="pz-panel pz-surface-glass flex flex-wrap items-center gap-3 px-4 py-2.5">
+      <div className="pz-panel pz-surface-glass pz-workhead pz-actions flex flex-wrap items-center gap-3 px-4 py-2.5">
         {serverStatus.is_running ? (
           <span className="pz-chip pz-stamp-s flex items-center gap-1.5 text-[11px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-600/60 px-2.5 py-0.5 ">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -531,9 +533,9 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
       )}
 
       {/* Main Grid: Server Explorer & Control Center */}
-      <div className="grid grid-cols-12 gap-6">
+      <div className="pz-grid items-start">
         {/* Left Column: Server (.ini) Files */}
-        <div className="col-span-12 lg:col-span-4 pz-panel pz-surface-glass p-5 space-y-4 flex flex-col">
+        <div className="pz-narrow min-w-0 pz-panel pz-surface-glass p-4 space-y-4 flex flex-col">
           <div className="border-b border-slate-800 pb-3 flex items-center justify-between">
             <h3 className="pz-section-title text-sm font-bold text-slate-200 flex items-center gap-2">
               <FileText className="w-4 h-4 text-purple-400" />
@@ -642,16 +644,35 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
         </div>
 
         {/* Right Column: Multi-tab Dedicated Control Center */}
-        <div className="col-span-12 lg:col-span-8 pz-panel pz-surface-glass p-5 space-y-5 flex flex-col">
+        <div className="pz-wide min-w-0 pz-panel pz-surface-glass p-4 space-y-5 flex flex-col">
           {selectedServer ? (
             <div className="space-y-4 flex-1 flex flex-col">
+              <div className="pz-card-flat grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 p-3 bg-slate-950/70 border border-slate-800 rounded-xl text-xs [overflow-wrap:anywhere]">
+                <div className="min-w-0 flex flex-col gap-1 text-slate-400">
+                    <span>{t('servers.host.publicName')}</span>
+                    <b className="text-slate-200">{quickSettings?.public_name || selectedServer.name}</b>
+                  </div>
+                  <div className="min-w-0 flex flex-col gap-1 text-slate-400">
+                    <span>{t('servers.host.port')}</span>
+                    <b className="text-purple-300 font-mono">{quickSettings?.port ?? '—'}</b>
+                  </div>
+                  <div className="min-w-0 flex flex-col gap-1 text-slate-400">
+                    <span>{t('servers.host.pvpMode')}</span>
+                    <b className={quickSettings?.pvp ? 'text-rose-400' : 'text-emerald-400'}>
+                      {!quickSettings ? '—' : quickSettings.pvp ? t('servers.host.enabled') : t('servers.host.disabled')}
+                    </b>
+                  </div>
+                <div className="pz-card-flat self-center text-[11px] font-mono text-purple-300 font-bold bg-purple-950/60 px-2.5 py-1 border border-purple-800/40">
+                  {selectedServer.name}.ini
+                </div>
+              </div>
               {/* Navigation Sub-Tabs */}
               <div className="flex flex-wrap items-center justify-between border-b border-slate-800 pb-3 gap-2">
-                <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800" role="group" data-menu-subject="tab">
+                <div className="pz-tabs pz-subtabs min-w-0 w-full flex flex-wrap items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800" role="tablist" data-menu-subject="tab">
                   <button
                     onClick={() => setActiveSubTab('HOST')}
-                    aria-pressed={activeSubTab === 'HOST'}
-                    className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    role="tab" aria-selected={activeSubTab === 'HOST'}
+                    className={`pz-seg pz-seg-s px-2 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'HOST'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -663,8 +684,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('RESTARTS')}
-                    aria-pressed={activeSubTab === 'RESTARTS'}
-                    className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    role="tab" aria-selected={activeSubTab === 'RESTARTS'}
+                    className={`pz-seg pz-seg-s px-2 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'RESTARTS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -676,8 +697,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('MODS')}
-                    aria-pressed={activeSubTab === 'MODS'}
-                    className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    role="tab" aria-selected={activeSubTab === 'MODS'}
+                    className={`pz-seg pz-seg-s px-2 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'MODS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -689,8 +710,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('PLAYERS')}
-                    aria-pressed={activeSubTab === 'PLAYERS'}
-                    className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    role="tab" aria-selected={activeSubTab === 'PLAYERS'}
+                    className={`pz-seg pz-seg-s px-2 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'PLAYERS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -707,8 +728,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('SETTINGS')}
-                    aria-pressed={activeSubTab === 'SETTINGS'}
-                    className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    role="tab" aria-selected={activeSubTab === 'SETTINGS'}
+                    className={`pz-seg pz-seg-s px-2 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'SETTINGS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -720,8 +741,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('OPTIONS')}
-                    aria-pressed={activeSubTab === 'OPTIONS'}
-                    className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    role="tab" aria-selected={activeSubTab === 'OPTIONS'}
+                    className={`pz-seg pz-seg-s px-2 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'OPTIONS'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -733,8 +754,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('DISCORD')}
-                    aria-pressed={activeSubTab === 'DISCORD'}
-                    className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    role="tab" aria-selected={activeSubTab === 'DISCORD'}
+                    className={`pz-seg pz-seg-s px-2 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'DISCORD'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -746,8 +767,8 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
                   <button
                     onClick={() => setActiveSubTab('MPTEST')}
-                    aria-pressed={activeSubTab === 'MPTEST'}
-                    className={`pz-seg pz-seg-s px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    role="tab" aria-selected={activeSubTab === 'MPTEST'}
+                    className={`pz-seg pz-seg-s px-2 py-1.5 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       activeSubTab === 'MPTEST'
                         ? 'bg-purple-600 text-white shadow'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
@@ -758,9 +779,6 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                   </button>
                 </div>
 
-                <div className="pz-card-flat text-[11px] font-mono text-purple-300 font-bold bg-purple-950/60 px-2.5 py-1 border border-purple-800/40">
-                  {selectedServer.name}.ini
-                </div>
               </div>
 
               {/* Sub-Tab 1: Host & Dedicated Launcher */}
@@ -768,7 +786,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                 <div className="space-y-4 flex-1 flex flex-col justify-between">
                   <div className="space-y-4">
                     {/* Launch Options Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
                       {/* RAM Allocation Selector */}
                       <div className="pz-card-flat p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-2.5">
                         <div className="flex items-center justify-between">
@@ -859,27 +877,10 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                       </div>
                     )}
 
-                    {/* Server Info Card */}
-                    <div className="pz-card-flat p-4 bg-slate-950/70 border border-slate-800 rounded-xl space-y-2 text-xs">
-                      <div className="flex items-center justify-between text-slate-400">
-                        <span>{t('servers.host.publicName')}</span>
-                        <b className="text-slate-200">{quickSettings?.public_name || selectedServer.name}</b>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-400">
-                        <span>{t('servers.host.port')}</span>
-                        <b className="text-purple-300 font-mono">{quickSettings?.port || 16261}</b>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-400">
-                        <span>{t('servers.host.pvpMode')}</span>
-                        <b className={quickSettings?.pvp ? 'text-rose-400' : 'text-emerald-400'}>
-                          {quickSettings?.pvp ? t('servers.host.enabled') : t('servers.host.disabled')}
-                        </b>
-                      </div>
-                    </div>
                   </div>
 
                   {/* Launch / Stop Action Controls */}
-                  <div className="pt-3 border-t border-slate-800 flex flex-col md:flex-row items-center gap-3">
+                  <div className="pz-actions pt-3 border-t border-slate-800 flex flex-wrap items-center gap-3">
                     {!serverStatus.is_running ? (
                       <button data-tone="good"
                         onClick={handleLaunchDedicatedServer}
@@ -919,7 +920,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                 <div className="space-y-4 flex-1 flex flex-col justify-between">
                   <div className="space-y-4">
                     {/* Direct Sync Comparison Card */}
-                    <div className="grid grid-cols-2 gap-3 font-mono text-xs">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3 font-mono text-xs">
                       <div className="pz-card-flat p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
                         <div className="pz-quiet text-[10px] text-slate-400 font-bold uppercase">{t('servers.mods.clientState')}</div>
                         <div className="text-emerald-400 font-bold text-sm">{t('servers.mods.activeMods', { count: activeMods.length })}</div>
@@ -1087,7 +1088,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                       <div className="divide-y divide-slate-800 max-h-64 overflow-y-auto">
                         {players.length > 0 ? (
                           players.map((p, i) => (
-                            <div key={i} className="p-3 flex items-center justify-between text-xs hover:bg-slate-900/60 transition">
+                            <div key={i} className="p-3 flex flex-wrap items-center gap-2 justify-between text-xs hover:bg-slate-900/60 transition">
                               <div className="space-y-0.5">
                                 <div className="flex items-center gap-2 font-bold text-slate-200">
                                   <span>{p.username}</span>
@@ -1106,7 +1107,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[10px] font-mono text-slate-400 flex items-center gap-3">
+                                <div className="text-[10px] font-mono text-slate-400 flex flex-wrap items-center gap-3">
                                   {p.steam_id && <span>Steam {p.steam_id}</span>}
                                   {p.x !== 0 && (
                                     <>
@@ -1165,7 +1166,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
 
               {activeSubTab === 'SETTINGS' && quickSettings && (
                 <div className="space-y-4 flex-1 flex flex-col justify-between">
-                  <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3 text-xs">
                     <div className="space-y-1">
                       <label className="text-[11px] font-bold text-slate-300">{t('servers.settings.publicName')}</label>
                       <input
@@ -1244,7 +1245,7 @@ export const ServerModule: React.FC<ServerModuleProps> = ({ paths, mods, onShowP
                       />
                     </div>
 
-                    <div className="col-span-2 space-y-1">
+                    <div className="col-span-full space-y-1">
                       <label className="text-[11px] font-bold text-slate-300">{t('servers.settings.description')}</label>
                       <input
                         type="text"

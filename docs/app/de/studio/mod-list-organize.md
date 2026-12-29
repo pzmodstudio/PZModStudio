@@ -1,9 +1,23 @@
 ---
 id: mod-list-organize
 version: 1
-aliases: gruppen, notizen, notiz, rechtsklick, kontextmenü, laderegeln, mods des profils, alle installierten
+aliases: gruppen, notizen, notiz, rechtsklick, kontextmenü, laderegeln, mods des profils, alle installierten, Steam Workshop, Viewpoint, Merger
 ---
 # Gruppen, Notizen und das Rechtsklick-Menü
+
+## Geteilte Gruppe hinzufügen
+
+Klicke mit der rechten Maustaste auf den Gruppentitel und wähle „Mit anderen Profilen teilen“. Füge die Gruppe in einem anderen Profil als unabhängige Kopie hinzu. Kopien bleiben erhalten, wenn du die Freigabe beendest oder das Original löschst. Nichts wird hochgeladen. Beim Aktivieren werden installierte Abhängigkeiten einbezogen. Wähle im Zielprofil eine Gruppenüberschrift. Die Auswahl gemeinsamer Gruppen öffnest du rechts im Bereich der Gruppe oder in der oberen Leiste.
+
+**Gruppe wählen → Nur kopieren / Kopieren und aktivieren**
+
+## Steam-Kollektion vorbereiten
+
+Wähle aktive Mods oder eine Gruppe. Zur Prüfung gehen nur Workshop-IDs an Steam. Kopiere die geprüften Links als Checkliste. Erstelle die Kollektion in Steam, füge die Einträge manuell hinzu und wähle die Sichtbarkeit. Studio veröffentlicht nichts. Profil, Ladereihenfolge und Merger-Patches bleiben lokal.
+
+**Bei Steam prüfen → Links kopieren → Steam-Kollektionen öffnen**
+
+## Gruppen verwalten
 
 Gruppen und Notizen gehören nur dir: eine Möglichkeit, eine lange Liste nach deinem Geschmack zu ordnen, ohne die Ladereihenfolge anzufassen. Diese Seite behandelt auch die Mods des Profils und das Rechtsklick-Menü. [Zeig es mir](show:module.MOD_LIST)
 

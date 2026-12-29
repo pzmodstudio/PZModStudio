@@ -59,6 +59,8 @@ export interface GroupHeadingState {
 }
 
 export interface GroupHeadingActions {
+  share?: (group: ModGroup) => void;
+  addShared?: () => void;
   open: (name: string) => void;
   toggleCollapsed: (key: string) => void;
   setManyOn: (list: ModInfo[], on: boolean) => void;
@@ -333,5 +335,10 @@ export const groupHeadingMenu = (t: T, s: GroupHeadingState, a: GroupHeadingActi
     if (e.action === 'color') return menuGroup({ ...item('color'), ...place }, colorItems());
     return [{ ...item(e.action), ...place } as MenuItem];
   };
-  return groupMenuPlan(groupMenuActions(group, members, open)).flatMap(entry);
+  const entries = groupMenuPlan(groupMenuActions(group, members, open)).flatMap(entry);
+  const extra: MenuItem[] = [];
+  if (a.share && !group.locked && (group.shared || group.mods.length)) extra.push({ label: t(group.shared ? 'sets.unshare' : 'sets.share'), icon: Users, onSelect: () => a.share?.(group) });
+  if (a.addShared) extra.push({ label: t('sets.title'), icon: ListPlus, onSelect: a.addShared });
+  entries.splice(1, 0, ...extra);
+  return entries;
 };

@@ -1,3 +1,5 @@
+import { describeTopic } from '../doctor/knowledge';
+import { learnOpen, learnSearch, readLearn } from '../../wiki/wikiLearn';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -129,12 +131,18 @@ export const QuickSearch: React.FC<Props> = ({ paths, mods, profiles, hasActiveP
 
   // Not deferred: Enter right after typing must pick from what was typed (a search takes a few ms).
   const q = query;
+  const learn = useMemo(() => open ? readLearn() : undefined, [open]);
   const groups: QsGroup<QsTarget>[] = useMemo(
-    () => (q.trim() ? searchQuick(index, q, { perGroup: 5, limits: { mod: 8, setting: 6 }, recent }) : emptyGroups(index, recent, STARTERS)),
-    [index, q, recent],
+    () => (q.trim() ? searchQuick(index, q, { lang, learn, perGroup: 5, limits: { mod: 8, setting: 6 }, recent }) : emptyGroups(index, recent, STARTERS)),
+    [index, q, recent, lang, learn],
   );
   const flat = useMemo(() => flatHits(groups), [groups]);
   const symptom = useMemo(() => (hasActiveProfile ? symptomOf(q) : null), [q, hasActiveProfile]);
+  useEffect(() => {
+    if (!open || !q.trim() || groups.length || symptom) return;
+    const timer = window.setTimeout(() => learnSearch(q, 0), 1500);
+    return () => window.clearTimeout(timer);
+  }, [open, q, groups.length, symptom]);
   const openSymptom = () => {
     if (!symptom) return;
     setOpen(false);
@@ -190,6 +198,8 @@ export const QuickSearch: React.FC<Props> = ({ paths, mods, profiles, hasActiveP
 
   const pick = (hit: QsHit<QsTarget> | undefined) => {
     if (!hit) return;
+    if (hit.item.target.t === 'setting' && hit.item.target.spot.startsWith('settings.')) learnOpen('setting:' + hit.item.target.spot);
+    if (hit.item.target.t === 'help') learnOpen(hit.item.target.page);
     const next = pushRecent(recent, hit.item.key);
     setRecent(next);
     try {
@@ -286,6 +296,7 @@ export const QuickSearch: React.FC<Props> = ({ paths, mods, profiles, hasActiveP
                       data-qs-i={at}
                       role="option"
                       aria-selected={lit}
+                      title={target.t === 'help' && !it.sub ? describeTopic(target.page, lang)?.meaning : undefined}
                       className={`pz-qs-row${lit ? ' is-sel' : ''}`}
                       onMouseMove={() => {
                         if (!moved) setMoved(true);

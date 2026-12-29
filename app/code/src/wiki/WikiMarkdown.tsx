@@ -75,7 +75,7 @@ export const MiniMarkdown: React.FC<{ text: string; terms?: boolean; page?: stri
           case 'code':
             return <Example key={b.text + key} text={b.text} language={b.language} />;
           case 'heading':
-            return <div key={key} className={HEADING_CLASS[b.level]} data-help-section={b.section}>{inline(b.text, terms, page)}</div>;
+            return <div key={key} role="heading" aria-level={b.level} className={HEADING_CLASS[b.level]} data-help-section={b.section}>{inline(b.text, terms, page)}</div>;
           case 'para':
             return <p key={key} className="pz-body text-[12.5px] leading-relaxed text-slate-300">{inline(b.text, terms)}</p>;
           case 'list': {

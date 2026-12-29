@@ -1,6 +1,6 @@
 [package]
 name = "pz-mod-studio"
-version = "2.2.0"
+version = "2.3.0"
 description = "Project Zomboid Mod Studio"
 authors = ["Pichu66"]
 license = "MPL-2.0"
@@ -56,6 +56,8 @@ windows-native-keyring-store = "1.1.0"
 webview2-com = "0.38"
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
     "Win32_System_Registry",
     "Win32_System_RestartManager",
     "Win32_System_SystemInformation",
@@ -66,6 +68,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_Threading",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_ProcessStatus",
+    "Win32_System_Performance",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Shell",

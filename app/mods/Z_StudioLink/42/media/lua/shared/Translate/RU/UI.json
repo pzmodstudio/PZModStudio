@@ -343,7 +343,7 @@
     "UI_StudioLink_modsReloaded": "Моды перечитаны, установлено: {1}.",
     "UI_StudioLink_modsReloadedMore": "Моды перечитаны, установлено: {1}, новых: {2}.",
     "UI_StudioLink_liveTitle": "PZ Mod Studio - в реальном времени",
-    "UI_StudioLink_liveFps": "FPS {1}   кадр {2} мс   самый долгий {3} мс (10 с)",
+    "UI_StudioLink_liveFps": "{1} обновлений/с   {2} мс   max {3} мс (10 s)",
     "UI_StudioLink_liveMem": "Память Java {1} из {2} ГБ",
     "UI_StudioLink_liveMemNoLimit": "Память Java {1} ГБ (зарезервировано {2} ГБ)",
     "UI_StudioLink_liveMemProcess": "Память игры {1} ГБ",
@@ -364,7 +364,7 @@
     "UI_StudioLink_liveCost": "Этот оверлей: {1} мс/с ({2})",
     "UI_StudioLink_liveShow": "Оверлей",
     "UI_StudioLink_liveHide": "Скрыть оверлей",
-    "UI_StudioLink_liveTip": "FPS, память, моды, чей Lua занимает больше всего времени, и ошибки Lua этой сессии поверх игры. Клавиша для него: «Настройки» > «Моды» > PZ Mod Studio Link.",
+    "UI_StudioLink_liveTip": "обновлений/с, память, моды, чей Lua занимает больше всего времени, и ошибки Lua этой сессии поверх игры. Клавиша для него: «Настройки» > «Моды» > PZ Mod Studio Link.",
     "UI_StudioLink_liveKeyName": "Показать / скрыть оверлей",
-    "UI_StudioLink_liveKeyTip": "FPS, память, моды, чей Lua занимает больше всего времени, и ошибки Lua сессии поверх игры. По умолчанию клавиши нет: выберите ту, что игра не использует."
+    "UI_StudioLink_liveKeyTip": "обновлений/с, память, моды, чей Lua занимает больше всего времени, и ошибки Lua сессии поверх игры. По умолчанию клавиши нет: выберите ту, что игра не использует."
 }

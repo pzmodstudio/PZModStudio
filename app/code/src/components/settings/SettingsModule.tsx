@@ -1,3 +1,4 @@
+import './settingsLayout.css';
 import React, { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { DiagnosticsCard } from './DiagnosticsCard';
@@ -448,8 +449,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-slate-950 text-slate-100 overflow-y-auto p-6 font-sans">
-      <div data-room="settings" data-tab={activeSubTab.toLowerCase()} className="max-w-6xl w-full space-y-6">
+    <div className="pz-renew settings-layout min-w-0 flex-1 flex flex-col bg-slate-950 text-slate-100 overflow-y-auto p-6 font-sans">
+      <div data-room="settings" data-tab={activeSubTab.toLowerCase()} className="max-w-[100rem] w-full mx-auto space-y-4">
         {/* Header like the other screens, then the tabs side by side */}
         <PageHeader
           icon={<Settings className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />}
@@ -457,12 +458,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
           blurb={simple ? t('simple.settings.headerBlurb') : t('settings.blurb')}
         />
         {/* Simple or Complete: how much of the Studio is shown. Nothing is removed in Simple. */}
-        <div data-help="settings.mode" data-room="settings-mode" className="pz-panel pz-surface-glass p-4 space-y-3">
-          <div>
+        <div data-help="settings.mode" data-room="settings-mode" className="pz-panel pz-surface-glass p-4 pz-grid items-center">
+          <div className="pz-narrow">
             <div className="text-xs font-bold text-slate-200">{t('simple.settings.title')}</div>
             <p className="pz-quiet text-[11px] text-slate-400 max-w-3xl">{t('simple.settings.blurb')}</p>
           </div>
-          <div role="radiogroup" aria-label={t('simple.settings.title')} className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div role="radiogroup" aria-label={t('simple.settings.title')} className="pz-wide settings-choices">
             {(['simple', 'advanced'] as const).map((mode) => (
               <button data-tone="good"
                 key={mode}
@@ -487,7 +488,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
           </div>
         </div>
 
-        <div role="tablist" className="flex flex-wrap items-center gap-1.5">
+        <div role="tablist" className="pz-tabs flex flex-wrap items-end gap-1">
           {(
             [
               ['PATHS', HardDrive, 'settings.tabPaths'],
@@ -515,7 +516,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                   MCP: 'settings.tab.mcp',
                 }[id]
               }
-              className={`pz-seg pz-seg-s flex items-center gap-2 px-4 py-2 text-sm font-bold border cursor-pointer transition ${
+              className={`pz-seg pz-seg-s flex items-center gap-2 px-3 py-2 text-xs font-bold border border-b-0 -mb-px cursor-pointer transition ${
                 activeSubTab === id ? 'bg-sky-900/40 border-sky-600 text-sky-100' : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:text-slate-200 hover:border-slate-600'
               }`}
             >
@@ -534,8 +535,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
 
         {/* SUB-TAB 1: Directory Paths */}
         {activeSubTab === 'PATHS' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="pz-grid settings-paths">
+            <div className="pz-full pz-actions flex flex-wrap gap-2 items-center justify-between">
               <span className="pz-label text-xs font-bold text-slate-400 uppercase tracking-wider">
                 {t('settings.folders')}
               </span>
@@ -553,7 +554,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             </div>
 
             {folderChoices.length > 0 && (
-              <div role="alert" className="pz-card flex flex-wrap items-center gap-3 px-4 py-2 text-xs">
+              <div role="alert" className="pz-full pz-card flex flex-wrap items-center gap-3 px-4 py-2 text-xs">
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <span className="pz-section-title font-semibold">{t('zomboidFolder.severalTitle')}</span>
                   <span className="pz-quiet">{t('zomboidFolder.severalBody')}</span>
@@ -564,7 +565,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             )}
 
             {/* Card 1: PZ Installation Path */}
-            <div data-help="settings.paths.game" className="pz-panel pz-surface-glass p-4 space-y-2">
+            <div data-help="settings.paths.game" className="pz-half pz-panel pz-surface-glass p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-200">
                   {tm('settings.gameDir')}
@@ -589,8 +590,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 <input
                   type="text"
                   readOnly
+                  title={formData.pz_install_dir}
                   value={formData.pz_install_dir}
-                  className="pz-input pz-field flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
+                  className="pz-input pz-field min-w-0 flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
                 />
                 <button data-tone="go"
                   onClick={() => handlePickFolder('pz_install_dir', formData.pz_install_dir)}
@@ -603,7 +605,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             </div>
 
             {/* Card 2: Steam Workshop / External Mods Path */}
-            <div data-help="settings.paths.workshop" className="pz-panel pz-surface-glass p-4 space-y-2">
+            <div data-help="settings.paths.workshop" className="pz-half pz-panel pz-surface-glass p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-200">
                   {tm('settings.workshopDir')}
@@ -621,9 +623,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 <input
                   type="text"
                   readOnly
+                  title={formData.workshop_dir}
                   value={formData.workshop_dir}
                   placeholder={t('settings.workshopPlaceholder')}
-                  className="pz-input pz-field flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
+                  className="pz-input pz-field min-w-0 flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
                 />
                 <button data-tone="go"
                   onClick={() => handlePickFolder('workshop_dir', formData.workshop_dir)}
@@ -636,7 +639,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             </div>
 
             {/* Card 3: User Zomboid Directory */}
-            <div data-help="settings.paths.user" className="pz-panel pz-surface-glass p-4 space-y-2">
+            <div data-help="settings.paths.user" className="pz-half pz-panel pz-surface-glass p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-200">
                   {tm('settings.userDir')}
@@ -656,8 +659,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 <input
                   type="text"
                   readOnly
+                  title={formData.user_zomboid_dir}
                   value={formData.user_zomboid_dir}
-                  className="pz-input pz-field flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
+                  className="pz-input pz-field min-w-0 flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
                 />
                 <button data-tone="go"
                   onClick={() => handlePickFolder('user_zomboid_dir', formData.user_zomboid_dir)}
@@ -671,7 +675,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
 
             {/* Card 4: ModListData.ini Path. Simple shows it only while it is missing: it is found by itself. */}
             {!(simple && formData.mod_list_ini_path) && (
-            <div data-help="settings.paths.modlist" className="pz-panel pz-surface-glass p-4 space-y-2">
+            <div data-help="settings.paths.modlist" className="pz-half pz-panel pz-surface-glass p-4 space-y-2">
               <label className="text-xs font-bold text-slate-200">
                 {tm('settings.modListFile')}
               </label>
@@ -680,8 +684,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 <input
                   type="text"
                   readOnly
+                  title={formData.mod_list_ini_path}
                   value={formData.mod_list_ini_path}
-                  className="pz-input pz-field flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
+                  className="pz-input pz-field min-w-0 flex-1 px-3 py-2 text-xs font-mono text-slate-300 cursor-not-allowed"
                 />
                 <button data-tone="go"
                   onClick={() => handlePickModListFile()}
@@ -715,9 +720,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 {t('settings.chooseWarnings')}
               </p>
 
-              <div className="space-y-3">
+              <div className="pz-grid settings-alerts">
                 {/* 1. Warning before launching with no merge package */}
-                <div className="pz-card-flat p-3.5 bg-slate-950/60 border border-slate-800 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="pz-third pz-card-flat p-3.5 bg-slate-950/60 border border-slate-800 rounded-xl flex flex-col justify-between gap-3">
                   <div className="space-y-1 max-w-xl">
                     <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
@@ -748,7 +753,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 </div>
 
                 {/* 1b. Notice before launching with definitions two mods disagree on */}
-                <div className="pz-card-flat p-3.5 bg-slate-950/60 border border-slate-800 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="pz-third pz-card-flat p-3.5 bg-slate-950/60 border border-slate-800 rounded-xl flex flex-col justify-between gap-3">
                   <div className="space-y-1 max-w-xl">
                     <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                       <Info className="w-3.5 h-3.5 text-sky-400" />
@@ -779,7 +784,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
                 </div>
 
                 {/* 2. The auto-sort explanation */}
-                <div className="pz-card-flat p-3.5 bg-slate-950/60 border border-slate-800 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="pz-third pz-card-flat p-3.5 bg-slate-950/60 border border-slate-800 rounded-xl flex flex-col justify-between gap-3">
                   <div className="space-y-1 max-w-xl">
                     <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                       <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
@@ -863,140 +868,137 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
 
         {/* SUB-TAB 2: what the Build 42 compatibility shim covers */}
         {activeSubTab === 'APP' && (
-          <div data-help="settings.app.language" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-200">{t('settings.language.title')}</div>
-              <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">{t('settings.language.blurb')}</p>
-              <p className="pz-quiet text-[11px] text-slate-500 max-w-2xl">{t('settings.language.contribute')}</p>
-            </div>
-            <select
-              value={currentLanguageCode()}
-              onChange={(e) => setLanguage(e.target.value)}
-              aria-label={t('settings.language.title')}
-              className="pz-input pz-field shrink-0 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
-            >
-              {AVAILABLE_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
-            </select>
-          </div>
-        )}
-
-        {activeSubTab === 'APP' && (
-          <div data-help="settings.app.remember" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-200">{t('settings.rememberMode')}</div>
-              <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">
-                {t('settings.rememberModeBlurb')}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={rememberLaunchMode}
-              aria-label={t('settings.rememberMode')}
-              onClick={() => toggleRememberLaunchMode(!rememberLaunchMode)}
-              className={`pz-toggle w-10 h-5 shrink-0 p-0.5 flex items-center transition cursor-pointer ${
-                rememberLaunchMode ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'
-              }`}
-            >
-              <span className="w-4 h-4 rounded-full bg-white shadow-md" />
-            </button>
-          </div>
-        )}
-
-        {activeSubTab === 'APP' && <div className="pz-panel pz-surface-glass p-4 space-y-3 text-xs text-ink-2">
-          <label className="flex items-center justify-between gap-4">
-            {t('settings.modBackups')}
-            <select className="pz-input pz-field px-2 py-1" disabled={savingBackup} value={backup[0]} onChange={e => void saveBackup([e.target.value, backup[1]])}>
-              <option value="auto">{t('settings.autoBackup')}</option>
-              <option value="ask">{t('settings.modsScreenAsk')}</option>
-              <option value="off">{t('settings.offBackup')}</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={backup[1]} disabled={savingBackup} onChange={e => void saveBackup([backup[0], e.target.checked])} />
-            {t('settings.exitBackup')}
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={webOnly === true} disabled={syncBusy || webOnly === null} onChange={e => void changeSteamMode(e.target.checked)} />
-            {t('rights.webOnly')}
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={!webOnly && syncSteam} disabled={syncBusy || !!webOnly} onChange={e => void changeSync(e.target.checked)} />
-            {t('rights.sync')}
-          </label>
-          {backupError && <p role="alert" className="text-warn-300">{backupError}</p>}
-          <details>
-            <summary className="cursor-pointer font-semibold">{t('rights.privacy')}</summary>
-            <p className="mt-2 leading-relaxed">{t('rights.data')}</p>
-          </details>
-        </div>}
-        {activeSubTab === 'APP' && (
-          <div data-help="settings.app.modsScreen" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-200">{t('settings.modsScreen')}</div>
-              <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">{t('settings.modsScreenBlurb')}</p>
-            </div>
-            <select
-              value={screenChoice}
-              onChange={(e) => {
-                const v = e.target.value as 'ask' | 'studio' | 'other';
-                setScreenChoice(v);
-                void TauriService.setLinkScreenChoice(paths, v);
-              }}
-              aria-label={t('settings.modsScreen')}
-              className="pz-input pz-field shrink-0 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
-            >
-              <option value="ask">{t('settings.modsScreenAsk')}</option>
-              <option value="studio">{t('settings.modsScreenStudio')}</option>
-              <option value="other">{t('settings.modsScreenOther')}</option>
-            </select>
-          </div>
-        )}
-
-        {activeSubTab === 'APP' && (
-          <div data-help="settings.app.updates" className="pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-200">{t('settings.updateCheck')}</div>
-              <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">{t('settings.updateCheckBlurb')}</p>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button type="button" disabled={checkingUpdate} onClick={() => void checkUpdateNow()}
-                  className="flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer disabled:opacity-60">
-                  {checkingUpdate
-                    ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
-                    : <RefreshCw className="w-3 h-3" aria-hidden="true" />}
-                  {checkingUpdate ? t('settings.updateChecking') : t('settings.updateCheckNow')}
-                </button>
-                {appUpdate && !checkingUpdate && (
-                  appUpdate.error && !appUpdate.latest ? (
-                    <span className="text-[11px] text-amber-400">{t('settings.updateFailed', { error: appUpdate.error })}</span>
-                  ) : appUpdate.newer && appUpdate.latest ? (
-                    <>
-                      <span className="text-[11px] text-emerald-300">{t('settings.updateAvailable', { latest: appUpdate.latest, current: appUpdate.current })}</span>
-                      {/* The update in place swaps the Windows exe; on Linux the release page is opened instead. */}
-                      {isWindows && <UpdateNowButton version={appUpdate.latest} compact />}
-                      <button type="button" onClick={() => appUpdate.url && TauriService.openExternalUrl(appUpdate.url)}
-                        className="flex items-center gap-1 px-2 py-1 rounded border border-emerald-700 hover:bg-emerald-900/50 text-[11px] text-emerald-200 font-semibold cursor-pointer">
-                        <ExternalLink className="w-3 h-3" aria-hidden="true" /> {t('settings.updateDownload')}
-                      </button>
-                    </>
-                  ) : appUpdate.latest ? (
-                    <span className="pz-quiet text-[11px] text-slate-400">{t('settings.updateUpToDate', { current: appUpdate.current })}</span>
-                  ) : null
-                )}
+          <div className="pz-grid settings-app-options">
+            <div data-help="settings.app.language" className="pz-half pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-slate-200">{t('settings.language.title')}</div>
+                <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">{t('settings.language.blurb')}</p>
+                <p className="pz-quiet text-[11px] text-slate-500 max-w-2xl">{t('settings.language.contribute')}</p>
               </div>
+              <select
+                value={currentLanguageCode()}
+                onChange={(e) => setLanguage(e.target.value)}
+                aria-label={t('settings.language.title')}
+                className="pz-input pz-field shrink-0 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
+              >
+                {AVAILABLE_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+              </select>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={appUpdate?.enabled ?? true}
-              aria-label={t('settings.updateCheck')}
-              onClick={() => void toggleAppUpdate(!(appUpdate?.enabled ?? true))}
-              className={`pz-toggle w-10 h-5 shrink-0 p-0.5 flex items-center transition cursor-pointer ${
-                appUpdate?.enabled ?? true ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'
-              }`}
-            >
-              <span className="w-4 h-4 rounded-full bg-white shadow-md" />
-            </button>
+
+            <div data-help="settings.app.remember" className="pz-half pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-slate-200">{t('settings.rememberMode')}</div>
+                <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">
+                  {t('settings.rememberModeBlurb')}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={rememberLaunchMode}
+                aria-label={t('settings.rememberMode')}
+                onClick={() => toggleRememberLaunchMode(!rememberLaunchMode)}
+                className={`pz-toggle w-10 h-5 shrink-0 p-0.5 flex items-center transition cursor-pointer ${
+                  rememberLaunchMode ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-white shadow-md" />
+              </button>
+            </div>
+
+            <div className="pz-half pz-panel pz-surface-glass p-4 space-y-3 text-xs text-ink-2">
+              <label className="flex items-center justify-between gap-4">
+                {t('settings.modBackups')}
+                <select className="pz-input pz-field px-2 py-1" disabled={savingBackup} value={backup[0]} onChange={e => void saveBackup([e.target.value, backup[1]])}>
+                  <option value="auto">{t('settings.autoBackup')}</option>
+                  <option value="ask">{t('settings.modsScreenAsk')}</option>
+                  <option value="off">{t('settings.offBackup')}</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={backup[1]} disabled={savingBackup} onChange={e => void saveBackup([backup[0], e.target.checked])} />
+                {t('settings.exitBackup')}
+              </label>
+              {backupError && <p role="alert" className="text-warn-300">{backupError}</p>}
+            </div>
+            <div className="pz-half pz-panel pz-surface-glass p-4 space-y-3 text-xs text-ink-2">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={webOnly === true} disabled={syncBusy || webOnly === null} onChange={e => void changeSteamMode(e.target.checked)} />
+                {t('rights.webOnly')}
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={!webOnly && syncSteam} disabled={syncBusy || !!webOnly} onChange={e => void changeSync(e.target.checked)} />
+                {t('rights.sync')}
+              </label>
+              <details>
+                <summary className="cursor-pointer font-semibold">{t('rights.privacy')}</summary>
+                <p className="mt-2 leading-relaxed">{t('rights.data')}</p>
+              </details>
+            </div>
+            <div data-help="settings.app.modsScreen" className="pz-half pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-slate-200">{t('settings.modsScreen')}</div>
+                <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">{t('settings.modsScreenBlurb')}</p>
+              </div>
+              <select
+                value={screenChoice}
+                onChange={(e) => {
+                  const v = e.target.value as 'ask' | 'studio' | 'other';
+                  setScreenChoice(v);
+                  void TauriService.setLinkScreenChoice(paths, v);
+                }}
+                aria-label={t('settings.modsScreen')}
+                className="pz-input pz-field shrink-0 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
+              >
+                <option value="ask">{t('settings.modsScreenAsk')}</option>
+                <option value="studio">{t('settings.modsScreenStudio')}</option>
+                <option value="other">{t('settings.modsScreenOther')}</option>
+              </select>
+            </div>
+
+            <div data-help="settings.app.updates" className="pz-half pz-panel pz-surface-glass p-4 flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-slate-200">{t('settings.updateCheck')}</div>
+                <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">{t('settings.updateCheckBlurb')}</p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button type="button" disabled={checkingUpdate} onClick={() => void checkUpdateNow()}
+                    className="flex items-center gap-1 px-2 py-1 rounded border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer disabled:opacity-60">
+                    {checkingUpdate
+                      ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                      : <RefreshCw className="w-3 h-3" aria-hidden="true" />}
+                    {checkingUpdate ? t('settings.updateChecking') : t('settings.updateCheckNow')}
+                  </button>
+                  {appUpdate && !checkingUpdate && (
+                    appUpdate.error && !appUpdate.latest ? (
+                      <span className="text-[11px] text-amber-400">{t('settings.updateFailed', { error: appUpdate.error })}</span>
+                    ) : appUpdate.newer && appUpdate.latest ? (
+                      <>
+                        <span className="text-[11px] text-emerald-300">{t('settings.updateAvailable', { latest: appUpdate.latest, current: appUpdate.current })}</span>
+                        {isWindows && <UpdateNowButton version={appUpdate.latest} compact />}
+                        <button type="button" onClick={() => appUpdate.url && TauriService.openExternalUrl(appUpdate.url)}
+                          className="flex items-center gap-1 px-2 py-1 rounded border border-emerald-700 hover:bg-emerald-900/50 text-[11px] text-emerald-200 font-semibold cursor-pointer">
+                          <ExternalLink className="w-3 h-3" aria-hidden="true" /> {t('settings.updateDownload')}
+                        </button>
+                      </>
+                    ) : appUpdate.latest ? (
+                      <span className="pz-quiet text-[11px] text-slate-400">{t('settings.updateUpToDate', { current: appUpdate.current })}</span>
+                    ) : null
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={appUpdate?.enabled ?? true}
+                aria-label={t('settings.updateCheck')}
+                onClick={() => void toggleAppUpdate(!(appUpdate?.enabled ?? true))}
+                className={`pz-toggle w-10 h-5 shrink-0 p-0.5 flex items-center transition cursor-pointer ${
+                  appUpdate?.enabled ?? true ? 'bg-emerald-500 justify-end' : 'bg-slate-700 justify-start'
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-white shadow-md" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -1010,8 +1012,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
 
         {activeSubTab === 'LOOK' && <TaskbarPanel />}
 
-        {activeSubTab === 'APP' && <NoticeStripCard />}
-        {activeSubTab === 'APP' && <StudioHomeCard paths={paths} />}
+        {activeSubTab === 'APP' && (
+          <div className="pz-grid">
+            <div className="pz-half"><NoticeStripCard /></div>
+            <div className="pz-half"><StudioHomeCard paths={paths} /></div>
+          </div>
+        )}
 
         {activeSubTab === 'APP' && <KeptVersionsCard paths={paths} />}
 

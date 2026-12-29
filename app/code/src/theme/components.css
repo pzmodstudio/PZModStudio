@@ -192,6 +192,37 @@
   color: var(--pz-text);
   font-family: var(--pz-font-ui);
 }
+[data-theme="classic"][data-classic-layers] {
+  --pz-g-dusk1: #3b5f9a;
+  --pz-g-dusk2: #1e2a44;
+  --pz-g-dusk3: #10303f;
+  --pz-g-dusk4: #172240;
+  --pz-g-dusk5: #020617;
+  --pz-g-deep: 2 6 23;
+  --pz-g-sepia: 0;
+  --pz-glass-bg: rgb(15 23 42 / var(--pz-glass-a));
+  --pz-paper-bg: rgb(30 41 59 / var(--pz-paper-a));
+}
+[data-theme="classic"][data-classic-layers][data-contrast="high"] {
+  --pz-glass-bg: rgb(8 13 26 / max(0.92, var(--pz-glass-a)));
+  --pz-paper-bg: rgb(8 13 26 / var(--pz-paper-a));
+}
+[data-classic-layers] .pz-app {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+[data-classic-layers] .pz-main,
+[data-classic-layers] .pz-resize {
+  background: transparent;
+}
+[data-classic-layers] :is(.pz-top, .pz-side, .pz-card-s) {
+  background: linear-gradient(var(--pz-card-tint, transparent), var(--pz-card-tint, transparent)), var(--pz-glass-bg);
+}
+[data-classic-layers][data-paper="paper"] .pz-note {
+  background: var(--pz-paper-bg);
+}
+[data-classic-layers] .pz-backdrop,
 [data-theme="survival"] .pz-backdrop {
   display: block;
   position: fixed;
@@ -202,6 +233,7 @@
   background: radial-gradient(ellipse at 75% -5%, var(--pz-g-dusk1, #f0a040) 0%, transparent 42%), radial-gradient(ellipse at 15% 25%, var(--pz-g-dusk2, #4a4a22) 0%, transparent 55%),
     radial-gradient(ellipse at 85% 95%, var(--pz-g-dusk3, #2b3a22) 0%, transparent 55%), linear-gradient(180deg, var(--pz-g-dusk4, #3a2a18), var(--pz-g-dusk5, #141a10));
 }
+[data-classic-layers] .pz-backdrop-img,
 [data-theme="survival"] .pz-backdrop-img {
   position: absolute;
   inset: 0;
@@ -210,6 +242,7 @@
   filter: blur(var(--pz-bg-blur, 18px)) saturate(1.1) sepia(var(--pz-g-sepia, 0.25));
   transform: scale(1.08);
 }
+[data-classic-layers] .pz-backdrop::after,
 [data-theme="survival"] .pz-backdrop::after {
   content: "";
   position: absolute;
@@ -362,10 +395,10 @@
 }
 
 /* A module's own page background gives way to the backdrop. */
-[data-theme="survival"] .pz-main > .bg-slate-950,
-[data-theme="survival"] .pz-main > .bg-surface-deep,
-[data-theme="survival"] .pz-main > div > .bg-slate-950:first-child,
-[data-theme="survival"] .pz-main > div > .bg-surface-deep:first-child {
+:is([data-classic-layers], [data-theme="survival"]) .pz-main > .bg-slate-950,
+:is([data-classic-layers], [data-theme="survival"]) .pz-main > .bg-surface-deep,
+:is([data-classic-layers], [data-theme="survival"]) .pz-main > div > .bg-slate-950:first-child,
+:is([data-classic-layers], [data-theme="survival"]) .pz-main > div > .bg-surface-deep:first-child {
   background: transparent;
 }
 

@@ -1,6 +1,6 @@
 /** Windows inside the app, like Windows: a window = { id, kind, target, rect, state }. Pure; the store is services/windows. */
 
-export type WinKind = 'news' | 'mod' | 'workshop' | 'collection' | 'profile' | 'help' | 'diagnosis';
+export type WinKind = 'doctor' | 'news' | 'mod' | 'workshop' | 'collection' | 'profile' | 'help' | 'diagnosis' | 'metrics';
 export type WinState = 'normal' | 'minimised' | 'maximised';
 export type HalfZone = 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type SnapZone = HalfZone | 'max';
@@ -51,13 +51,15 @@ const SIZE: Record<WinKind, { w: number; h: number }> = {
   collection: { w: 900, h: 700 },
   profile: { w: 520, h: 620 },
   help: { w: 440, h: 640 },
+  doctor: { w: 514, h: 660 },
   news: { w: 650, h: 660 },
+  metrics: { w: 520, h: 570 },
   diagnosis: { w: 500, h: 640 },
 };
 
 /** A viewer goes to the taskbar when the background is clicked; the help stays (it is read while working). */
 export type OutsideRule = 'minimise' | 'keep';
-export const outsideRule = (kind: WinKind): OutsideRule => (kind === 'help' ? 'keep' : 'minimise');
+export const outsideRule = (kind: WinKind): OutsideRule => (kind === 'help' || kind === 'doctor' ? 'keep' : 'minimise');
 
 /** Inside the area, the minimum size winning when the area is smaller. */
 export const clampRect = (r: Rect, area: Rect): Rect => {

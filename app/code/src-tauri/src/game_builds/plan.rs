@@ -13,6 +13,8 @@ pub struct PlannedFile {
     pub size: u64,
     /// May be a hardlink: a file of the game's own that nothing edits in place.
     pub linkable: bool,
+    #[serde(default)]
+    pub modified: Option<std::time::SystemTime>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -103,7 +105,9 @@ pub fn make_plan(source: &Path, dest: &Path) -> Result<CopyPlan, String> {
         if !entry.file_type().is_file() {
             continue;
         }
-        let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+        let meta = entry.metadata().map_err(|e| e.to_string())?;
+        let size = meta.len();
+        let modified = Some(meta.modified().map_err(|e|e.to_string())?);
         let linkable = !must_copy(&rel);
         plan.total_bytes += size;
         if linkable {
@@ -114,7 +118,7 @@ pub fn make_plan(source: &Path, dest: &Path) -> Result<CopyPlan, String> {
         if rel.eq_ignore_ascii_case("steam_appid.txt") {
             plan.has_steam_appid = true;
         }
-        plan.files.push(PlannedFile { path: rel, size, linkable });
+        plan.files.push(PlannedFile { path: rel, size, linkable, modified });
     }
     plan.same_volume = same_volume(source, dest);
     plan.free_bytes = crate::save_backup::disk_space(dest).map(|(free, _)| free);

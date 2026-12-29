@@ -8,7 +8,7 @@ import { Check } from '../../services/didItWork';
 import { askedInList } from '../../utils/huntAfterNo';
 import { doing } from '../../utils/doctorMemory';
 import { day } from '../../utils/brain';
-import { NextIdea, fixUndo } from '../../utils/fixCheck';
+import { NextIdea, fixUndo, clock } from '../../utils/fixCheck';
 
 const ANSWERS: Answer[] = ['yes', 'no', 'unsure'];
 
@@ -40,11 +40,15 @@ export const CheckAsk: React.FC<{
         <MessageCircleQuestion className="w-3.5 h-3.5 mt-0.5 shrink-0 text-sky-300" aria-hidden="true" />
         <span className="flex-1 min-w-0">{checkQuestion(check, nameOf, t)}</span>
       </div>
+      {check.target.code === 'workshop_copy_stale' && check.target.extra?.action === 'recopy_workshop' &&
+        <p className="pl-5 text-xs text-ink-3">{t('pilot.copy')}</p>}
+      {check.checked_at > 0 && (check.recheck === 'fixed' || check.recheck === 'still') &&
+        <p className="pl-5 text-xs font-bold">{day(check.checked_at)} · {t('diag.check.' + check.recheck, { time: clock(check.checked_at) })}</p>}
       {!said ? (
         <div className="flex flex-wrap items-center gap-1.5 pl-5">
           {ANSWERS.map((a) => (
             <button key={a} type="button" data-tone="neutral" onClick={() => void reply(a)} className={btn}>
-              {t(`doctorMemory.judge.${a}`)}
+              {t(`pilot.${a}`)}
             </button>
           ))}
           {onLater && (
@@ -98,7 +102,7 @@ export const DidItWork: React.FC<{
       {open.map((c) => (
         <React.Fragment key={c.id}>
           <CheckAsk paths={paths} check={c} nameOf={nameOf} onUndo={onUndo} onNextIdea={c.target.kind === 'fix' ? onNextIdea : undefined} noOtherFix={c.target.kind === 'fix' && nextIdeaOf?.(c) === 'none_known'} />
-          {ruleIds && <span className="pz-mono pl-5 -mt-1.5 font-mono text-[10px] text-ink-5">{c.target.code}{c.target.extra?.action ? ` · ${c.target.extra.action}` : ''}</span>}
+          {ruleIds && <details><summary className="cursor-pointer text-xs text-ink-3">{t('pilot.details')}</summary><span className="pz-mono pl-5 -mt-1.5 font-mono text-[10px] text-ink-5">{c.target.code}{c.target.extra?.action ? ` · ${c.target.extra.action}` : ''}</span></details>}
         </React.Fragment>
       ))}
     </section>

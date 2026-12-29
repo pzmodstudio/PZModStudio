@@ -11,7 +11,7 @@ pub mod remove;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-use crate::disk_usage::{disk_name, size_of};
+use crate::disk_usage::{reported_disk_name, size_of};
 
 #[derive(Debug, Clone, Serialize, Default, PartialEq)]
 pub struct CopyPlace {
@@ -153,6 +153,8 @@ pub fn list_with(ctx: &Ctx, kinds: Option<&[String]>) -> Vec<CopyPlace> {
             };
             if ctx.used_by_program(dir) {
                 p.in_use = Some("runs_from_it".into());
+            } else if crate::game_builds::sessions::has_sessions(dir) {
+                p.in_use = Some("sessions".into());
             } else if ctx.job_to("freeze", dir) {
                 p.in_use = Some("copy_running".into());
             }
@@ -260,7 +262,7 @@ pub fn list_with(ctx: &Ctx, kinds: Option<&[String]>) -> Vec<CopyPlace> {
         }
     }
     for p in &mut out {
-        p.disk = disk_name(Path::new(&p.path));
+        p.disk = reported_disk_name(Path::new(&p.path));
         p.free_bytes = crate::save_backup::disk_space(Path::new(&p.path)).map(|s| s.0);
         if p.kind != "studio_bin" {
             p.recycle_refused = recycle_refusal(&parts_of(ctx, p), recycle_bytes(p));

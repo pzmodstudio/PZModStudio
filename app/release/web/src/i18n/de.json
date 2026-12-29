@@ -82,8 +82,8 @@
     [
       "Online-Dienste",
       [
-        "Die Diagnosen bleiben auf deinem Computer.",
-        "Studio sucht auf GitHub nach Updates. Mod-Suche, Übersetzungen und Discord kontaktieren die jeweiligen Dienste, wenn du diese Funktionen nutzt."
+        "Studio sucht auf GitHub nach Updates. Mod-Suche, Übersetzungen und Discord kontaktieren die jeweiligen Dienste, wenn du diese Funktionen nutzt.",
+        "Der Doktor prüft deine Mods lokal ohne Konto. Wenn du ChatGPT nutzt, sendet Studio die ausgewählten Inhalte an OpenAI."
       ]
     ],
     [
@@ -104,7 +104,9 @@
     [
       "Datenschutz",
       [
-        "Diese Website verwendet weder Cookies noch Besucherstatistiken. Der Browser fragt die GitHub-API nach den neuesten Dateien und speichert die Antwort in diesem Tab."
+        "Diese Website verwendet weder Cookies noch Besucherstatistiken. Der Browser fragt die GitHub-API nach den neuesten Dateien und speichert die Antwort in diesem Tab.",
+        "ChatGPT nutzt Codex. OpenAI erhält deine Frage, die angehängte Zusammenfassung und Ergebnisse der erlaubten Lesewerkzeuge. Prüfe den Text vor dem Senden. Im lokalen Modus gehen Frage und ausgewählte Zusammenfassung an Ollama auf diesem PC. Das Zeigen auf Bedienelemente teilt deinen Bildschirm nicht. Der Doktor behält den Chatverlauf im Arbeitsspeicher, solange das Fenster offen ist. Prüfe die letzten Nachrichten oder schließe sie vor dem erneuten Senden aus. Das Löschen in Studio entfernt keine bereits übertragenen Daten beim Anbieter. Zum Vorlesen wird eine verfügbare lokale Stimme verwendet.",
+        "Der Doktor kann dein Projekt lokal prüfen. Wenn du ChatGPT um eine Korrektur bittest, prüfe die Anfrage vor dem Senden. OpenAI erhält den Code und die Fehlerdetails aus der Vorschau. Entferne vertrauliche Angaben und sende nur Code, den du weitergeben darfst. Pro Anfrage sind bis zu 8.000 Zeichen möglich. Du kannst die Dateien auch lokal bearbeiten."
       ]
     ],
     [
@@ -180,7 +182,7 @@
   ],
   "doctor.kicker": "02 · Der Doktor",
   "doctor.h2": "Warum ist mein Spiel<br>abgestürzt?",
-  "doctor.lede": "Der Doktor wertet deine bisherigen Spielsitzungen auf diesem PC aus. Dafür braucht er keine KI und sendet keine Daten.",
+  "doctor.lede": "Der Doktor prüft Spielsitzungen auf diesem PC. Frag nach Abstürzen, Mods oder Änderungen. KI ist optional.",
   "doctor.ticks": [
     "Vergleicht Sitzungen mit und ohne den jeweiligen Mod und gibt die Zuverlässigkeit der Einschätzung an.",
     "Zeigt Änderungen an Mods, Reihenfolge und Spielversion.",
@@ -282,19 +284,19 @@
   "how.alt": "Profile · Startseite in der einfachen Ansicht",
   "how.caption": "Startseite in der einfachen Ansicht",
   "trust.kicker": "08 · Deine Daten",
-  "trust.h2": "Offener Quellcode.<br>Lokale Daten.",
+  "trust.h2": "Offener Quellcode.<br>Lokale Diagnose.",
   "trust.items": [
     [
       "Quelloffen",
       "Studio und der Link-Mod stehen unter MPL 2.0. Quellcode auf <a href=\"https://github.com/pzmodstudio/PZModStudio\">GitHub</a>."
     ],
     [
-      "Kein Konto, keine Telemetrie",
-      "Die Diagnosen bleiben auf deinem Computer."
+      "Lokale Prüfung ohne Konto",
+      "Der Doktor prüft deine Mods lokal ohne Konto. Wenn du ChatGPT nutzt, sendet Studio die ausgewählten Inhalte an OpenAI."
     ],
     [
-      "Mods bleiben unverändert",
-      "Korrekturen liegen getrennt von den Workshop-Mods."
+      "Originale im Workshop bleiben erhalten",
+      "Studio speichert Korrekturen für Workshop-Mods separat. Bei deinen eigenen Projekten sichert der Doktor die Dateien, bevor er bestätigte Änderungen anwendet."
     ],
     [
       "Deine Entscheidung",
@@ -370,6 +372,8 @@
   "final.note": "Dateien, SHA-256-Prüfsummen und Signatur auf <a href=\"https://github.com/pzmodstudio/PZModStudio/releases/latest\">GitHub</a> und <a href=\"https://pichu66.itch.io/pzmodstudio\">itch.io</a>.",
   "privacy": [
     "Studio speichert Einstellungen, Protokolle, Diagnosen, Profile und Sicherungen auf deinem Computer. Spiel und Studio können getrennte Ordner verwenden. Bei synchronisierten Ordnern kann dein Anbieter Kopien speichern. Beim Schließen von Studio bleiben lokale Dateien erhalten. Bewahre deine Sicherungen auf, bis du sie selbst löschen möchtest.",
+    "ChatGPT nutzt Codex. OpenAI erhält deine Frage, die angehängte Zusammenfassung und Ergebnisse der erlaubten Lesewerkzeuge. Prüfe den Text vor dem Senden. Im lokalen Modus gehen Frage und ausgewählte Zusammenfassung an Ollama auf diesem PC. Das Zeigen auf Bedienelemente teilt deinen Bildschirm nicht. Der Doktor behält den Chatverlauf im Arbeitsspeicher, solange das Fenster offen ist. Prüfe die letzten Nachrichten oder schließe sie vor dem erneuten Senden aus. Das Löschen in Studio entfernt keine bereits übertragenen Daten beim Anbieter. Zum Vorlesen wird eine verfügbare lokale Stimme verwendet.",
+    "Der Doktor kann dein Projekt lokal prüfen. Wenn du ChatGPT um eine Korrektur bittest, prüfe die Anfrage vor dem Senden. OpenAI erhält den Code und die Fehlerdetails aus der Vorschau. Entferne vertrauliche Angaben und sende nur Code, den du weitergeben darfst. Pro Anfrage sind bis zu 8.000 Zeichen möglich. Du kannst die Dateien auch lokal bearbeiten.",
     "Im Webmodus öffnet Studio keine neuen Steamworks-Sitzungen. Anfragen an Steam bleiben möglich. Verwalte Abos in Steam. Zum Veröffentlichen im Spiel legt Studio unter Zomboid/Workshop einen Ordner an. Schließt du Dateien aus, entsteht eine gefilterte Kopie. Wähle den angezeigten Ordner aus und prüfe vor dem Hochladen Inhalt, Objekt-ID und Sichtbarkeit. Bewahre den Ordner mit der zugewiesenen ID für Updates auf.",
     "Steam erhält Suchanfragen im Workshop, Objekt-IDs und Anfragen zu Details, Kommentaren, Nachrichten und Servern. Öffentliche Antworten können auf deinem Gerät im Nutzungsland zwischengespeichert werden. Der Ablauf der Gültigkeit garantiert keine Löschung. Kontoaktionen nutzen deine Steam-Sitzung. Abos und Veröffentlichungen können nach dem Entfernen von Studio bestehen bleiben. Prüfe vor der Veröffentlichung Dateien und Sichtbarkeit. Auf Wunsch speichert das Spiel dein Spielkonto in den Favoriten. Gib niemals dein Steam-Passwort in das Feld für den API-Schlüssel ein.",
     "Wenn du den Medienbereich einer Nachricht öffnest, werden Bilder von Steam geladen. Ein ausgewähltes YouTube-Video lädt den Player von youtube-nocookie.com und kontaktiert Google-Dienste. Lass den Bereich geschlossen, um diese Anfragen zu vermeiden. Siehe <a href=\"https://policies.google.com/privacy\">Datenschutzerklärung von Google</a>.",
@@ -380,6 +384,30 @@
     "Nutze bei Datenschutzfragen den Issue-Tracker des Projekts. Nenne nur die Version und die betroffene Funktion, keine persönlichen Daten."
   ],
   "notes": {
+    "2.3.0": [
+      "Über Frag den Doktor in der oberen Leiste kannst du ein Problem beschreiben, eine Mod prüfen oder die letzte Sitzung ansehen. Befunde und Korrekturen bleiben in der Diagnose.",
+      "Studio zeigt gespeicherte Ergebnisse weiter an, wenn Steam Anfragen begrenzt. Unter Downloads siehst du, wann eine Anfrage fehlgeschlagen ist und welche Mod eine Abhängigkeit benötigt.",
+      "Guardian prüft installierte Mods und Startdateien lokal. Guardian Live hilft, den Ablauf vor einem Fehler nachzuvollziehen. Eine Warnung allein beweist nicht, dass eine Mod schädlich ist.",
+      "Monitor Center unterscheidet Spielaktualisierungszyklen von gerenderten Bildern. Der Doktor vergleicht Versionen und prüft eine lokale Speicherlösung für Companion Dogs unter 42.22.2. Das Workshop-Original bleibt unverändert.",
+      "Neue Profile haben eigene Einzelspielerspielstände, Spieloptionen, Tastenbelegungen und Mod-Einstellungen. Mod-Dateien und Mehrspielerspielstände bleiben gemeinsam nutzbar.",
+      "Schließe zum Umstellen eines Profils das Spiel und die Server. Wähle die gemeinsamen Welten aus, die du verschieben möchtest. Studio sichert vorher das Profil, die gemeinsamen Einstellungen und alle gemeinsamen Einzelspielerspielstände.",
+      "Dupliziere ein Profil mit seinen Einstellungen und ausgewählten Welten. Aktiviere ein anderes Profil, bevor du Einstellungen oder Welten in ein bestehendes unabhängiges Zielprofil kopierst.",
+      "Der Doktor schlägt Prüfungen für dein Profil und deine letzten Sitzungen vor. Minimiere das Fenster zum schwebenden Avatar und mach später an derselben Stelle weiter.",
+      "Chatte mit einem in Ollama installierten Modell oder melde dich über Codex bei ChatGPT an. Wähle Modell und Denkaufwand aus den Optionen deines Kontos.",
+      "Prüfe die letzten Nachrichten, bevor du sie mitsendest. Leserechte gelten für eine Anfrage. Zum Vorlesen dient eine lokale Stimme, sofern sie für deine Sprache verfügbar ist.",
+      "Erstelle eine Mod für Build 42 mit mehreren Dateien. Prüfe die Dateien unter „Entwickler“ und teste die Mod mit einem eigenen Spielstand und einer separaten Modliste.",
+      "Der Doktor zeigt Fehler, die das Spiel deiner Mod zuordnet. Bearbeite den Code selbst oder bitte ChatGPT um einen Vorschlag. Prüfe und bestätige die Änderungen und teste erneut. Studio legt vor dem Anwenden eine Sicherung an.",
+      "Das Überwachungszentrum zeigt Leistung und Fehler in Echtzeit. Speicher, Start, Bildzeiten, Festplatte und Server prüfst du weiterhin in der Diagnose.",
+      "Prüfe und bearbeite Vorschläge für Autoren und Berichte für Assistenten vor dem Kopieren. Du entscheidest, wo du sie teilst.",
+      "Wähle in der Mod-Liste eine Gruppe aus. Über die rechte Seitenleiste kannst du eine freigegebene Gruppe ins aktive Profil kopieren.",
+      "Die lokale Liste ist sofort verfügbar. Fordere fehlende Workshop-Änderungsnotizen in Gruppen an. Gespeicherte Ergebnisse bleiben sichtbar, wenn Steam langsam reagiert.",
+      "Teile Gruppen per Rechtsklick auf den Titel mit lokalen Profilen. Beim Kopieren kannst du Mods und installierte Abhängigkeiten aktivieren.",
+      "Exportiere ein Profil mit Modliste und optionalen Merger-Patches für private Spiele. Studio blockiert den Upload dieser Pakete in den Workshop.",
+      "Prüfe den Speicherplatz, erstelle eine Frozen-Kopie und teste die Rückkehr zur aktuellen Spielversion vor dem Wechsel.",
+      "Prüfe Java-Mods in ZombieBuddy. Du entscheidest über die Freigaben.",
+      "Prüfe Kartendateien, lies die aktualisierten Modding-Anleitungen und stelle eine Steam-Kollektion aus Workshop-Links zusammen.",
+      "Das klassische Intro startet ohne Ton. In den Einstellungen kannst du Video und Musik getrennt wählen, eigene Dateien importieren und die Lautstärke anpassen."
+    ],
     "2.2.0": [
       "Beim Verschieben einer Karte zeigt die Startseite eine Vorschau. Andere Karten bleiben stehen. Esc bricht ab.",
       "Lies Nachrichten zu Project Zomboid und öffentliche Steam-Guides in Studio oder im Browser.",
@@ -518,7 +546,7 @@
   "hero.trustLabel": "Auf einen Blick",
   "hero.trust": [
     "Quelloffen (MPL 2.0)",
-    "Kein Konto nötig",
+    "Kein Studio-Konto nötig",
     "Keine Telemetrie",
     "Workshop-Mods bleiben unverändert",
     "7 Sprachen"
@@ -535,7 +563,7 @@
   "num.releases": "Versionen",
   "num.languages": "Sprachen",
   "num.screens": "Ansichten",
-  "num.zero": "Konten · Werbung · Telemetrie",
+  "num.zero": "Werbung · Telemetrie",
   "screens.kicker": "09 · Funktionen",
   "screens.h2": "Zwölf Ansichten.",
   "screens.lede": "Wähle eine Ansicht für die Anleitung und ein Bildschirmfoto auf Englisch.",
@@ -592,7 +620,8 @@
             "Alle aktivieren und Alle deaktivieren wirken nur auf die gerade gezeigten Zeilen (nach Suche und Filtern) und fragen vorher.",
             "Rückgängig / Wiederholen (die Pfeile daneben, oder Strg+Z / Strg+Y) gehen durch die hier gemachten Änderungen zurück und vor: Verschieben, Ziehen, Schalten, Sortieren. Jedes Profil hat seine eigenen, auch nach dem Schließen der App.",
             "Strg+Klick wählt mehrere Mods, Umschalt+Klick einen Bereich, Esc lässt sie los. Rechtsklick auf die gewählten: anschalten oder ausschalten, aus dem Profil nehmen oder ihre Workshop-Artikel deabonnieren.",
-            "Ein offenes Entwurfspaket aus dem Mod-Merger lässt sich erst anschalten, wenn es gepackt ist."
+            "Ein offenes Entwurfspaket aus dem Mod-Merger lässt sich erst anschalten, wenn es gepackt ist.",
+            "Wähle in der Mod-Liste eine Gruppe aus. Über die rechte Seitenleiste kannst du eine freigegebene Gruppe ins aktive Profil kopieren."
           ]
         ],
         [
@@ -622,7 +651,7 @@
     "health": {
       "name": "Diagnose",
       "tagline": "Die Diagnose bündelt, was die App über deine Mods, das Spiel und den Server weiß.",
-      "intro": "Die Diagnose bündelt, was die App über deine Mods, das Spiel und den Server weiß. Oben vier Knöpfe: Übersicht, Mods, Spiel und Server. Sie öffnet immer mit der Übersicht; jeder Teil merkt sich den Reiter, den du zuletzt angesehen hast.",
+      "intro": "Die Diagnose trennt Aktionen von Hinweisen und gruppiert zusammengehörige Fälle. Sieh dir die Belege an, prüfe eine Karte erneut oder folge einem geführten Plan. Im Monitor siehst du das laufende Spiel.",
       "sections": [
         [
           "Übersicht und der Doktor",
@@ -652,13 +681,17 @@
         [
           "Das Spiel und der Server",
           [
-            "Der Teil Spiel der Diagnose ist, was die App über das Spiel selbst weiß, abgesehen von den Mods. Fünf Reiter: Live, Speicher, Start, Frames und Festplatte. Der Teil Server steht am Ende. Zeig es mir"
+            "Das Überwachungszentrum zeigt Leistung und Fehler in Echtzeit. Speicher, Start, Bildzeiten, Festplatte und Server prüfst du weiterhin in der Diagnose."
           ]
         ],
         [
           "Der Doktor und was dieser PC lernt",
           [
-            "Jede App lernt von ihrem eigenen PC, und der Doktor beantwortet Fragen mit dem, was sie gelernt hat, ohne KI. Nichts verlässt deinen PC. Zeig es mir"
+            "Der Doktor schlägt Prüfungen für dein Profil und deine letzten Sitzungen vor. Minimiere das Fenster zum schwebenden Avatar und mach später an derselben Stelle weiter.",
+            "Chatte mit einem in Ollama installierten Modell oder melde dich über Codex bei ChatGPT an. Wähle Modell und Denkaufwand aus den Optionen deines Kontos.",
+            "Prüfe die letzten Nachrichten, bevor du sie mitsendest. Leserechte gelten für eine Anfrage. Zum Vorlesen dient eine lokale Stimme, sofern sie für deine Sprache verfügbar ist.",
+            "ChatGPT nutzt Codex. OpenAI erhält deine Frage, die angehängte Zusammenfassung und Ergebnisse der erlaubten Lesewerkzeuge. Prüfe den Text vor dem Senden. Im lokalen Modus gehen Frage und ausgewählte Zusammenfassung an Ollama auf diesem PC. Das Zeigen auf Bedienelemente teilt deinen Bildschirm nicht.",
+            "Prüfe und bearbeite Vorschläge für Autoren und Berichte für Assistenten vor dem Kopieren. Du entscheidest, wo du sie teilst."
           ]
         ]
       ],
@@ -695,25 +728,23 @@
           ]
         ],
         [
-          "Profil abtrennen",
+          "Unabhängige Profile",
           [
-            "Profil abtrennen hält für dieses Profil getrennt:",
-            "seine Einzelspieler-Spielstände;",
-            "die Optionen des Spiels: Grafik, Ton und Tasten;",
-            "die Einstellungen der Mods: was jede Mod im Zomboid-Ordner speichert (ihre Optionen, ihre Einstellungen, ihre Daten).",
-            "Mit diesem Profil nutzt das Spiel nur seine eigenen, mit einem anderen Profil dessen eigene (oder die gemeinsamen, wenn das andere nicht abgetrennt ist). Beim Abtrennen wählst du, welche gemeinsamen Spielstände es mitnimmt; der Rest bleibt gemeinsam. Die Optionen und die Einstellungen der Mods starten als Kopie der jetzigen, sodass das Profil genauso startet wie vorher und die anderen Profile ihre behalten.",
+            "Neue Profile haben eigene Einzelspielerspielstände, Spieloptionen, Tastenbelegungen und Mod-Einstellungen. Mod-Dateien und Mehrspielerspielstände bleiben gemeinsam nutzbar.",
+            "Schließe zum Umstellen eines Profils das Spiel und die Server. Wähle die gemeinsamen Welten aus, die du verschieben möchtest. Studio sichert vorher das Profil, die gemeinsamen Einstellungen und alle gemeinsamen Einzelspielerspielstände.",
+            "Dupliziere ein Profil mit seinen Einstellungen und ausgewählten Welten. Aktiviere ein anderes Profil, bevor du Einstellungen oder Welten in ein bestehendes unabhängiges Zielprofil kopierst.",
+            "Beim Zurückwechseln verschiebt Studio die Welten in die gemeinsamen Spielstände und sichert die Profileinstellungen in Zomboid/PZModStudio_Backups/ProfileSettings.",
             "Die Mods selbst sind für jedes Profil dieselben: Sie werden nicht kopiert oder verschoben, und es gibt nichts neu zu installieren. Eine Mod (oder ein Teil einer Mod), die in einem Profil an und in einem anderen aus ist, funktioniert wie immer. Die Spielstände von Servern (Saves/Multiplayer), die Logs des Spiels, Server und die Dateien der App und des Links werden auch nicht getrennt.",
             "Große Daten, die keine Einstellung sind, werden beim Abtrennen nicht kopiert: Eine einzelne Datei über 20 MB oder ein Ordner über 50 MB (der Cache einer Mod, Aufnahmen oder Dumps) bleibt gemeinsam, ab dann für jedes Profil gleich, damit Abtrennen nie die Festplatte füllt. Die eigenen Optionen und Tasten des Spiels werden immer kopiert, egal wie groß. Was gemeinsam geblieben ist, steht in Zomboid/PZModStudio_ProfileSavesShared.json.",
             "Beim Profilwechsel legt die App alles durch Umbenennen an seinen Platz, nichts wird kopiert. Das tut sie nur, während Project Zomboid geschlossen ist: das Spiel und auch jeder Project-Zomboid-Server auf diesem PC (der Server des Studios aus dem Bildschirm Server oder einer, der von Hand gestartet wurde). Läuft einer, sagt die App welcher und bittet dich, ihn zuerst zu schließen. Was zu den anderen Profilen gehört, wartet in Zomboid/PZModStudio_ProfileSaves. Geht der PC mitten in einem Wechsel aus, beendet die App ihn beim nächsten Öffnen.",
-            "Jeder Spielstand und jede Einstellung, die die App verschiebt, kopiert oder in den Backups aufbewahrt, steht im Log des Studios (Zomboid/PZModStudio_Logs/studio.log, Zeilen mit [Profiles]), von wo nach wo, sodass du nachsehen kannst, wohin ein scheinbar fehlender Spielstand gegangen ist.",
-            "Nicht mehr abtrennen legt seine Spielstände zu den gemeinsamen und holt die gemeinsamen Optionen und Mod-Einstellungen zurück; die eigenen des Profils werden in Zomboid/PZModStudio_Backups/ProfileSettings aufbewahrt, nichts wird überschrieben. Das Löschen des Profils tut dasselbe, sodass nie ein Spielstand oder eine Einstellung verloren geht."
+            "Jeder Spielstand und jede Einstellung, die die App verschiebt, kopiert oder in den Backups aufbewahrt, steht im Log des Studios (Zomboid/PZModStudio_Logs/studio.log, Zeilen mit [Profiles]), von wo nach wo, sodass du nachsehen kannst, wohin ein scheinbar fehlender Spielstand gegangen ist."
           ]
         ],
         [
           "Bearbeiten, teilen und löschen",
           [
             "Der Stift-Knopf (Dieses Profil umbenennen) öffnet Mod-Profil bearbeiten: Ändere den Namen, die Beschreibung und den Spiel-Build. Lass den Build auf Wie zuletzt gespielt oder setze Build 41 / Build 42. Ist ein Build gesetzt, fragt das Studio, bevor es dieses Profil auf einem anderen Build startet, auch bevor es gespielt wurde. Drück Änderungen speichern.",
-            "Der Teilen-Knopf speichert das Profil in eine .pzpack-Datei, die du jedem schicken kannst. Sie enthält nur die Mods, die an sind, in Reihenfolge, mit ihren Workshop-IDs. Wer sie öffnet, kann abonnieren, was ihm fehlt.",
+            "Exportiere aktive Mods in Ladereihenfolge mit ihren Workshop-IDs als .pzpack. Für private Spiele kannst du Merger-Patches einschließen. Empfänger können fehlende Mods abonnieren.",
             "Der Papierkorb-Knopf löscht das Profil nach einer Bestätigung. Werden einige seiner Workshop-Artikel von keinem anderen Profil genutzt, ist die Bestätigung ein Fenster, das sie auflistet (Nur dieses Profil nutzt), angehakt, mit Alle ankreuzen / Keine ankreuzen. Löschen und deabonnieren löscht das Profil und deabonniert die angehakten Artikel (Steam muss laufen); Nur Profil löschen behält sie. Artikel, die ein anderes Profil nutzt, und lokale Mods werden nie angerührt. Nutzt das Profil Patch-Pakete aus dem Mod-Merger (Z_PZModStudio_...), fragt eine zweite Frage, ob sie auch gelöscht werden sollen; Abbrechen behält sie. Gelöschte kommen mit ihren von Hand gemachten Dateien in den Papierkorb des Studios, und Diagnose &gt; Speicher &gt; Die Kopien des Studios legt sie zurück."
           ]
         ]
@@ -905,10 +936,10 @@
         [
           "Die Spielstände jedes Profils",
           [
-            "Jedes Profil hat seine eigenen Spielstände. Ein Spielstand gehört zu dem Profil, das aktiv war, als du ihn zuletzt bei offenem Studio gespielt hast; ein ohne Studio gespielter Spielstand gehört nur dann zu einem Profil, wenn die Mods dieses Profils genau die des Spielstands sind. Ein Spielstand wird nie in ein anderes Profil verschoben.",
+            "Beim Profilwechsel werden die Einzelspielerspielstände des Profils wiederhergestellt. Serverspielstände bleiben gemeinsam nutzbar.",
             "Dieser Bildschirm zeigt die Spielstände des aktiven Profils. Alle zeigen (N weitere) fügt die Spielstände der anderen Profile und die ohne Profil hinzu, jeder mit einem Etikett Profil: &lt;Name&gt; oder Kein Profil. Nur die von &lt;Name&gt; geht zurück zu den Spielständen des aktiven Profils.",
             "Der Spielstand eines Servers erscheint als seine Adresse (ip:port) mit einem Etikett Online und gehört zu dem Profil, mit dem du diesem Server unter Server beigetreten bist (der Link läuft nicht auf einem Server, also richtet sich das Studio nach seiner eigenen Serverliste).",
-            "Im Spiel, mit der Mod Studio Link: Der Bildschirm Spielstand laden listet die Spielstände des aktiven Profils, mit Alle zeigen neben dem Suchfeld, und Fortsetzen lädt den neuesten Spielstand des aktiven Profils (er ist ausgeblendet, wenn das Profil keinen hat). Ohne das Studio listet das Spiel wie gewohnt jeden Spielstand."
+            "Im Spiel, mit der Mod Studio Link: Der Bildschirm Spielstand laden listet die Spielstände des aktiven Profils, mit Alle zeigen neben dem Suchfeld, und Fortsetzen lädt den neuesten Spielstand des aktiven Profils (er ist ausgeblendet, wenn das Profil keinen hat). Um auf die Spielstände eines anderen unabhängigen Profils zuzugreifen, schließe das Spiel und aktiviere dieses Profil in Studio."
           ]
         ],
         [
@@ -987,7 +1018,7 @@
         [
           "Änderungshinweise",
           [
-            "Die Liste erscheint zuerst ohne Hinweise (nur von deinem PC gelesen), dann werden die Hinweise von Steam gelesen.",
+            "Die lokale Liste ist sofort verfügbar. Fordere fehlende Workshop-Änderungsnotizen in Gruppen an. Gespeicherte Ergebnisse bleiben sichtbar, wenn Steam langsam reagiert.",
             "Lese die Änderungshinweise... erscheint, während das passiert.",
             "Um Steam zu schonen, werden nur ein paar Seiten auf einmal gelesen. Noch nicht gelesene Karten sagen das, und ein Knopf Hinweise von N weiteren lesen liest die nächsten.",
             "Begrenzt Steam die Anfragen, sagt eine Karte, dass du es in ein paar Minuten noch einmal versuchen sollst.",
@@ -1094,6 +1125,15 @@
       "intro": "Der Bildschirm Entwickler ist für Leute, die Mods machen. Du kannst eine neue Mod erstellen, jede Datei einer Mod prüfen, bevor das Spiel es tut, das Spiel nur mit dieser Mod starten, ihr Lua bei laufendem Spiel neu laden, sie auf Mehrspieler und gegen den installierten Build prüfen, Übersetzungsentwürfe schreiben, sie im Steam Workshop veröffentlichen und die Karteneditoren starten.",
       "sections": [
         [
+          "Ein Projekt für Build 42 testen",
+          [
+            "Beginne mit einem lokalen Entwurf oder lass ChatGPT mehrere Dateien entwerfen. Prüfe den Code vor dem Ausführen. Ein Projekt umfasst bis zu 16 Textdateien mit höchstens 16.000 Zeichen pro Datei und 64.000 insgesamt.",
+            "Starte einen isolierten Test. Erstelle ein neues Spiel oder setze einen früheren Test fort. Spielstände und Modliste des Tests bleiben getrennt. Da das Spiel den Code ausführt, solltest du nur vertrauenswürdige Dateien verwenden.",
+            "Stelle das Problem nach und prüfe den Bericht des Doktors. Der Eintritt in die Spielwelt bestätigt, dass sie geladen wurde. Teste die Funktion selbst, auch wenn das Protokoll keine Mod nennt.",
+            "Schließe das Spiel. Vergleiche den ursprünglichen Code mit dem Vorschlag, bevor du bestätigst. Studio legt zuerst eine Sicherung an. Solange die Dateien dem geänderten Stand entsprechen, kannst du die letzte Änderung rückgängig machen und erneut testen."
+          ]
+        ],
+        [
           "Eine neue Mod erstellen",
           [
             "Der Reiter Neue Mod legt die Ordner und Dateien einer neuen Mod in Zomboid/mods an und wählt sie als die, an der du arbeitest. Die Schritte und was angelegt wird, stehen unter Eine Mod machen."
@@ -1116,7 +1156,7 @@
             "Alle Lua-Dateien dieser Mod jetzt neu laden schickt alle Lua-Dateien der Mod auf einmal.",
             "Das Log unter den Knöpfen zeigt jeden Schritt:",
             "geändert: Eine Datei wurde ans Spiel geschickt.",
-            "nicht gesendet, nicht lesbar: Die Datei hat einen Syntaxfehler, mit Zeile, Spalte und Meldung. Sie wird nicht geschickt, also führt das Spiel nie kaputten Code aus.",
+            "Studio überspringt Dateien mit Syntaxfehlern. Auch nach erfolgreicher Prüfung kann im Spiel ein Fehler auftreten.",
             "Die Antwort des Spiels für jede Datei, grün, wenn es geklappt hat, und rot, wenn es fehlgeschlagen ist.",
             "Die Zeiten: erkannt, gesendet, im Spiel angewendet und zurück im Studio, in Millisekunden.",
             "Das Spiel läuft nicht oder Keine Antwort vom Spiel in 6 s, wenn niemand zum Neuladen da war (prüfe, ob die Bridge-Mod an ist).",

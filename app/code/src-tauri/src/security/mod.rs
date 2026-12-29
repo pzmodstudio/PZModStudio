@@ -9,6 +9,7 @@
 use crate::studio_home::StudioJoin;
 
 mod lua_text;
+pub(crate) mod inspection;
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -645,7 +646,7 @@ mod tests {
     }
 
     /// A class file by hand: magic, version, a pool of UTF8 strings.
-    fn class_with(strings: &[&str]) -> Vec<u8> {
+    pub(super) fn class_with(strings: &[&str]) -> Vec<u8> {
         let mut b = vec![0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 61];
         b.extend(((strings.len() + 1) as u16).to_be_bytes());
         for s in strings {
@@ -775,7 +776,7 @@ mod tests {
     }
 
     /// A jar by hand: `(path, bytes)` entries.
-    fn jar_with(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    pub(super) fn jar_with(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
         let mut out = std::io::Cursor::new(Vec::new());
         {
             let mut zip = zip::ZipWriter::new(&mut out);

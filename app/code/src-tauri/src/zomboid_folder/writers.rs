@@ -176,7 +176,7 @@ const ROWS: &[Row] = &[
     ("rules add_rule", |z, _| crate::rules::add_rule(z, "SeededMod", "OtherMod", None).is_err()),
     ("snapshots set_settings", |z, _| crate::snapshots::set_settings(z, true, 1).is_err()),
     ("devtools create_mod", |z, _| {
-        let m = crate::devtools::NewMod { id: "T2New".to_string(), name: "T2".to_string(), author: String::new(), description: String::new(), builds: vec!["42".to_string()] };
+        let m = crate::devtools::NewMod { project_files: Vec::new(), client_lua: String::new(), id: "T2New".to_string(), name: "T2".to_string(), author: String::new(), description: String::new(), builds: vec!["42".to_string()] };
         crate::devtools::create_mod(z, &m).is_err()
     }),
     ("sandbox preset write_from_pack", |z, _| {

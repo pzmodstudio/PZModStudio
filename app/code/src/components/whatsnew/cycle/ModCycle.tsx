@@ -26,11 +26,12 @@ export const ModCycle: React.FC<{
 }> = ({ item, kept, seen, lastPlayed, insights, paths, gameRunning, onChanged, skipped = [], onSkip }) => {
   const { t } = useTranslation();
   const [note, setNote] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const steps = modStages(item, kept, seen, lastPlayed, insights, skipped);
   // "Skip this step" for the step picked in the row, else the one to do now (never "New").
-  const focus = steps.find((s) => s.id === picked && s.id !== 'new') ?? steps.find((s) => s.state === 'current') ?? null;
+  const focus = steps.find((s) => s.id === picked) ?? steps.find((s) => s.state === 'current') ?? null;
   const before = earlierKept(item, kept);
   const inUse = before.find((k) => k.in_use);
   const extra = keptToClean(item, kept);
@@ -40,12 +41,13 @@ export const ModCycle: React.FC<{
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setNote(null);
+    setRemoved(null);
     try {
       await fn();
-      onChanged();
     } catch (e) {
       setNote(errText(e));
     } finally {
+      await onChanged();
       setBusy(false);
     }
   };
@@ -54,14 +56,20 @@ export const ModCycle: React.FC<{
   const clean = async () => {
     if (!(await ask({ body: t('whatsNew.cycle.mod.action.cleanConfirm', { count: extra.length, name: item.title }), danger: true }))) return;
     void act(async () => {
-      for (const k of extra) await invoke('delete_kept_version_cmd', { paths, path: k.path });
+      setRemoved(0);
+      for (const k of extra) {
+        await invoke('delete_kept_version_cmd', { paths, path: k.path });
+        setRemoved(n => (n ?? 0) + 1);
+      }
     });
   };
 
   const reasons = steps.filter((s) => (s.reason && s.state !== 'done') || s.reason === 'went_back').map((s) => t(`whatsNew.cycle.mod.reason.${s.reason}`));
   return (
     <div className="mt-3 flex flex-col gap-1.5">
-      <Stepper small steps={steps.map((s) => ({ id: s.id, state: s.state, label: t(`whatsNew.cycle.mod.step.${s.id}`), title: s.reason ? t(`whatsNew.cycle.mod.reason.${s.reason}`) : undefined }))} onPick={onSkip ? setPicked : undefined} picked={onSkip ? (focus?.id ?? null) : undefined} />
+      <Stepper small steps={steps.map((s) => ({ id: s.id, state: s.state, label: t(`whatsNew.cycle.mod.step.${s.id}`), title: s.reason ? t(`whatsNew.cycle.mod.reason.${s.reason}`) : undefined }))} onPick={setPicked} picked={focus?.id ?? null} />
+      {focus && <p className="text-xs text-ink-2">{t('flow.' + focus.id)}</p>}
+      {removed !== null && <p role="status" className="text-xs text-ink-2">{t(busy ? 'flow.removing' : 'flow.removed', { number: removed })}</p>}
       {reasons.length > 0 && <p className={`text-[11px] ${learn?.reason === 'error_began' ? 'text-red-300' : 'text-slate-400'}`}>{reasons.join(' · ')}</p>}
       <div className="flex flex-wrap gap-2">
         {!item.pending && before.length > 0 && !inUse && (decide?.state !== 'done' || learn?.reason === 'error_began') && (
@@ -70,7 +78,7 @@ export const ModCycle: React.FC<{
         {inUse && <Button size="sm" onClick={() => void toNew()} disabled={busy || gameRunning}>{t('whatsNew.cycle.mod.action.toNew')}</Button>}
         {extra.length > 0 && <Button size="sm" kind="quiet" onClick={clean} disabled={busy}>{t('whatsNew.cycle.mod.action.clean', { count: extra.length })}</Button>}
       </div>
-      {onSkip && focus && (
+      {onSkip && focus && focus.id !== 'new' && (
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="text-slate-400">{t(`whatsNew.cycle.mod.step.${focus.id}`)}:</span>
           <SkipLine state={focus.state} meaning={t(`whatsNew.cycle.mod.skipped.${focus.id}`)} onSet={(on) => onSkip(focus.id, on)} />

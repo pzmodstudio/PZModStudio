@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { refreshFindings } from '../utils/refreshFindings';
 import { HealthReport } from '../types';
 import { StudioPathsUI } from '../components/settings/SettingsModule';
 import { TauriService, reportBackendError } from '../services/tauri';
@@ -38,5 +39,15 @@ export function useListHealth(paths: StudioPathsUI, ids: string[] | null) {
     if (key !== null) void recheck();
   }, [key, recheck]);
 
-  return { report, checking, recheck };
+  const refreshCards = useCallback(async () => {
+    if (!report || key === null || !paths.is_valid || checking) return null;
+    const id = requestId.current;
+    const quick = await TauriService.getModHealth(paths, key ? key.split('\n') : [], true);
+    if (id !== requestId.current) return null;
+    const next = refreshFindings(report, quick.report);
+    if (next) setReport(next);
+    return next;
+  }, [report, key, paths, checking]);
+
+  return { report, checking, recheck, refreshCards };
 }

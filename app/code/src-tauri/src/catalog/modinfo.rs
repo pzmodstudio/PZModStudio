@@ -16,6 +16,8 @@ pub struct GameModInfo {
     pub category: Option<String>,
     pub url: Option<String>,
     pub require: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub renamed_from: Vec<String>,
     /// `require=` entries with a space (or tab) around the id, as written: `require=A, B` has
     /// " B". The game's mods screen trims them, but the loader (ZomboidFileSystem.
     /// loadModAndRequired) looks the id up untrimmed, finds no mod called " B" and leaves the
@@ -28,6 +30,10 @@ pub struct GameModInfo {
     /// major * 1000 + minor, like GameVersion.getInt().
     pub version_min: Option<u32>,
     pub version_max: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_patch: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_patch: Option<u32>,
     /// Set when the game rejects the whole file (e.g. `versionMin=42` without a minor part).
     pub invalid_reason: Option<String>,
     /// `tiledef=<file> <number>` lines: the mod's tile sheets and the number each one's tiles
@@ -47,7 +53,38 @@ pub fn parse_game_version(text: &str) -> Option<u32> {
         return None;
     }
     let minor: u32 = digits.parse().ok()?;
-    Some(major * 1000 + minor)
+    major.checked_mul(1000)?.checked_add(minor)
+}
+
+pub(crate) fn version_parts(text: &str) -> Option<(u32, Option<u32>)> {
+    let number = |s: &str| {
+        let digits = s.bytes().take_while(u8::is_ascii_digit).count();
+        Some((s[..digits].parse::<u32>().ok()?, digits))
+    };
+    let (major, len) = number(text)?;
+    let rest = text[len..].strip_prefix('.')?;
+    let (minor, len) = number(rest)?;
+    let mut suffix = &rest[len..];
+    let mut patch = None;
+    if let Some(rest) = suffix.strip_prefix('.') {
+        let (v, len) = number(rest)?;
+        patch = Some(v);
+        suffix = &rest[len..];
+    }
+    if minor > 999 || patch.is_some_and(|v| v > 999)
+        || suffix.starts_with('.')
+        || !suffix.bytes().all(|c| c.is_ascii_alphanumeric() || b"_+.-".contains(&c)) {
+        return None;
+    }
+    Some((major.checked_mul(1000)?.checked_add(minor)?, patch))
+}
+
+pub(crate) fn detailed_version(v: u32, patch: Option<u32>) -> String {
+    let base = format_game_version(v);
+    match patch {
+        Some(p) => format!("{base}.{p}"),
+        None => base,
+    }
 }
 
 pub fn format_game_version(v: u32) -> String {
@@ -86,13 +123,22 @@ fn java_lines(text: &str) -> impl Iterator<Item = &str> {
 }
 
 pub fn parse_game_mod_info(text: &str) -> GameModInfo {
+    parse_for_build(text, true)
+}
+
+pub(crate) fn parse_for_build(text: &str, modern: bool) -> GameModInfo {
     let mut info = GameModInfo::default();
     let non_empty = |s: String| (!s.trim().is_empty()).then_some(s);
 
     // Same order of checks as the game: the first key a line *contains* wins, so a description
     // line that happens to contain "name=" really does replace the name in game.
     for line in java_lines(text) {
-        if line.contains("name=") {
+        if modern && line.starts_with("renamedFromId=") {
+            let old = line["renamedFromId=".len()..].trim();
+            if !old.is_empty() {
+                info.renamed_from.push(old.to_owned());
+            }
+        } else if line.contains("name=") {
             if let Some(v) = non_empty(line.replace("name=", "")) {
                 info.name = Some(v);
             }
@@ -149,9 +195,15 @@ pub fn parse_game_mod_info(text: &str) -> GameModInfo {
             if value.is_empty() {
                 continue;
             }
-            match parse_game_version(&value) {
-                Some(v) if is_max => info.version_max = Some(v),
-                Some(v) => info.version_min = Some(v),
+            match if modern { version_parts(&value) } else { parse_game_version(&value).map(|v| (v, None)) } {
+                Some((v, patch)) if is_max => {
+                    info.version_max = Some(v);
+                    info.max_patch = patch;
+                }
+                Some((v, patch)) => {
+                    info.version_min = Some(v);
+                    info.min_patch = patch;
+                }
                 None => {
                     info.invalid_reason = Some(format!(
                         "{}{} is not a valid game version (the game needs major.minor, e.g. 42.0); the game rejects this mod.info",
@@ -165,6 +217,15 @@ pub fn parse_game_mod_info(text: &str) -> GameModInfo {
 }
 
 impl GameModInfo {
+    pub(crate) fn needs_newer(&self, game: u32, patch: Option<u32>) -> bool {
+        self.version_min.is_some_and(|v| v > game || (v == game && patch.is_some_and(|p| self.min_patch.unwrap_or(0) > p)))
+    }
+
+    pub(crate) fn fits_build(&self, game: u32, patch: Option<u32>) -> bool {
+        self.fits_version(game) && !self.needs_newer(game, patch)
+            && !(self.version_max == Some(game) && patch.is_some_and(|p| p > self.max_patch.unwrap_or(999)))
+    }
+
     /// ChooseGameInfo.Mod.isAvailableSelf: inside versionMin..versionMax for this build.
     pub fn fits_version(&self, game_version: u32) -> bool {
         self.version_min.is_none_or(|min| min <= game_version) && self.version_max.is_none_or(|max| max >= game_version)
@@ -174,6 +235,20 @@ impl GameModInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manifest_bounds_follow_the_selected_loader() {
+        let r = parse_game_mod_info("versionMin=42.23.1-RC1\nversionMax=42.23");
+        assert!(!r.fits_build(42_023, Some(0)));
+        assert!(r.fits_build(42_023, Some(999)));
+        let r = parse_game_mod_info("versionMax=42.23.0");
+        assert!(!r.fits_build(42_023, Some(1)));
+        for bad in ["42.23.1000", "42.23.", "42.1000", "42.23.1.2", "42.23 beta"] {
+            assert!(parse_game_mod_info(&format!("versionMin={bad}")).invalid_reason.is_some(), "{bad}");
+        }
+        let old = parse_for_build("versionMin=42.22.1000\nrenamedFromId=older", false);
+        assert!(old.invalid_reason.is_none() && old.renamed_from.is_empty());
+    }
 
     #[test]
     fn parses_like_the_game() {

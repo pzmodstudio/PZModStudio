@@ -22,13 +22,13 @@ export const WikiResults: React.FC<{ query: string; lang: string; onPicked: () =
     return () => window.clearTimeout(timer);
   }, [query, hits.length]);
 
-  if (!groups.length) return <p className="pz-quiet text-[12px] text-slate-400">{t('wiki.noResults')}</p>;
+  if (!groups.length) return <p role="status" className="pz-wiki-note pz-quiet text-[12px] text-slate-400">{t('wiki.noResults')}</p>;
   return (
     <div className="flex flex-col gap-3">
       {groups.map(({ group, hits }) => (
-        <section key={group} className="flex flex-col gap-1">
-          <h3 className="pz-label text-[11px] font-bold uppercase tracking-wide text-slate-400">{t(group === 'settings' ? 'wiki.group.settings' : `wiki.shelf.${group}`)}</h3>
-          <ul className="flex flex-col gap-1">
+        <section key={group} className="pz-wiki-group flex flex-col gap-1">
+          <h3 className="pz-label text-[11px] font-bold uppercase tracking-wide text-slate-400">{t(group === 'settings' ? 'wiki.group.settings' : `wiki.shelf.${group}`)} <span className="pz-wiki-count">{hits.length}</span></h3>
+          <ul className="pz-wiki-tiles">
             {hits.map((h) => (
               <li key={h.key} className="pz-list-row flex items-center gap-2 text-[12.5px]">
                 <button

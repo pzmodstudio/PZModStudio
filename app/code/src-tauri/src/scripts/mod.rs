@@ -539,10 +539,15 @@ fn is_additive(rel_path: &str) -> bool {
 #[derive(Serialize, Deserialize)]
 struct ModDeclaration {
     name: String,
-    rel: String,
     body: String,
     props: BTreeMap<String, String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct ModScript {
+    rel: String,
     abs: String,
+    defs: Vec<ModDeclaration>,
 }
 
 type DeclarationKey = (String, u64, Option<u64>, Option<u32>);
@@ -550,9 +555,9 @@ type DeclarationKey = (String, u64, Option<u64>, Option<u32>);
 /// once, then again only when Steam updates the mod. Every check used to read and parse every
 /// script file of every mod again (12,000 files for a 390-mod list), from disk when Windows had
 /// dropped them from its cache. Mods in Zomboid/mods (the player's, copies) are always read.
-static DECLARATIONS: std::sync::Mutex<Option<HashMap<DeclarationKey, std::sync::Arc<Vec<ModDeclaration>>>>> = std::sync::Mutex::new(None);
+static DECLARATIONS: std::sync::Mutex<Option<HashMap<DeclarationKey, std::sync::Arc<Vec<ModScript>>>>> = std::sync::Mutex::new(None);
 
-fn mod_declarations(m: &crate::catalog::CatalogMod, game: Option<u32>) -> std::sync::Arc<Vec<ModDeclaration>> {
+fn mod_declarations(m: &crate::catalog::CatalogMod, game: Option<u32>) -> std::sync::Arc<Vec<ModScript>> {
     let key = m.workshop_state.as_ref().and_then(|s| s.installed_time.map(|t| (m.root_dir.clone(), t, s.size, game)));
     if let Some(key) = &key {
         if let Some(found) = DECLARATIONS.lock().unwrap_or_else(|p| p.into_inner()).as_ref().and_then(|c| c.get(key)) {
@@ -560,8 +565,8 @@ fn mod_declarations(m: &crate::catalog::CatalogMod, game: Option<u32>) -> std::s
         }
     }
     // Kept on disk from an earlier start (mod_cache), until Steam updates the mod.
-    let disk_key = crate::mod_cache::workshop_key(m, &format!("scripts {:?}", game));
-    if let Some(found) = disk_key.as_deref().and_then(|k| crate::mod_cache::load::<Vec<ModDeclaration>>("scripts", k)) {
+    let disk_key = crate::mod_cache::workshop_key(m, &format!("scripts-v2 {:?}", game));
+    if let Some(found) = disk_key.as_deref().and_then(|k| crate::mod_cache::load::<Vec<ModScript>>("scripts", k)) {
         let found = std::sync::Arc::new(found);
         if let Some(key) = key {
             DECLARATIONS.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert_with(HashMap::new).insert(key, found.clone());
@@ -577,7 +582,9 @@ fn mod_declarations(m: &crate::catalog::CatalogMod, game: Option<u32>) -> std::s
                 continue;
             }
             let Ok(rel) = e.path().strip_prefix(layer.join("media")) else { continue };
-            files.insert(format!("media/{}", rel.to_string_lossy().replace('\\', "/")), e.path().to_path_buf());
+            if !rel.to_string_lossy().contains("tempNotWorking") {
+                files.insert(format!("media/{}", rel.to_string_lossy().replace('\\', "/").to_lowercase()), e.path().to_path_buf());
+            }
         }
     }
     let mut out = Vec::new();
@@ -585,11 +592,12 @@ fn mod_declarations(m: &crate::catalog::CatalogMod, game: Option<u32>) -> std::s
         if is_additive(&rel) {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(&abs) else { continue };
-        for def in parse_script_defs(&text) {
+        let text = std::fs::read_to_string(&abs).unwrap_or_default();
+        let defs = parse_script_defs(&text).into_iter().map(|def| {
             let props = top_level_props(&def.body);
-            out.push(ModDeclaration { name: def.full_name(), rel: rel.clone(), body: def.body, props, abs: abs.to_string_lossy().to_string() });
-        }
+            ModDeclaration { name: def.full_name(), body: def.body, props }
+        }).collect();
+        out.push(ModScript { rel, defs, abs: abs.to_string_lossy().to_string() });
     }
     if let Some(k) = disk_key.as_deref() {
         crate::mod_cache::save("scripts", k, &out);
@@ -677,7 +685,7 @@ fn joined_per_mod(owners: Vec<Declaration>) -> Vec<(Declaration, Vec<String>)> {
         match joined.iter().position(|(j, _)| j.1 == o.1) {
             Some(i) => {
                 let (j, extra) = &mut joined[i];
-                j.0 = j.0.min(o.0);
+                j.0 = j.0.max(o.0);
                 j.3 = format!("{} + {}", j.3, o.3);
                 j.4 = format!("{}\n{}", j.4, o.4);
                 j.5 = top_level_props(&j.4);
@@ -705,7 +713,10 @@ fn judge(definition: String, owners: Vec<Declaration>) -> Option<ScriptDefConfli
             }
         }
     } else {
-        owners.dedup_by(|a, b| a.1 == b.1);
+        let mut seen = std::collections::HashSet::new();
+        owners.reverse();
+        owners.retain(|o| seen.insert(o.1.clone()));
+        owners.reverse();
     }
     if owners.len() < 2 {
         return None;
@@ -759,13 +770,34 @@ pub fn script_definition_conflicts(
     catalog: &crate::catalog::ModCatalog,
     active: &[String],
 ) -> Vec<ScriptDefConflict> {
+    script_definition_conflicts_from(catalog, active, &crate::vfs::trusted_install_dir())
+}
+
+fn vanilla_paths(install: &str) -> std::collections::HashSet<String> {
+    if install.is_empty() {
+        return Default::default();
+    }
+    let base = Path::new(install);
+    WalkDir::new(base.join("media").join("scripts")).into_iter()
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_file() && e.path().extension().is_some_and(|ext| ext.eq_ignore_ascii_case("txt")))
+        .filter_map(|e| e.path().strip_prefix(base).ok().map(|s| s.to_string_lossy().replace('\\', "/")))
+        .filter(|s| !s.contains("tempNotWorking"))
+        .map(|s| s.to_lowercase())
+        .collect()
+}
+
+pub fn script_definition_conflicts_from(
+    catalog: &crate::catalog::ModCatalog,
+    active: &[String],
+    install: &str,
+) -> Vec<ScriptDefConflict> {
     let game = catalog.game_version_int();
-    // definition -> the mods declaring it, in load order.
-    let mut by_def: HashMap<String, Vec<Declaration>> = HashMap::new();
+    let mut sources = Vec::new();
     let mut seen_mods = std::collections::HashSet::new();
 
     // In the game's load order: each mod after what it requires, a requirement that is off loaded too.
-    for (position, entry) in crate::catalog::game_load_order(catalog, active).iter().enumerate() {
+    for entry in &crate::catalog::game_load_order(catalog, active) {
         if entry.starts_with("Z_PZModStudio_") || entry == "PZModStudioCarrier" {
             continue;
         }
@@ -774,12 +806,42 @@ pub fn script_definition_conflicts(
             continue;
         }
 
-        for d in mod_declarations(m, game).iter() {
-            by_def.entry(d.name.clone()).or_default().push((position, m.id.clone(), m.name.clone(), d.rel.clone(), d.body.clone(), d.props.clone(), d.abs.clone()));
+        sources.push((m.id.as_str(), m.name.as_str(), mod_declarations(m, game)));
+    }
+    if sources.len() < 2 {
+        return Vec::new();
+    }
+    ordered_conflicts(&sources, &vanilla_paths(install))
+}
+
+fn ordered_conflicts(sources: &[(&str, &str, std::sync::Arc<Vec<ModScript>>)], vanilla: &std::collections::HashSet<String>) -> Vec<ScriptDefConflict> {
+    let mut files = HashMap::new();
+    for &(id, name, ref scripts) in sources {
+        for script in scripts.iter() {
+            files.insert(script.rel.as_str(), (id, name, script));
+        }
+    }
+    let mut files: Vec<_> = files.into_values().collect();
+    files.sort_by_cached_key(|(_, _, script)| {
+        let path = &script.rel;
+        let template = path.rsplit('/').next().is_some_and(|s| s.starts_with("template_"));
+        (!vanilla.contains(path), !template, path.encode_utf16().collect::<Vec<_>>())
+    });
+    let mut by_def: HashMap<&str, Vec<_>> = HashMap::new();
+    for (position, (id, name, script)) in files.into_iter().enumerate() {
+        for d in &script.defs {
+            by_def.entry(&d.name).or_default().push((position, id, name, script, d));
         }
     }
 
-    let mut out: Vec<ScriptDefConflict> = by_def.into_iter().filter_map(|(definition, owners)| judge(definition, owners)).collect();
+    let mut out: Vec<ScriptDefConflict> = by_def.into_iter().filter_map(|(definition, owners)| {
+        if owners.iter().all(|o| o.1 == owners[0].1) {
+            return None;
+        }
+        judge(definition.to_owned(), owners.into_iter().map(|(position, id, name, script, d)| {
+            (position, id.to_owned(), name.to_owned(), script.rel.clone(), d.body.clone(), d.props.clone(), script.abs.clone())
+        }).collect())
+    }).collect();
     // Stable and readable: by what is declared.
     out.sort_by(|a, b| a.definition.cmp(&b.definition));
     out
@@ -788,6 +850,39 @@ pub fn script_definition_conflicts(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn mod_script(rel: &str, weight: &str) -> ModScript {
+        let body = format!(" Weight = {weight}, ");
+        ModScript {
+            rel: rel.to_owned(),
+            abs: format!("/mods/{rel}"),
+            defs: vec![ModDeclaration { name: "item Base.Axe".to_owned(), props: top_level_props(&body), body }],
+        }
+    }
+
+    #[test]
+    fn paths_decide_the_winner_after_resolving_the_active_copy() {
+        let a = ("A", "A", std::sync::Arc::new(vec![mod_script("media/scripts/z.txt", "1")]));
+        let b = ("B", "B", std::sync::Arc::new(vec![mod_script("media/scripts/a.txt", "2")]));
+        let sources = [a.clone(), b.clone()];
+        let game_files = ["media/scripts/z.txt".to_owned()].into_iter().collect();
+        assert_eq!(ordered_conflicts(&sources, &Default::default())[0].mod_ids, ["B", "A"]);
+        assert_eq!(ordered_conflicts(&sources, &game_files)[0].mod_ids, ["A", "B"]);
+        let c = ("C", "C", std::sync::Arc::new(vec![mod_script("media/scripts/z.txt", "3")]));
+        let d = ("D", "D", std::sync::Arc::new(vec![mod_script("media/scripts/zz/template_z.txt", "4")]));
+        let results = ordered_conflicts(&[a, b, c, d], &Default::default());
+        assert_eq!(results[0].mod_ids, ["D", "B", "C"]);
+    }
+
+    #[test]
+    fn an_empty_file_can_shadow_declarations_from_another_mod() {
+        let a = ("A", "A", std::sync::Arc::new(vec![mod_script("media/scripts/z.txt", "1")]));
+        let b = ("B", "B", std::sync::Arc::new(vec![mod_script("media/scripts/a.txt", "2")]));
+        let mut blank = mod_script("media/scripts/z.txt", "3");
+        blank.defs.clear();
+        let c = ("C", "C", std::sync::Arc::new(vec![blank]));
+        assert!(ordered_conflicts(&[a, b, c], &Default::default()).is_empty());
+    }
 
     #[test]
     fn a_nested_block_does_not_end_the_definition_around_it() {
@@ -1357,12 +1452,12 @@ mod verdict_tests {
         ];
         assert!(verdict("vehicle Base.Van", props_agree_nested_differ).is_none());
 
-        let first_file_only = vec![
+        let last_file_wins = vec![
             declared(0, "A", "a_one.txt", " Weight = 3, "),
             declared(0, "A", "a_two.txt", " Weight = 9, "),
             declared(1, "B", "b.txt", " Weight = 3, "),
         ];
-        assert!(verdict("item Base.Axe", first_file_only).is_none());
+        assert_eq!(verdict("item Base.Axe", last_file_wins).unwrap().clashing[0].values, [Some("9".to_owned()), Some("3".to_owned())]);
 
         let order = vec![
             declared(5, "B", "b.txt", " Weight = 4, "),

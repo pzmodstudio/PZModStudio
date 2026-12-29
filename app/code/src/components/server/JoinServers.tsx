@@ -316,9 +316,9 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
   );
 
   return (
-    <div className="flex flex-col lg:flex-row gap-4 items-start">
-      <div className="flex-[3] min-w-0 w-full space-y-3">
-        {!sourceProp && <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-900 border border-slate-800 w-fit" role="group" data-menu-subject="choice">
+    <div className="pz-renew flex flex-wrap gap-4 items-start">
+      <div className="flex-[3_1_31rem] min-w-0 space-y-3">
+        {!sourceProp && <div className="pz-tabs flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-900 border border-slate-800 w-fit" role="group" data-menu-subject="choice">
           {(['public', 'mine'] as const).map((k) => (
             <button key={k} onClick={() => setSource(k)} aria-pressed={source === k} className={`pz-seg pz-seg-s flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs cursor-pointer ${source === k ? 'bg-emerald-700/40 text-emerald-100' : 'text-slate-400 hover:text-slate-200'}`}>
               {k === 'public' ? <Globe className="w-3.5 h-3.5" /> : <Star className="w-3.5 h-3.5" />}
@@ -430,10 +430,10 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
           <div className="space-y-3">
             <form onSubmit={(e) => { e.preventDefault(); if (!direct.address.trim()) return; const p = { name: direct.name.trim() || direct.address.trim(), address: direct.address.trim(), queryAddress: direct.address.trim() }; void keep(p, true, direct.password || null).then(ok => { if (!ok) return; setDirect({ name: '', address: '', password: '' }); void pick(p); }); }} className="pz-panel pz-surface-glass p-3 space-y-2">
               <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5"><UserPlus className="w-3.5 h-3.5" />{t('join.addTitle')}</div>
-              <div className="flex flex-wrap gap-2">
-                <input value={direct.address} onChange={(e) => setDirect({ ...direct, address: e.target.value })} placeholder={t('join.addressPlaceholder')} className="pz-input pz-field px-2 py-1 text-xs text-slate-100 w-52 font-mono" />
-                <input value={direct.name} onChange={(e) => setDirect({ ...direct, name: e.target.value })} placeholder={t('join.namePlaceholder')} className="pz-input pz-field px-2 py-1 text-xs text-slate-100 w-44" />
-                <input type="password" value={direct.password} onChange={(e) => setDirect({ ...direct, password: e.target.value })} placeholder={t('join.passwordPlaceholder')} autoComplete="off" className="pz-input pz-field px-2 py-1 text-xs text-slate-100 w-44" />
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">
+                <input value={direct.address} onChange={(e) => setDirect({ ...direct, address: e.target.value })} placeholder={t('join.addressPlaceholder')} className="pz-input pz-field px-2 py-1 text-xs text-slate-100 w-full min-w-0 font-mono" />
+                <input value={direct.name} onChange={(e) => setDirect({ ...direct, name: e.target.value })} placeholder={t('join.namePlaceholder')} className="pz-input pz-field px-2 py-1 text-xs text-slate-100 w-full min-w-0" />
+                <input type="password" value={direct.password} onChange={(e) => setDirect({ ...direct, password: e.target.value })} placeholder={t('join.passwordPlaceholder')} autoComplete="off" className="pz-input pz-field px-2 py-1 text-xs text-slate-100 w-full min-w-0" />
                 <button data-tone="go" type="submit" className="pz-btn pz-btn-primary pz-go-s px-3 py-1 rounded-md bg-emerald-700 text-xs text-white hover:bg-emerald-600 cursor-pointer">{t('join.add')}</button>
               </div>
               <p className="pz-quiet text-[10px] text-slate-500">{t('join.addBlurb')}</p>
@@ -445,7 +445,7 @@ export const JoinServers: React.FC<JoinServersProps> = ({ paths, mods, profiles,
         )}
       </div>
 
-      <div className="flex-[2] min-w-[300px] w-full lg:sticky lg:top-0">
+      <div className="flex-[2_1_21rem] min-w-0 lg:sticky lg:top-0 [overflow-wrap:anywhere]">
         {!picked && notice && <div role="status" className="pz-body text-xs mb-2">{notice}</div>}
         {!picked ? (
           <div className="pz-quiet pz-card border border-dashed border-slate-800 p-6 text-center text-[11px] text-slate-500">{t('join.pickOne')}</div>

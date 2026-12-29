@@ -6,7 +6,10 @@ import { RootErrorBoundary } from "./components/common/RootErrorBoundary";
 import { installCrashGuard } from "./services/crashGuard";
 import { reportBackendError } from "./services/tauri";
 import "./index.css";
-import { i18nReady } from "./i18n";
+import "./theme/workspace.css";
+import i18n, { i18nReady } from "./i18n";
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { protectionWords } from './components/builds/protection';
 import { UI_MODE_EVENT, readUiMode } from "./utils/uiMode";
 import { watchModeAttributes } from "./utils/devMode";
 import { applyAppearance, readAppearance } from "./theme/appearance";
@@ -26,12 +29,17 @@ installSoundTriggers();
 installClickRipple();
 installCrashGuard(window, reportBackendError);
 
-void i18nReady.then(() => {
+const recovery = isTauri() ? invoke<string|null>('storage_recovery_cmd').catch(()=>'invalid') : Promise.resolve(null);
+void Promise.all([i18nReady,recovery]).then(([,problem]) => {
+  const w=protectionWords(i18n.language);
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <RootErrorBoundary>
-        <App />
-        <AskHost />
+        {problem ? <main role="alert" className="mx-auto mt-20 max-w-xl p-5 space-y-4 text-ink-1 bg-surface-base">
+          <h1 className="font-bold text-xl">PZ Mod Studio · {w.storage}</h1>
+          <p>{w.recovery(problem)}</p>
+          <button type="button" className="pz-btn pz-btn-primary pz-go-s" data-tone="go" onClick={()=>void invoke('studio_home_restart_cmd')}>{i18n.t('studioHome.restart')}</button>
+        </main> : <><App /><AskHost /></>}
       </RootErrorBoundary>
     </React.StrictMode>,
   );

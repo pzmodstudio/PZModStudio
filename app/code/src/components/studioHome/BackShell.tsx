@@ -3,6 +3,8 @@ import { AlertTriangle, X } from 'lucide-react';
 import { useModeText } from '../../hooks/useModeText';
 import { problemOf } from '../../services/studioHome';
 import { MoreDetails } from '../common/MoreDetails';
+import { useTranslation } from 'react-i18next';
+import { protectionWords } from '../builds/protection';
 
 export const BackShell: React.FC<{ title: string; lead: string; icon: React.ReactNode; onClose: () => void; children: React.ReactNode }> = ({ title, lead, icon, onClose, children }) => {
   const { t } = useModeText();
@@ -29,7 +31,9 @@ export const BackShell: React.FC<{ title: string; lead: string; icon: React.Reac
 export const BackProblem: React.FC<{ text: string | null | undefined; prefix: string; known: string[] }> = ({ text, prefix, known }) => {
   const { tm } = useModeText();
   const p = problemOf(text);
+  const {i18n} = useTranslation();
   if (!p) return null;
+  if (p.code==='recovery') return <p role="alert" className="text-warn-300">{protectionWords(i18n.language).recovery(p.detail)}</p>;
   const listed = known.includes(p.code);
   return (
     <div role="alert" className="text-[11px]">

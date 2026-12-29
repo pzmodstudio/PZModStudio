@@ -116,8 +116,20 @@ export const earlierKept = (item: Pick<UpdatedItem, 'mod_ids'>, kept: KeptVersio
   kept.filter((k) => item.mod_ids.includes(k.mod_id) && !k.current).sort((a, b) => b.kept_at.localeCompare(a.kept_at));
 
 /** Kept versions that may go: not installed, not in use, not kept by hand, not the newest earlier one. */
-export const keptToClean = (item: Pick<UpdatedItem, 'mod_ids'>, kept: KeptVersion[]): KeptVersion[] =>
-  earlierKept(item, kept).filter((k) => !k.in_use && k.kind !== 'kept').slice(1);
+export const keptToClean = (item: Pick<UpdatedItem, 'mod_ids'>, kept: KeptVersion[]): KeptVersion[] => {
+  const head = (k: KeptVersion) => k.path.split('::')[0];
+  const protectedHeads = new Set(kept.filter(k => k.in_use || k.current || k.kind === 'kept').map(head));
+  const candidates = new Map<string, KeptVersion>();
+  const latest = new Set<string>();
+  for (const k of earlierKept(item, kept)) {
+    const key = head(k);
+    if (k.in_use || k.kind === 'kept') continue;
+    if (!latest.has(k.mod_id)) protectedHeads.add(key);
+    latest.add(k.mod_id);
+    candidates.set(key, k);
+  }
+  return [...candidates.values()].filter(k => !protectedHeads.has(head(k)));
+};
 
 /**
  * A mod update through the same stages as a game update: something new, protect (the version

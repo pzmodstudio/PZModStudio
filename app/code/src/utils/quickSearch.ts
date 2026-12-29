@@ -1,3 +1,6 @@
+import { fold } from './searchFold';
+import { matchTopics, synonymsOf } from './doctorDictionary';
+import { learnedTarget, type WikiLearn } from '../wiki/wikiLearn';
 /** Quick search (Ctrl+F): the index, the matching and the ranking. Pure, so it is tested. */
 
 import { hanContains, meaningful } from './searchWords';
@@ -37,13 +40,7 @@ export interface QsGroup<T = unknown> {
 }
 
 /** Lower case, accents gone, punctuation as spaces: "Configuración" and "configuracion" meet. */
-export const fold = (s: string): string =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+export { fold } from './searchFold';
 
 const wordsOf = (s: string): string[] => (s ? s.split(' ') : []);
 
@@ -146,6 +143,8 @@ export const scoreItem = (item: QsItem, q: string, toks: string[]): number => {
 };
 
 export interface SearchOpts {
+  lang?: string;
+  learn?: WikiLearn;
   /** Most hits per group. */
   perGroup?: number;
   /** Per kind, when it should differ. */
@@ -160,9 +159,20 @@ export const searchQuick = <T>(index: QsItem<T>[], query: string, opts: SearchOp
   if (!q) return [];
   const toks = meaningful(q.split(' '));
   const lift = new Map((opts.recent ?? []).map((k, i) => [k, 30 - i * 2]));
+  const { selected, exact } = matchTopics(q);
+  const hints = new Map<string, number>();
+  selected.forEach(({ id, destination }, rank) => {
+    if (!hints.has('help:' + id)) hints.set('help:' + id, 780 - rank);
+    if (!hints.has('module:' + destination)) hints.set('module:' + destination, 590 - rank);
+  });
+  const learned = learnedTarget(opts.learn, query);
+  if (learned && !exact.length) hints.set(learned.startsWith('setting:') ? learned : 'help:' + learned, 830);
+  const alternatives = toks.map(tok => [tok, ...synonymsOf(tok, opts.lang ?? 'en')]);
   const byKind = new Map<QsKind, QsHit<T>[]>();
   for (const item of index) {
-    const s = scoreItem(item, q, toks);
+    let s = Math.max(scoreItem(item, q, toks), hints.get(item.key) ?? 0);
+    if (!s && item.kind === 'setting' && alternatives.length && alternatives.every(words =>
+      words.some(word => item.words.includes(word) || item.twords.includes(word)))) s = 300;
     if (!s) continue;
     const score = s + Math.max(0, lift.get(item.key) ?? 0);
     const list = byKind.get(item.kind) ?? [];

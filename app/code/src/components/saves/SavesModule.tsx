@@ -335,11 +335,11 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
-      <PageHeader icon={<Archive className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('saves.title')}>
+    <div className="pz-renew flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
+      <PageHeader className="pz-workhead" icon={<Archive className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('saves.title')}>
         {overview && <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-slate-700 text-slate-300">{t('saves.count', { count: allSaves.length })}</span>}
         <p className="pz-quiet flex-1 min-w-[260px] text-[11px] text-slate-400 leading-relaxed">{t('saves.blurb', { keep: overview?.keep_automatic ?? 5 })}</p>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="pz-actions">
           <Button tone="go" size="sm" onClick={() => void TauriService.openBackupsFolder(paths)} className="font-medium">
             <FolderOpen className="w-3.5 h-3.5" />{t('saves.openFolder')}
           </Button>
@@ -358,17 +358,23 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
       )}
 
       {/* The room on the disk, always in view. */}
-      {overview && <Panel className={`px-4 py-3 flex items-center gap-3 text-xs ${lowSpace ? 'border-amber-600/60 bg-amber-950/30 text-amber-200' : 'text-slate-300'}`}>
+      {overview && <div className="pz-grid shrink-0"><Panel className={`pz-half self-stretch px-4 py-3 flex items-center gap-3 text-xs ${lowSpace ? 'border-amber-600/60 bg-amber-950/30 text-amber-200' : 'text-slate-300'}`}>
         <HardDrive className="w-4 h-4 shrink-0" />
         <div className="flex-1 min-w-0">
           {free !== null
             ? t('saves.space', { free: formatBytes(free), total: formatBytes(overview?.total_bytes ?? 0), used: formatBytes(overview?.backups_bytes ?? 0) })
             : t('saves.spaceUnknown', { used: formatBytes(overview?.backups_bytes ?? 0) })}
+          {free !== null && overview.total_bytes != null && overview.total_bytes > 0 && (
+            <div className="my-2 h-1.5 overflow-hidden bg-surface-deep" aria-hidden="true">
+              <div className="h-full bg-current" style={{ width: Math.max(0, Math.min(100, 100 * (1 - free / overview.total_bytes))) + '%' }} />
+            </div>
+          )}
           {lowSpace && <div className="mt-0.5 font-semibold">{t('saves.lowSpace', { size: formatBytes(biggest) })}</div>}
           <div className="text-[10px] text-slate-500 font-mono truncate mt-0.5" title={overview?.backup_dir}>{overview?.backup_dir}</div>
         </div>
-      </Panel>}
-      {overview && <CopyExplainer paths={paths} kind="save_backups" />}
+      </Panel>
+        <div className="pz-half"><CopyExplainer paths={paths} kind="save_backups" /></div>
+      </div>}
 
       {/* The bin: removed saves wait here; emptying it is the only thing that deletes a save. */}
       {removed.length > 0 && (
@@ -455,7 +461,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
       )}
 
       {activeProfile && allSaves.length > 0 && (
-        <div className="flex items-center justify-between gap-3 text-xs">
+        <div className="pz-actions justify-between text-xs">
           <span className="text-slate-400">
             {showAll ? t('saves.showingAll', { count: allSaves.length }) : t('saves.showingProfile', { name: activeProfile.name, count: shownSaves.length })}
           </span>
@@ -468,7 +474,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
       )}
 
       {overview && allSaves.length === 0 && (
-        <div className="pz-panel pz-surface-glass p-8 flex flex-col items-center gap-3 text-center">
+        <div className="pz-empty pz-panel pz-surface-glass p-8 flex flex-col items-center gap-3 text-center">
           <div className="w-12 h-12 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center">
             <Archive className="w-6 h-6 text-slate-500" aria-hidden="true" />
           </div>
@@ -502,12 +508,12 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
               }}
               className="pz-panel pz-surface-glass"
             >
-              <div className="flex items-center gap-3 px-4 py-3">
-                <button onClick={() => setOpen(expanded ? null : save.id)} className="text-slate-500 hover:text-slate-300 cursor-pointer" aria-label={t('saves.showBackups')}>
+              <div className="flex flex-wrap items-start gap-3 px-4 py-3">
+                <button onClick={() => setOpen(expanded ? null : save.id)} className="text-slate-500 hover:text-slate-300 cursor-pointer" aria-expanded={expanded} aria-label={t(expanded ? 'saves.hideBackups' : 'saves.showBackups')}>
                   {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                 </button>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
+                <div className="flex-[1_1_min(30rem,85%)] min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     {renaming?.id === save.id ? (
                       <input
                         autoFocus
@@ -533,7 +539,7 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                       </span>
                     )}
                     {save.copy_of && (
-                      <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-300" title={t('saves.copyOfTitle')}>
+                      <span className="max-w-full [overflow-wrap:anywhere] text-[10px] px-1.5 py-0.5 rounded border border-amber-700/60 text-amber-300" title={t('saves.copyOfTitle')}>
                         {t('saves.copyOf', { name: save.mode === 'Multiplayer' ? serverOf(save.copy_of) : save.copy_of })}
                       </span>
                     )}
@@ -734,7 +740,8 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                     })()}
                   </div>
                 </div>
-                <div className="text-[11px] shrink-0">{status(save)}</div>
+                <div className="pz-actions ml-auto justify-end">
+                <div className="text-[11px]">{status(save)}</div>
                 <button data-tone="go"
                   onClick={() => void backUp(save)}
                   disabled={working !== null || save.busy || !roomFor}
@@ -761,13 +768,14 @@ export const SavesModule: React.FC<SavesModuleProps> = ({ paths, onOpenWorkshopI
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
+                </div>
               </div>
               {expanded && (
                 <div data-help="saves.backups" className="border-t border-slate-800 px-4 py-2 space-y-1">
                   {save.backups.length === 0 && <div className="pz-quiet text-xs text-slate-500 py-2">{t('saves.noBackups')}</div>}
                   {save.backups.map((b) => (
-                    <div key={b.file} className="flex items-center gap-3 text-xs py-1.5">
-                      <div className="flex-1 min-w-0">
+                    <div key={b.file} className="pz-actions text-xs py-1.5">
+                      <div className="flex-[1_1_14rem] min-w-0">
                         <span className="text-slate-200">{when(b.at)}</span>
                         <span className="ml-2 text-slate-400">{t(`saves.reason.${b.reason}`, { defaultValue: b.reason })}</span>
                         {b.kept && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-sky-700/60 text-sky-300">{t('saves.keptChip')}</span>}

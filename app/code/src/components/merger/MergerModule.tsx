@@ -953,7 +953,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
   const editorLocked = isCurrentlyPackaged && !isPatchTarget(currentConflict) && currentConflict?.id !== peekConflictId;
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-slate-950 text-slate-200 select-none">
+    <div className="pz-renew pz-merger flex-1 flex flex-col overflow-hidden bg-slate-950 text-slate-200 select-none">
       <PatchFilePicker
         open={patchPicker.open}
         initialModId={patchPicker.modId}
@@ -1026,8 +1026,8 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
         /* LEVEL 2: Workspace of the Opened Package */
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Top Bar for Level 2 Workspace */}
-          <div className="bg-slate-900 border-b border-slate-800 p-2.5 flex items-center justify-between gap-4 shrink-0 shadow-md">
-            <div className="flex items-center gap-3">
+          <div className="bg-slate-900 border-b border-slate-800 p-2.5 pz-actions justify-between shrink-0 shadow-md">
+            <div className="pz-actions max-w-full">
               <button data-tone="neutral"
                 onClick={handleClosePackage}
                 className="pz-btn pz-pill-s flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition shadow cursor-pointer"
@@ -1038,14 +1038,14 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
               </button>
 
               {/* Interactive Package Switcher Dropdown */}
-              <div className="pz-card flex items-center gap-1.5 bg-slate-800/90 border border-slate-700/80 px-2.5 py-1 shadow-sm">
+              <div className="pz-card min-w-0 max-w-full flex items-center gap-1.5 bg-slate-800/90 border border-slate-700/80 px-2.5 py-1 shadow-sm">
                 <Package className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span className="pz-label text-[10px] text-slate-400 font-semibold uppercase tracking-wider">{i18next.t('merger.workspace.package')}</span>
                 <select
                   value={selectedPackageFolder}
                   onChange={(e) => handleOpenPackage(e.target.value)}
                   aria-label={i18next.t('merger.workspace.package')}
-                  className="bg-transparent text-xs font-bold text-emerald-300 focus:outline-none cursor-pointer pr-1"
+                  className="min-w-0 max-w-[32ch] text-ellipsis bg-transparent text-xs font-bold text-emerald-300 focus:outline-none cursor-pointer pr-1"
                 >
                   {packages.filter((p) => !p.is_companion_bridge).map((p) => (
                     <option key={p.folder_name} value={p.folder_name} className="bg-slate-900 text-slate-200">
@@ -1241,7 +1241,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
                 </div>
 
                 {/* Summary Info Cards */}
-                <div className="grid grid-cols-2 gap-3 text-left">
+                <div className="pz-merge-stats grid gap-3 text-left">
                   <div className="pz-card-flat bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 space-y-1">
                     <span className="pz-quiet text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
                       <FileCode className="w-3.5 h-3.5 text-cyan-400" />
@@ -1281,7 +1281,7 @@ export const MergerModule: React.FC<MergerModuleProps> = ({
           ) : (
             /* Workspace Body */
             <div className="flex-1 flex overflow-hidden">
-              <div className="w-80 border-r border-slate-800 flex flex-col bg-slate-900/50 shrink-0">
+              <div className="w-[clamp(14rem,23%,21rem)] border-r border-slate-800 flex flex-col bg-slate-900/50 shrink-0">
                 <div className="p-3 border-b border-slate-800 flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
                     <GitCompare className="w-4 h-4 text-emerald-400" />

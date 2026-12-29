@@ -1,11 +1,19 @@
 ---
 id: maps
-version: 1
+version: 2
 aliases: mapas, mods de mapa, mundo
 ---
 # Mapas
 
 Mapas muestra el mundo del juego y todos los mods de mapa instalados en una sola imagen, para que veas qué partes de Knox Country reemplaza un mapa y dónde dos mods de mapa se pelean por el mismo terreno. También lista los mods de mapas que no agregan tierra propia y avisa de choques de casillas.
+
+## Revisar antes de jugar
+
+Revisar mapas instalados incluye las exportaciones con celdas de los mods desactivados. Para probar tu exportación, elegí la carpeta que contiene map.info. Studio lee los archivos sin ejecutar Lua ni modificar el mapa. Un par indica que están los nombres de la cabecera y el lotpack, aunque un archivo esté vacío.
+
+Corregí primero los errores. Volvé a generar la celda afectada desde sus fuentes. Los avisos sobre objects.lua, cabeceras idénticas al juego base o superposiciones requieren revisión. Comprobá el orden, creá un mundo nuevo y buscá duplicate RoomDef.metaID y buildingDef.ID en el Monitor. La revisión de archivos no garantiza que el mundo funcione.
+
+[Crear un mapa de prueba](help:field-map)
 
 ## Qué ves
 

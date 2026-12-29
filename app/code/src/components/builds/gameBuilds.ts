@@ -11,6 +11,7 @@ export interface SteamInstallState {
   bytes_to_download: number | null;
   bytes_downloaded: number | null;
   updating: boolean;
+  queued?: boolean;
   ready: boolean;
 }
 

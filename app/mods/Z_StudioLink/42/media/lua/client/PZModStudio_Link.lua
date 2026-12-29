@@ -449,7 +449,7 @@ local TEXT = {
     modsReloaded = "Mods read again: {1} installed.",
     modsReloadedMore = "Mods read again: {1} installed, {2} more than before.",
     liveTitle = "PZ Mod Studio - live",
-    liveFps = "FPS {1}   frame {2} ms   longest {3} ms (10 s)",
+    liveFps = "{1} updates/s   {2} ms   max {3} ms (10 s)",
     liveMem = "Java memory {1} of {2} GB",
     liveMemNoLimit = "Java memory {1} GB ({2} GB reserved)",
     liveMemProcess = "Game memory {1} GB",
@@ -711,12 +711,15 @@ function Link.appAlive()
     if Link.appCheckedAt and t - Link.appCheckedAt < 2 then return Link.appIsAlive end
     Link.appCheckedAt = t
     local alive = false
+    Link.guardianUntil = 0
     local file = getFileReader(APP_FILE, false)
     if file then
         local line = file:readLine()
         while line ~= nil do
             local stamp = string.match(line, "^alive=(%d+)")
             if stamp then alive = math.abs(t - tonumber(stamp)) <= APP_ALIVE_SECONDS end
+            local untilTime = tonumber(string.match(line, "^guardianUntil=(%d+)") or "0")
+            if untilTime > t and untilTime <= t + 12 then Link.guardianUntil = untilTime end
             line = file:readLine()
         end
         file:close()

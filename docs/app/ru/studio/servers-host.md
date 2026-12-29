@@ -58,3 +58,4 @@ Java-модам с ZombieBuddy нужны `zbNative.dll` и `ZombieBuddy.jar` о
 - [Перезапуски и игроки](help:servers-restarts): перезапуски по расписанию, выгнать и забанить.
 - [Моды и синхронизация](help:servers-mods-sync): запишите свой список модов в `.ini` сервера.
 - [Discord и бот сервера](help:servers-discord): публикуйте новости сервера в канал.
+- [Разрешения Java · ZombieBuddy](help:java-permissions)

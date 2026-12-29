@@ -1,11 +1,19 @@
 ---
 id: maps
-version: 1
+version: 2
 aliases: 
 ---
 # Karten
 
 Karten zeigt die Welt des Spiels und jede installierte Karten-Mod auf einem Bild, damit du siehst, welche Teile von Knox Country eine Karte ersetzt und wo zwei Karten-Mods um denselben Boden streiten. Außerdem listet es die Karten-Mods, die kein eigenes Land hinzufügen, und warnt vor Tile-Konflikten.
+
+## Vor dem Spielen prüfen
+
+Die Prüfung umfasst auch Karten mit Zellen aus deaktivierten Mods. Wähle für deinen Export den Ordner mit map.info. Studio liest die Dateien, ohne Lua auszuführen oder die Karte zu ändern. Ein Paar bedeutet, dass die Dateinamen von Kopfdatei und Lotpack vorhanden sind, selbst wenn eine Datei leer ist.
+
+Behebe zuerst Fehler. Erzeuge die betroffene Zelle aus den Quellen neu. Prüfe Warnungen zu objects.lua, identischen Kopfdateien des Grundspiels und Überschneidungen. Prüfe die Reihenfolge, erstelle eine neue Welt und suche im Monitor nach duplicate RoomDef.metaID und buildingDef.ID. Die Dateiprüfung garantiert keine funktionierende Welt.
+
+[Testkarte erstellen](help:field-map)
 
 ## Was du siehst
 

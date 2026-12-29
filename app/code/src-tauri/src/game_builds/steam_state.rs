@@ -23,6 +23,8 @@ pub struct SteamInstallState {
     pub bytes_downloaded: Option<u64>,
     /// Steam is still downloading or switching branch.
     pub updating: bool,
+    #[serde(default)]
+    pub queued: bool,
     /// Fully installed, on the chosen branch, nothing pending.
     pub ready: bool,
 }
@@ -49,7 +51,10 @@ pub fn parse(text: &str) -> SteamInstallState {
     let to_dl = state.u64("BytesToDownload").filter(|b| *b > 0);
     let pending = target.as_ref().is_some_and(|t| Some(t) != build.as_ref());
     let updating = flags & UPDATE_BITS != 0 || pending || chosen != mounted;
+    let queued = updating && flags & FULLY_INSTALLED != 0 && flags & !(FULLY_INSTALLED | 2) == 0
+        && chosen == mounted && build.is_some() && (pending || flags & 2 != 0);
     SteamInstallState {
+        queued,
         ready: flags & FULLY_INSTALLED != 0 && !updating,
         chosen_branch: chosen,
         mounted_branch: mounted,
@@ -78,6 +83,14 @@ pub fn read_steamcmd_folder(dir: &Path) -> Option<SteamInstallState> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_an_idle_installed_copy_can_be_protected() {
+        for (flags, queued) in [(4,true),(6,true),(2,false),(518,false),(1030,false),(262150,false),(0,false)] {
+            let s=super::parse(&format!(r#""AppState" {{ "StateFlags" "{flags}" "buildid" "1" "TargetBuildID" "2" }}"#));
+            assert_eq!(s.queued,queued,"{flags}");
+            assert!(!s.ready && s.updating);
+        }
+    }
     use super::*;
 
     #[test]

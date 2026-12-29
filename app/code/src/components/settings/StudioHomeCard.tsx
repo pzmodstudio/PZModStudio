@@ -8,6 +8,9 @@ import type { StudioPathsUI } from './SettingsModule';
 import { BridgeCard } from '../studioHome/BridgeCard';
 import { BackCard } from '../studioHome/BackCard';
 import { openFolderMap } from '../common/FolderMapDialog';
+import { openGameBuilds } from '../builds/gameBuilds';
+import { protectionWords } from '../builds/protection';
+import { goTo } from '../common/goTo';
 
 /**
  * Settings > The app: where the Studio keeps things now (its folder, or the usual places), each
@@ -15,7 +18,8 @@ import { openFolderMap } from '../common/FolderMapDialog';
  * move into a Studio folder (the same guided dialog as the one-time offer).
  */
 export const StudioHomeCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const w = protectionWords(i18n.language);
   const [status, setStatus] = useState<StudioHomeStatus | null>(null);
   const [places, setPlaces] = useState<StudioHomePlace[] | null>(null);
 
@@ -33,13 +37,26 @@ export const StudioHomeCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) =>
   return (
     <Panel data-help="settings.app.studioHome" className="p-4 space-y-3">
       <Heading as="h2" className="text-sm">
-        <FolderTree className="w-4 h-4 text-emerald-300" aria-hidden="true" /> {t('studioHome.cardTitle')}
+        <FolderTree className="w-4 h-4 text-info" aria-hidden="true" /> {w.storage}
       </Heading>
-      {status && <p className="text-[11px] font-semibold text-slate-200">{status.mode === 'home' ? t('layout.nowOne') : t('layout.nowStandard')}</p>}
+      {status && <p className="text-[11px] font-semibold text-ink-1">{status.mode === 'home' ? t('layout.nowOne') : w.standard}</p>}
+      {status?.recovery && <p role="alert" className="text-warn-300">{w.recovery(status.recovery)}</p>}
       <p className="pz-quiet text-[11px] text-slate-400">
         {status?.mode === 'home' ? t('studioHome.cardHome', { folder: status.home ?? '' }) : t('studioHome.cardLegacy')}
       </p>
       {status?.mode === 'home' && !status.home_exists && <p role="alert" className="text-[11px] text-amber-300">{t('studioHome.cardMissing', { folder: status.home ?? '' })}</p>}
+      {status && !status.recovery && <section className="space-y-2">
+        <strong>{w.category}</strong>
+        <p className="text-ink-3 text-xs">{w.choose}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" kind="quiet" onClick={()=>openGameBuilds('freeze')}>Frozen</Button>
+          <Button size="sm" kind="quiet" onClick={()=>void goTo({screen:'SETTINGS',sub:'APP',target:'settings.app.kept'})}>{w.versions}</Button>
+          <Button size="sm" kind="quiet" onClick={()=>void goTo({screen:'SETTINGS',sub:'LOOK',target:'settings.look.media'})}>{w.media}</Button>
+          <Button kind="quiet" size="sm" onClick={()=>openGameBuilds('space')}>{w.check}</Button>
+        </div>
+      </section>}
+      <details className="space-y-2">
+      <summary className="font-bold cursor-pointer">{w.locations}</summary>
       <ul className="flex flex-col gap-1 text-[11px]">
         {(places ?? []).map((p) => (
           <li key={`${p.kind}:${p.path}`} className="flex items-center gap-2 px-2 py-1 rounded border border-slate-800">
@@ -65,12 +82,15 @@ export const StudioHomeCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) =>
         <details className="text-[11px] text-amber-200">
           <summary className="cursor-pointer">{t('studioHome.cardLeft', { count: left.length })}</summary>
           <ul className="font-mono text-slate-400 mt-1">
-            {left.slice(0, 20).map((l) => (
+              {left.map((l) => (
               <li key={l} className="truncate">{l}</li>
             ))}
           </ul>
         </details>
       )}
+      </details>
+      {status && !status.recovery && <details open={!!status.moving_to || !!status.restart_needed || undefined} className="space-y-2">
+      <summary className="cursor-pointer font-bold">{w.advanced}</summary>
       {status?.mode === 'legacy' && (
         <div className="flex flex-wrap items-center gap-2">
           <Button kind="quiet" size="sm" onClick={openMove}>
@@ -80,12 +100,13 @@ export const StudioHomeCard: React.FC<{ paths: StudioPathsUI }> = ({ paths }) =>
         </div>
       )}
       {status && <BackCard paths={paths} oneFolder={status.mode === 'home' && !status.restart_needed} onChanged={read} />}
+      </details>}
       <div>
         <Button kind="quiet" size="sm" onClick={openFolderMap}>
           <FolderTree className="w-3 h-3" aria-hidden="true" /> {t('folderMap.open')}
         </Button>
       </div>
-      <BridgeCard paths={paths} />
+      {status && !status.recovery && <BridgeCard paths={paths} />}
     </Panel>
   );
 };

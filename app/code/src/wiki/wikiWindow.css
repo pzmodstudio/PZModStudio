@@ -258,3 +258,89 @@
 .pz-wiki-table button {
   text-align: left;
 }
+
+.pz-wiki-win .pz-wiki-top {
+  container-type: inline-size;
+  --work-accent: var(--pz-help-accent);
+}
+.pz-wiki-win .pz-wiki-tabs > [role=tab] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 1.875rem;
+  gap: .375rem;
+  padding: .375rem .5rem;
+  white-space: normal;
+}
+.pz-wiki-search .pz-input:focus-within {
+  outline: 2px solid var(--pz-help-accent);
+  outline-offset: 1px;
+}
+@container (max-width: 24rem) {
+  .pz-wiki-search button > span, .pz-wiki-tabs [role=tab] > svg { display: none; }
+}
+.pz-wiki-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: stretch;
+  gap: .375rem;
+}
+.pz-wiki-tiles > li {
+  min-width: 0;
+  border: 1px solid var(--color-line-hi);
+  border-radius: var(--pz-radius-input, .5rem);
+  overflow-wrap: anywhere;
+}
+.pz-wiki-topic {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  gap: .5rem;
+  padding: .5rem .625rem;
+}
+.pz-wiki-tiles > li:is(:focus-within,:hover) {
+  border-color: var(--pz-help-accent);
+  background-color: var(--pz-help-accent-soft);
+}
+.pz-wiki-group .pz-list-row { padding: .5rem .625rem; }
+.pz-wiki-group .pz-list-row > .pz-btn { max-width: 48%; white-space: normal; }
+.pz-wiki-count {
+  display: inline-block;
+  color: var(--pz-help-accent);
+  background-color: var(--pz-help-accent-soft);
+  border-radius: var(--pz-radius-input, .5rem);
+  font-size: .75rem;
+  padding: .125rem .375rem;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+.pz-wiki-reading {
+  max-inline-size: 52rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.pz-wiki-reading [aria-level="2"] {
+  margin-block-start: 1.125rem;
+  padding-inline-start: .625rem;
+  border-inline-start: .1875rem solid var(--pz-help-accent);
+  padding-block: .25rem;
+}
+.pz-wiki-reading .pz-wiki-note {
+  max-width: none;
+  padding: .625rem .75rem;
+  background-color: var(--pz-help-accent-soft);
+  color: var(--color-slate-200);
+}
+.pz-wiki-related { align-items: center; margin-top: 1rem; }
+.pz-wiki-related button {
+  text-align: start;
+  padding: .25rem .5rem;
+  border-radius: var(--pz-radius-input, .5rem);
+  background-color: var(--pz-help-accent-soft);
+  text-decoration: none;
+}
+.pz-wiki-related button:hover { text-decoration: underline; }

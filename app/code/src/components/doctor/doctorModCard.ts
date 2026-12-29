@@ -1,9 +1,11 @@
+import i18next from 'i18next';
+import { doctorReviewWords } from './doctorReviewWords';
 import { ModInfo } from '../../types';
 import { TauriService } from '../../services/tauri';
 import { day, fixText, onsetText } from '../../utils/brain';
 import { fixAdvice, onsetAdvice } from '../../utils/doctorAdvice';
 import { whyInList } from '../../utils/doctorPick';
-import { DoctorCard, DoctorCtx, acts, change, learnedLine, showMod, titleOf, toggle } from './doctorCard';
+import { DoctorCard, DoctorCtx, acts, notesAction, learnedLine, showMod, titleOf, toggle } from './doctorCard';
 
 const whyLine = (ctx: DoctorCtx, m: ModInfo): string => {
   const { t } = ctx;
@@ -26,7 +28,8 @@ export const modCard = async (ctx: DoctorCtx, m: ModInfo): Promise<DoctorCard> =
   if (studio) lines.push(`${t('brain.studioNote.label')}: ${studio}`);
   const open = (h?.errors ?? []).filter((e) => !e.stopped);
   const base = acts(showMod(ctx, m), toggle(ctx, m, !now.enabled));
-  if (!h || h.sessions === 0) return { text: `${m.name}: ${t('brain.history.none')}`, lines, actions: base, source: 'brain_mod_history, mod_notes_and_groups' };
+  if (!h) return { modId: m.mod_id, text: m.name + ' · ' + doctorReviewWords(i18next.language).unavailable, lines, actions: base, source: 'mod_notes_and_groups' };
+  if (h.sessions === 0) return { modId: m.mod_id, text: `${m.name}: ${t('brain.history.none')}`, lines, actions: base, source: 'brain_mod_history, mod_notes_and_groups' };
   lines.push(`${t('brain.history.sessions', { count: h.sessions, first: day(h.first), last: day(h.last) })} ${h.place ? t('brain.history.place', { place: h.place[0], of: h.place[1] }) : ''}`);
   if (h.versions.length) lines.push(t('brain.history.versions', { list: h.versions.map((v) => t('brain.history.version', { version: v.version, sessions: v.sessions })).join(', ') }));
   if (h.failed_to_start || h.out_of_memory || h.crashed) lines.push(t('brain.history.bad', { failed: h.failed_to_start, oom: h.out_of_memory, crashed: h.crashed ?? 0 }));
@@ -36,9 +39,10 @@ export const modCard = async (ctx: DoctorCtx, m: ModInfo): Promise<DoctorCard> =
   h.fixes.forEach((f) => lines.push(fixText(f, nameOf, t)));
   const noteText = open.map((e) => learnedLine(ctx, e, e.first)).join('\n');
   const note = open.length
-    ? change(ctx, t('doctorChat.nav.noteIt', { mod: m.name }), [{ tool: 'studio_note', args: { mod_id: m.mod_id, text: noteText } }], [{ tool: 'studio_note', args: { mod_id: m.mod_id, text: studio ?? '' } }])
+    ? notesAction(ctx, t('doctorChat.nav.noteIt', { mod: m.name }), [[m.mod_id, noteText]])
     : null;
   return {
+    modId: m.mod_id,
     text: open.length ? t('doctorChat.modSummary', { mod: m.name, sessions: h.sessions, count: open.length, title: titleOf(open[0]) }) : t('doctorChat.modSummaryOk', { mod: m.name, sessions: h.sessions }),
     advice: open.length ? (onsetAdvice(open[0].onset, m.mod_id, nameOf, t, open[0].code) ?? fixAdvice(h.fixes, t) ?? undefined) : undefined,
     lines,

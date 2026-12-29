@@ -1,3 +1,4 @@
+import { ProfileCopy } from './ProfileCopy';
 import { freshProfile, profileModCounts } from '../../utils/profiles';
 import { ChangePreview } from '../common/ChangePreview';
 import React, { useState, useEffect, useRef } from 'react';
@@ -63,7 +64,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
   createWith,
 }) => {
   const { t } = useTranslation();
-  /** Simple: the profile's own saves (isolating) stay in Complete; the launch file said in plain words. */
+  const [copyDialog, setCopyDialog] = useState<{ source?: AppInstance; target?: AppInstance } | null>(null);
   const simple = useUiMode()[0] === 'simple';
   const changeRev = useChangeRevision();
   const [instances, setInstances] = useState<AppInstance[]>([]);
@@ -93,7 +94,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
    * to be switched on, which is right often enough to stay the default and wrong whenever the
    * point of the new profile is to be different from the one you are in.
    */
-  const [newProfileMods, setNewProfileMods] = useState<NewProfileMods>('current');
+  const [newProfileMods, setNewProfileMods] = useState<NewProfileMods>('none');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [pickSearch, setPickSearch] = useState('');
   const [newInstanceDesc, setNewInstanceDesc] = useState('');
@@ -150,7 +151,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
     // Creating a profile writes the mod list the game reads. With nothing scanned — the game
     // folder is not set yet, or the scan failed — that would switch every mod off and say it
     // worked. Better to send the user to Settings.
-    if (mods.length === 0) {
+    if (mods.length === 0 && newProfileMods !== 'none') {
       void inform(t('profiles.noModsYet'));
       return;
     }
@@ -236,7 +237,8 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
   const [ownSaves, setOwnSaves] = useState<{ inst: AppInstance; worlds: string[]; bring: string[] } | null>(null);
   const [ownBusy, setOwnBusy] = useState(false);
   const openOwnSaves = async (inst: AppInstance) => {
-    const worlds = await TauriService.profileSaves(paths, 'shared').catch(() => [] as string[]);
+    const worlds = await TauriService.profileSaves(paths, 'shared').catch(() => null);
+    if (!worlds) { void inform(t('profiles.independence.error')); return; }
     setOwnSaves({ inst, worlds, bring: [] });
   };
   const applyOwnSaves = async (inst: AppInstance, own: boolean, bring: string[]) => {
@@ -247,7 +249,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
       setOwnSaves(null);
       await loadInstances();
     } catch (err) {
-      setStatusMessage(explainError(err));
+      void tell(t('profiles.independence.error') + ' ' + explainError(err));
     } finally {
       setOwnBusy(false);
     }
@@ -308,40 +310,31 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
    * A profile is a named mod list, which is exactly what a .pzpack holds, so sharing one reuses
    * that format: the other player gets the mod ids with their Workshop ids and can subscribe.
    */
+  const [share, setShare] = useState<{inst: AppInstance; available: string[]; selected: string[]; sandboxes: string[]; sandbox: string; fixes: boolean} | null>(null);
+  const [writing, setWriting] = useState(false);
   const handleShareInstance = async (inst: AppInstance) => {
-    const byId = new Map(mods.map((m) => [m.mod_id, m]));
-    const active = new Set(inst.active_mod_ids);
-    const preset = {
-      id: `profile_${inst.id}`,
-      name: inst.name,
-      description: inst.description || t('profiles.sharedDescription'),
-      author: undefined,
-      created_at: new Date().toISOString(),
-      mods: inst.load_order
-        .filter((id) => active.has(id))
-        .map((id) => ({
-          mod_id: id,
-          name: byId.get(id)?.name ?? id,
-          workshop_id: byId.get(id)?.workshop_id,
-          enabled: true,
-        })),
-      load_order: inst.load_order.filter((id) => active.has(id)),
-    };
-    if (preset.mods.length === 0) {
-      void inform(t('profiles.nothingToShare'));
-      return;
-    }
+    if (!inst.active_mod_ids.length) return void inform(t('profiles.nothingToShare'));
     try {
-      const fileName = `${inst.name.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'profile'}.pzpack`;
-      const includeFixes = await ask({ body: t('rights.share'), confirm: t('rights.include'), cancel: t('rights.omit'), danger: true });
+      const list = await TauriService.listMergedPackages(paths.user_zomboid_dir, paths.mod_list_ini_path);
+      const available = list.filter(p => p.built_for_profile_id === inst.id && p.is_packaged && inst.active_mod_ids.includes(p.folder_name)).map(p => p.folder_name);
+      const sandboxes = (await TauriService.sandboxPresets(paths.user_zomboid_dir)).map(p => p.name);
+      setShare({inst, available, selected: [], sandboxes, sandbox: '', fixes: false});
+    } catch (e) {void tell(explainError(e));}
+  };
+  const sendProfile = async () => {
+    if (!share || writing) return;
+    setWriting(true);
+    try {
+      const {inst, selected, sandbox, fixes} = share;
+      const fileName = (inst.name.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'profile') + '.pzpack';
       const filePath = await TauriService.pickSaveFile(fileName, t('profiles.pzpackFilter'), 'pzpack');
       if (!filePath) return;
-      const written = await TauriService.exportPresetFile(paths, preset as never, filePath, null, includeFixes);
-      const fixes = (written?.fixes ?? []).length;
-      setStatusMessage(t('profiles.savedTo', { name: inst.name, path: filePath }) + (fixes > 0 ? t('profiles.savedWithFixes', { count: fixes }) : ''));
+      await TauriService.shareProfile(paths, inst.id, selected, sandbox || null, fixes, filePath);
+      setStatusMessage(t('profiles.savedTo', {name: inst.name, path: filePath}));
+      setShare(null);
     } catch (err) {
-      void tell(t('profiles.saveError', { error: explainError(err) }));
-    }
+      void tell(String(err).includes('bundle.invalid') ? t('bundle.invalid') : t('profiles.saveError', {error: explainError(err)}));
+    } finally { setWriting(false); }
   };
 
   /**
@@ -439,14 +432,15 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
 
   const formOpen = showCreate;
   const openCreate = () => {
+    setNewProfileMods('none');
     setCreateStep(1);
     setShowCreate(true);
   };
   const closeCreate = () => setShowCreate(false);
   useEffect(() => {
     if (!createWith) return;
-    setNewProfileMods(createWith.start);
     openCreate();
+    setNewProfileMods(createWith.start);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [createWith?.at]);
   /** How many mods the new profile starts with switched on, for the last step. */
@@ -468,7 +462,30 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
   }, [instances.length]);
 
   return (
-    <div className="space-y-6">
+    <div className="pz-renew space-y-4">
+      {share && <div className="pz-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-deep/80">
+        <div role="dialog" aria-modal="true" aria-label={t('profiles.menuShare')} className="pz-dialog bg-surface-up max-w-lg max-h-[85vh] overflow-auto p-5 space-y-4 text-sm">
+          <h3 className="font-bold">{t('profiles.menuShare')} · {share.inst.name}</h3>
+          <p>{t('bundle.base')}</p>
+          {share.available.map(id => <label key={id} className="flex gap-2 items-center break-all">
+            <input type="checkbox" checked={share.selected.includes(id)} onChange={e => setShare({...share, selected:e.target.checked ? [...share.selected,id] : share.selected.filter(x=>x!==id)})}/>
+            Merger · {id}
+          </label>)}
+          {share.available.length > 0 && <p className="text-xs text-ink-3">{t('bundle.private')}</p>}
+          <label className="flex gap-2"><input type="checkbox" checked={share.fixes} onChange={e=>setShare({...share,fixes:e.target.checked})}/>{t('rights.include')}</label>
+          {share.fixes && <p className="text-xs">{t('rights.share')}</p>}
+          {share.sandboxes.length > 0 && <label className="block">Sandbox
+            <select className="block w-full bg-surface-deep p-2" value={share.sandbox} onChange={e=>setShare({...share,sandbox:e.target.value})}>
+              <option value="">{t('bundle.none')}</option>
+              {share.sandboxes.map(name=><option key={name}>{name}</option>)}
+            </select>
+          </label>}
+          <div className="flex justify-end gap-2">
+            <button data-tone="neutral" className="pz-btn px-3 py-2" disabled={writing} onClick={()=>setShare(null)}>{t('presets.cancel')}</button>
+            <button data-tone="good" className="pz-btn pz-btn-primary px-3 py-2" disabled={writing} onClick={sendProfile}>{writing ? '…' : t('profiles.menuShare')}</button>
+          </div>
+        </div>
+      </div>}
       {pendingActivation && (
         <ChangePreview
           title={t('profiles.launchFile.title', { name: pendingActivation.inst.name })}
@@ -526,7 +543,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                     <Plus className="w-4 h-4 text-emerald-400" aria-hidden="true" />
                     {t('profiles.createTitle')}
                   </h3>
-                  <p className="pz-quiet text-[11.5px] text-slate-400">{t('profiles.createBlurb')}</p>
+                  <p className="pz-quiet text-[11.5px] text-slate-400">{t('profiles.independence.intro')}</p>
                 </div>
                 <button type="button" onClick={closeCreate} aria-label={t('profiles.close')} className="p-1 rounded text-slate-500 hover:text-slate-200 hover:bg-slate-800 cursor-pointer">
                   <X className="w-4 h-4" aria-hidden="true" />
@@ -554,6 +571,10 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                 <p className="pz-card text-[11.5px] text-sky-200/90 bg-sky-950/30 border border-sky-900/50 px-3 py-2 leading-relaxed">{t(`profiles.wizard.hint${createStep}`)}</p>
                 {createStep === 1 && (
                   <>
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      <strong>{t('profiles.independence.fresh')}</strong>
+                      {!!instances.length && <button type="button" data-tone="neutral" className="pz-btn pz-pill-s px-3 py-1" onClick={() => { closeCreate(); setCopyDialog({}); }}>{t('profiles.independence.duplicate')}</button>}
+                    </div>
             <div>
               <label className="pz-label text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
                 {t('profiles.name')}
@@ -761,7 +782,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
               <Loader2 className="w-4 h-4 animate-spin text-emerald-400" aria-hidden="true" /> {t('profiles.loading')}
             </div>
           ) : instances.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+            <div className="pz-grid">
               {/* The active profile first: it is the one the game reads now. */}
               {[...instances].sort((x, y) => Number(y.is_active) - Number(x.is_active)).map((inst) => (
                 <Panel
@@ -781,13 +802,14 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                   }
                   surface={inst.is_active ? 'paper' : 'glass'}
                   tape={inst.is_active}
-                  className={`p-4 transition flex flex-col justify-between space-y-4 ${inst.is_active ? 'ring-1 ring-emerald-500/60' : 'hover:border-slate-700'}`}
+                  className={`min-w-0 p-4 transition ${inst.is_active ? 'pz-full' : 'pz-third'} ${inst.is_active ? 'ring-1 ring-emerald-500/60' : 'hover:border-slate-700'}`}
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2">
-                        <FolderArchive className={`w-5 h-5 ${inst.is_active ? 'text-emerald-400' : 'text-slate-400'}`} />
-                        <h4 className="text-sm font-bold text-slate-100">{inst.name}</h4>
+                  <div className={inst.is_active ? 'pz-grid items-center' : 'h-full flex flex-col gap-3 justify-between'}>
+                  <div className="pz-wide min-w-0 space-y-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FolderArchive className={`w-5 h-5 shrink-0 ${inst.is_active ? 'text-emerald-400' : 'text-slate-400'}`} />
+                        <h4 className={`min-w-0 [overflow-wrap:anywhere] font-bold text-slate-100 ${inst.is_active ? 'text-lg' : 'text-sm'}`}>{inst.name}</h4>
                         <button data-tone="go" type="button" onClick={() => openProfileWindow(inst.id, inst.name)} className="pz-btn pz-btn-icon p-1 text-slate-500 hover:text-slate-200 hover:bg-slate-800 cursor-pointer" title={t('windows.openInWindow')} aria-label={`${t('windows.openInWindow')}: ${inst.name}`}>
                           <AppWindow className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -802,15 +824,15 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                       )}
                     </div>
 
-                    <p className="pz-body text-xs text-slate-300 line-clamp-2 leading-relaxed">
+                    <p title={inst.description} className="pz-body text-xs text-slate-300 line-clamp-2 leading-relaxed [overflow-wrap:anywhere]">
                       {inst.description || t('profiles.defaultDescription')}
                     </p>
 
-                    <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums text-slate-400 pt-1">
                       {(() => {
                         const { active, total, workshopItems } = profileModCounts(inst, installedWorkshop);
                         return (
-                          <span className="text-emerald-400 font-bold" title={t('profiles.activeOfTitle', { total, items: workshopItems })}>
+                          <span className="pz-chip border border-line-soft px-2 py-1 text-emerald-400 font-bold" title={t('profiles.activeOfTitle', { total, items: workshopItems })}>
                             {t('profiles.activeOf', { count: active, total })}
                           </span>
                         );
@@ -819,25 +841,17 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                         const missing = inst.active_mod_ids.map((id) => id.trim().replace(/^\\/, '')).filter((id) => id && !installedIds.has(id));
                         return missing.length > 0 && mods.length > 0 ? (
                           <>
-                            <span>•</span>
-                            <span className="text-amber-300" title={t('profiles.notInstalledTitle', { ids: missing.join(', ') })}>
+                            <span className="pz-chip border border-line-soft px-2 py-1 text-amber-300" title={t('profiles.notInstalledTitle', { ids: missing.join(', ') })}>
                               {t('profiles.notInstalled', { count: missing.length })}
                             </span>
                           </>
                         ) : null;
                       })()}
-                      <span>•</span>
-                      <ProfileDiskSize paths={paths} name={inst.name} />
+                      <span className="pz-chip border border-line-soft px-2 py-1"><ProfileDiskSize paths={paths} name={inst.name} /></span>
                       {inst.target_build ? (
-                        <>
-                          <span>•</span>
-                          <span className="text-sky-300" title={t('profiles.buildSetTitle')}>{t('profiles.buildSet', { build: inst.target_build })}</span>
-                        </>
+                        <span className="pz-chip border border-line-soft px-2 py-1 text-sky-300" title={t('profiles.buildSetTitle')}>{t('profiles.buildSet', { build: inst.target_build })}</span>
                       ) : inst.last_played_build ? (
-                        <>
-                          <span>•</span>
-                          <span title={t('profiles.playedOnTitle')}>{t('profiles.playedOn', { build: inst.last_played_build })}</span>
-                        </>
+                        <span className="pz-chip border border-line-soft px-2 py-1" title={t('profiles.playedOnTitle')}>{t('profiles.playedOn', { build: inst.last_played_build })}</span>
                       ) : null}
                     </div>
                     {/* Its mods Steam is still fetching (an update, or what the app queued for it). */}
@@ -847,9 +861,12 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                     />
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <div className="pz-narrow min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] empty:hidden">
+                    <button type="button" data-tone="neutral" className="pz-btn pz-btn-quiet px-2 py-1" onClick={() => setCopyDialog({ source: inst })}>{t('profiles.independence.duplicate')}</button>
                     {inst.own_saves ? (
                       <>
+                        <button type="button" data-tone="neutral" className="pz-btn pz-btn-quiet px-2 py-1" onClick={() => { if (inst.is_active) void inform(t('profiles.independence.inactive')); else setCopyDialog({ target: inst }); }}>{t('profiles.independence.copy')}</button>
                         <span className="text-sky-300" title={t('profiles.ownSaves.onTitle')}>{t('profiles.ownSaves.on')}</span>
                         <button
                           type="button"
@@ -862,7 +879,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                           {t('profiles.ownSaves.back')}
                         </button>
                       </>
-                    ) : simple ? null : (
+                    ) : (
                       <button
                         type="button"
                         onClick={() => void openOwnSaves(inst)}
@@ -879,7 +896,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                     </p>
                   )}
 
-                  <div className="flex items-center gap-2 pt-2 border-t border-slate-800/80">
+                  <div className="pz-actions flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
                     {inst.is_active && onGoToModList && (
                       <button data-tone="go"
                         onClick={onGoToModList}
@@ -928,6 +945,8 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+                  </div>
+                  </div>
                   </div>
                 </Panel>
               ))}
@@ -1136,9 +1155,14 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
           </div>
         </div>
       )}
+      {copyDialog && <ProfileCopy {...copyDialog} paths={paths} instances={instances} onClose={() => setCopyDialog(null)} onDone={made => {
+        setCopyDialog(null);
+        setStatusMessage(t('profiles.independence.done') + ' · ' + made.name);
+        void loadInstances();
+      }} />}
       {ownSaves && (
         <div className="pz-dialog-backdrop fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-slate-900 border border-sky-700/60 p-5 max-w-lg w-full space-y-3 shadow-2xl">
+          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-slate-900 border border-sky-700/60 p-5 max-w-lg w-full max-h-full overflow-y-auto space-y-3 shadow-2xl">
             <h3 className="pz-dialog-title text-sm font-bold text-slate-100">{t('profiles.ownSaves.title', { name: ownSaves.inst.name })}</h3>
             <p className="pz-body text-xs text-slate-300 leading-relaxed">{t('profiles.ownSaves.explain')}</p>
             <ul className="pz-body list-disc pl-5 space-y-1 text-xs text-slate-200 leading-relaxed">
@@ -1147,6 +1171,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
               <li>{t('profiles.ownSaves.itemModSettings')}</li>
             </ul>
             <p className="pz-quiet text-[11px] text-slate-400 leading-relaxed">{t('profiles.ownSaves.sharedNote')}</p>
+            <p className="text-xs break-words">{t('profiles.independence.backup')} <code className="break-all">Zomboid/PZModStudio_Backups/ProfileSettings/{ownSaves.inst.id}/</code></p>
             {ownSaves.worlds.length > 0 ? (
               <>
                 <div className="text-[11px] font-bold text-slate-300">{t('profiles.ownSaves.bringTitle')}</div>
@@ -1171,7 +1196,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
               <p className="pz-quiet text-[11px] text-slate-400">{t('profiles.ownSaves.noneShared')}</p>
             )}
             <div className="flex justify-end gap-2 pt-1">
-              <button data-tone="neutral" type="button" onClick={() => setOwnSaves(null)} className="pz-btn pz-btn-quiet px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800 cursor-pointer">
+              <button data-tone="neutral" type="button" disabled={ownBusy} onClick={() => setOwnSaves(null)} className="pz-btn pz-btn-quiet px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800 cursor-pointer">
                 {t('profiles.ownSaves.cancel')}
               </button>
               <button data-tone="neutral"
@@ -1180,7 +1205,7 @@ export const InstanceModule: React.FC<InstanceModuleProps> = ({
                 onClick={() => void applyOwnSaves(ownSaves.inst, true, ownSaves.bring)}
                 className="pz-btn px-4 py-2 bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
               >
-                {t('profiles.ownSaves.confirm', { count: ownSaves.bring.length })}
+                {ownBusy ? t('profiles.independence.working') : t('profiles.independence.migrate') + ' (' + ownSaves.bring.length + ')'}
               </button>
             </div>
           </div>

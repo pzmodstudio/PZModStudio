@@ -1,7 +1,7 @@
 ---
 id: field-assets
 part: modding
-version: 2
+version: 3
 order: 19
 aliases: FMOD, Blender, animation, model, modelos, sonido, vehículos, textures, Modèles de véhicules, animations et sons
 related: game-vehicles, monitor, field-release
@@ -11,6 +11,8 @@ related: game-vehicles, monitor, field-release
 Project Zomboid 42.23.0 · Partie de test
 
 Utilisez vos propres ressources dans un mod séparé. Suivez le script d’un véhicule vers son modèle, ses textures et sons. Notez axes et échelle.
+
+Gardez le fichier Blender modifiable hors du mod. Exportez une forme simple avec un repère à l’avant et votre propre texture. Comparez l’échelle et l’orientation en jeu. Si le repère est inversé, vérifiez les axes d’export avant de déplacer les roues. Modifiez un seul réglage par essai et gardez le dernier export fonctionnel.
 
 ## À essayer
 

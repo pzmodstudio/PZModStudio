@@ -20,6 +20,7 @@ export interface StudioHomeJournal {
 }
 
 export interface StudioHomeStatus {
+  recovery?: string | null;
   mode: 'home' | 'legacy';
   home: string | null;
   source: 'beside_exe' | 'app_data' | 'none';

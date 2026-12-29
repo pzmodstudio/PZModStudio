@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::layout::{self, Layout, LeftPart, STANDARD_JOURNAL};
 use super::moving::{self, now, read_journal_file, same_volume, transient, write_journal_file, JFile, JRename, Journal, Pairs, PlanItem, StayItem, STOPPED};
-use super::{adopt, env, resolve, s, Env, POINTER_FILE};
+use super::{adopt, env, resolve, s, Env};
 use crate::jobs;
 use crate::snapshots::place::{hash_file, inside, normalized, same_path};
 use crate::vfs::StudioPaths;
@@ -255,22 +255,12 @@ pub fn run(r: &Run, l: &Layout, problem: Option<String>) -> Result<Journal, Stri
     }
     jobs::note("switching");
     j.files.retain(|f| Path::new(&f.from).exists());
-    let zomboids: Vec<PathBuf> = l.units.iter().filter_map(|u| u.zomboid.clone()).collect();
-    for (old, new, dirs) in &l.repoint {
-        for d in dirs {
-            if zomboids.contains(d) {
-                adopt::repoint_zomboid(d, &s(old), &s(new));
-            } else {
-                adopt::repoint_tree(d, &s(old), &s(new));
-            }
+    if let Err(e) = adopt::checked_move(l, || {
+        for f in j.files.iter_mut().filter(|f| f.to.to_lowercase().ends_with(".json")) {
+            f.dest_hash = hash_file(Path::new(&f.to)).map_err(|_|"recovery: records")?;
         }
-    }
-    for f in j.files.iter_mut().filter(|f| f.to.to_lowercase().ends_with(".json")) {
-        if let Ok(h) = hash_file(Path::new(&f.to)) {
-            f.dest_hash = h;
-        }
-    }
-    if let Err(e) = switch(r.env, l) {
+        switch(r.env,l)
+    }) {
         return fail(&mut j, &file, e);
     }
     j.phase = "switched".into();
@@ -281,22 +271,7 @@ pub fn run(r: &Run, l: &Layout, problem: Option<String>) -> Result<Journal, Stri
 }
 
 fn switch(env: &Env, l: &Layout) -> Result<(), String> {
-    let mut answer = super::answer(env);
-    answer.moving_to.clear();
-    if l.kind == "standard" {
-        if let Some(f) = env.exe_dir.as_ref().map(|d| d.join(POINTER_FILE)).filter(|f| f.exists()) {
-            if fs::remove_file(&f).is_err() {
-                fs::write(&f, "{}").map_err(|e| format!("Cannot clear the pointer {}: {}", f.display(), e))?;
-            }
-        }
-        answer.home.clear();
-        answer.declined = true;
-    } else {
-        moving::write_pointer(env, &l.to)?;
-        answer.home = s(&l.to);
-        answer.declined = false;
-    }
-    super::write_answer(env, &answer)
+    super::recovery::switch(env, (l.kind != "standard").then_some(l.to.as_path())).map(|_| ())
 }
 
 pub fn cancel(file: &Path) -> Result<u64, String> {
@@ -390,6 +365,7 @@ fn check(paths: &StudioPaths, home: &Path, target: &Path) -> Option<String> {
 }
 
 fn folder(paths: &StudioPaths, target: &Path) -> Result<(Layout, Option<String>), String> {
+    super::recovery::require(&env())?;
     let home = resolve(&env()).home.ok_or("standard: The Studio keeps its things in the usual places; there is no Studio folder to move.")?;
     let problem = check(paths, &home, target);
     Ok((layout::folder_layout(&home, target), problem))
@@ -397,6 +373,7 @@ fn folder(paths: &StudioPaths, target: &Path) -> Result<(Layout, Option<String>)
 
 fn standard(paths: &StudioPaths) -> Result<(Layout, Option<String>), String> {
     let e = env();
+    super::recovery::require(&e)?;
     let home = resolve(&e).home.ok_or("standard: The Studio already keeps its things in the usual places.")?;
     let config = super::legacy_config_dir().ok_or("No configuration folder.")?;
     let (game, server) = running(paths);
@@ -455,6 +432,7 @@ pub fn to_standard(paths: &StudioPaths) -> Result<Journal, String> {
 }
 
 pub fn undo(paths: &StudioPaths) -> Result<String, String> {
+    super::recovery::require(&env())?;
     let (file, j) = current().ok_or("nothing: There is nothing to undo.")?;
     if j.phase == "copying" {
         cancel(&file)?;
@@ -504,7 +482,7 @@ mod tests {
     use crate::studio_home::layout::{folder_layout, standard_layout};
     use crate::studio_home::moving::Sources;
     use crate::studio_home::tests::{legacy_pc, no_space, put, tmp, Tmp};
-    use crate::studio_home::{answer, write_folder_record, zfile_in, FALLBACK_FILE, FOLDER_RECORD};
+    use crate::studio_home::{answer, write_folder_record, zfile_in, FALLBACK_FILE, FOLDER_RECORD, POINTER_FILE};
     use std::cell::Cell;
 
     const BOOK: &[&str] = &[moving::JOURNAL, STANDARD_JOURNAL, FALLBACK_FILE, POINTER_FILE, FOLDER_RECORD, adopt::LEGACY_RECORD];

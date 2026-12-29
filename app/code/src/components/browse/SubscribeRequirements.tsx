@@ -24,7 +24,8 @@ interface SubscribeRequirementsProps {
  */
 export const SubscribeRequirements: React.FC<SubscribeRequirementsProps> = ({ titles, chain, installed, onSubscribe, onRetry, onCancel }) => {
   const missing = useMemo(() => chain.items.filter((n) => n.found && !installed.has(n.workshop_id)), [chain, installed]);
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(missing.map((n) => n.workshop_id)));
+  const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
+  const picked = new Set(missing.map((n) => n.workshop_id).filter((id) => !excluded.has(id)));
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
     setRetrying(true);
@@ -36,7 +37,7 @@ export const SubscribeRequirements: React.FC<SubscribeRequirementsProps> = ({ ti
   };
   const size = missing.filter((n) => picked.has(n.workshop_id)).reduce((a, n) => a + n.file_size, 0);
   const toggle = (id: string) =>
-    setPicked((prev) => {
+    setExcluded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -90,7 +91,13 @@ export const SubscribeRequirements: React.FC<SubscribeRequirementsProps> = ({ ti
         {(chain.unread.length > 0 || chain.cut_short) && (
           <div className="pz-card-flat flex items-center gap-2 text-[11px] text-amber-200 bg-amber-950/40 border border-amber-800/50 rounded-md px-3 py-2">
             <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
-            <span className="flex-1">{chain.unread.length > 0 ? i18next.t('browse.requirements.unread', { count: chain.unread.length }) : i18next.t('browse.requirements.cutShort')}</span>
+            <div className="flex-1 min-w-0 max-h-36 overflow-y-auto break-words">
+              {chain.unread.length > 0 && i18next.t('browse.requirements.unread', { count: chain.unread.length })}
+              {Object.entries(chain.read_errors ?? {}).map(([id, reason]) => (
+                <div key={id} className="mt-1">{chain.items.find((item) => item.workshop_id === id)?.title || chain.asked.find((item) => item.workshop_id === id)?.title || id} · {reason}</div>
+              ))}
+              {chain.cut_short && <div>{i18next.t('browse.requirements.cutShort')}</div>}
+            </div>
             {chain.unread.length > 0 && (
               <button type="button" onClick={() => void retry()} disabled={retrying} className="flex items-center gap-1 px-2 py-1 rounded border border-amber-700/60 hover:bg-amber-900/40 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
                 <RefreshCw className={`w-3 h-3 ${retrying ? 'animate-spin' : ''}`} />{retrying ? i18next.t('browse.requirements.retrying', { count: chain.unread.length }) : i18next.t('browse.requirements.retry')}

@@ -119,6 +119,11 @@ describe('click outside', () => {
     expect(outsideRule('workshop')).toBe('minimise');
     expect(outsideRule('profile')).toBe('minimise');
     expect(outsideRule('help')).toBe('keep');
+    expect(outsideRule('doctor')).toBe('keep');
+    const doctor = {kind: 'doctor' as const, target: 'doctor', title: 'Doctor'};
+    const pinned = outsideClick(openWin(EMPTY_WINS, doctor, area));
+    expect(pinned.wins[0].state).not.toBe('minimised');
+    expect(openWin(pinned, doctor, area).wins).toHaveLength(1);
     const s = outsideClick(open(three(), 'help', 'help', true));
     expect(s.wins.map((w) => w.state)).toEqual(['minimised', 'minimised', 'minimised', 'normal']);
   });

@@ -25,6 +25,11 @@ export interface PerfMeasurement {
   fps_median: number;
   fps_low: number;
   frame_p95_ms: number | null;
+  interval_p95_upper_ms?: number | null;
+  metric_version?: number;
+  source?: string;
+  mode?: string;
+  gap_ms?: number;
   worst_ms: number | null;
   heap_peak_mb: number | null;
   ram_peak_mb: number | null;
@@ -69,7 +74,7 @@ export interface PerfProfile {
   trend: PerfTrend | null;
 }
 
-export type PerfSuggestionCode = 'measure_vanilla' | 'remeasure' | 'measure_profile' | 'turn_on_profiler' | 'trend' | 'top_mod' | 'all_good';
+export type PerfSuggestionCode = 'measure_vanilla' | 'remeasure' | 'measure_profile' | 'turn_on_profiler' | 'trend' | 'top_mod' | 'all_good' | 'inconclusive';
 
 export interface PerfSuggestion {
   code: PerfSuggestionCode;

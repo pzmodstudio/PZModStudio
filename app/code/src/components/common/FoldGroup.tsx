@@ -23,7 +23,8 @@ export const useFolds = (storageKey: string) => {
       }),
     [storageKey],
   );
-  return { folded: (id: string, byDefault: boolean) => isFolded(folds, id, byDefault), toggle };
+  const reveal = useCallback((id: string) => setFolds(prev => ({ ...prev, [id]: false })), []);
+  return { reveal, folded: (id: string, byDefault: boolean) => isFolded(folds, id, byDefault), toggle };
 };
 
 interface FoldGroupProps {

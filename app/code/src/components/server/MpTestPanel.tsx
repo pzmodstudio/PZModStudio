@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { reviewJava } from '../common/javaReview';
 import { useTranslation } from 'react-i18next';
 import { Cpu, FileText, FolderOpen, Loader2, MemoryStick, Play, RotateCcw, Server, Square, User, Users } from 'lucide-react';
 import { StudioPathsUI } from '../settings/SettingsModule';
@@ -132,7 +133,7 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server, develop
   const [excluded, setExcluded] = useState<ExcludedMod[]>([]);
   const { t } = useTranslation();
   const [status, setStatus] = useState<MpTestStatus | null>(null);
-  const [players, setPlayers] = useState(developer ? 2 : 1);
+  const [players, setPlayers] = useState(1);
   useEffect(() => {
     if (!developer) setPlayers(1);
   }, [developer]);
@@ -217,6 +218,7 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server, develop
   const start = async () => {
     setBusy('start');
     try {
+      if (!(await reviewJava({ paths, server }))) return;
       await TauriService.mpTestStart(paths, server, memoryGb, players, automation);
       void refresh();
     } catch (err) {
@@ -241,8 +243,9 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server, develop
 
 
   const running = (status?.processes.length ?? 0) > 0;
-  const needMb = memoryGb * 1024 + players * (status?.game_heap_mb ?? 6144);
-  const short = status && !running && status.pc_free_mb > 0 && needMb > status.pc_free_mb;
+  const needMb = memoryGb * 1024 + 1024 + players * ((status?.game_heap_mb ?? 6144) + 4096);
+  const available = Math.min(status?.pc_free_mb || Infinity, status?.commit_free_mb ?? Infinity);
+  const short = available < (running ? 1024 : needMb);
   const needsPrepare = players === 2 && status && !status.second_dir_ready;
 
   const card = (p: MpTestProcess) => <ProcessCard key={p.pid} paths={paths} p={p} onRestart={restart} restarting={restarting} />;
@@ -263,6 +266,7 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server, develop
           <Users className="w-4 h-4" aria-hidden="true" /> {t('servers.mpTest.title')}
         </div>
         <div>{developer ? t('servers.mpTest.what') : t('servers.mpTest.whatOne')}</div>
+        <div className="text-ink-3">{t('servers.mpTest.memoryAdvice')}</div>
         {developer && <div className="text-slate-400">{t('servers.mpTest.player2List')}</div>}
         <WhereThingsLive className="mt-1" />
       </div>
@@ -351,8 +355,9 @@ export const MpTestPanel: React.FC<MpTestPanelProps> = ({ paths, server, develop
       {status && (
         <div className={`text-[11px] ${short ? 'text-red-300' : 'text-slate-400'}`}>
           {t('servers.mpTest.pcMemory', { free: gb(status.pc_free_mb), total: gb(status.pc_total_mb) })}
+          {status.commit_free_mb != null && ' ' + t('servers.mpTest.commitFree', { free: gb(status.commit_free_mb) })}
           {!running && ' ' + t('servers.mpTest.needs', { need: gb(needMb) })}
-          {short && ' ' + t('servers.mpTest.notEnough')}
+          {short && ' ' + t(running ? 'servers.mpTest.pressure' : 'servers.mpTest.notEnough')}
         </div>
       )}
       {needsPrepare && <div className="text-[11px] text-amber-200">{t('servers.mpTest.prepareFirst')}</div>}

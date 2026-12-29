@@ -343,7 +343,7 @@
     "UI_StudioLink_modsReloaded": "Mods neu eingelesen: {1} installiert.",
     "UI_StudioLink_modsReloadedMore": "Mods neu eingelesen: {1} installiert, {2} mehr als vorher.",
     "UI_StudioLink_liveTitle": "PZ Mod Studio - live",
-    "UI_StudioLink_liveFps": "FPS {1}   Frame {2} ms   längster {3} ms (10 s)",
+    "UI_StudioLink_liveFps": "{1} Aktualisierungen/s   {2} ms   max {3} ms (10 s)",
     "UI_StudioLink_liveMem": "Java-Speicher {1} von {2} GB",
     "UI_StudioLink_liveMemNoLimit": "Java-Speicher {1} GB ({2} GB reserviert)",
     "UI_StudioLink_liveMemProcess": "Speicher des Spiels {1} GB",
@@ -364,7 +364,7 @@
     "UI_StudioLink_liveCost": "Dieses Overlay: {1} ms/s ({2})",
     "UI_StudioLink_liveShow": "Live-Overlay",
     "UI_StudioLink_liveHide": "Live-Overlay ausblenden",
-    "UI_StudioLink_liveTip": "FPS, Speicher, die Mods mit der meisten Lua-Zeit und die Lua-Fehler dieser Sitzung, über dem Spiel. Eine Taste dafür: Einstellungen > Mods > PZ Mod Studio Link.",
+    "UI_StudioLink_liveTip": "Aktualisierungen/s, Speicher, die Mods mit der meisten Lua-Zeit und die Lua-Fehler dieser Sitzung, über dem Spiel. Eine Taste dafür: Einstellungen > Mods > PZ Mod Studio Link.",
     "UI_StudioLink_liveKeyName": "Live-Overlay zeigen / ausblenden",
-    "UI_StudioLink_liveKeyTip": "FPS, Speicher, die Mods mit der meisten Lua-Zeit und die Lua-Fehler der Sitzung, über dem Spiel. Standardmäßig keine Taste: Wähle eine, die das Spiel nicht nutzt."
+    "UI_StudioLink_liveKeyTip": "Aktualisierungen/s, Speicher, die Mods mit der meisten Lua-Zeit und die Lua-Fehler der Sitzung, über dem Spiel. Standardmäßig keine Taste: Wähle eine, die das Spiel nicht nutzt."
 }

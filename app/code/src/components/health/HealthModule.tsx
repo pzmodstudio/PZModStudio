@@ -1,10 +1,18 @@
+import { authorWithEvidence } from '../doctor/useGameplay';
+import { LauncherWatch } from './LauncherWatch';
+import { GuardianPanel } from './GuardianPanel';
+import { GuardianLiveDoctor } from '../guardianLive/LiveView';
+import { GuardianScanPanel } from './GuardianScan';
+import { pickChoice, SAVED_KEY } from '../builds/gameBuilds';
+import { reviewJava } from '../common/javaReview';
+import './pilot.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { busyAttr, findingAttrs } from '../../theme/stateAttrs';
 import { JudgedBuildBar } from '../builds/JudgedBuildBar';
 import { judgedShown } from '../builds/judged';
 import { ModStar } from '../common/Starred';
 import { MenuItem, menuSubjectProps } from '../common/ContextMenu';
-import { Activity, ArrowRight, ClipboardList, CheckCircle2, Film, Gamepad2, Gauge, GitMerge, HardDrive, HeartPulse, ListChecks, Loader2, MemoryStick, MessageSquare, RefreshCw, Rocket, Server, ShieldCheck, Stethoscope, Timer, Wand2, X } from 'lucide-react';
+import { ArrowRight, ClipboardList, CheckCircle2, Film, Gamepad2, Gauge, GitMerge, HardDrive, HeartPulse, ListChecks, Loader2, MemoryStick, MessageSquare, RefreshCw, Rocket, Server, ShieldCheck, Stethoscope, Timer, Wand2, X } from 'lucide-react';
 import { HealthFix, HealthIssue, HealthReport, IssueState, ModInfo, CatalogModSummary, SaveSummary, GameMemory, HuntEstimate, TranslatedErrorCard } from '../../types';
 import { STATE_STYLE, UNDO_ACTIONS, dismissShown, fixesShownFor, issueStateOf, scopeOfIssue, SCOPE_CHIP } from '../../utils/issueState';
 import { StudioPathsUI } from '../settings/SettingsModule';
@@ -20,9 +28,10 @@ import type { HealthChanges } from '../../utils/healthChanges';
 import type { HealthListTarget } from '../../utils/healthList';
 import { useServerList } from './useServerList';
 import { SECTIONS, SECTION_TABS, useHealthTabs } from './useHealthTabs';
-import { DiagSection, GameLivePanel, LearnedLine, ServerLivePanel, RunningLines } from './DiagnosticsPanels';
-import { AskDoctor } from '../doctor/AskDoctor';
-import { DiaryPeek } from '../doctor/DoctorDiary';
+import { DiagSection, ServerLivePanel, RunningLines } from './DiagnosticsPanels';
+import { GuidedGoals } from '../doctor/GuidedGoals';
+import { doctorConflict } from '../doctor/doctorSnapshot';
+import { DoctorHistory } from '../doctor/DoctorHistory';
 import { NextStepShows } from './nextStepShown';
 import { HuntLive } from './HuntLive';
 import { usePlayReport } from './usePlayReport';
@@ -53,6 +62,7 @@ import { revealNow, sayNotFound } from '../common/goTo';
 import { STATE_TONE, TONE } from '../../theme/ui-browse';
 import { ask } from '../common/ask';
 import { FoldGroup, useFolds } from '../common/FoldGroup';
+import { caseLabels } from './caseLabels';
 import { runsBy } from '../../utils/foldGroups';
 import { MoreDetails } from '../common/MoreDetails';
 import { CycleSection } from '../whatsnew/cycle/CycleSection';
@@ -63,13 +73,21 @@ import { useGameBuilds } from '../builds/useGameBuilds';
 import { useUpdateCycle } from '../whatsnew/cycle/useUpdateCycle';
 import { useDeveloper } from '../../hooks/useDeveloper';
 import { useChecks, Check } from '../../services/didItWork';
-import { diagGroups, foldForced, foldToggled, groupCount, groupFolded, todoCount, DiagGroup, DiagGroups, WaitCard } from '../../utils/diagGroups';
+import { PaperGuard } from './PaperGuard';
+import { LuaLimitCard } from './LuaLimitCard';
+import { CompanionDogs } from './CompanionDogs';
+import { StorageFamily } from './StorageFamily';
+import { GROUP_ORDER, STATE_OF_GROUP, diagGroups, foldForced, foldToggled, groupCount, groupFolded, todoCount, DiagGroup, DiagGroups, WaitCard } from '../../utils/diagGroups';
 import { modsVerdict, nextStep, openCycle, preReleaseCall, topVerdict } from '../../utils/diagNext';
 import { PreReleaseCard } from './PreReleaseCard';
 import { bannerState, clock, fixUndo, nextIdeaFor, recentlyFixed, stillReason, stillThere } from '../../utils/fixCheck';
 import { DiagVerdict } from './DiagVerdict';
 import { NextStepCard, NextStepView } from './NextStepCard';
 import { FindingGroups } from './FindingGroups';
+import { useCardReview } from './useCardReview';
+import { DraftPreview, type Draft } from './DraftPreview';
+import { assistantDraft } from './healthDraft';
+import { draftWords } from './draftWords';
 import { WaitingAuthorCard } from './WaitingAuthorCard';
 import { DidItWork } from './DidItWork';
 import { PathsMissing } from '../common/PathsMissing';
@@ -86,6 +104,7 @@ interface HealthModuleProps {
   /** The step of the check under way (useModHealth): said in words above the page. */
   checkStage?: 'quick' | 'full' | 'scripts' | null;
   onRecheck: () => void;
+  onRefreshCards: () => Promise<HealthReport | null>;
   /** When the profile's last full check ended (ms), and what changed since (null: nothing known). */
   checkedAt?: number | null;
   changes?: HealthChanges | null;
@@ -114,7 +133,6 @@ interface HealthModuleProps {
   focusTab?: HealthTab | null;
   onFocusTabHandled?: () => void;
   /** The Doctor, shown on the front page. */
-  doctor?: React.ReactNode;
   errorCards?: TranslatedErrorCard[];
   /** Opens the Servers screen (to start a server). */
   onGoServers?: () => void;
@@ -133,7 +151,7 @@ interface HealthModuleProps {
  * row on every tab says one of those four states (`issueStateOf`), the same words the Mod List
  * uses. Conflicts (which mod's file or item wins) and Security keep tabs of their own.
  */
-export type HealthTab = 'home' | 'problems' | 'conflicts' | 'security' | 'audit' | 'modtime' | 'live' | 'performance' | 'memory' | 'boot' | 'frames' | 'disk' | 'server';
+export type HealthTab = 'home' | 'problems' | 'conflicts' | 'security' | 'audit' | 'modtime' | 'performance' | 'memory' | 'boot' | 'frames' | 'disk' | 'server';
 /** The tabs that are lists of findings. */
 type ListTab = 'problems' | 'conflicts' | 'security';
 const isListTab = (tab: HealthTab): tab is ListTab => tab === 'problems' || tab === 'conflicts' || tab === 'security';
@@ -145,7 +163,6 @@ const TAB_ICON: Record<HealthTab, React.ElementType> = {
   security: ShieldCheck,
   audit: ClipboardList,
   modtime: Timer,
-  live: Activity,
   performance: Gauge,
   memory: MemoryStick,
   boot: Rocket,
@@ -157,10 +174,8 @@ const TAB_ICON: Record<HealthTab, React.ElementType> = {
 const GROUP_CODES = new Set(['compatible_copy_unneeded', 'compatible_copy', 'workshop_copy_by_hand', 'workshop_copy_stale', 'workshop_copy_kept']);
 /** The sections the player folded, by tab and section. */
 const COLLAPSED_KEY = 'pz_health_collapsed';
-/** Two mods giving the same file, item, recipe or text: the game uses one, which one is your call. */
-const CONFLICT_CODE = /^(file_conflict|script_definition|translation|definition)/;
 
-/** A row of a section: one issue, or several of one code shown as one card. */
+
 type SectionItem = { kind: 'one'; issue: HealthIssue } | { kind: 'group'; code: string; issues: HealthIssue[] };
 /**
  * Which rows are one card: copies across mods by code; a mod's known issues by mod (the index
@@ -192,18 +207,20 @@ const groupItems = (issues: HealthIssue[]): SectionItem[] => {
   return out;
 };
 
-export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report: profileReport, checking: profileChecking, checkStage: profileStage = null, onRecheck: profileRecheck, checkedAt: profileCheckedAt = null, changes: profileChanges = null, onApplyModList, onModsChanged, onOpenMerger, onUpdatePatch, onOpenInBrowser, onSearchInBrowser, focusIssue = null, onFocusHandled, profileName = null, profileId = null, catalog = [], focusTab = null, onFocusTabHandled, doctor, errorCards = [], onGoServers, onShowInModList, onToggleMod, onOpenPage }) => {
-  const { t } = useTranslation();
+export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report: profileReport, checking: profileChecking, checkStage: profileStage = null, onRecheck: profileRecheck, onRefreshCards, checkedAt: profileCheckedAt = null, changes: profileChanges = null, onApplyModList, onModsChanged, onOpenMerger, onUpdatePatch, onOpenInBrowser, onSearchInBrowser, focusIssue = null, onFocusHandled, profileName = null, profileId = null, catalog = [], focusTab = null, onFocusTabHandled, errorCards = [], onGoServers, onShowInModList, onToggleMod, onOpenPage }) => {
+  const { t, i18n } = useTranslation();
   const { tm } = useModeText();
-  const { servers, listTarget, setListTarget, serverIds, report, checking, checkStage, onRecheck, serverDiff, serverBusy, writeProfileToServer, takeOffServer } = useServerList({
+  const { refreshServerCards, servers, listTarget, setListTarget, serverIds, report, checking, checkStage, onRecheck, serverDiff, serverBusy, writeProfileToServer, takeOffServer } = useServerList({
     t, paths, mods, profileReport, profileChecking, profileStage, profileRecheck, profileName, say: (what) => say(what), nameOf: (id) => nameOf(id),
   });
   const onServer = listTarget.kind === 'server';
+  const guardianIds = useMemo(() => mods.filter(m => m.enabled).map(m => m.mod_id), [mods]);
   const diag = useMemo(() => diagGroups(report?.issues ?? []), [report]);
-  const checks = useChecks(paths);
+  const checks = useChecks(paths, profileId);
   const cycle = useUpdateCycle(paths, true);
   const builds = useGameBuilds(paths, true, 30000, 3000);
   const playReport = usePlayReport(paths, mods, profileReport, builds.view);
+  const selectedBuild = pickChoice(builds.view, localStorage.getItem(SAVED_KEY));
   const playVerdict = useMemo(() => (playReport ? modsVerdict(playReport.issues) : null), [playReport]);
   const dev = useDeveloper();
   const [notNow, setNotNow] = useState<ReadonlySet<string>>(new Set());
@@ -242,7 +259,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       live = false;
     };
   }, [paths, checks]);
-  const huntHandlers = useMemo(() => ({ onShowInModList, onToggleMod, onModsChanged }), [onShowInModList, onToggleMod, onModsChanged]);
+  const scope = useMemo(() => profileId ? { id: profileId, name: profileName || profileId, dir: paths.user_zomboid_dir } : undefined, [profileId, profileName, paths.user_zomboid_dir]);
+  const huntHandlers = useMemo(() => ({ onShowInModList, onToggleMod, onModsChanged, scope }), [onShowInModList, onToggleMod, onModsChanged, scope]);
   /**
    * Alternatives of one Workshop item switched on together (a profile made from a collection
    * before the Studio picked one of each): the ones to switch off, keeping one per group as a
@@ -306,6 +324,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         return;
       }
       scrolledFor.current = target;
+      const container = el.closest('details');
+      if (container) container.open = true;
       revealNow(el);
       window.clearTimeout(unlight.current);
       unlight.current = window.setTimeout(focusDone, 2500);
@@ -318,7 +338,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     doneAt, done, setDone, say,
     compatBusy, compatResult, setCompatResult, mergeBusy, mergeResult, setMergeResult,
     mergeFiles, removeCompatibleCopies, adoptCopies, recopyAll,
-    markPending, unmarkPending, isPending, noteFixes, copyAuthorSuggestion,
+    markPending, unmarkPending, isPending, noteFixes, authorSuggestion,
     handleFix, handleFixes, undoFix,
   } = useHealthFixes({ paths, mods, report, checking, checks, onServer, profileCheckedAt, nameOf, onRecheck, onModsChanged, onApplyModList, onOpenMerger, onUpdatePatch, onOpenInBrowser, onSearchInBrowser });
   const anyStill = checks.some((c) => c.target.kind === 'fix' && c.recheck === 'still');
@@ -347,6 +367,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       })`
     : '';
   const changes = onServer ? null : profileChanges;
+  const review = useCardReview(onServer ? refreshServerCards : onRefreshCards, checking, listTarget.kind === 'server' ? 'server:' + listTarget.name : 'profile:' + profileId, changes);
   const changesSaid = changes
     ? [
         changes.list && t('health.lastCheck.list'),
@@ -378,7 +399,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   /** How sure the finding is (seen in the log / the game's rule / a suspicion), as a small chip. */
   const certaintyChip = (issue: HealthIssue) => {
     const c = certaintyOf(issue);
-    const tone = c === 'seen' ? 'border-red-700/70 text-red-300' : c === 'verified' ? 'border-amber-700/70 text-amber-300' : c === 'rule' ? 'border-slate-600 text-slate-300' : 'border-violet-700/60 text-violet-300';
+    const tone = c === 'seen' ? 'border-red-700/70 text-red-300' : c === 'verified' ? 'border-amber-700/70 text-amber-300' : c === 'rule' ? 'border-line-soft text-ink-3' : 'border-violet-700/60 text-violet-300';
     return (
       <span className={`shrink-0 text-[9px] font-bold uppercase tracking-wide px-1.5 py-px rounded border ${tone}`} title={t(`health.certainty.${c}.title`)}>
         {t(`health.certainty.${c}.word`)}
@@ -397,33 +418,18 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   };
 
   /** A finding's words: Simple says the mods by their names alone, Complete as written (names and ids). */
-  const shownText = (issue: HealthIssue) => plainIssueText(issue, nameOf, simple);
+  const shownText = (issue: HealthIssue) => issue.params?.variant === 'server_range' ? issueText(issue) : plainIssueText(issue, nameOf, simple);
 
-  /** One warning, with what to ask, for any chat assistant (pasted; no key needed). */
-  const copyForAssistant = async (issue: HealthIssue) => {
-    const describe = (id: string) => {
-      const m = mods.find((x) => x.mod_id === id);
-      if (!m) return id;
-      const bits = [`${m.name} (id ${m.mod_id}`];
-      if (m.version) bits.push(`version ${m.version}`);
-      if (m.workshop_id) bits.push(`Workshop ${m.workshop_id}`);
-      return bits.join(', ') + ')';
-    };
-    const lines = [
-      t('assistant.healthAsk'),
-      '',
-      `Project Zomboid ${report?.game_version ?? ''}, ${report?.active_count ?? '?'} mods on`.trim(),
-      `Diagnostics: ${issue.severity} ${issue.code}`,
-      issue.mod_id ? `Mod: ${describe(issue.mod_id)}` : '',
-      issue.related.length ? `Also involved: ${issue.related.map(describe).join('; ')}` : '',
-      '',
-      // Once, in the player's language (the code above says exactly which finding it is).
-      issueText(issue),
-      issue.fixes.length ? `\nPZ Mod Studio offers: ${issue.fixes.map((f) => f.action).join(', ')}` : '',
-    ].filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== ''));
-    await navigator.clipboard.writeText(lines.join('\n'));
-    say(t('assistant.copied'));
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const words = draftWords(i18n.language);
+  const previewForAssistant = (issue: HealthIssue) => {
+    const state = issueStateOf(issue);
+    const choices = fixesShownFor(state, fixesOf(issue).fixes).map((fix) => labelOf(issue, fix));
+    const text = assistantDraft(issue, report, mods, onServer, i18n.language,
+      t(`health.state.${state}.title`), t(`health.certainty.${certaintyOf(issue)}.word`), issueText(issue), choices);
+    setDraft({ kind: 'assistant', text });
   };
+  const previewForAuthor = (modId: string) => setDraft({ kind: 'author', load: async () => authorWithEvidence(paths, modId, await authorSuggestion(modId), t) });
   /** Names and ids a message may mention, set in bold. */
   const modWords = useMemo(() => mods.flatMap((m) => [m.name, m.mod_id]), [mods]);
 
@@ -462,7 +468,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   }, [report]);
 
   const tabOf = (i: HealthIssue): ListTab =>
-    i.code.startsWith('security_') ? 'security' : CONFLICT_CODE.test(i.code) || YOUR_CALL_CODES.has(i.code) ? 'conflicts' : 'problems';
+    i.code.startsWith('security_') ? 'security' : doctorConflict(i) ? 'conflicts' : 'problems';
   const byTab = useMemo(() => {
     const out: Record<ListTab, HealthIssue[]> = { problems: [], conflicts: [], security: [] };
     diag.shown.forEach((i) => out[tabOf(i)].push(i));
@@ -500,6 +506,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     const focusTab = simple ? 'problems' : tabOf(target);
     if (simple) setSimpleKeep(issueKey(target));
     setTab(focusTab);
+    kindFolds.reveal(`${focusTab}:${issueStateOf(target)}:${target.code}`);
     setCollapsed((prev) => ({ ...prev, [`${focusTab}:${issueStateOf(target)}`]: false }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
@@ -524,11 +531,32 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     const shown = new Set(simpleList.shown);
     return safeFixPlan(diag.shown, simple ? (i) => shown.has(i) : undefined);
   }, [diag, simple, simpleList]);
+  const sections = useMemo(() => ({
+    problems: { ...diagGroups(byTab.problems), waits: diag.waits },
+    conflicts: diagGroups(byTab.conflicts),
+    security: diagGroups(byTab.security),
+  }), [byTab, diag.waits]);
+  const [destination, setDestination] = useState<DiagGroup | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const jump = (id: ListTab, group: DiagGroup) => {
+    setCollapsed(prev => ({ ...prev, [id + ':' + STATE_OF_GROUP[group]]: false }));
+    setDestination(group);
+    pickTab(id);
+  };
+  useEffect(() => {
+    if (!destination || !isListTab(tab)) return;
+    const frame = requestAnimationFrame(() => {
+      const node = listRef.current?.querySelector<HTMLElement>('[data-group="' + destination + '"]');
+      if (node) revealNow(node);
+      node?.querySelector('button')?.focus({ preventScroll: true });
+      setDestination(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [destination, tab]);
   const listGroups = useMemo(() => {
     if (!isListTab(tab)) return null;
-    const d = diagGroups(simple ? simpleList.shown : byTab[tab]);
-    return tab === 'problems' && !simple ? { ...d, waits: diag.waits } : d;
-  }, [byTab, tab, simple, simpleList, diag]);
+    return simple ? diagGroups(simpleList.shown) : sections[tab];
+  }, [sections, tab, simple, simpleList]);
 
   const fixesOf = (issue: HealthIssue) => offeredFixes(issue, mods, listTarget);
   const labelOf = (issue: HealthIssue, fix: HealthFix) =>
@@ -583,7 +611,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             onSelect: () => (enableThenMove ? handleFixes(applicable, [issue]) : handleFix(fix, issue)),
           }))),
           ...(issue.mod_id && onShowInModList ? [{ label: t('modItem.showInModList'), icon: ListChecks, separatorBefore: true, onSelect: () => onShowInModList(issue.mod_id!) }] : []),
-          ...(!simple ? [{ label: t('assistant.copy'), icon: MessageSquare, onSelect: () => void copyForAssistant(issue) }] : []),
+          ...(!simple ? [{ label: t('assistant.copy'), icon: MessageSquare, onSelect: () => previewForAssistant(issue) }] : []),
         ])}
         className={`group/row pz-card pz-card-s ${STATE_TONE[state]} flex items-start gap-3 p-3 border ${style.card} ${isPending(issue) ? 'opacity-60' : ''}`}
       >
@@ -598,13 +626,14 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                 {nameOf(issue.mod_id)}
               </span>
             )}
-            <span className="pz-row-problem text-[12px] font-semibold text-amber-200 truncate shrink-0 max-w-[45%]">{kindLabel(issue.code)}</span>
+            <span className={`pz-row-problem text-[12px] font-semibold ${state === 'info' ? 'text-slate-300' : 'text-amber-200'} truncate shrink-0 max-w-[45%]`}>{kindLabel(issue.params?.variant === 'server_range' ? 'workshop_copy_stale' : issue.code)}</span>
             {(() => {
               const m = issue.mod_id && !issue.mod_id.startsWith('Z_PZModStudio_') ? mods.find((x) => x.mod_id === issue.mod_id && !x.not_installed) : undefined;
               return m ? <ModStar userZomboidDir={paths.user_zomboid_dir} mod={m} /> : null;
             })()}
           </div>
           <RichText text={shownText(issue)} mods={modWords} foldAt={200} className="text-xs text-slate-300 leading-relaxed" />
+          {issue.params?.variant === 'server_range' && <MoreDetails>{[...new Set(report?.issues.filter(i => i.code === 'dependency_unavailable' && i.params?.culprit === issue.params?.mod).map(i => nameOf(i.mod_id ?? '')))].join(', ')}</MoreDetails>}
           {!simple && issueText(issue) !== shownText(issue) && <MoreDetails>{issueText(issue)}</MoreDetails>}
           {(() => {
             const still = isPending(issue) ? null : stillThere(checks, issueKey(issue));
@@ -645,12 +674,18 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             {dev && <span className="pz-mono text-[10px] font-mono text-slate-500">{issue.code}</span>}
             <button
               type="button"
-              onClick={() => void copyForAssistant(issue)}
+              onClick={() => previewForAssistant(issue)}
               className="flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-200 cursor-pointer"
-              title={t('assistant.copyTitle')}
+              title={words.open}
             >
               <MessageSquare className="w-3 h-3" aria-hidden="true" /> {t('assistant.copy')}
             </button>
+            {issue.code === 'compatible_copy' && issue.mod_id && !issue.own_mod && (
+              <button type="button" title={words.author} className="text-[10px] text-info-300 hover:text-ink-1 cursor-pointer"
+                onClick={() => previewForAuthor(issue.mod_id!)}>
+                {t('health.authorNote.button')}
+              </button>
+            )}
           </div>}
           {!simple && issue.details && issue.details.length > 0 && (
             <details className="mt-1.5">
@@ -723,6 +758,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             })}
           </div>
         )}
+        {review.findings([issue])}
       </div>
     );
   };
@@ -810,6 +846,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               ))}
             </div>
           )}
+          {review.findings(issues)}
         </div>
       );
     }
@@ -843,6 +880,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               </ul>
             </details>
           </div>
+          {review.findings(issues)}
         </div>
       );
     }
@@ -868,10 +906,10 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     };
     const firstFix = bulkFixes[0];
     const bulk = bulkAction !== null;
+    const [, cases, show, hide] = caseLabels(i18n.language);
     return (
       <div
         key={key}
-        data-issue-key={bulk ? issueKey(issues[0]) : undefined}
         {...findingAttrs(issues, state)}
         className={`pz-card pz-card-s ${STATE_TONE[state]} flex items-start gap-3 p-3 border ${style.card}`}
       >
@@ -880,12 +918,17 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
           <span className={`pz-label pz-stamp-s inline-block text-[10px] font-bold uppercase tracking-wide ${style.label}`}>{t(`health.state.${state}.word`)}</span> {scopeChip(code)}
           <div className="text-[12.5px] font-bold text-slate-100">{t(`health.group.${code}.title`, { count: issues.length })}</div>
           <div className="pz-body text-xs text-slate-300 leading-relaxed">{t(`health.group.${code}.body`)}</div>
+          <details className="group/cases mt-1.5">
+            <summary className="text-xs text-info-300 cursor-pointer">
+              <span className="group-open/cases:hidden">{show}</span><span className="hidden group-open/cases:inline">{hide}</span> · {cases} {issues.length}
+            </summary>
           {bulk ? (
             <>
-              <div className="pz-body text-xs text-slate-200 mt-1">
-                {issues.slice(0, 15).map((i) => nameOf(i.mod_id ?? '')).join(', ')}
-                {issues.length > 15 && <span className="text-slate-400">{t('health.group.andMore', { count: issues.length - 15 })}</span>}
-              </div>
+              <ul className="mt-1.5 flex flex-col gap-1">
+                {issues.map((i, n) => (
+                  <li key={n} data-issue-key={issueKey(i)} data-issue-code={`${i.code}|${i.mod_id ?? ''}`} className="pz-body text-xs text-ink-2 border-b border-line-soft px-1 py-1 break-words">{nameOf(i.mod_id ?? '')}</li>
+                ))}
+              </ul>
               {(() => {
                 const servers = Array.from(new Set(issues.flatMap((i) => (i.params?.servers ? i.params.servers.split(', ') : []))));
                 return servers.length > 0 ? <div className="text-[11px] text-amber-200/90 mt-1">{t('health.group.usedByServers', { servers: servers.join(', ') })}</div> : null;
@@ -906,8 +949,8 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                     {i.code === 'compatible_copy' && i.mod_id && !i.own_mod && (
                       <button
                         type="button"
-                        onClick={() => void copyAuthorSuggestion(i.mod_id!)}
-                        title={t('health.authorNote.title')}
+                        onClick={() => previewForAuthor(i.mod_id!)}
+                        title={words.author}
                         className="ml-auto px-2 py-0.5 rounded text-[10px] text-sky-300 hover:text-sky-100 border border-sky-800/70 hover:bg-sky-900/40 cursor-pointer shrink-0"
                       >
                         {t('health.authorNote.button')}
@@ -930,6 +973,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               })}
             </ul>
           )}
+          </details>
           {bulk && firstFix && (
             <div className="pz-quiet flex items-start gap-1.5 mt-1 text-[11px] text-slate-400">
               <ArrowRight className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
@@ -950,31 +994,41 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
             {t(`health.group.${code}.button`, { count: bulkFixes.length })}
           </button>
         )}
+        {review.findings(issues)}
       </div>
     );
   };
 
+  const findingRows = (issues: HealthIssue[]) => runsBy(groupItems(issues), (item) => (item.kind === 'one' ? item.issue.code : null));
   const renderRows = (issues: HealthIssue[], state: IssueState, key: string) =>
-    runsBy(groupItems(issues), (item) => (item.kind === 'one' ? item.issue.code : null)).map((run, idx) => {
+    findingRows(issues).map((run, idx) => {
       const one = (item: SectionItem, n: number) =>
         item.kind === 'group' ? renderGroup(item.code, item.issues, state, `${item.code}-${n}`) : renderIssue(item.issue, state, `${item.issue.code}-${item.issue.mod_id}-${n}`);
       if (run.kind === 'one') return one(run.item, idx);
       const id = `${key}:${run.key}`;
       const names = run.items.flatMap((i) => (i.kind === 'one' && i.issue.mod_id ? [nameOf(i.issue.mod_id)] : []));
       return (
-        <FoldGroup key={id} title={kindLabel(run.key)} count={run.items.length} names={names.slice(0, 6)} folded={kindFolds.folded(id, true) && run.key !== target?.code} onToggle={() => kindFolds.toggle(id, true)} className="pl-3 border-l-2 border-slate-700/60">
+        <FoldGroup key={id} title={kindLabel(run.key)} count={run.items.length} names={names.slice(0, 6)} folded={kindFolds.folded(id, true)} onToggle={() => kindFolds.toggle(id, true)} className="pl-3 border-l-2 border-slate-700/60">
           {run.items.map((item, n) => one(item, idx * 1000 + n))}
         </FoldGroup>
       );
     });
   const fixedNow = recentlyFixed(checks, nowTick).filter((c) => (report?.issues ?? []).every((i) => issueKey(i) !== c.target.extra?.issue_key));
+  const categories = ['problems', 'conflicts', 'security'] as const;
+  const casesFor = (id: ListTab, g: DiagGroup) => groupCount(sections[id], g) + (id === 'problems' && g === 'handled' ? fixedNow.length : 0);
   const groupProps = (scope: string, data: DiagGroups, only?: DiagGroup[]) => ({
     scope,
     data,
     only,
+    countRows: (issues: HealthIssue[]) => findingRows(issues).length,
     renderItems: renderRows,
-    renderWait: (w: WaitCard) => <WaitingAuthorCard paths={paths} wait={w} nameOf={nameOf} />,
-    calls: scope === 'home' && preCall ? [<PreReleaseCard key={preCall.cycle.key} call={preCall} onOpenSteps={() => showCycles(preCall.cycle.key)} />] : [],
+    renderWait: (w: WaitCard) => <WaitingAuthorCard paths={paths} wait={w} nameOf={nameOf} profileId={profileId} catalog={catalog} recheck={review.findings([w.culprit, ...w.dependents])} />,
+    calls: scope === 'home' && preCall ? [<PreReleaseCard key={preCall.cycle.key} call={preCall} recheck={review.button('cycle', async () => {
+      const next = await cycle.read();
+      if (!next) return 'failed';
+      const call = preReleaseCall(next);
+      return !call ? 'gone' : call.cycle.key === preCall.cycle.key && call.notReady === preCall.notReady ? 'same' : 'updated';
+    })} onOpenSteps={() => showCycles(preCall.cycle.key)} />] : [],
     fixed: scope === 'problems' || scope === 'home' ? fixedNow : [],
     fixedLabel: (c: Check) => `${nameOf(c.target.extra?.about ?? c.target.mod_id)}: ${kindLabel(c.target.code)}`,
     onUndo: undoFix,
@@ -1034,7 +1088,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
     return {
       key: step.key,
       counter: t('diag.next.of', { n: step.index, total: step.total }),
-      title: `${issue.mod_id ? `${nameOf(issue.mod_id)}: ` : ''}${kindLabel(issue.code)}`,
+      title: `${issue.mod_id ? `${nameOf(issue.mod_id)}: ` : ''}${kindLabel(issue.params?.variant === 'server_range' ? 'workshop_copy_stale' : issue.code)}`,
       body: shownText(issue),
       effect: primary ? tm(effectKey(primary)) : undefined,
       doLabel: primary ? labelOf(issue, primary) : t('diag.next.show'),
@@ -1060,7 +1114,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
 
   /** The tabs of the part in front (none on the front page). */
   const renderSubTabs = () => (
-  <div role="tablist" className="flex items-end gap-1 border-b border-slate-800">
+  <div role="tablist" className="pz-tabs pz-subtabs diag-secondary flex flex-wrap items-end gap-1 border-b border-line-hi">
     {(section === 'home' || (simple && section === 'mods') ? [] : SECTION_TABS[section]).map((id) => {
       const Icon = TAB_ICON[id];
       const count = tabCount[id];
@@ -1082,7 +1136,6 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
                 security: 'health.tab.security',
                 audit: 'health.tab.audit',
                 modtime: 'health.tab.modtime',
-                live: 'health.tab.live',
                 memory: 'health.tab.memory',
                 boot: 'health.tab.boot',
                 frames: 'health.tab.frames',
@@ -1104,7 +1157,9 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
   );
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
+    <div className="pz-renew diag-pilot flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
+      {draft && <DraftPreview draft={draft} onClose={() => setDraft(null)} />}
+      {review.notice}
       <Panel className="overflow-hidden shrink-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
           <DiagVerdict
@@ -1290,11 +1345,11 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       )}
 
       {/* The parts: front page, mods, the game, the server */}
-      {!(simple && section === 'home') && <div role="tablist" data-bank="sections" className="flex flex-wrap items-center gap-1.5">
+      {!(simple && section === 'home') && <div role="tablist" data-bank="sections" className="pz-tabs flex flex-wrap items-end gap-1 border-b border-line-hi">
         {(simple ? (['home', 'mods', ...(section === 'game' || section === 'server' ? [section] : [])] as const) : (['home', ...SECTIONS] as const)).map((sec) => {
           const Icon = SECTION_ICON[sec];
           const active = section === sec;
-          const todo = sec === 'mods' ? (simple ? actCount(diag.shown) : todoCount(diag.shown) + diag.waits.length) : 0;
+          const todo = sec === 'mods' ? (simple ? actCount(diag.shown) : todoCount(diag.shown)) : 0;
           return (
             <button
               key={sec}
@@ -1303,9 +1358,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               aria-selected={active}
               onClick={() => openSection(sec)}
               data-help={{ home: 'health.part.overview', mods: 'health.part.mods', game: 'health.part.game', server: 'health.part.server' }[sec]}
-              className={`pz-seg pz-seg-s flex items-center gap-2 px-4 py-2 text-sm font-bold border cursor-pointer transition ${
-                active ? 'bg-sky-900/40 border-sky-600 text-sky-100' : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:text-slate-200 hover:border-slate-600'
-              }`}
+              className={`pz-seg pz-seg-s flex items-center gap-2 px-3 py-2 text-xs font-bold border border-b-0 -mb-px cursor-pointer ${active ? 'bg-slate-900 border-slate-700 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
             >
               <Icon className="w-4 h-4" aria-hidden="true" />
               {t(`diag.sections.${sec}`)}
@@ -1315,12 +1368,62 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         })}
       </div>}
 
+      {(section === 'home' || tab === 'memory') && <LauncherWatch settings={tab === 'memory' && section === 'game'} revision={JSON.stringify([profileId, profileCheckedAt, paths.pz_install_dir, section, tab])} />}
+      {section === 'home' && <GuardianScanPanel userZomboidDir={paths.user_zomboid_dir} />}
+      {section === 'home' && !onServer && profileId && onOpenPage && <GuardianLiveDoctor onOpen={() => onOpenPage('guardianLive')} />}
+      {section === 'home' && !onServer && profileId && <GuardianPanel userZomboidDir={paths.user_zomboid_dir}
+        trial={selectedBuild?.kind === 'steam' && selectedBuild.data === 'normal' && !selectedBuild.problem}
+        profileId={profileId} mods={guardianIds} revision={JSON.stringify([profileCheckedAt, paths.pz_install_dir, paths.workshop_dir])}
+        onReviewJava={() => void reviewJava({ paths, ids: guardianIds, manual: true })} />}
       {section === 'home' && (
         <>
           <NextStepShows.Provider value={nextShows}>
+          <div className="pz-grid diag-board">
           {homeBlocks(homeMode(simple, dev)).map((block) => (
             <React.Fragment key={block}>
-              {block === 'groups' && <FindingGroups {...groupProps('home', diag, simple ? (simpleCalls ? ['doNow', 'yourCall'] : ['doNow']) : undefined)} />}
+              {block === 'groups' && simple && <FindingGroups {...groupProps('home', diag, simpleCalls ? ['doNow', 'yourCall'] : ['doNow'])} />}
+              {block === 'groups' && !simple && <>
+                {preCall && groupProps('home', diag).calls}
+                {report && <div className="diag-summary">
+                  <h3 className="text-xs font-bold text-ink-3">{t('viewRuntime.summary')} · {caseLabels(i18n.language)[1]}</h3>
+                  <div className="pz-metrics">
+                    {GROUP_ORDER.map(g => {
+                      const state = STATE_OF_GROUP[g];
+                      const style = STATE_STYLE[state];
+                      const Icon = style.icon;
+                      const ids = categories.filter(id => casesFor(id, g));
+                      const count = ids.reduce((sum, id) => sum + casesFor(id, g), 0);
+                      return <div key={g} className={['pz-metric pz-card pz-card-s min-w-0 border p-3', style.card].join(' ')}>
+                        <div className="flex items-center gap-2 text-xs font-bold"><Icon aria-hidden="true" className={'w-4 h-4 shrink-0 ' + style.iconColor} />
+                          <span className={style.label}>{t('health.state.' + state + '.title')}</span>
+                          <strong className="ml-auto text-xl tabular-nums">{count}</strong>
+                        </div>
+                      </div>;
+                    })}
+                  </div>
+                  <div className="pz-categories">
+                    {categories.map(id => {
+                      const Icon = TAB_ICON[id];
+                      return <div key={id} className="pz-card pz-card-s min-w-0 border border-line-hi p-2">
+                        <button type="button" data-tone="neutral" onClick={() => pickTab(id)} className="pz-btn pz-btn-quiet flex w-full items-center gap-2 p-2 text-left text-xs font-bold">
+                          <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />{t('health.tabs.' + id)}
+                          <span className="ml-auto">{GROUP_ORDER.reduce((sum, g) => sum + casesFor(id,g), 0)} ›</span>
+                        </button>
+                        <div className="flex flex-wrap gap-1">
+                          {GROUP_ORDER.filter(g => casesFor(id,g)).map(g => {
+                            const state = STATE_OF_GROUP[g];
+                            return <button type="button" key={g} data-tone="neutral" onClick={() => jump(id,g)}
+                              className={'pz-btn pz-pill-s px-2 py-1 text-xs ' + STATE_STYLE[state].chip}>
+                              {t('health.state.' + state + '.title')} · {casesFor(id,g)} ›
+                            </button>;
+                          })}
+                        </div>
+                      </div>;
+                    })}
+                  </div>
+                </div>}
+              </>}
+              {block === 'groups' && simple && diag.waits.map((w) => <React.Fragment key={w.modId}>{groupProps('home', diag).renderWait(w)}</React.Fragment>)}
               {block === 'callCount' && (homeOptional > 0 || homeNothing > 0) && (
                 <div data-object="call-count" className="pz-quiet pz-card pz-card-s flex flex-wrap items-center gap-2 px-3 py-2 border border-line-soft bg-surface-base/50 text-[11px] text-ink-4">
                   <span className="flex-1 min-w-[240px]">{[homeOptional > 0 && t('diag.simple.optional', { count: homeOptional }), homeNothing > 0 && t('diag.simple.nothing', { count: homeNothing })].filter(Boolean).join(' · ')}</span>
@@ -1332,17 +1435,28 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
               {block === 'didItWork' && <DidItWork paths={paths} checks={checks} nameOf={nameOf} onUndo={undoFix} onNextIdea={nextIdea} nextIdeaOf={nextIdeaOf} ruleIds={dev} />}
               {block === 'cycles' && <CycleSection paths={paths} nameOf={nameOf} cycle={cycle} builds={builds.view} nextKey={step?.kind === 'cycle' ? step.key : null} />}
               {block === 'running' && <RunningLines paths={paths} onOpen={openSection} />}
-              {block === 'learned' && <LearnedLine paths={paths} report={report && { ...report, issues: diag.shown }} short={simple} ruleIds={dev} diary={simple ? undefined : <DiaryPeek paths={paths} nameOf={nameOf} />} />}
-              {block === 'doctor' && doctor}
-              {block === 'askDoctor' && <AskDoctor paths={paths} mods={mods} onShowInModList={onShowInModList} onToggleMod={onToggleMod} onOpenSection={openSection} onModsChanged={onModsChanged} />}
+              {block === 'doctor' && !onServer && scope && <GuidedGoals simple={simple} key={JSON.stringify([scope.dir, scope.id])} storage={JSON.stringify([scope.dir, scope.id])} mods={mods} report={profileReport ?? null} checked={profileCheckedAt} busy={profileChecking} inspect={setOwnFocus} recheck={profileRecheck} open={onOpenPage} />}
+              {block === 'doctor' && !onServer && scope && <DoctorHistory key={'history:' + scope.id} scope={scope} refresh={onModsChanged} />}
+              {block === 'doctor' && !onServer && profileId && mods.some(m => m.enabled && (m.mod_id === 'CompanionDogs' || m.mod_id.startsWith('PZMS_Dogs4222_'))) &&
+                <CompanionDogs key={'dogs:' + profileId} profile={profileId} stamp={profileCheckedAt} changed={onModsChanged} />}
+              {block === 'doctor' && !onServer && profileId &&
+                <StorageFamily key={'storage:' + profileId} profile={profileId} changed={onModsChanged} />}
+              {block === 'doctor' && !onServer && mods.some(m => m.enabled && ['Viewpoint','ViewpointAtmospherics','ViewpointInteractionOverhaul','VPInteractionOnly','ViewpointLivingProps','FishingView','ViewpointTrueWeathers'].includes(m.mod_id)) &&
+                <details className="rounded border border-line-soft p-2 text-sm">
+                  <summary className="cursor-pointer font-bold">{t('viewRuntime.tools')}</summary>
+                  {profileId && mods.some(m => m.enabled && m.mod_id === 'ViewpointAtmospherics') && <PaperGuard key={'paper-' + profileId} profile={profileId} changed={onModsChanged} />}
+                  <LuaLimitCard only={mods.some(m => m.enabled && m.mod_id === 'VPInteractionOnly')} key={profileId ?? ''} profile={profileId} active={mods.some(m => m.enabled && m.mod_id === 'ViewpointInteractionOverhaul')} stamp={profileCheckedAt} changed={onModsChanged} />
+                </details>}
             </React.Fragment>
           ))}
+          </div>
           </NextStepShows.Provider>
         </>
       )}
 
       {section === 'mods' && (
         <>
+      <div className="flex flex-wrap items-start justify-between gap-2">
       {servers.length > 0 && !(simple && listTarget.kind === 'profile') && (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]" role="group" data-menu-subject="choice">
           <span className="text-slate-400 mr-1">{t('health.list.checking')}</span>
@@ -1362,6 +1476,13 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
           })}
         </div>
       )}
+      {!onServer && profileId && !simple && (
+        <details className="diag-photos ml-auto">
+          <summary data-tone="neutral" className="pz-btn pz-pill-s cursor-pointer px-3 py-1 text-xs font-bold">{t('photos.title')}</summary>
+          <ProfilePhotos paths={paths} profile={{ id: profileId, name: profileName ?? profileId }} mods={mods} catalog={catalog} report={report} nameOf={nameOf} />
+        </details>
+      )}
+      </div>
       {onServer && (
         <div className="pz-body pz-note pz-surface-paper rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-[11px] text-slate-300 leading-relaxed">
           {t('health.list.serverNote', { name: listTarget.name, count: serverIds?.length ?? 0 })}
@@ -1408,9 +1529,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         </div>
       )}
 
-      {!onServer && profileId && !simple && (
-        <ProfilePhotos paths={paths} profile={{ id: profileId, name: profileName ?? profileId }} mods={mods} catalog={catalog} report={report} nameOf={nameOf} />
-      )}
+
 
       {renderSubTabs()}
 
@@ -1457,7 +1576,7 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
         </div>
       )}
 
-      {listGroups && <FindingGroups {...groupProps(tab, listGroups)} />}
+      {listGroups && <div ref={listRef}><FindingGroups {...groupProps(tab, listGroups)} /></div>}
       {simple && report && isListTab(tab) && (simpleList.optional > 0 || simpleList.nothingToDo > 0) && (
         <div className="pz-quiet pz-card pz-card-s flex flex-wrap items-center gap-2 px-3 py-2 border border-slate-800 bg-slate-900/50 text-[11px] text-slate-400">
           <span className="flex-1 min-w-[240px]">
@@ -1479,7 +1598,6 @@ export const HealthModule: React.FC<HealthModuleProps> = ({ paths, mods, report:
       )}
 
       {section === 'game' && renderSubTabs()}
-      {tab === 'live' && <GameLivePanel paths={paths} />}
       {tab === 'performance' && <PerformancePanel paths={paths} mods={mods} onModsChanged={onModsChanged} />}
       {tab === 'memory' && <MemoryPanel paths={paths} />}
       {tab === 'boot' && <BootTimePanel paths={paths} />}

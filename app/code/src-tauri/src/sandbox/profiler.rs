@@ -372,7 +372,7 @@ impl Owners {
 static LAST_REPORT: std::sync::Mutex<Option<(PathBuf, std::time::SystemTime, u64, ProfileReport)>> = std::sync::Mutex::new(None);
 
 fn report(z_dir: &Path, workshop_dir: &str, user_zomboid_dir: &str) -> Option<ProfileReport> {
-    let path = z_dir.join("Lua").join(OUTPUT_FILE);
+    let path = crate::live::measurement_path(z_dir,"pzmodstudio_profiler",OUTPUT_FILE)?;
     let meta = std::fs::metadata(&path).ok()?;
     let modified = meta.modified().ok()?;
     let age_secs = modified.elapsed().map(|d| d.as_secs()).unwrap_or(0);

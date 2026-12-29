@@ -9,7 +9,7 @@ Os seus saves do Project Zomboid e os backups deles. O Studio faz backup de um s
 
 ## Os saves de cada perfil
 
-Cada perfil tem os próprios saves. Um save pertence ao perfil que estava ativo da última vez que você o jogou com o Studio aberto; um save jogado sem o Studio só pertence a um perfil se os mods desse perfil forem exatamente os do save. Um save nunca é mudado para outro perfil.
+A etiqueta de perfil ajuda a filtrar a lista. Só é possível carregar mundos na pasta atual do jogo. Com o jogo fechado, troque de perfil para ver os mundos de outro perfil independente.
 
 - Esta tela mostra os saves do perfil ativo. **Mostrar todos (mais N)** adiciona os saves dos outros perfis e os sem perfil, cada um com uma etiqueta **Perfil: <nome>** ou **Sem perfil**. **Só os de <nome>** volta para os saves do perfil ativo.
 - O save de um servidor aparece com o endereço dele (`ip:port`) e uma etiqueta **Online**, e pertence ao perfil com que você entrou nesse servidor pela tela **Servidores** (o Link não roda num servidor, então o Studio se guia pela própria lista de servidores).

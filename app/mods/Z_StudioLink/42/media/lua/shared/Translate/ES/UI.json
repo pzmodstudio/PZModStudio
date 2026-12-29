@@ -343,7 +343,7 @@
     "UI_StudioLink_modsReloaded": "Mods leídos de nuevo: {1} instalados.",
     "UI_StudioLink_modsReloadedMore": "Mods leídos de nuevo: {1} instalados, {2} más que antes.",
     "UI_StudioLink_liveTitle": "PZ Mod Studio - en vivo",
-    "UI_StudioLink_liveFps": "FPS {1}   cuadro {2} ms   el más largo {3} ms (10 s)",
+    "UI_StudioLink_liveFps": "{1} actualizaciones/s   {2} ms   max {3} ms (10 s)",
     "UI_StudioLink_liveMem": "Memoria de Java {1} de {2} GB",
     "UI_StudioLink_liveMemNoLimit": "Memoria de Java {1} GB ({2} GB reservados)",
     "UI_StudioLink_liveMemProcess": "Memoria del juego {1} GB",
@@ -364,7 +364,7 @@
     "UI_StudioLink_liveCost": "Este panel: {1} ms/s ({2})",
     "UI_StudioLink_liveShow": "Panel en vivo",
     "UI_StudioLink_liveHide": "Ocultar panel en vivo",
-    "UI_StudioLink_liveTip": "FPS, memoria, los mods cuyo Lua tarda más y los errores de Lua de esta sesión, sobre el juego. Una tecla para él: Opciones > Mods > PZ Mod Studio Link.",
+    "UI_StudioLink_liveTip": "actualizaciones/s, memoria, los mods cuyo Lua tarda más y los errores de Lua de esta sesión, sobre el juego. Una tecla para él: Opciones > Mods > PZ Mod Studio Link.",
     "UI_StudioLink_liveKeyName": "Mostrar / ocultar el panel en vivo",
-    "UI_StudioLink_liveKeyTip": "FPS, memoria, los mods cuyo Lua tarda más y los errores de Lua de la sesión, sobre el juego. Sin tecla de fábrica: elegí una que el juego no use."
+    "UI_StudioLink_liveKeyTip": "actualizaciones/s, memoria, los mods cuyo Lua tarda más y los errores de Lua de la sesión, sobre el juego. Sin tecla de fábrica: elegí una que el juego no use."
 }

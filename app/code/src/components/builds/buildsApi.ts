@@ -7,7 +7,7 @@ import type { DataDirPlan, FreezePlanView, FreezeProgress, GameBuildsView, Launc
 export const BuildsApi = {
   view: (paths: StudioPathsUI) => invoke<GameBuildsView>('game_builds_view_cmd', { paths }),
   freezePlan: (paths: StudioPathsUI, dest: string | null) => invoke<FreezePlanView>('game_builds_freeze_plan_cmd', { paths, dest }),
-  freezeStart: (paths: StudioPathsUI, dest: string, hardlinks: boolean) => invoke<FreezeProgress>('game_builds_freeze_start_cmd', { paths, dest, hardlinks }),
+  freezeStart: (paths: StudioPathsUI, dest: string, hardlinks: boolean, expected: string) => invoke<FreezeProgress>('game_builds_freeze_start_cmd', { paths, dest, hardlinks, expected }),
   freezeProgress: () => invoke<FreezeProgress | null>('game_builds_freeze_progress_cmd'),
   freezeCancel: () => invoke<boolean>('game_builds_freeze_cancel_cmd'),
   check: (dir: string) => invoke<string[]>('game_builds_check_cmd', { dir }),

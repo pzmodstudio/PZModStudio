@@ -8,6 +8,7 @@ import type { StudioPathsUI } from '../settings/SettingsModule';
 import { useJobs } from '../../services/jobs';
 import { BRIDGE_AFTER_MOVE, BRIDGE_OPEN_EVENT } from '../../services/zomboidBridge';
 import { BridgeDialog } from './BridgeDialog';
+import { protectionWords } from '../builds/protection';
 
 /**
  * The Studio folder's one line at the top of the window, when there is something to say: a first
@@ -17,7 +18,7 @@ import { BridgeDialog } from './BridgeDialog';
  * Settings asks for it.
  */
 export const StudioHomeOffer: React.FC<{ paths: StudioPathsUI; quiet?: boolean }> = ({ paths, quiet = false }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<StudioHomeStatus | null>(null);
   const [dialog, setDialog] = useState<{ mode: StudioHomeMode; initial?: string | null } | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -96,6 +97,7 @@ export const StudioHomeOffer: React.FC<{ paths: StudioPathsUI; quiet?: boolean }
     }
   };
 
+  if (status?.recovery) return <div role="alert" className="p-2 text-warn-300 text-xs">{protectionWords(i18n.language).recovery(status.recovery)}</div>;
   const banner = !hidden && offer && offer !== 'welcome' && (
     <div role="status" className="flex flex-wrap items-center gap-3 px-4 py-2 bg-emerald-950/50 border-b border-emerald-800/60 text-xs text-emerald-50">
       <FolderTree className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />

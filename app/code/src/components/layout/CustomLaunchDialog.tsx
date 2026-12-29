@@ -5,8 +5,10 @@ import { Archive, Loader2, Play, Server, X } from 'lucide-react';
 import { GameLaunchMode, LaunchTarget, SavedServer, SaveSummary, SessionDiff } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
 import { TauriService } from '../../services/tauri';
+import { ExternalLaunch } from './ExternalLaunch';
 
 interface CustomLaunchDialogProps {
+  allowExternal?: boolean;
   paths: StudioPathsUI;
   /** The active profile's id: its saves come first. */
   activeProfileId?: string | null;
@@ -25,9 +27,12 @@ const when = (secs: number | null | undefined) => (secs ? new Date(secs * 1000).
  * in which mode. A save is loaded by the Studio Link at the main menu; a server is joined the way
  * Servers > Join does (kept password, username, Favorites).
  */
-export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, activeProfileId, initial, modes, mode, onCancel, onConfirm }) => {
+export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, activeProfileId, initial, modes, mode, onCancel, onConfirm, allowExternal = false }) => {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'save' | 'server'>(initial.kind === 'server' ? 'server' : 'save');
+  const [viaLauncher, setViaLauncher] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const external = allowExternal && viaLauncher;
+  const [tab, setTab] = useState<LaunchTarget['kind']>(initial.kind);
   const [picked, setPicked] = useState<LaunchTarget>(initial);
   const [pickedMode, setPickedMode] = useState<GameLaunchMode>(mode);
   const [saves, setSaves] = useState<SaveSummary[] | null>(null);
@@ -45,10 +50,10 @@ export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, a
   }, [paths]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !launching && onCancel();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
+  }, [launching, onCancel]);
 
   /** Single-player saves, the active profile's first, then the newest. */
   const ownSaves = useMemo(() => {
@@ -84,36 +89,54 @@ export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, a
   );
 
   const loading = saves === null || servers === null;
-  const canStart = picked.kind !== 'menu';
+  const canStart = tab === 'menu' || (picked.kind === tab && (tab === 'save'
+    ? ownSaves.some(s => picked.kind === 'save' && s.id === picked.id)
+    : sortedServers.some(s => picked.kind === 'server' && s.address === picked.address)));
+  const selected: LaunchTarget = tab === 'menu' ? { kind: 'menu' } : picked;
 
   return (
-    <div className="pz-dialog-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-black/60" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+    <div className="pz-dialog-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-black/60" onMouseDown={(e) => !launching && e.target === e.currentTarget && onCancel()}>
       <div role="dialog" aria-label={t('launch.title')} data-tone="neutral" className="pz-dialog pz-dialog-s w-[560px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] flex flex-col rounded-xl border border-slate-700 bg-slate-950 shadow-2xl">
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
           <div>
             <h2 className="pz-dialog-title text-sm font-bold text-slate-100">{t('launch.title')}</h2>
-            <p className="pz-quiet text-[11px] text-slate-400">{t('launch.blurb')}</p>
+            <p className="pz-quiet text-[11px] text-slate-400">{t(allowExternal ? 'externalLaunch.blurb' : 'launch.blurb')}</p>
           </div>
-          <button type="button" onClick={onCancel} className="p-1 rounded hover:bg-slate-800 text-slate-400 cursor-pointer" aria-label={t('launch.cancel')}>
+          <button type="button" disabled={launching} onClick={onCancel} className="p-1 rounded hover:bg-slate-800 text-slate-400 cursor-pointer" aria-label={t('windows.close')}>
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex gap-1 px-4 pt-3">
-          {(['save', 'server'] as const).map((id) => (
+        {allowExternal && <div role="group" aria-label={t('externalLaunch.method')} className="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold">{t('externalLaunch.method')}</span>
+          {(['standard', 'external'] as const).map(key => (
+            <button type="button" data-tone="neutral" key={key} disabled={launching}
+              aria-pressed={external === (key === 'external')} onClick={() => setViaLauncher(key === 'external')}
+              className="pz-btn pz-button px-3 py-1.5 text-xs font-semibold aria-pressed:underline">
+              {t('externalLaunch.' + key)}
+            </button>
+          ))}
+        </div>}
+        {external ? <ExternalLaunch onClose={onCancel} onLaunching={setLaunching} /> : <>
+        <div className="flex gap-1 px-4 pt-3 items-center flex-wrap">
+          <span className="text-xs font-semibold mr-1">{t('externalLaunch.destination')}</span>
+          {(['menu','save', 'server'] as const).map((id) => (
             <button data-tone="go"
               key={id}
               type="button"
+              aria-pressed={tab === id}
               onClick={() => setTab(id)}
               className={`pz-btn flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${tab === id ? 'bg-slate-800 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
             >
-              {id === 'save' ? <Archive className="w-3.5 h-3.5" aria-hidden="true" /> : <Server className="w-3.5 h-3.5" aria-hidden="true" />}
-              {t(`launch.tab.${id}`)}
+              {id === 'save' && <Archive className="w-3.5 h-3.5" aria-hidden="true" />}
+              {id === 'server' && <Server className="w-3.5 h-3.5" aria-hidden="true" />}
+              {id === 'menu' ? t('header.target.menu') : t(`launch.tab.${id}`)}
             </button>
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-1.5 min-h-[200px]">
+        {tab === 'menu' ? <p className="px-4 py-3 text-xs">{t('header.target.menuBlurb')}</p> :
+        <div className="overflow-y-auto px-4 py-3 flex flex-col gap-1.5 min-h-0">
           {loading && (
             <div className="pz-quiet flex items-center gap-2 text-xs text-slate-400">
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> {t('launch.loading')}
@@ -144,13 +167,14 @@ export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, a
               ))}
           {!loading && tab === 'save' && <p className="pz-quiet text-[10px] text-slate-500 mt-1">{t('launch.saveHow')}</p>}
           {!loading && tab === 'server' && <p className="pz-quiet text-[10px] text-slate-500 mt-1">{t('launch.serverHow')}</p>}
-        </div>
+        </div>}
 
         <div className="px-4 py-2 border-t border-slate-800 flex flex-wrap items-center gap-1.5">
-          <span className="pz-quiet text-[11px] text-slate-400 mr-1">{t('launch.how')}</span>
+          <span className="text-xs font-semibold mr-1">{t('externalLaunch.settings')}</span>
           {modes.map((m) => (
             <button data-tone="neutral"
               key={m}
+              aria-pressed={pickedMode === m}
               type="button"
               onClick={() => setPickedMode(m)}
               className={`pz-btn px-2 py-1 rounded-md border text-[11px] cursor-pointer ${pickedMode === m ? 'border-emerald-600 text-emerald-200 bg-emerald-950/40' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`}
@@ -160,14 +184,7 @@ export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, a
           ))}
         </div>
 
-        <div className="px-4 py-3 border-t border-slate-800 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onConfirm({ kind: 'menu' }, pickedMode, false)}
-            className="text-[11px] text-slate-400 hover:text-slate-200 underline cursor-pointer"
-          >
-            {t('launch.backToMenu')}
-          </button>
+        <div className="px-4 py-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
           <span className="flex-1" />
           <button data-tone="neutral" type="button" onClick={onCancel} className="pz-btn pz-btn-quiet px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer">
             {t('launch.cancel')}
@@ -175,7 +192,7 @@ export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, a
           <button data-tone="neutral"
             type="button"
             disabled={!canStart}
-            onClick={() => onConfirm(picked, pickedMode, false)}
+            onClick={() => onConfirm(selected, pickedMode, false)}
             className="pz-btn px-3 py-1.5 rounded-md text-xs border border-emerald-700 text-emerald-200 hover:bg-emerald-950/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {t('launch.keep')}
@@ -183,12 +200,13 @@ export const CustomLaunchDialog: React.FC<CustomLaunchDialogProps> = ({ paths, a
           <button data-tone="good"
             type="button"
             disabled={!canStart}
-            onClick={() => onConfirm(picked, pickedMode, true)}
+            onClick={() => onConfirm(selected, pickedMode, true)}
             className="pz-btn pz-btn-primary pz-go-s flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" /> {t('launch.start')}
           </button>
         </div>
+        </>}
       </div>
     </div>
   );

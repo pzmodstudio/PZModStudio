@@ -203,7 +203,29 @@ mod tests {
 
 /// Diagnostics: files of the game's own folder that changed during the last session the app
 /// watched. Something other than the game wrote them.
-pub fn issues(zomboid: &Path) -> Vec<crate::catalog::HealthIssue> {
+pub(crate) fn approval_layout(install: &Path, g: &PlaceChanges) -> bool {
+    if g.total != 1 || !g.removed.is_empty() || !g.added.iter().chain(&g.changed).any(|s| s.eq_ignore_ascii_case("imgui.ini")) {
+        return false;
+    }
+    let path = install.join("imgui.ini");
+    if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && m.len() < 16384) { return false; }
+    let Ok(text) = std::fs::read_to_string(path) else { return false };
+    let mut approval = false;
+    for line in text.lines().map(str::trim) {
+        match line {
+            "[Window][ZombieBuddy Java Mod Approval]" => approval = true,
+            "" | "[Window][Debug##Default]" | "[Docking][Data]" | "Collapsed=0" | "Collapsed=1" => (),
+            _ => {
+                let Some(pair) = line.strip_prefix("Pos=").or_else(|| line.strip_prefix("Size=")) else { return false };
+                let Some((x,y)) = pair.split_once(',') else { return false };
+                if x.parse::<i32>().is_err() || y.parse::<i32>().is_err() { return false; }
+            }
+        }
+    }
+    approval
+}
+
+pub fn issues(zomboid: &Path, install: &Path) -> Vec<crate::catalog::HealthIssue> {
     use crate::catalog::{issue_params, issue_state, HealthIssue, Severity};
     let Some(last) = load(zomboid).pop() else { return Vec::new() };
     let Some(g) = last.game_folder() else { return Vec::new() };
@@ -216,13 +238,17 @@ pub fn issues(zomboid: &Path) -> Vec<crate::catalog::HealthIssue> {
         files.join(", "),
         if g.total > files.len() { ", ..." } else { "" }
     );
-    let severity = Severity::Warning;
+    let (severity, code, message) = if approval_layout(install, g) {
+        (Severity::Info, "imgui_layout", format!("Session ending {when}: imgui.ini contains ZombieBuddy window layout settings. No action needed."))
+    } else {
+        (Severity::Warning, "game_folder_changed", message)
+    };
     let mut params = issue_params(&[("when", &when), ("files", &files.join(", "))]);
     params.insert("count".into(), g.total.to_string());
     vec![HealthIssue {
         severity,
-        state: issue_state(severity, "game_folder_changed"),
-        code: "game_folder_changed".into(),
+        state: issue_state(severity, code),
+        code: code.into(),
         mod_id: None,
         message,
         fixes: Vec::new(),

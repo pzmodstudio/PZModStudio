@@ -66,6 +66,7 @@
 //! folder (`PZModStudio_Logs/studio.log`, `[Profiles]`), from where to where, so a save or a setting
 //! that seems missing can always be traced.
 
+pub(crate) mod transfer;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -86,6 +87,7 @@ const SETTINGS_BACKUPS: &str = "ProfileSettings";
 
 /// Never moved, at the root of Zomboid.
 const SHARED_ROOT: &[&str] = &[
+    "_restos_mudanza",
     "Saves", // world by world, with the saves
     LUA,     // entry by entry
     "mods",
@@ -815,12 +817,20 @@ pub fn take_own(z: &Path, profile_id: &str, active: bool, bring: &[String]) -> R
     recover_now(z)?;
     note(z, format!("isolating profile {}{}, bringing {:?}", profile_id, if active { " (the active one)" } else { "" }, bring));
     let s = state(z);
+    let available = worlds_of(z, SHARED);
+    if bring.iter().any(|id| !available.contains(id)) { return Err("world".into()); }
     if s.current != SHARED {
-        if bring.is_empty() && !active {
-            // Nothing to bring: the profile starts with no saves, and the settings in place copied.
-            return copy_settings_to(z, profile_id);
+        if active { return Err("target".into()); }
+        transfer::transfer(z, SHARED, profile_id, true, &[])?;
+        let source = store_of(z, SHARED)?.join("Saves");
+        let dest = store_of(z, profile_id)?.join("Saves");
+        for id in bring {
+            let (mode, world) = id.split_once('/').ok_or("world")?;
+            let dir = dest.join(mode);
+            fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            fs::rename(source.join(id), free_name(&dir, world)).map_err(|e| e.to_string())?;
         }
-        return Err("Switch to a profile that is not isolated first: the saves to bring are the shared ones.".to_string());
+        return Ok(vec![]);
     }
     let saves = z.join("Saves");
     if active {

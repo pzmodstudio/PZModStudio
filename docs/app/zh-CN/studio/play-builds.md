@@ -89,3 +89,5 @@ Studio 会关注 Steam 的记录，并在这里显示下载进度，直到显示
 - [最近更新](help:whats-new)：有更新时，按顺序走同样的步骤。
 - [保留的版本](help:kept-versions)：创意工坊模组的旧版本。
 - 在 Studio 中的位置：[演示给我看](show:spot.shell.play)
+- [Java 权限 · ZombieBuddy](help:java-permissions)
+- [Frozen 会话与返回稳定版](help:frozen-workflow)

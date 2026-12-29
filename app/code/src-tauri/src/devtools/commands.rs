@@ -36,8 +36,38 @@ pub fn launch_map_tool_cmd(exe: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn check_mod_project_cmd(files: Vec<devtools::ProjectFile>) -> Result<Vec<String>, String> {
+    super::project::check(&files)
+}
+
+#[tauri::command]
+pub fn check_client_draft_cmd(code: String) -> Result<crate::diff_engine::lua::LuaSyntaxCheckResult, String> {
+    if code.trim().is_empty() || code.len() > 65536 || code.contains('\0') {
+        return Err("invalid".into());
+    }
+    Ok(crate::diff_engine::lua::validate_lua_syntax(&code))
+}
+
+#[cfg(test)]
+#[test]
+fn draft_check_only_parses_bounded_text() {
+    assert!(check_client_draft_cmd("local a = 2".into()).unwrap().is_valid);
+    assert!(!check_client_draft_cmd("local =".into()).unwrap().is_valid);
+    for code in ["  ".into(), "a\0b".into(), "x".repeat(65537)] {
+        assert!(check_client_draft_cmd(code).is_err());
+    }
+}
+
+#[tauri::command]
 pub fn create_mod_cmd(user_zomboid_dir: String, new_mod: devtools::NewMod) -> Result<devtools::CreatedMod, String> {
-    devtools::create_mod(&user_zomboid_dir, &new_mod)
+    let made = devtools::create_mod(&user_zomboid_dir, &new_mod)?;
+    let z = crate::zomboid_folder::resolve(&user_zomboid_dir)?;
+    if crate::zomboid_folder::chosen().is_ok_and(|dir| crate::load_order::ini_parser::same_folder(&dir, &z)) {
+        if let Err(error) = super::lab::register(&z, &new_mod) {
+            eprintln!("Doctor Lab: {error}");
+        }
+    }
+    Ok(made)
 }
 
 #[tauri::command]

@@ -1,7 +1,7 @@
 ---
 id: field-map
 part: modding
-version: 2
+version: 3
 order: 17
 aliases: mapping, TileZed, WorldEd, BuildingEd, cartografía, crear mapa, map.info, 创建测试地图
 related: maps, developer, field-release
@@ -11,6 +11,16 @@ related: maps, developer, field-release
 Project Zomboid 42.23.0 · 测试世界
 
 在开发者中打开地图。记录游戏版本、编辑器版本、图块目录及单元尺寸。分开保存源文件与导出文件。
+
+## 从编辑器到游戏
+
+在“开发者 → 地图”中分别选择两个程序所在的文件夹。如果有多个版本，请在启动前核对路径。Studio 负责启动编辑器。在 TileZed 中打开 BuildingEd。工具和图块应与游戏版本匹配。B41 的单元格大小为 300 × 300 格，B42 为 256 × 256 格。请勿靠缩放现有世界来转换版本。
+
+分开存放 Buildings、TmxWorld 和 Output。在两个编辑器中选择同一图块目录。创建一间带外门的房间并保存为 .tbx。在 WorldEd 中新建一个单元格的世界，用 BMP to TMX 转换地形和植被图，再用 TileZed 打开 .tmx。使用编辑器提供的调色板。放置建筑并保存，运行 Generate Lots，输出到 Output。只将导出的地图文件复制到测试模组。
+
+如果画面全红或缺少纹理，请检查图块目录和版本。如果导出后建筑消失，请核对坐标并重新生成该单元格。只发布原创或获准分发的资源。
+
+如果日志提示缺少 objects.lua，请确认是否导出了地图区域。我们的测试世界在缺少此文件时仍能打开。请单独检查区域，再确认导出是否完整。
 
 ## 动手试试
 

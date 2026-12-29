@@ -1,7 +1,7 @@
 ---
 id: maps
 part: studio
-version: 1
+version: 2
 aliases: map mods, world map, tiles
 help: maps.*
 related: mod-list, save-mod-list
@@ -9,6 +9,14 @@ related: mod-list, save-mod-list
 # Maps
 
 Maps shows the game's world and every installed map mod on one picture, so you can see which parts of Knox Country a map replaces and where two map mods fight over the same ground. It also lists the map mods that add no land of their own, and warns about tile clashes.
+
+## Check before playing
+
+Check installed maps scans cell exports, including inactive mods. To test your own export, choose the folder that contains map.info. Studio reads files without running Lua or changing the map. A pair means the header and lotpack names are present, even if a file is empty.
+
+Fix errors first. Regenerate the affected cell from its sources. A warning about objects.lua, an identical base header or overlap needs review. Check the map order, then use a new world and search the Monitor for duplicate RoomDef.metaID and buildingDef.ID. A clean file check cannot prove the world works.
+
+[Create a test map](help:field-map)
 
 ## What you see
 

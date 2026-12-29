@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { LiveSnapshot } from '../types';
+import { useMetricsVisible } from '../services/windows';
 import { StudioPathsUI } from '../components/settings/SettingsModule';
 import { TauriService } from '../services/tauri';
 
@@ -20,10 +21,12 @@ const GameLiveContext = createContext<GameLiveValue>({ snap: null, refresh: () =
  */
 export const GameLiveProvider: React.FC<{ paths: StudioPathsUI; enabled: boolean; children: React.ReactNode }> = ({ paths, enabled, children }) => {
   const [snap, setSnap] = useState<LiveSnapshot | null>(null);
+  const metricsVisible = useMetricsVisible();
+  const active = enabled || metricsVisible;
   const readRef = useRef<() => void>(() => {});
 
   useEffect(() => {
-    if (!enabled || !paths.is_valid) {
+    if (!active || !paths.is_valid) {
       setSnap(null);
       return;
     }
@@ -51,7 +54,7 @@ export const GameLiveProvider: React.FC<{ paths: StudioPathsUI; enabled: boolean
       document.removeEventListener('visibilitychange', onVisible);
       readRef.current = () => {};
     };
-  }, [paths, enabled]);
+  }, [paths, active]);
 
   const refresh = useCallback(() => readRef.current(), []);
   const value = useMemo(() => ({ snap, refresh }), [snap, refresh]);

@@ -7,6 +7,25 @@ const STORE_PATIENCE: Duration = Duration::from_secs(10);
 
 pub struct Held {
     _file: File,
+    #[cfg(target_os = "linux")]
+    _handoff: Handoff,
+}
+
+#[cfg(target_os = "linux")]
+thread_local! {
+    static LAST_SLOW_WRITE: std::cell::RefCell<Option<(PathBuf, Instant)>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(target_os = "linux")]
+struct Handoff(PathBuf, Instant);
+
+#[cfg(target_os = "linux")]
+impl Drop for Handoff {
+    fn drop(&mut self) {
+        if self.1.elapsed() >= POLL * 5 {
+            let _ = LAST_SLOW_WRITE.try_with(|last| last.replace(Some((std::mem::take(&mut self.0), Instant::now()))));
+        }
+    }
 }
 
 pub fn studio_lock(zomboid: &Path, name: &str) -> PathBuf {
@@ -37,9 +56,22 @@ pub fn hold(lock: &Path, patience: Duration) -> Result<Held, String> {
     }
     let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(lock).map_err(|e| format!("Cannot open {}: {}", lock.display(), e))?;
     let started = Instant::now();
+    #[cfg(target_os = "linux")]
+    if patience > POLL * 2 {
+        if let Some((previous, released)) = LAST_SLOW_WRITE.with(|last| last.take()) {
+            if previous == lock {
+                let delay = (POLL * 2).saturating_sub(released.elapsed());
+                if !delay.is_zero() { std::thread::sleep(delay); }
+            }
+        }
+    }
     loop {
         match file.try_lock() {
-            Ok(()) => return Ok(Held { _file: file }),
+            Ok(()) => return Ok(Held {
+                _file: file,
+                #[cfg(target_os = "linux")]
+                _handoff: Handoff(lock.to_owned(), Instant::now()),
+            }),
             Err(TryLockError::WouldBlock) if started.elapsed() < patience => std::thread::sleep(POLL),
             Err(TryLockError::WouldBlock) => {
                 let why = format!("Another Studio window or the MCP server kept {} busy for more than {} seconds; try again.", lock.display(), patience.as_secs());

@@ -331,6 +331,9 @@ pub fn delete_kept_version(user_zomboid_dir: &str, path: &str) -> Result<(), Str
         let (store, _lock) = Store::open_locked(&zomboid, 120)?;
         let v = store.version_at(Path::new(head))?;
         store.drop_version(&v);
+        if v.head_path.try_exists().map_err(|e| e.to_string())? {
+            return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied).to_string());
+        }
         let bytes = store.gc();
         if let Some(mut status) = store.status() {
             status.bytes = bytes;

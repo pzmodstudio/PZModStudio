@@ -29,7 +29,10 @@ export async function followErrorCards(
     const startsBefore = sessionStarts();
     const sent = await pull().catch(() => []);
     if (sessionStarts() === startsBefore) {
-      show((prev) => addErrorCards(prev, sent));
+      show((prev) => {
+        const live = new Set(prev.map((card) => card.id));
+        return addErrorCards(prev, sent.filter((card) => !live.has(card.id)));
+      });
       break;
     }
   }

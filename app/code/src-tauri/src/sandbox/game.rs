@@ -1,36 +1,7 @@
 use super::*;
 
 pub fn find_running_pz_pid() -> Option<u32> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        let mut cmd = Command::new("tasklist");
-        cmd.args(&["/FI", "IMAGENAME eq ProjectZomboid64.exe", "/FO", "CSV", "/NH"]);
-        cmd.creation_flags(0x08000000);
-
-        let Ok(output) = crate::child_process::run_with_deadline(&mut cmd, crate::child_process::QUICK_TOOL) else {
-            return crate::resources::processes_named("ProjectZomboid64.exe").into_iter().next();
-        };
-        let text = String::from_utf8_lossy(&output.stdout);
-        for line in text.lines() {
-            if line.contains("ProjectZomboid64.exe") {
-                let parts: Vec<&str> = line.split(',').collect();
-                if parts.len() >= 2 {
-                    let pid_str = parts[1].trim().trim_matches('"');
-                    if let Ok(pid) = pid_str.parse::<u32>() {
-                        return Some(pid);
-                    }
-                }
-            }
-        }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        if let Some(pid) = crate::platform::game_pids().into_iter().next() {
-            return Some(pid);
-        }
-    }
-    None
+    crate::platform::game_pids().into_iter().next()
 }
 
 pub fn configure_options_ini(user_zomboid_dir: &str, is_windowed: bool) {
@@ -59,6 +30,7 @@ pub fn configure_options_ini(user_zomboid_dir: &str, is_windowed: bool) {
 pub(crate) fn forget_mp_test_automation(user_zomboid_dir: &str) {
     if let Ok(z) = crate::zomboid_folder::resolve(user_zomboid_dir) {
         let _ = std::fs::remove_file(z.join("Lua").join("PZModStudio_MpAuto.txt"));
+        let _ = std::fs::remove_file(z.join("mod_storage/z_studiolink/PZModStudio_MpAuto.txt"));
     }
 }
 
@@ -89,6 +61,24 @@ pub fn launch_sandbox_and_watch<R: tauri::Runtime>(
     app_handle: tauri::AppHandle<R>,
     config: SandboxLaunchConfig,
 ) -> Result<u32, String> {
+    launch_session(app_handle, config, false)
+}
+
+pub fn launch_session<R: tauri::Runtime>(
+    app_handle: tauri::AppHandle<R>,
+    config: SandboxLaunchConfig,
+    isolated: bool,
+) -> Result<u32, String> {
+    launch_with_policy(app_handle, config, isolated, false, false)
+}
+
+pub(super) fn launch_with_policy<R: tauri::Runtime>(
+    app_handle: tauri::AppHandle<R>,
+    config: SandboxLaunchConfig,
+    isolated: bool,
+    approved_java_only: bool,
+    review_java: bool,
+) -> Result<u32, String> {
     let install_dir = Path::new(&config.pz_install_dir);
     let exe_path = crate::platform::game_launcher(install_dir);
 
@@ -102,7 +92,7 @@ pub fn launch_sandbox_and_watch<R: tauri::Runtime>(
     if is_windowed || config.test_mode.contains("FULLSCREEN") {
         configure_options_ini(&config.user_zomboid_dir, is_windowed);
     }
-    sync_java_agents_for_launch(install_dir, &config.user_zomboid_dir);
+    if !isolated { sync_java_agents_for_launch(install_dir, &config.user_zomboid_dir); }
     forget_mp_test_automation(&config.user_zomboid_dir);
 
     let is_already_running = find_running_pz_pid().is_some();
@@ -121,8 +111,29 @@ pub fn launch_sandbox_and_watch<R: tauri::Runtime>(
         } else if config.test_mode.contains("FULLSCREEN") {
             cmd.arg("-fullscreen");
         }
-        cmd.args(crate::compat::launch_args(&config.user_zomboid_dir));
-        cmd.args(&config.extra_args);
+        if isolated {
+            let folder = crate::zomboid_folder::resolve(&config.user_zomboid_dir).map_err(|_| "invalid")?;
+            let ids = crate::load_order::ini_parser::try_parse_default_txt(&folder.join("mods/default.txt")).ok_or("missing list")?;
+            let java = ids.iter().any(|id| id.rsplit('/').next().unwrap_or(id).eq_ignore_ascii_case("ZombieBuddy"));
+            let settings = std::fs::read_to_string(install_dir.join("ProjectZomboid64.json")).unwrap_or_default();
+            let env = std::env::var("_JAVA_OPTIONS").unwrap_or_default();
+            if java && !settings.contains("-agentlib:zbNative") && !env.contains("-agentlib:zbNative") {
+                cmd.env("_JAVA_OPTIONS", format!("{} {}",env,crate::server_manager::java_mods::ZOMBIEBUDDY_AGENT_ARG));
+            }
+        } else {
+            if approved_java_only || review_java {
+                let folder = crate::zomboid_folder::resolve(&config.user_zomboid_dir).map_err(|_| "invalid")?;
+                let ids = crate::load_order::ini_parser::try_parse_default_txt(&folder.join("mods/default.txt")).ok_or("missing list")?;
+                if crate::server_manager::java_mods::launcher_warning(install_dir, &folder, &ids) == Some("loaderOption") {
+                    let env = std::env::var("_JAVA_OPTIONS").unwrap_or_default();
+                    let agent = if approved_java_only { crate::server_manager::java_mods::ZOMBIEBUDDY_AGENT_ARG } else { "-agentlib:zbNative" };
+                    cmd.env("_JAVA_OPTIONS", format!("{} {}", env, agent));
+                }
+            }
+            cmd.args(crate::zomboid_folder::resolve(&config.user_zomboid_dir).ok().and_then(|dir| linked_cache_arg(&dir, &config.extra_args)));
+            cmd.args(crate::compat::launch_args(&config.user_zomboid_dir));
+        }
+        cmd.args(cache_safe_args(&config.user_zomboid_dir, &config.extra_args));
 
         cmd.stdin(std::process::Stdio::null());
         cmd.stdout(std::process::Stdio::null());
@@ -171,11 +182,13 @@ pub fn kill_pz_game(pid: Option<u32>, force: bool) -> Result<String, String> {
         if force {
             cmd.arg("/F");
         }
-        if let Some(p) = pid {
-            cmd.args(&["/FI", "IMAGENAME eq ProjectZomboid64.exe", "/PID", &p.to_string()]);
-        } else {
-            cmd.args(&["/IM", "ProjectZomboid64.exe"]);
-        }
+        let clients = crate::platform::game_clients();
+        let ids: Vec<u32> = clients.iter().map(|client| client.pid).collect();
+        let targets = close_targets(pid, &ids)?;
+        let Some(client) = clients.iter().find(|client| targets.contains(&client.pid)) else {
+            return Ok("Project Zomboid is not running.".to_string());
+        };
+        cmd.args(["/FI", &format!("IMAGENAME eq {}", client.image), "/PID", &client.pid.to_string()]);
         cmd.creation_flags(0x08000000);
 
         let output = crate::child_process::run_with_deadline(&mut cmd, crate::child_process::QUICK_TOOL).map_err(|e| format!("Failed to execute taskkill: {}", e))?;
@@ -251,6 +264,71 @@ pub fn close_pz_game(pid: Option<u32>, force: bool, wait_secs: u64) -> Result<St
     })
 }
 
+fn physical_cache_arg(given: &str, physical: &str, extra: &[String]) -> Option<String> {
+    if extra.iter().any(|a| a.split('=').next().is_some_and(|k| k.eq_ignore_ascii_case("-cachedir"))) {
+        return None;
+    }
+    let original = given.replace('\\', "/");
+    let target = physical.replace('\\', "/");
+    if original.trim_end_matches('/').eq_ignore_ascii_case(target.trim_end_matches('/'))
+        || !target.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        || target.as_bytes().get(1..3) != Some(b":/")
+    {
+        return None;
+    }
+    let parts: Vec<_> = target[3..].split('/').filter(|s| !s.is_empty()).collect();
+    let path = match parts.as_slice() {
+        [] => return None,
+        [name] => format!("{}/././{name}", &target[..2]),
+        [parent, name] => format!("{}/{parent}/./{name}", &target[..2]),
+        _ => target,
+    };
+    Some(format!("-cachedir={path}"))
+}
+
+fn cache_safe_args(given: &str, extra: &[String]) -> Vec<String> {
+    let mut args = extra.to_vec();
+    if !cfg!(windows) || !args.iter().any(|a| a.to_ascii_lowercase().starts_with("-cachedir=")) {
+        return args;
+    }
+    let Ok(dir) = crate::zomboid_folder::resolve(given) else { return args };
+    let physical = crate::game_builds::data_dir::resolved(&dir);
+    let Some(target) = physical.to_str() else { return args };
+    for arg in &mut args {
+        if let Some((flag, value)) = arg.split_once('=') {
+            if flag.eq_ignore_ascii_case("-cachedir") && value.replace('\\', "/").trim_end_matches('/').eq_ignore_ascii_case(target.replace('\\', "/").trim_end_matches('/')) {
+                if let Some(safe) = linked_cache_arg(&dir, &[]) {
+                    *arg = safe;
+                }
+            }
+        }
+    }
+    args
+}
+
+pub(crate) fn linked_cache_arg(dir: &Path, extra: &[String]) -> Option<String> {
+    if !cfg!(windows) || !dir.is_absolute() || !dir.is_dir() {
+        return None;
+    }
+    let physical = crate::game_builds::data_dir::resolved(dir);
+    let arg = physical_cache_arg(dir.to_str()?, physical.to_str()?, extra)?;
+    crate::load_order::ini_parser::same_folder(dir, Path::new(arg.strip_prefix("-cachedir=")?)).then_some(arg)
+}
+
+#[test]
+fn physical_cache_respects_explicit_paths_and_shallow_zombie_buddy_folders() {
+    let user = r"C:\Users\Player\Zomboid";
+    let linked = r"F:\Juegos\Project Zomboid - Datos";
+    assert_eq!(physical_cache_arg(user, linked, &[]).as_deref(), Some("-cachedir=F:/Juegos/./Project Zomboid - Datos"));
+    assert_eq!(physical_cache_arg(user, r"F:\Games\PZ\Data", &[]).as_deref(), Some("-cachedir=F:/Games/PZ/Data"));
+    assert_eq!(physical_cache_arg(user, r"F:\Zomboid", &[]).as_deref(), Some("-cachedir=F:/././Zomboid"));
+    assert_eq!(physical_cache_arg(user, user, &[]), None);
+    assert_eq!(physical_cache_arg(user, r"\\server\share\Zomboid", &[]), None);
+    for opt in ["-cachedir=F:/Other", "-CacheDir=C:/Frozen", "-cachedir"] {
+        assert_eq!(physical_cache_arg(user, linked, &[opt.to_string()]), None);
+    }
+}
+
 pub fn launch_pz_direct(
     pz_install_dir: &str,
     user_zomboid_dir: &str,
@@ -281,7 +359,8 @@ pub fn launch_pz_direct(
     if nosteam {
         cmd.arg("-nosteam");
     }
-    for arg in extra_args {
+    cmd.args(crate::zomboid_folder::resolve(user_zomboid_dir).ok().and_then(|dir| linked_cache_arg(&dir, extra_args)));
+    for arg in cache_safe_args(user_zomboid_dir, extra_args) {
         cmd.arg(arg);
     }
     if !extra_args.iter().any(|a| a == "-modfolders") {

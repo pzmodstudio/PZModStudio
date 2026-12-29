@@ -34,7 +34,10 @@ export const useBackendEvents = ({ paths, setErrorCards, loadErrorStats, refresh
         void loadErrorStatsRef.current();
       })
     );
-    const stopOtherSession = keepListener(TauriService.listenLogSessionStarted((log) => setErrorCards((prev) => prev.filter((c) => c.log !== log))));
+    const stopOtherSession = keepListener(TauriService.listenLogSessionStarted((log) => {
+      sessionStarts += 1;
+      setErrorCards((prev) => prev.filter((c) => c.log !== log));
+    }));
 
     return () => {
       stopErrorCards();

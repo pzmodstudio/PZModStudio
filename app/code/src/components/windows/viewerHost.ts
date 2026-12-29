@@ -5,6 +5,7 @@ import type { SubscribeTarget } from '../browse/useWorkshopActions';
 
 /** What the windows need from the app: they live above the screens, so they keep working on any screen. */
 export interface ViewerHost {
+  companion?: React.ReactNode;
   paths: StudioPathsUI;
   mods: ModInfo[];
   profiles: AppInstance[];

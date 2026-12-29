@@ -3,6 +3,9 @@ import { freshProfile } from '../../utils/profiles';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { ModInfo, HealthIssue, CatalogModSummary, AppInstance, ModErrorStat, profileMembers, STUDIO_LINK_MOD_ID, ModMeta, ModGroup } from '../../types';
 import { ModMetaDialog } from './ModMetaDialog';
+import { invoke } from '@tauri-apps/api/core';
+import { GroupTransfer } from './GroupTransfer';
+import { CollectionPrep } from './CollectionPrep';
 import { dependentsOf, enableWithRequirements } from '../../utils/planner';
 import { sourceOf } from '../common/SourceBadge';
 import { findGoTo, goTo, onGoToUndrawn } from '../common/goTo';
@@ -226,6 +229,8 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   /** The heading's menu asked the group panel to rename (a new number each time). */
   const [renameReq, setRenameReq] = useState<{ name: string; n: number } | null>(null);
+  const transferButton = useRef<HTMLButtonElement>(null);
+  const addShared = () => transferButton.current?.click();
   const renameCount = useRef(0);
   // A mod picked (a row, a jump, a member of the group panel) replaces the group panel.
   useEffect(() => {
@@ -1239,7 +1244,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
     canSearch: !!onSearchInBrowser,
     rootOf: (id) => catalogById?.get(id)?.root_dir,
     isFavorite: (mod) => keep.isFavorite(starTarget(mod)),
-    keep: rowKeep,
+    keep: activeProfile ? { ...rowKeep, groupItems: list => [...rowKeep.groupItems(list), { label: t('sets.title'), onSelect: addShared, separatorBefore: true }] } : rowKeep,
     pin: (mod) => pinMenuItem({ kind: 'mod', id: mod.mod_id, name: mod.name || mod.mod_id }),
     shared: (mod, o) => sharedModMenu(t, shapeModItem({ id: mod.mod_id, mod }), itemIndex, {
       isFav: () => keep.isFavorite(starTarget(mod)),
@@ -1467,6 +1472,10 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
    * the groups' items in their place.
    */
   const groupHeadingActions: GroupHeadingActions = {
+    ...(activeProfile ? {
+      addShared,
+      share: (group: ModGroup) => void changeMeta(() => invoke<ModMeta>('set_group_shared_cmd', { paths, target: activeProfile.id, group: group.name, shared: !group.shared })),
+    } : {}),
     open: openGroup,
     toggleCollapsed,
     setManyOn,
@@ -1563,6 +1572,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
               {mine && <GroupThumb paths={paths} group={mine} />}
               <span className="text-xs font-semibold text-good-300 truncate min-w-0" title={key}>{key}</span>
               <span className="pz-quiet text-[10px] text-ink-5 shrink-0">{t('modList.groupBy.count', { on: onCount, count: list.length })}</span>
+              {mine?.shared && <span className="text-xs text-info-300 shrink-0">{t('sets.shared')}</span>}
               {mine?.hidden && <span className="pz-quiet text-[10px] text-ink-4 shrink-0 flex items-center gap-0.5"><EyeOff className="w-3 h-3" />{t('modList.hide.hiddenMark')}</span>}
               {groupNote && <span className={`text-[10px] truncate min-w-0 flex-1 basis-0 ${studioGroup ? 'text-violet-300' : 'text-info-300'}`} title={groupNote}>· {groupNote}</span>}
             </div>
@@ -1639,10 +1649,10 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col bg-surface-deep text-ink-1 overflow-hidden p-6 font-sans">
+    <div className="pz-renew pz-modlist flex-1 flex flex-col bg-surface-deep text-ink-1 overflow-hidden p-6 font-sans">
       {/* Module Header: what the list is and its numbers on the left, what you do with the whole list on the right. */}
-      <div className="flex items-start justify-between gap-4 mb-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div className="min-w-0 flex-[1_1_26rem]">
           <h2 className="pz-page-title text-lg font-bold text-ink-1 flex items-center gap-2 min-w-0">
             <ListOrdered className="w-5 h-5 text-good shrink-0" />
             <span className="truncate">{simple ? t('simple.modList.title') : t('modList.title')}</span>
@@ -1650,7 +1660,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
             <button type="button" onClick={openModKinds} className="pz-quiet text-[11px] font-normal normal-case tracking-normal text-info-300 hover:text-info-200 shrink-0">{t('modKinds.open')}</button>
           </h2>
           {simple && <p className="pz-quiet mt-0.5 text-[11px] text-ink-4 max-w-2xl">{t('simple.modList.blurb')}</p>}
-          <div className="pz-quiet flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-ink-4">
+          <div className="pz-quiet pz-list-stats flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-ink-4">
             {/* Simple: how many mods and how many are on; the Workshop item counts are Complete's. */}
             {simple ? null : headerStats.workshop !== libraryWorkshopItems ? (
               <span title={t('modList.workshopInProfileTitle', { shown: headerStats.workshop, total: libraryWorkshopItems, name: activeProfile?.name ?? '' })}>
@@ -1669,6 +1679,8 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
             <span>
               <b className="text-good">{headerStats.active}</b> {t('modList.statActive')}
             </span>
+            {activeProfile && <GroupTransfer buttonRef={transferButton} key={activeProfile.id} paths={paths} mods={mods} target={activeProfile} profiles={profiles} meta={meta} change={changeMeta} apply={triggerReorder}/>}
+            <CollectionPrep key={'collection-'+activeProfileId} mods={mods} groups={meta.groups}/>
             {!simple && <>
             <span className="text-ink-7">|</span>
             <span className="flex items-center gap-1" title={t('modList.mapTitle')}>
@@ -1689,7 +1701,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="pz-actions ml-auto">
           {inMain('presets') && ctl.presets()}
           {inMain('history') && ctl.history()}
           {inMain('refresh') && ctl.refresh()}
@@ -1715,7 +1727,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
       </div>
 
       {/* Toolbar: what is always used in sight; the rest under "More filters", in the order the checklist lists them. */}
-      <Panel data-object="mod-filters" data-part="main" className="flex flex-wrap items-center gap-2 mb-2 px-2 py-1.5" {...filterRowProps(anyFilter, clearFilters)}>
+      <Panel data-object="mod-filters" data-part="main" className="pz-actions mb-2 px-3 py-2" {...filterRowProps(anyFilter, clearFilters)}>
         {inMain('search') && ctl.search()}
         {tabsIn('main').length > 0 && <Filter className="w-3.5 h-3.5 text-ink-5 ml-1" aria-hidden="true" />}
         {tabsIn('main').length > 0 && ctl.tabs(tabsIn('main'))}
@@ -1754,7 +1766,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
         {!simple && <ControlsChecklist />}
       </Panel>
       {!simple && controls.open && foldedControls.length > 0 && (
-        <Panel data-object="mod-filters" data-part="more" className="flex flex-wrap items-center gap-2 mb-2 px-2 py-1.5" aria-label={t('modList.fold.more')} {...filterRowProps(anyFilter, clearFilters)}>
+        <Panel data-object="mod-filters" data-part="more" className="pz-actions mb-2 px-3 py-2" aria-label={t('modList.fold.more')} {...filterRowProps(anyFilter, clearFilters)}>
           {foldedControls.map((c) => (
             <React.Fragment key={c}>{c === 'stateTabs' || c === 'moreTabs' ? (c === 'moreTabs' || !foldedControls.includes('moreTabs') ? ctl.tabs(tabsIn('fold')) : null) : ctl[c]()}</React.Fragment>
           ))}
@@ -1891,6 +1903,7 @@ export const LoadOrderModule: React.FC<LoadOrderModuleProps> = ({
           const members = groupMembers(g, mods);
           return (
             <GroupPanel
+              onAddShared={activeProfile ? addShared : undefined}
               paths={paths}
               group={g}
               members={members}

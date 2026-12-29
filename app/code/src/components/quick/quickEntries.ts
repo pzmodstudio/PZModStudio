@@ -46,7 +46,6 @@ const HEALTH_TABS: [HealthTab, boolean][] = [
   ['security', true],
   ['audit', true],
   ['modtime', true],
-  ['live', true],
   ['performance', false],
   ['memory', true],
   ['boot', true],
@@ -108,6 +107,7 @@ export const fixedEntries = (t: TFunction, { simple, developer, hasProfile }: Ct
       if (complete && simple) continue;
       out.push({ key: `module:HEALTH.${tab}`, kind: 'module', label: t(`health.tabs.${tab}`), sub: t('nav.health'), target: { t: 'tab', tab: 'HEALTH', healthTab: tab } });
     }
+  if (hasProfile) out.push({ key: 'module:MONITOR.live', kind: 'module', label: t('health.tabs.live'), sub: t('nav.monitor'), target: { t: 'setting', spot: 'health.tab.live' } });
   const settings = t('nav.settings');
   for (const [spot, key, k, complete] of SETTINGS) {
     if (complete && simple) continue;

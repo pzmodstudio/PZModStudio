@@ -1,3 +1,5 @@
+import { news } from './newsSession';
+import { steamDelay, useSteamWait } from '../common/useSteamWait';
 import { SupportLinks } from '../common/SupportLinks';
 import { MoreDetails } from '../common/MoreDetails';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
@@ -39,19 +41,27 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
   const changeRev = useChangeRevision(['mods']);
   const [period, setPeriod] = useState<Period>('last');
   const [onlyActive, setOnlyActive] = useState(true);
-  const [data, setData] = useState<WhatsNew | null>(null);
+  const keyFor = (range: Period) => JSON.stringify([paths.user_zomboid_dir, paths.workshop_dir, paths.pz_install_dir, range]);
+  const newsKey = keyFor(period);
+  const [data, setData] = useState<WhatsNew | null>(() => news.peek(newsKey));
   const [reading, setReading] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [kept, setKept] = useState<Set<string>>(new Set());
   const cycle = useUpdateCycle(paths, true);
   const [keptVersions, setKeptVersions] = useState<KeptVersion[]>([]);
   const [insights, setInsights] = useState<BrainInsight[]>([]);
+  const sideSeq = useRef(0);
   const readSide = useCallback(() => {
-    void TauriService.listKeptVersions(paths).then(setKeptVersions);
-    void sharedBrainOverview(paths).then((o) => setInsights(o?.insights ?? []));
+    const ticket = ++sideSeq.current;
+    void sharedBrainOverview(paths).then((o) => {
+      if (ticket === sideSeq.current) setInsights(o?.insights ?? []);
+    });
+    return TauriService.listKeptVersions(paths).then(list => {
+      if (ticket === sideSeq.current) setKeptVersions(list);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paths.user_zomboid_dir, paths.workshop_dir]);
-  useEffect(() => readSide(), [readSide, changeRev]);
+  useEffect(() => { void readSide(); }, [readSide, changeRev]);
   const since = useMemo(() => {
     const now = Math.floor(Date.now() / 1000);
     return period === 'week' ? now - 7 * 86400 : period === 'month' ? now - 30 * 86400 : null;
@@ -59,42 +69,56 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
 
   /** The newest load wins: an older one that finishes later must not put its list back. */
   const loadSeq = useRef(0);
-  const hasData = useRef(false);
-  hasData.current = data !== null;
-  const load = useCallback(async () => {
-    if (!paths.user_zomboid_dir) return;
+  const retryKey = useRef('');
+  const { wait, schedule } = useSteamWait(() => {
+    if (retryKey.current === newsKey) void load('retry');
+  });
+  const load = useCallback(async (mode: 'local' | 'read' | 'retry' = 'read') => {
     const seq = ++loadSeq.current;
-    // The list first (offline, no notes), but only when nothing is on screen yet: on a reload
-    // what is shown stays, notes included, until the full read replaces it.
-    if (!hasData.current) {
-      const quick = await TauriService.whatsNew(paths, false, since);
-      if (seq !== loadSeq.current) return;
-      if (quick) setData(quick);
+    if (!paths.user_zomboid_dir) {
+      setData(null);
+      setReading(false);
+      return;
     }
+    if (mode !== 'local') schedule(null, false);
     setReading(true);
-    const full = await TauriService.whatsNew(paths, true, since);
+    const full = await news.read(newsKey, mode, network => TauriService.whatsNew(paths, network, since));
     if (seq !== loadSeq.current) return;
-    if (full) setData(full);
+    if (full) {
+      setData(full);
+      const error = full.items.find(i => steamDelay(i.notes_error))?.notes_error;
+      if (mode !== 'local' || error) {
+        retryKey.current = newsKey;
+        schedule(error, mode === 'read');
+      }
+    }
     setReading(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paths.user_zomboid_dir, paths.workshop_dir, paths.pz_install_dir, since]);
+  }, [paths, newsKey, since, schedule]);
 
+  const invalidate = useCallback(() => { loadSeq.current++; }, []);
+  const loadLatest = useRef(load);
+  useEffect(() => { loadLatest.current = load; }, [load]);
   useEffect(() => {
-    void load();
-  }, [load, changeRev]);
+    setData(news.peek(newsKey));
+    void loadLatest.current('local');
+    return invalidate;
+  }, [newsKey, changeRev, invalidate]);
 
-  /** Workshop id -> the support links in its Workshop description (one request for all). */
   const [support, setSupport] = useState<Map<string, AuthorLink[]>>(new Map());
-  const workshopIds = useMemo(() => (data?.items ?? []).map((i) => i.workshop_id).filter((id) => /^\d+$/.test(id)).sort().join(','), [data]);
+  const [pictures, setPictures] = useState<Map<string, string>>(new Map());
+  const workshopIds = useMemo(() => (data?.items ?? []).filter(i => !i.local && /^\d+$/.test(i.workshop_id))
+    .map(i => i.workshop_id + ':' + (i.latest_time ?? i.installed_time ?? 0)).sort().join(','), [data]);
   useEffect(() => {
     if (!workshopIds) return;
     let cancelled = false;
-    TauriService.workshopDetails(workshopIds.split(','))
-      .then((found) => !cancelled && setSupport(new Map(found.filter((i) => i.support?.length).map((i) => [i.workshop_id, i.support!]))))
-      .catch(() => undefined); // offline: the changelog's links still show
-    return () => {
-      cancelled = true;
-    };
+    news.details(workshopIds, ids => TauriService.workshopDetails(ids))
+      .then((found) => {
+        if (cancelled) return;
+        setSupport(new Map(found.filter((i) => i.support?.length).map((i) => [i.workshop_id, i.support!])));
+        setPictures(new Map(found.filter((f) => f.preview_url).map((f) => [f.workshop_id, f.preview_url!])));
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
   }, [workshopIds]);
 
   /** Updates marked as seen: shown dimmed, out of the sidebar's count, unseen ones first. */
@@ -109,32 +133,20 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
   // next card under the pointer, and a second click marked it too.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const seenAtLoad = useMemo(() => readSeen(), [data]);
-  /** Workshop id -> its picture, for the cards. */
-  const [pictures, setPictures] = useState<Map<string, string>>(new Map());
-  const pictureKey = (data?.items ?? []).filter((i) => !i.local).map((i) => i.workshop_id).sort().join(',');
-  useEffect(() => {
-    if (!pictureKey) return;
-    let cancelled = false;
-    TauriService.workshopDetails(pictureKey.split(','))
-      .then((found) => !cancelled && setPictures(new Map(found.filter((f) => f.preview_url).map((f) => [f.workshop_id, f.preview_url!]))))
-      .catch(() => undefined); // offline: the cards go without pictures
-    return () => {
-      cancelled = true;
-    };
-  }, [pictureKey]);
   const items = (data?.items ?? []).filter((i) => !onlyActive || i.active).map((item, n) => ({ item, n })).sort((a, b) => Number(seenAtLoad.has(updateKey(a.item))) - Number(seenAtLoad.has(updateKey(b.item))) || a.n - b.n).map((x) => x.item);
   const unseen = items.filter((i) => !isSeen(i));
   const afterChange = () => {
-    readSide();
     void cycle.read();
+    return readSide();
   };
-  const unread = items.filter((i) => i.notes_error === 'later' || i.notes_error === 'busy').length;
+  const unread = items.filter((i) => steamDelay(i.notes_error) || i.notes_error === 'later' || i.notes_error === 'busy').length;
 
   /** A local mod's changelog entries are read: it leaves the list until a new one comes. */
   const markRead = async (item: UpdatedItem) => {
     try {
       for (const id of item.mod_ids) await TauriService.changelogMarkRead(paths, id);
-      setData((d) => (d ? { ...d, items: d.items.filter((x) => x.workshop_id !== item.workshop_id) } : d));
+      news.removeLocal([keyFor('last'), keyFor('week'), keyFor('month')], item.workshop_id);
+      setData(d => d ? { ...d, items: d.items.filter(x => !x.local || x.workshop_id !== item.workshop_id) } : d);
     } catch (err) {
       setNotice({ tone: 'error', text: String(err) });
     }
@@ -144,6 +156,7 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
     setNotice(null);
     try {
       for (const id of item.mod_ids) await TauriService.keepModVersion(paths, id);
+      readSide();
       setKept((prev) => new Set(prev).add(item.workshop_id));
       setNotice({ tone: 'ok', text: t('whatsNew.keptDone', { name: item.title }) });
     } catch (err) {
@@ -152,18 +165,18 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
+    <div className="pz-renew flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
       <PageHeader icon={<Newspaper className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />} title={t('whatsNew.title')}>
         <span className="pz-quiet flex-1 min-w-[260px] text-[11px] text-slate-400 leading-relaxed">{t('whatsNew.blurb')}</span>
-        <button data-tone="neutral" onClick={() => void load()} disabled={reading} className="pz-btn pz-pill-s flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-50 cursor-pointer" aria-label={t('whatsNew.refresh')}>
+        <button data-tone="neutral" onClick={() => void load()} disabled={reading || !!wait} className="pz-btn pz-pill-s flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-50 cursor-pointer" aria-label={t('whatsNew.refresh')}>
           <RefreshCw className={`w-3.5 h-3.5 ${reading ? 'animate-spin' : ''}`} />
         </button>
       </PageHeader>
 
       <CycleLines view={cycle.view} />
 
-      <div className="flex flex-wrap items-center gap-3 text-xs">
-        <div role="tablist" className="pz-seg-group flex rounded-md border border-slate-700 overflow-hidden">
+      <div className="pz-actions flex flex-wrap items-center gap-3 text-xs">
+        <div role="tablist" className="pz-tabs flex flex-wrap rounded-md border border-slate-700">
           {(['last', 'week', 'month'] as Period[]).map((p) => (
             <button key={p} role="tab" aria-selected={period === p} onClick={() => setPeriod(p)}
               className={`pz-seg pz-seg-s px-3 py-1.5 cursor-pointer ${period === p ? 'bg-emerald-800/60 text-emerald-50' : 'text-slate-300 hover:bg-slate-800'}`}>
@@ -176,14 +189,15 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
           <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} className="accent-emerald-500" />
           {t('whatsNew.onlyActive')}
         </label>
-        <span className="text-slate-500">{t('whatsNew.count', { count: items.length })}</span>
+        <span className="pz-chip px-2 py-1 font-bold tabular-nums text-slate-500">{t('whatsNew.count', { count: items.length })}</span>
         {unseen.length > 0 && (
           <button data-tone="neutral" onClick={() => markSeen(unseen.map(updateKey))} className="pz-btn pz-pill-s px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer" title={t('whatsNew.seen.allTitle')}>
             {t('whatsNew.seen.all', { count: unseen.length })}
           </button>
         )}
         {reading && <span className="flex items-center gap-1 text-sky-300"><Loader2 className="w-3.5 h-3.5 animate-spin" />{t('whatsNew.readingNotes')}</span>}
-        {!reading && unread > 0 && (
+        {wait && <span role="status" className="text-xs">{t('flow.' + wait.kind)} {t(wait.auto ? 'flow.retry' : 'flow.wait', { seconds: wait.seconds })}</span>}
+        {!reading && !wait && unread > 0 && (
           <button data-tone="neutral" onClick={() => void load()} className="pz-btn pz-pill-s px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">{t('whatsNew.readMore', { count: unread })}</button>
         )}
       </div>
@@ -193,7 +207,7 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
       )}
 
       {data && items.length === 0 && (
-        <div className="pz-quiet p-8 text-center text-slate-500 text-xs space-y-2">
+        <div className="pz-empty pz-quiet p-8 text-center text-slate-500 text-xs space-y-2">
           <div>{period === 'last' && data.last_played ? t('whatsNew.emptySinceLast', { when: when(data.last_played) }) : t('whatsNew.empty')}</div>
           {period === 'last' && (
             <button data-tone="neutral" onClick={() => setPeriod('week')} className="pz-btn pz-pill-s px-2 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">{t('whatsNew.period.week')}</button>
@@ -201,11 +215,11 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="pz-grid items-start">
         {items.map((item) => {
           return (
-            <div key={item.workshop_id} className={`pz-card pz-card-s border bg-slate-900/70 p-4 border-slate-800 ${isSeen(item) ? 'opacity-60' : ''}`}>
-              <div className="flex items-start gap-3">
+            <div key={item.workshop_id} className={`${items.length === 1 ? 'pz-full' : 'pz-half'} min-w-0 [overflow-wrap:anywhere] pz-card pz-card-s border bg-slate-900/70 p-4 border-slate-800 ${isSeen(item) ? 'opacity-60' : ''}`}>
+              <div className="flex flex-wrap items-start gap-3">
                 <div className="w-16 h-16 shrink-0 rounded-lg border border-slate-800 bg-slate-950 overflow-hidden flex items-center justify-center">
                   {pictures.get(item.workshop_id) ? (
                     <img src={pictures.get(item.workshop_id)} alt="" loading="lazy" className="w-full h-full object-cover" />
@@ -213,7 +227,7 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
                     <Newspaper className="w-6 h-6 text-slate-600" aria-hidden="true" />
                   )}
                 </div>
-                <div className="flex-1 min-w-0">
+                <div className="flex-[1_1_12rem] min-w-0">
                   <div className="text-sm font-semibold text-slate-100">{item.title}</div>
                   <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                     {item.pending ? (
@@ -235,7 +249,7 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
                     {item.profiles.length === 0 && <span className="px-1.5 py-0.5 rounded border border-slate-700 text-slate-500">{t('whatsNew.inNoProfile')}</span>}
                   </div>
                 </div>
-                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                <div className="pz-actions w-full flex flex-wrap items-center gap-1.5 pt-2 border-t border-line-soft">
                   {isSeen(item) ? (
                     <button data-tone="neutral" onClick={() => unmarkSeen(updateKey(item))} title={t('whatsNew.seen.undoTitle')}
                       className="pz-btn pz-pill-s flex items-center gap-1 px-2 py-1 rounded border border-emerald-800/60 text-[11px] text-emerald-300 hover:bg-slate-800 cursor-pointer">
@@ -301,10 +315,10 @@ export const WhatsNewModule: React.FC<WhatsNewModuleProps> = ({ paths }) => {
                 <SupportLinks links={item.support} more={support.get(item.workshop_id)} />
                 {item.notes.length === 0 && !item.local && (
                   <div className="pz-quiet text-[11px] text-slate-500">
-                    {item.notes_error === 'busy'
+                    {steamDelay(item.notes_error) ? (wait ? t('flow.' + wait.kind) : reading ? t('whatsNew.readingNotes') : t('whatsNew.notesLater')) : item.notes_error === 'busy'
                       ? t('whatsNew.notesBusy')
                       : item.notes_error === 'later'
-                        ? t('whatsNew.notesLater')
+                        ? reading ? t('whatsNew.readingNotes') : t('whatsNew.notesLater')
                         : item.notes_error
                           ? <>{t('whatsNew.notesError')}<MoreDetails>{item.notes_error}</MoreDetails></>
                           : reading ? t('whatsNew.readingNotes') : t('whatsNew.noNotes')}

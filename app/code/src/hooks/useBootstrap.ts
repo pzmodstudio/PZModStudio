@@ -25,7 +25,10 @@ export const useBootstrap = ({ setPaths, refreshActiveProfile, setMods, setConfl
   const [initStatusMessage, setInitStatusMessage] = useState<string>(() => i18next.t('app.init.start'));
   const [initProgress, setInitProgress] = useState<number>(0);
   const [initNames, setInitNames] = useState<RolledName[]>([]);
-  const showPhase = useCallback((phase: InitPhase, done?: number, total?: number) => setInitProgress((p) => advance(p, phaseProgress(phase, done, total))), []);
+  const showPhase = useCallback((phase: InitPhase, done?: number, total?: number) => {
+    if (done === undefined) performance.mark?.(`studio:init:${phase}`);
+    setInitProgress((p) => advance(p, phaseProgress(phase, done, total)));
+  }, []);
 
   useEffect(() => {
     const initPaths = async () => {
@@ -95,6 +98,7 @@ export const useBootstrap = ({ setPaths, refreshActiveProfile, setMods, setConfl
 
         setInitStatusMessage(i18next.t('app.init.done'));
         showPhase('ready');
+        void TauriService.recordStartup().catch(() => undefined);
       } catch (e) {
         console.error('Initialization error:', e);
       } finally {

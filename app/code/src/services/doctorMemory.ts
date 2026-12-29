@@ -7,7 +7,7 @@ export type Answer = 'yes' | 'no' | 'unsure';
 export type Confidence = 'sure' | 'likely' | 'guess';
 
 export interface FeedbackTarget {
-  kind: 'finding' | 'card' | 'suspect' | 'fix' | 'step';
+  kind: 'observation' | 'finding' | 'card' | 'suspect' | 'fix' | 'step';
   code: string;
   mod_id: string;
   key?: string | null;
@@ -89,7 +89,7 @@ export interface AwayLine {
 
 export const targetId = (t: FeedbackTarget): string => [t.kind, t.code, t.mod_id, t.key ?? '', t.extra?.fix_at ?? ''].join('|');
 
-let cache: Map<string, Feedback> | null = null;
+const caches = new Map<string, Promise<Map<string, Feedback>>>();
 const listeners = new Set<() => void>();
 
 const call = async <T,>(cmd: string, args: Record<string, unknown>, fallback: T): Promise<T> => {
@@ -102,11 +102,15 @@ const call = async <T,>(cmd: string, args: Record<string, unknown>, fallback: T)
 
 export const DoctorMemory = {
   feedback: async (paths: StudioPathsUI): Promise<Map<string, Feedback>> => {
-    if (!cache) {
-      const all = await call<Feedback[]>('doctor_feedback_list_cmd', { paths }, []);
-      cache = new Map(all.map((f) => [targetId(f.target), f]));
-    }
-    return cache;
+    const key = paths.user_zomboid_dir ?? '';
+    const existing = caches.get(key);
+    if (existing) return existing;
+    const pending = invoke<Feedback[]>('doctor_feedback_list_cmd', { paths }).then(all => new Map(all.map(f => [targetId(f.target), f] as const))).catch(() => {
+      caches.delete(key);
+      return new Map<string, Feedback>();
+    });
+    caches.set(key, pending);
+    return pending;
   },
   subscribe: (fn: () => void): (() => void) => {
     listeners.add(fn);
@@ -115,7 +119,7 @@ export const DoctorMemory = {
   answer: async (paths: StudioPathsUI, target: FeedbackTarget, answer: Answer | ''): Promise<boolean> => {
     if (!(await DidItWork.answer(paths, target, answer))) return false;
     const map = await DoctorMemory.feedback(paths);
-    if (answer) map.set(targetId(target), { at: Math.floor(Date.now() / 1000), target, answer, sessions: [], app_version: '' });
+    if (answer) map.set(targetId(target), { at: Math.floor(Date.now() / 1000), target, answer, sessions: target.extra?.session ? [target.extra.session] : [], app_version: '' });
     else map.delete(targetId(target));
     listeners.forEach((l) => l());
     return true;

@@ -55,6 +55,8 @@ pub struct Queued {
     pub origin: Origin,
     /// When (unix seconds).
     pub at: u64,
+    #[serde(default)]
+    pub required_by: Vec<String>,
     /// Its folder was already there: an update or a subscription again, not a new mod.
     #[serde(default)]
     pub had_folder: bool,
@@ -93,6 +95,8 @@ pub enum LogState {
 pub struct LogItem {
     pub id: String,
     pub state: LogState,
+    pub started_at: String,
+    pub passive: bool,
     /// Steam said there is new content to fetch ("changed cached item"); without it an item whose
     /// folder is there has nothing to download.
     pub changed: bool,
@@ -126,10 +130,18 @@ pub fn parse_items(workshop_log: &str) -> Vec<LogItem> {
             .or_else(|| id_after(line, "added subscribed item ").map(|id| (id, false)))
             .or_else(|| id_after(line, "changed cached item ").map(|id| (id, true)));
         if let Some((id, changed)) = named {
+            let passive = !changed && line.contains("added subscribed item ");
             let state = if in_job { LogState::InJob } else { LogState::Waiting };
             match at(&mut items, id) {
                 Some(n) => {
                     let item = &mut items[n];
+                    if passive && matches!(item.state, LogState::Done { .. }) {
+                        continue;
+                    }
+                    if !passive {
+                        item.passive = false;
+                        item.started_at = time.to_owned();
+                    }
                     // A new subscription or new content after an outcome starts the item over.
                     if matches!(item.state, LogState::Done { .. }) {
                         item.changed = false;
@@ -139,7 +151,7 @@ pub fn parse_items(workshop_log: &str) -> Vec<LogItem> {
                     }
                     item.changed |= changed;
                 }
-                None => items.push(LogItem { id: id.to_string(), state, changed }),
+                None => items.push(LogItem { id: id.to_string(), state, changed, passive, started_at: time.to_owned() }),
             }
         } else if line.contains("Starting Workshop download job") {
             in_job = true;
@@ -148,8 +160,12 @@ pub fn parse_items(workshop_log: &str) -> Vec<LogItem> {
             }
             if let Some(id) = id_after(line, "(requested item ") {
                 match at(&mut items, id) {
-                    Some(n) => items[n].state = LogState::InJob,
-                    None => items.push(LogItem { id: id.to_string(), state: LogState::InJob, changed: true }),
+                    Some(n) => {
+                        items[n].state = LogState::InJob;
+                        items[n].passive = false;
+                        items[n].started_at = time.to_owned();
+                    }
+                    None => items.push(LogItem { id: id.to_string(), state: LogState::InJob, changed: true, passive: false, started_at: time.to_owned() }),
                 }
             }
         } else if line.contains("Update canceled") {
@@ -172,7 +188,9 @@ pub fn parse_items(workshop_log: &str) -> Vec<LogItem> {
         } else if let Some(id) = id_after(line, "skipping item ") {
             let result = line.split("item entry result = ").nth(1).unwrap_or("refused").trim().to_string();
             if let Some(n) = at(&mut items, id) {
-                items[n].state = LogState::Done { ok: false, result, at: time.to_string() };
+                if !matches!(items[n].state, LogState::Done { .. }) {
+                    items[n].state = LogState::Done { ok: false, result, at: time.to_string() };
+                }
             }
         } else if let Some(id) = id_after(line, "removing unknown item ") {
             // Follows a refusal: the refusal is what the row says. Otherwise the item is just gone.
@@ -208,6 +226,8 @@ pub struct Row {
     pub total_bytes: Option<u64>,
     /// When it finished, as Steam's log writes it.
     pub finished_at: Option<String>,
+    pub started_at: Option<String>,
+    pub required_by: Vec<String>,
     /// When the app queued it (unix seconds); none for Steam's own.
     pub queued_at: Option<u64>,
     /// The player asked Steam to take it next.
@@ -259,6 +279,8 @@ pub fn build_rows(log: &[LogItem], job: &SteamDownloads, store: &Store, has_fold
             done_bytes: None,
             total_bytes: None,
             finished_at: None,
+            started_at: entry.map(|e| e.started_at.clone()),
+            required_by: rec.map(|r| r.required_by.clone()).unwrap_or_default(),
             queued_at: rec.map(|r| r.at),
             asked_next: rec.and_then(|r| r.next_at).is_some(),
             can_remove: false,
@@ -284,6 +306,12 @@ pub fn build_rows(log: &[LogItem], job: &SteamDownloads, store: &Store, has_fold
                 }
                 Some(LogState::InJob) | Some(LogState::Waiting) => {}
                 Some(LogState::Done { ok, result, at }) => {
+                    if !*ok && entry.is_some_and(|e| e.passive)
+                        && !rec.is_some_and(|q| chrono::DateTime::from_timestamp(q.at as i64, 0)
+                            .zip(log_secs(at)).is_some_and(|(queued, end)| (queued.with_timezone(&chrono::Local).naive_local().and_utc().timestamp() - end).abs() <= 300))
+                    {
+                        continue;
+                    }
                     if store.cleared_through.as_deref().is_some_and(|c| at.as_str() <= c)
                         || store.hidden.get(id).is_some_and(|h| at.as_str() <= h.as_str())
                         || shown_since.zip(log_secs(at)).is_some_and(|(since, t)| t < since)
@@ -373,7 +401,7 @@ fn change(user_zomboid_dir: &str, f: impl FnOnce(&mut Store)) -> Result<(), Stri
 }
 
 /// The app queued these items (Steam took the subscriptions) and refused those.
-pub fn note_queued(user_zomboid_dir: &str, workshop_dir: &str, done: &[String], refused: &[(String, String)], origin: &Origin) {
+pub fn note_queued(user_zomboid_dir: &str, workshop_dir: &str, done: &[String], refused: &[(String, String)], origin: &Origin, parents: &HashMap<String, Vec<String>>) {
     let now = now_secs();
     let first_use = store_path(user_zomboid_dir).is_some_and(|p| !p.exists());
     let log = log_text(workshop_dir);
@@ -388,6 +416,7 @@ pub fn note_queued(user_zomboid_dir: &str, workshop_dir: &str, done: &[String], 
             store.items.push(Queued {
                 id: id.to_string(),
                 origin: origin.clone(),
+                required_by: parents.get(id).cloned().unwrap_or_default(),
                 at: now,
                 had_folder: Path::new(workshop_dir).join(id).is_dir(),
                 refused: refusal,
@@ -491,7 +520,7 @@ mod tests {
         SteamDownloads { phase: "downloading".into(), started: Some("2026-12-08 11:32:16".into()), total_bytes: Some(total), done_bytes: Some(done), ..Default::default() }
     }
     fn queued(id: &str, origin: Origin) -> Queued {
-        Queued { id: id.into(), origin, at: 1_000, had_folder: false, refused: None, next_at: None }
+        Queued { id: id.into(), origin, at: 1_000, required_by: vec![], had_folder: false, refused: None, next_at: None }
     }
 
     #[test]
@@ -537,15 +566,33 @@ mod tests {
         assert_eq!(row("3825985784").job_others, 1);
         assert_eq!(row("3825985784").done_bytes, Some(40));
         assert_eq!(row("3841658107").origin, Origin::CollectionProfile { collection: "Pack".into(), profile: "Pack".into() });
-        // The item Steam refused before the app recorded it: Steam's own.
-        assert_eq!(row("3815033191").origin, Origin::Steam);
-        assert_eq!(row("3815033191").state, "failed");
+        assert!(!rows.iter().any(|r| r.id == "3815033191"));
         assert_eq!(row("999").why.as_deref(), Some("Steam says this item does not exist."));
         assert!(row("3825985784").can_remove);
-        assert!(!row("3815033191").can_remove && !row("999").can_remove);
+        assert!(!row("999").can_remove);
         // Downloading first, failed after.
         assert_eq!(rows[0].state, "downloading");
         assert_eq!(rows.last().unwrap().state, "failed");
+    }
+
+    #[test]
+    fn sync_refusals_do_not_revive_hidden_failures_or_hide_real_requests() {
+        let log = |prefix: &str| parse_items(&format!("{prefix}{LOG}"));
+        let rows = |items: &[LogItem], store: &Store| build_rows(items, &idle(), store, &|_| false, "2026-12-08 11:33:00", 0);
+        let id = "3815033191";
+        let explicit = log("[2026-12-08 11:31:54] [AppID 108600] Subscribed to item 3815033191\n");
+        let mut store = Store::default();
+        assert!(rows(&explicit, &store).iter().any(|r| r.id == id && r.state == "failed"));
+        let mut q = queued(id, Origin::Explore);
+        q.required_by = vec!["Parent A".into(), "Parent B".into()];
+        store.items.push(q);
+        assert!(!rows(&log(""), &store).iter().any(|r| r.id == id));
+        let saved: Store = serde_json::from_str(&serde_json::to_string(&store).unwrap()).unwrap();
+        let found = rows(&explicit, &saved).into_iter().find(|r| r.id == id).unwrap();
+        assert_eq!(found.required_by, ["Parent A", "Parent B"]);
+        store.hidden.insert(id.into(), found.finished_at.unwrap());
+        let repeat = parse_items(&format!("[2026-12-08 11:31:54] [AppID 108600] Subscribed to item 3815033191\n{LOG}{}", LOG.replace("11:31:", "11:32:")));
+        assert!(!rows(&repeat, &store).iter().any(|r| r.id == id));
     }
 
     #[test]

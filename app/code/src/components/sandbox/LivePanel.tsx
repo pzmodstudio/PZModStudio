@@ -325,6 +325,14 @@ export const LivePanel: React.FC<LivePanelProps> = ({ paths, mods, errorCards, o
                     <dd className={`font-mono ${worst != null ? TONE_TEXT[worstTone(worst)] : 'text-slate-200'}`} title={t('liveStrip.worstTip')}>{t('monitor.live.frameValue', { ms: frameMs.toFixed(1), worst: Math.round(worst ?? 0) })}</dd>
                   </>
                 )}
+                {link?.mode && <>
+                  <dt>{t('perf.sim')}</dt>
+                  <dd>{t(`perf.mode.${link.mode}`)} · {link.ticks_s == null ? '—' : `${link.ticks_s.toFixed(1)} ticks/s`}{link.sim_pct != null && ` · ${Math.round(link.sim_pct)}%`}</dd>
+                  <dt>{t('perf.ui')}</dt>
+                  <dd>{link.ui_delay_ms == null ? '—' : `${link.ui_delay_ms} ms`}</dd>
+                  <dd className="col-span-2 text-ink-3">{t('perf.scope')}</dd>
+                  {!!link.gap_ms && <dd className="col-span-2 text-warn-300">{t('perf.gap',{ms:link.gap_ms})}</dd>}
+                </>}
                 {link?.heap_mb != null && (
                   <>
                     <dt className="text-slate-500">{t('monitor.live.heap')}</dt>

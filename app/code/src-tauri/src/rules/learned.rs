@@ -1033,7 +1033,7 @@ fn learn_java(zomboid: &Path, catalog: &crate::catalog::ModCatalog, learned: &mu
     let installed = installed_mods(catalog);
     let by_folder = crate::java_seen::mods_by_folder(catalog, &installed);
     let mut n = 0;
-    for (path, rel, len) in todo {
+    for (path, rel, _) in todo {
         let Ok(bytes) = std::fs::read(&path) else { continue };
         let log = crate::java_seen::read_log(&String::from_utf8_lossy(&bytes));
         let mod_of = |f: &str| {
@@ -1048,7 +1048,7 @@ fn learn_java(zomboid: &Path, catalog: &crate::catalog::ModCatalog, learned: &mu
             crate::java_seen::keep(&mut learned.java_sessions, s);
             n += 1;
         }
-        learned.java_files.insert(rel, len);
+        learned.java_files.insert(rel, bytes.len() as u64);
     }
     if backfill {
         // Its log is gone: not known to have got into a save, so it is not counted as one.
@@ -1080,7 +1080,7 @@ pub fn learn(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> Result<usi
     let mods = installed_mods(catalog);
     let installed = |id: &str| mods.get(id).cloned();
     let mut learned_from = 0;
-    for (path, server, rel, len) in todo {
+    for (path, server, rel, _) in todo {
         let Ok(bytes) = std::fs::read(&path) else { continue };
         let text = String::from_utf8_lossy(&bytes);
         // Every build is kept: what a game update changed is told from the sessions before it.
@@ -1093,7 +1093,7 @@ pub fn learn(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> Result<usi
             }
             learned_from += 1;
         }
-        learned.files.insert(rel, len);
+        learned.files.insert(rel, bytes.len() as u64);
     }
     // Files gone from disk are forgotten (their sessions stay).
     learned.files.retain(|rel, _| rel.starts_with("hs_err:") || rel.starts_with("diary:") || zomboid.join(rel).exists());
@@ -1103,13 +1103,16 @@ pub fn learn(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> Result<usi
 
 /// The findings for the mods installed now.
 pub fn current_issues(zomboid: &Path, catalog: &crate::catalog::ModCatalog) -> Vec<LearnedIssue> {
+    issues_from_snapshot(&load(zomboid), catalog)
+}
+
+pub(crate) fn issues_from_snapshot(learned: &Learned, catalog: &crate::catalog::ModCatalog) -> Vec<LearnedIssue> {
     let build = catalog.game_version.clone().unwrap_or_default();
-    let learned = load(zomboid);
     if learned.sessions.is_empty() {
         return vec![];
     }
     let mods = installed_mods(catalog);
-    issues(&learned, &build, &|id: &str| mods.get(id).map(|m| m.version.clone()))
+    issues(learned, &build, &|id: &str| mods.get(id).map(|m| m.version.clone()))
 }
 
 /// The mod index the app is built with already says it: an issue of the same mod, for the

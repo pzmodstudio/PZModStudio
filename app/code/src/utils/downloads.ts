@@ -2,6 +2,14 @@ import type { DownloadOrigin, DownloadRow } from '../types';
 
 type T = (key: string, options?: Record<string, unknown>) => string;
 
+export const downloadTime = (row: DownloadRow): string => {
+  if (row.finished_at) return row.finished_at;
+  if (row.queued_at == null) return row.started_at ?? '';
+  const d = new Date(row.queued_at * 1000);
+  const two = (v: number) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+};
+
 /** Where a download came from, in words: "Collection X, new profile Y", "Explore", "Steam (outside the app)". */
 export const originLabel = (origin: DownloadOrigin, t: T): string => {
   switch (origin.kind) {

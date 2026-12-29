@@ -76,7 +76,7 @@ fn name_part(key: &str) -> &str {
 }
 
 fn gone(p: &str) -> bool {
-    !Path::new(p).exists()
+    matches!(Path::new(p).try_exists(), Ok(false))
 }
 
 fn moved_away(p: &str) -> bool {
@@ -119,7 +119,7 @@ fn candidates(home: &Path, z: &Path, taken: &[String]) -> Vec<(String, Option<St
     let mut out = Vec::new();
     for e in entries.flatten() {
         let key = e.file_name().to_string_lossy().to_string();
-        if key == new_key || !e.path().is_dir() || !has_data(&e.path()) {
+        if key == new_key || !e.path().is_dir() || crate::platform::is_reparse_point_or_unreadable(&e.path()) || !has_data(&e.path()) {
             continue;
         }
         let rec = read_record(&e.path().join(FOLDER_RECORD));
@@ -146,15 +146,22 @@ fn adopt_part(ctx: &Ctx, home: &Path, z: &Path, key: &str, old: Option<String>) 
     let from = root.join(key);
     let to = zomboid_part(home, z);
     let file = from.join(FOLDER_RECORD);
+    if !z.is_dir() || !home.is_dir() || crate::platform::is_reparse_point_or_unreadable(&from) {
+        return Err("recovery: missing".into());
+    }
     if let Some(o) = &old {
-        let mut v: serde_json::Value = fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::json!({}));
+        let mut v: serde_json::Value = fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).filter(serde_json::Value::is_object).ok_or("recovery: records")?;
         if v.get("resolved").is_none() {
             v["resolved"] = serde_json::Value::String(o.clone());
-            fs::write(&file, v.to_string()).map_err(|e| format!("Cannot write {}: {}", file.display(), e))?;
+            crate::load_order::ini_parser::atomic_write(&file, v.to_string()).map_err(|_| "recovery: records")?;
         }
     }
-    if to.exists() {
-        if has_data(&to) {
+    if to.try_exists().map_err(|_| "recovery: missing")? {
+        if walkdir::WalkDir::new(&to).follow_root_links(false).into_iter().any(|item| match item {
+            Ok(e) => e.path_is_symlink() || crate::platform::is_reparse_point_or_unreadable(e.path()) ||
+                (!e.file_type().is_dir() && e.path() != to.join(FOLDER_RECORD)),
+            Err(_) => true,
+        }) {
             return Err(format!("{} already holds data.", to.display()));
         }
         fs::remove_dir_all(&to).map_err(|e| format!("Cannot clear {}: {}", to.display(), e))?;
@@ -171,6 +178,7 @@ pub fn check_dirs(ctx: &Ctx, dirs: &[PathBuf]) -> Report {
     let mut report = Report::default();
     let taken: Vec<String> = dirs.iter().map(|z| zomboid_key(z)).collect();
     for z in dirs {
+        if !z.is_dir() { continue; }
         let Some(home) = &ctx.home else {
             if !legacy_data(z) {
                 continue;
@@ -190,7 +198,7 @@ pub fn check_dirs(ctx: &Ctx, dirs: &[PathBuf]) -> Report {
         let found = candidates(home, z, &taken);
         match found.len() {
             0 => {}
-            1 => {
+            1 if read_record(&home.join("zomboid").join(&found[0].0).join(FOLDER_RECORD)).is_some_and(|r| owned_by(&r,z)) => {
                 let (key, old) = found.into_iter().next().unwrap_or_default();
                 match adopt_part(ctx, home, z, &key, old) {
                     Ok(a) => report.adopted.extend(a),
@@ -199,7 +207,7 @@ pub fn check_dirs(ctx: &Ctx, dirs: &[PathBuf]) -> Report {
             }
             _ => {
                 let candidates = found.into_iter().map(|(key, old)| Candidate { was: old.unwrap_or_default(), key }).collect();
-                crate::diagnostics::log("INFO", &format!("Zomboid folder moved: {} has more than one possible part; the player picks", z.display()));
+                crate::diagnostics::log("INFO", &format!("Zomboid folder: {} needs confirmation before adoption", z.display()));
                 report.ambiguous.push(Ambiguous { zomboid: z.to_string_lossy().to_string(), candidates });
             }
         }
@@ -223,7 +231,7 @@ fn ctx_now() -> Ctx {
 }
 
 fn busy() -> bool {
-    !super::answer(&super::env()).moving_to.is_empty()
+    super::recovery::problem(&super::env()).is_some() || !super::answer(&super::env()).moving_to.is_empty()
 }
 
 pub fn at_start(dirs: &[PathBuf]) {
@@ -247,6 +255,8 @@ pub fn check(dirs: &[PathBuf]) -> Report {
 }
 
 pub fn pick(dirs: &[PathBuf], zomboid: &Path, key: &str) -> Result<Adoption, String> {
+    super::recovery::require(&super::env())?;
+    if busy() {return Err("recovery: conflict".into());}
     pick_in(&ctx_now(), dirs, zomboid, key)
 }
 
@@ -317,17 +327,71 @@ fn walk_value(v: &mut serde_json::Value, old: &str, new: &str) -> usize {
     }
 }
 
-pub fn repoint_json(file: &Path, old: &str, new: &str) -> usize {
+fn prepare(file: &Path, pairs: &[(&Path, &Path)]) -> Result<Option<(String,String,usize)>, String> {
+    let problem = || {
+        crate::diagnostics::log("WARN", &format!("Studio folder: could not verify {}", file.display()));
+        "recovery: records".to_string()
+    };
     if fs::metadata(file).map(|m| m.len() > LIMIT).unwrap_or(true) {
-        return 0;
+        return Err(problem());
     }
-    let Ok(text) = fs::read_to_string(file) else { return 0 };
-    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) else { return 0 };
-    let n = walk_value(&mut v, old, new);
+    let text = fs::read_to_string(file).map_err(|_| problem())?;
+    let mut v = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')).map_err(|_| problem())?;
+    let n = pairs.iter().map(|(old,new)| walk_value(&mut v,&old.to_string_lossy(),&new.to_string_lossy())).sum::<usize>();
     if n == 0 {
-        return 0;
+        return Ok(None);
     }
-    let Ok(out) = serde_json::to_string_pretty(&v) else { return 0 };
+    let out = serde_json::to_string_pretty(&v).map_err(|_| problem())?;
+    Ok(Some((text,out,n)))
+}
+
+pub(super) fn checked_move(l: &super::layout::Layout, switch: impl FnOnce()->Result<(),String>) -> Result<(),String> {
+    let mut roots = std::collections::BTreeMap::<&Path,Vec<(&Path,&Path)>>::new();
+    for (from,to,dirs) in &l.repoint {
+        for dir in dirs {
+            roots.entry(dir.as_path()).or_default().push((from,to));
+        }
+    }
+    let mut changes = Vec::new();
+    for (root,pairs) in roots {
+        if !root.try_exists().map_err(|_|"recovery: records")? {continue}
+        let game = l.units.iter().any(|u|u.zomboid.as_deref()==Some(root));
+        let walk = walkdir::WalkDir::new(root).max_depth(13).into_iter().filter_entry(|e| {
+            if e.depth()==0 {return true}
+            let name=e.file_name().to_string_lossy();
+            if game && e.depth()==1 && !name.starts_with("PZModStudio_") && name!="pz_server_state.json" {return false}
+            !SKIP.contains(&name.as_ref()) && !crate::platform::is_reparse_point(e.path())
+        });
+        for entry in walk {
+            let e=entry.map_err(|_| "recovery: records")?;
+            if !e.file_type().is_file() || !e.file_name().to_string_lossy().to_lowercase().ends_with(".json") {continue}
+            if let Some((before,after,_))=prepare(e.path(),&pairs)? {
+                changes.push((e.into_path(),before,after));
+            }
+        }
+    }
+    let mut written=0;
+    let result=(|| {
+        for (file,before,after) in &changes {
+            if fs::read_to_string(file).as_ref().ok()!=Some(before) {return Err("recovery: records".into())}
+            crate::load_order::ini_parser::atomic_write(file,after).map_err(|_|"recovery: records")?;
+            written+=1;
+            if fs::read_to_string(file).as_ref().ok()!=Some(after) {return Err("recovery: records".into())}
+        }
+        switch()
+    })();
+    if result.is_err() {
+        for (file,before,after) in changes.iter().take(written).rev() {
+            if fs::read_to_string(file).as_ref().ok()!=Some(after) || crate::load_order::ini_parser::atomic_write(file,before).is_err() {
+                crate::diagnostics::log("WARN", &format!("Studio folder: could not restore {}", file.display()));
+            }
+        }
+    }
+    result
+}
+
+pub fn repoint_json(file: &Path, old: &str, new: &str) -> usize {
+    let Ok(Some((_,out,n))) = prepare(file,&[(Path::new(old),Path::new(new))]) else { return 0 };
     match crate::load_order::ini_parser::atomic_write(file, out) {
         Ok(()) => n,
         Err(e) => {
@@ -458,6 +522,31 @@ mod tests {
     }
 
     #[test]
+    fn invalid_or_oversized_records_cannot_switch_the_home() {
+        let t = tmp("records-verify");
+        let a = t.0.join("a");
+        let b = t.0.join("b");
+        let json = b.join("settings/paths.json");
+        let bad = b.join("settings/other.json");
+        let original = serde_json::json!({"media":a.join("media")}).to_string();
+        put(&json,&original);
+        put(&bad,"{");
+        let layout = crate::studio_home::layout::folder_layout(&a,&b);
+        assert!(checked_move(&layout, || panic!("invalid record")).is_err());
+        assert_eq!(fs::read_to_string(&json).unwrap(),original);
+        fs::File::create(&bad).unwrap().set_len(LIMIT+1).unwrap();
+        assert!(checked_move(&layout, || panic!("large record")).is_err());
+        put(&bad,"{}");
+        let result = checked_move(&layout, || {
+            let value: serde_json::Value=serde_json::from_str(&fs::read_to_string(&json).unwrap()).unwrap();
+            assert_eq!(value["media"],serde_json::json!(b.join("media")));
+            Err("switch failed".into())
+        });
+        assert!(result.is_err());
+        assert_eq!(fs::read_to_string(&json).unwrap(),original);
+    }
+
+    #[test]
     fn a_moved_folder_keeps_its_part_and_records() {
         let _home = crate::zomboid_folder::empty_test_home();
         let t = tmp("adopt-moved");
@@ -470,9 +559,11 @@ mod tests {
         fs::rename(&old, &new).unwrap();
         let ctx = Ctx { home: Some(home.clone()), ..Default::default() };
         let r = check_dirs(&ctx, std::slice::from_ref(&new));
-        assert_eq!(r.adopted.len(), 1);
-        assert!(r.adopted[0].records >= 2);
-        assert!(r.ambiguous.is_empty());
+        assert!(r.adopted.is_empty());
+        assert_eq!(r.ambiguous[0].candidates.len(), 1);
+        assert!(old_part.exists());
+        let picked = pick_in(&ctx, std::slice::from_ref(&new), &new, &r.ambiguous[0].candidates[0].key).unwrap();
+        assert!(picked.records >= 2);
         assert!(!old_part.exists());
         seen(&home, &new);
         assert!(check_dirs(&ctx, std::slice::from_ref(&new)).adopted.is_empty(), "nothing left to do");
@@ -489,8 +580,10 @@ mod tests {
         fs::rename(&old, &new).unwrap();
         write_folder_record(&home, &new).unwrap();
         fs::create_dir_all(zomboid_part(&home, &new).join("profiles")).unwrap();
-        let r = check_dirs(&Ctx { home: Some(home.clone()), ..Default::default() }, std::slice::from_ref(&new));
-        assert_eq!(r.adopted.len(), 1);
+        let ctx = Ctx { home: Some(home.clone()), ..Default::default() };
+        let r = check_dirs(&ctx, std::slice::from_ref(&new));
+        assert!(r.adopted.is_empty());
+        pick_in(&ctx, std::slice::from_ref(&new), &new, &r.ambiguous[0].candidates[0].key).unwrap();
         seen(&home, &new);
     }
 
@@ -583,8 +676,10 @@ mod tests {
         let old_part = zomboid_part(&home, &old);
         fs::rename(&old, &new).unwrap();
         fs::rename(&old_part, zomboid_part(&home, &new)).unwrap();
-        let r = check_dirs(&Ctx { home: Some(home.clone()), ..Default::default() }, std::slice::from_ref(&new));
+        let ctx = Ctx { home: Some(home.clone()), ..Default::default() };
+        let r = check_dirs(&ctx, std::slice::from_ref(&new));
         assert_eq!(r.adopted.len(), 1);
+        assert!(r.ambiguous.is_empty());
         assert!(r.adopted[0].records >= 2);
         seen(&home, &new);
     }
@@ -600,8 +695,12 @@ mod tests {
         fs::write(part.join(FOLDER_RECORD), serde_json::json!({ "zomboid": old.to_string_lossy() }).to_string()).unwrap();
         let new = t.0.join("Zomboid");
         fs::rename(&old, &new).unwrap();
-        let r = check_dirs(&Ctx { home: Some(home.clone()), ..Default::default() }, std::slice::from_ref(&new));
-        assert_eq!(r.adopted.len(), 1);
+        let ctx = Ctx { home: Some(home.clone()), ..Default::default() };
+        let r = check_dirs(&ctx, std::slice::from_ref(&new));
+        assert!(r.adopted.is_empty());
+        assert!(part.exists());
+        assert_eq!(r.ambiguous[0].candidates.len(), 1);
+        pick_in(&ctx, std::slice::from_ref(&new), &new, &r.ambiguous[0].candidates[0].key).unwrap();
         seen(&home, &new);
         let rec = fs::read_to_string(zomboid_part(&home, &new).join(FOLDER_RECORD)).unwrap();
         assert!(rec.contains("resolved"));

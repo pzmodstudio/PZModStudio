@@ -1,7 +1,7 @@
 ---
 id: field-map
 part: modding
-version: 2
+version: 3
 order: 17
 aliases: mapping, TileZed, WorldEd, BuildingEd, cartografía, crear mapa, map.info, Testkarte erstellen
 related: maps, developer, field-release
@@ -11,6 +11,16 @@ related: maps, developer, field-release
 Project Zomboid 42.23.0 · Testwelt
 
 Öffne Karten im Entwicklerbereich. Notiere Build, Editoren, Kachelordner und Zellgröße. Trenne Quellen und Export.
+
+## Von den Editoren ins Spiel
+
+Wähle unter Entwickler → Karten den Ordner jedes Programms. Prüfe bei mehreren Versionen beide Pfade vor dem Start. Studio startet die Editoren. Öffne BuildingEd in TileZed. Verwende passende Werkzeuge und Kacheln. Eine Zelle misst in B41 300 × 300 Felder und in B42 256 × 256. Eine bestehende Welt lässt sich durch Skalieren nicht konvertieren.
+
+Trenne Buildings, TmxWorld und Output. Wähle in beiden Editoren denselben Kachelordner. Speichere einen Raum mit Außentür als .tbx. Erstelle in WorldEd eine Welt mit einer Zelle, wandle Gelände- und Vegetationsbilder mit BMP to TMX um und öffne die .tmx in TileZed. Nutze die Farbpalette des Editors. Platziere das Gebäude, speichere und führe Generate Lots mit dem Ziel Output aus. Kopiere nur die exportierten Kartendateien in die Testmod.
+
+Bei roten Flächen oder fehlenden Texturen prüfe Pfad und Version der Kacheln. Fehlt das Gebäude nach dem Export, prüfe die Koordinaten und erzeuge die Zelle erneut. Veröffentliche nur eigene oder freigegebene Inhalte.
+
+Fehlt laut Protokoll objects.lua, prüfe den Export der Kartenzonen. Unsere Testwelt ließ sich ohne diese Datei öffnen. Prüfe die Zonen gesondert, bevor du den Export abschließt.
 
 ## Ausprobieren
 

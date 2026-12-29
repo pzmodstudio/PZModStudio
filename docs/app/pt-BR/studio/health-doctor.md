@@ -1,15 +1,15 @@
 ---
 id: health-doctor
-version: 2
+version: 3
 aliases: doutor, cérebro, perguntar ao doutor, aprendido neste pc, o que mudou, marcar este momento, caçar pela metade, relatório de crash
 ---
 # O Doutor e o que este PC aprende
 
-Cada app aprende com o próprio PC, e o Doutor responde perguntas com o que aprendeu, sem IA. Nada sai do seu PC. [Mostre-me](show:module.HEALTH)
+Os relatórios usam dados deste PC. O ChatGPT é opcional e envia sua pergunta à OpenAI. O Workshop e as atualizações usam a internet. Só sua pergunta e o resumo escolhido vão para o Ollama neste PC. Sem ferramentas do Studio. [Mostre-me](show:module.HEALTH)
 
 ## O que este PC aprende
 
-Além do índice com que vem, cada app aprende com o próprio PC. Em segundo plano, ele lê os logs de sessões do jogo e do servidor que o jogo guarda (`Zomboid/Logs`) e anota quais mods estavam ativados, em que versão, e quais erros o jogo culpou neles (os mesmos que o Monitor mostra). Ele guarda isso em `Zomboid/PZModStudio_Learned.json` e não envia nada.
+Além do índice com que vem, cada app aprende com o próprio PC. Em segundo plano, ele lê os logs de sessões do jogo e do servidor que o jogo guarda e anota quais mods estavam ativados, em que versão, e quais erros o jogo culpou neles (os mesmos que o Monitor mostra).
 
 Quando um mod dá o mesmo erro em 3 ou mais sessões, com a mesma versão e na build instalada, ele aparece no Diagnóstico como **Aprendido neste PC** (`learned_issue`), com a contagem como prova: "em 8 de 14 das suas sessões". Quando o índice do app já fala desse problema, só a linha do índice aparece. Um patch Java que o log culpa em vários mods ao mesmo tempo não é aprendido, porque não dá para saber de quem é.
 
@@ -17,32 +17,22 @@ Quando o mod atualiza, a contagem volta a zero; quando as últimas 5 sessões de
 
 ## Perguntar ao Doutor
 
-A página inicial do Diagnóstico tem **Perguntar ao Doutor**, um chat que responde sem IA: ele entende o que você pergunta pelas palavras e monta a resposta com o que este PC aprendeu e com as ferramentas do app (as mesmas do servidor MCP). Cada resposta diz de que ferramenta veio. Pergunte o que ele sabe, por que o jogo fechou, o que mudou quando um erro começou, quais mods falham, se o carregamento está mais lento, se as correções funcionaram, o que a última atualização do jogo fez, ou diga o nome de um mod para ver o histórico dele.
+Na barra superior, abra **Pergunte ao Doutor** e selecione **O que está errado?** para descrever o problema. Escolha um mod para ver o histórico ou digite um nome, ID ou assunto. Confira as dependências, os mods afetados, os registros e as fontes da Wiki. Um mod citado em um erro é apenas uma pista. Em **Sugerir grupos**, confira os integrantes antes de confirmar.
 
-## Como ele entende você
+## Revisar o plano
 
-Ele perdoa erros de digitação e outros jeitos de dizer ("crashou", "travou", "oq mudou"), entende datas ("o que mudou desde ontem?", "esta semana", "desde 12/11"), "qual demora mais para carregar?" ou "qual mod dá mais erros?", e acompanha a conversa: depois de um mod você pode dizer "e desde quando?", "desativa", "anota" ou "mostra". Quando está em dúvida, ele pergunta "qual destes?" com botões; quando não entende e você mostra com um botão o que queria dizer, ele lembra daquela frase neste PC.
+Comece pela primeira etapa. O modo automático pode incluir etapas compatíveis consecutivas para ativar dependências ou corrigir a ordem de carregamento. Confira o perfil e as alterações antes de confirmar. Abrir uma tela não muda nada. O Studio cria um backup antes de aplicar o plano. Você pode desfazer a mudança no mesmo perfil mesmo depois de reiniciar o Studio.
 
-Cada resposta começa pela conclusão, depois um conselho com a prova dele (por exemplo, que quase todos os crashes foram o PC ficando sem memória com o jogo e um servidor abertos), os detalhes recolhidos e botões para ir à Lista de Mods ou à parte do Diagnóstico de que se trata.
+## Testar o resultado
 
-## O que mais ele responde
-
-- **Qual mod causa isso?** Ele compara as sessões com e sem cada mod: "com X, 3 de 7 deram errado; sem ele, 24 de 196", e diz o quanto tem certeza (bem certo, provável, pode ser acaso). Um mod que está em quase todas as sessões não pode ser comparado e não é citado.
-- **Caçar pela metade** pelo chat: ele desativa metade dos seus mods (o que os outros precisam fica ativado), deixa você jogar o teste e você responde "ainda acontece" ou "não acontece mais" até sobrar um. A sua lista fica guardada e volta no fim. O **Próximo passo** do Diagnóstico também a oferece depois de um **Não** a uma correção de um erro aprendido ou conhecido, ou ao último passo do Doutor para um travamento, com mais ou menos quantas inicializações ela leva.
-- **O relatório**: quando você abre o chat depois de jogar, ele conta como foi a sua última sessão (tempo jogado, como terminou, erros novos, correções que funcionaram). "O que aconteceu esta semana?" faz o mesmo para um período.
-- **Perguntas sobre o app** ("como eu crio um perfil?", "o que é uma cópia corrigida?"): ele responde com o parágrafo deste guia e um botão para aquela tela.
-- **Grupos, perfis e a Oficina**: "VP Base" conta como aquele grupo está, "perfil Survival" se as últimas sessões dele foram bem; "tem versão nova de X?" e "o que dizem os comentários de X?" leem a página dele.
-- **Várias perguntas de uma vez** ("o que mudou e quais mods falham?"), **apelidos** que ele aprende quando você escolhe entre vários mods, **"desfaz isso"** para a última mudança dele, e **memória**: da próxima vez, ele lembra você de qual mod vocês falaram e como ele está agora.
+Repita a ação no mesmo perfil com uma cópia da partida. Indique se funcionou, se o problema continua ou se ainda há dúvidas. Aplicar uma alteração por si só não confirma que ela funcionou. Consulte os [guias](help:doctor-guides) para investigar travamentos, avaliar o desempenho ou voltar do Frozen.
 
 ## Com o jogo (Studio Link)
 
 - No menu principal do jogo, o cartão do PZ Mod Studio (canto superior direito) mostra o que o Doutor diria primeiro: se as últimas sessões com esta lista deram errado, se a última fechou com erro, quais erros se repetem. O app o grava cada vez que verifica, então o cartão diz a última coisa que ele sabia mesmo com o app fechado.
 - O Link mantém um diário de qual save você carregou e se você voltou ao menu (em vez de fechar a janela). Assim cada sessão diz "save X · voltou ao menu", também as jogadas com o app fechado.
-- No menu de pausa (Esc) há **Marcar este momento**: quando algo estranho acontecer, clique nele. Depois pergunte ao Doutor "o que aconteceu quando eu marquei?" e ele conta o que o log do jogo escreveu naquele minuto (de um minuto e meio antes até meio minuto depois).
-
-## O que ele pode mudar
-
-Ele também pode mudar coisas, sempre com o seu **Fazer**: criar, renomear ou apagar grupos do perfil ativo e colocar mods neles ou tirá-los ("grupo A, B em Mapas", "tira A do grupo Mapas", "renomeia o grupo Mapas para Mundo", "apaga o grupo Mapas"), sugerir grupos para os seus mods ativos que não têm nenhum (os que compartilham um nome ou o que requerem), e escrever ou remover **notas do Studio** ("nota em A: texto", "remove a nota do Studio de A", "anota o que você aprendeu"). As notas do Studio ficam separadas das suas e aparecem em violeta, com um botão próprio para removê-las; as suas notas ele nunca escreve, muda nem remove.
+- No menu de pausa, **Marcar este momento** registra a hora em que percebeu o problema. Compare com o registro na Central de Monitoramento.
+- Se o Diagnóstico sugerir testar metade da lista por vez, repita a mesma ação a cada inicialização. Guarde uma cópia da partida.
 
 ## O que o cérebro tira das sessões
 

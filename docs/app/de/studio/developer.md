@@ -7,6 +7,14 @@ aliases:
 
 Der Bildschirm Entwickler ist für Leute, die Mods machen. Du kannst eine neue Mod erstellen, jede Datei einer Mod prüfen, bevor das Spiel es tut, das Spiel nur mit dieser Mod starten, ihr Lua bei laufendem Spiel neu laden, sie auf Mehrspieler und gegen den installierten Build prüfen, Übersetzungsentwürfe schreiben, sie im Steam Workshop veröffentlichen und die Karteneditoren starten.
 
+## Ein Projekt für Build 42 testen und korrigieren
+
+1. Erstelle ein Projekt oder wähle unter **Dateien prüfen** deine eigene lokale Mod aus. Bestätige bei einem bestehenden Projekt die Urheberschaft und importiere eine Arbeitskopie. Der Ordner in Zomboid/mods muss der ID entsprechen. Nutze kleine Textprojekte ohne Verknüpfungen, Java oder zusätzliche Ressourcen. Das Original bleibt beim Bearbeiten der Kopie erhalten.
+2. Notiere das Ziel, etwa eine Meldung beim Spielstart. Die Notiz bleibt auf diesem PC gespeichert. Prüfe vor dem Senden den Inhalt der Anfrage an ChatGPT.
+3. Starte einen isolierten Test. Gib bis zu 12 IDs vertrauenswürdiger lokaler Mods für Build 42 in Ladereihenfolge ein, durch Kommas getrennt. Jede Kombination hat eigene Spielstände. Spiele allein, teste die Funktion, wechsle zu Studio und schließe das Spiel. Der Eintritt in die Spielwelt bestätigt nur den Start.
+4. Prüfe Datei und Zeile im Bericht. Bearbeite den Code lokal oder wähle Dateien oder Zeilen für ChatGPT aus. Die Vorschau zeigt Code, Fehler und gewählten Kontext. Entferne vertrauliche Daten. Pro Anfrage sind 8.000 Zeichen möglich, pro Projekt 16 Dateien mit je 16.000 Zeichen und insgesamt 64.000 Zeichen.
+5. Prüfe Änderungen, neue Dateien, Verschiebungen und Löschungen. Bestätige zum Sichern und Anwenden. Teste denselben Spielstand erneut. Die letzte Änderung lässt sich rückgängig machen, solange die Dateien noch übereinstimmen. Veröffentlichen ist ein eigener Schritt.
+
 ## Was du siehst
 
 Der Bildschirm erscheint nur in der Seitenleiste, wenn der Schalter **Dev** an ist (Ansicht Vollständig, unten in der Seitenleiste), und wie die anderen Bildschirme erst, wenn ein Profil aktiv ist. Oben enthält **Die Mod, an der du arbeitest** die Mod, mit der jedes Werkzeug arbeitet, mit **Ihren Ordner öffnen** und **Spiel nur mit dieser Mod starten**. Darunter gibt es einen Reiter pro Werkzeug: **Dateien prüfen**, **Live-Reload**, **Mehrspieler**, **Gegen den Build**, **Übersetzungen**, **Workshop**, **Karten** und **Neue Mod**. Ein Reiter zeigt ein kleines Abzeichen, wenn er etwas zu sagen hat (gefundene Probleme, Beobachtung läuft, das Mehrspieler-Ergebnis). Das Studio merkt sich den zuletzt geöffneten Reiter. Jeder Reiter außer **Workshop**, **Karten** und **Neue Mod** braucht zuerst eine gewählte Mod.

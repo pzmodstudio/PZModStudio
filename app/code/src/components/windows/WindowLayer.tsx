@@ -1,3 +1,5 @@
+import { AdvancedLive } from '../sandbox/AdvancedLive';
+import { FloatingDoctor } from '../doctor/FloatingDoctor';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppWin, HalfZone, Rect, SnapZone, assistCandidates, frontWin, mruOrder, oppositeHalf, stackIndex, switchStep, winKeyAction } from '../../utils/windows';
@@ -21,7 +23,7 @@ import { publishModItemEnv } from '../mods/modItemEnv';
 import './windows.css';
 
 const Body: React.FC<{ win: AppWin }> = ({ win }) =>
-  win.kind === 'news' ? <NewsViewer win={win} /> : win.kind === 'mod' ? <ModViewer win={win} /> : win.kind === 'profile' ? <ProfileViewer win={win} /> : win.kind === 'diagnosis' ? <DiagnosisViewer win={win} /> : <ExploreViewer win={win} />;
+  win.kind === 'metrics' ? <AdvancedLive /> : win.kind === 'news' ? <NewsViewer win={win} /> : win.kind === 'mod' ? <ModViewer win={win} /> : win.kind === 'profile' ? <ProfileViewer win={win} /> : win.kind === 'diagnosis' ? <DiagnosisViewer win={win} /> : <ExploreViewer win={win} />;
 
 const sameRect = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
@@ -183,6 +185,7 @@ export const WindowLayer: React.FC<{ host: ViewerHost }> = ({ host }) => {
     <ViewerHostContext.Provider value={host}>
       <ExploreHost active={needsExplore}>
         <div ref={setWindowLayer} data-window-layer className="pz-win-layer fixed inset-0 pointer-events-none z-[44]">
+          {s.wins.filter(w=>w.kind==='doctor' && w.state==='minimised').map(w=><FloatingDoctor key={'avatar'+w.id} id={w.id}/>)}
           {s.wins
             .filter((w) => !w.external)
             .map((w) => (
@@ -200,7 +203,7 @@ export const WindowLayer: React.FC<{ host: ViewerHost }> = ({ host }) => {
                 }}
               >
                 <WindowErrorBoundary key={`${w.kind}:${w.target}`}>
-                  <Body win={w} />
+                  {w.kind === 'doctor' ? host.companion : <Body win={w} />}
                 </WindowErrorBoundary>
               </AppWindow>
             ))}

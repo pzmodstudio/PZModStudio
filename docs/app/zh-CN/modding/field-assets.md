@@ -1,7 +1,7 @@
 ---
 id: field-assets
 part: modding
-version: 2
+version: 3
 order: 19
 aliases: FMOD, Blender, animation, model, modelos, sonido, vehículos, textures, 车辆模型、动画与声音
 related: game-vehicles, monitor, field-release
@@ -11,6 +11,8 @@ related: game-vehicles, monitor, field-release
 Project Zomboid 42.23.0 · 测试世界
 
 在独立测试模组使用原创素材。从车辆脚本追踪模型、材质和音效标识。记录轴向与比例。
+
+将可编辑的 Blender 文件保存在模组目录外。先导出一个简单模型，标明正面并使用原创纹理。在游戏中核对比例和朝向。如果标记反了，先检查导出轴向再移动车轮。每次只改一项设置，并保留上一次可用的导出结果。
 
 ## 动手试试
 

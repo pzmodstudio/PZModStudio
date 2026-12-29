@@ -2,7 +2,11 @@ import { ZbExcludedNotice } from '../common/ZbExcludedNotice';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { TranslatedErrorCard, LogFileInfoUI, ModInfo, ExcludedMod } from '../../types';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
+import { GameLivePanel } from '../health/DiagnosticsPanels';
+import { useHelpReveal } from '../common/helpPlaces';
 import { LivePanel, LiveResizer } from './LivePanel';
+import { openWindow } from '../../services/windows';
+import { GuardianLiveView } from '../guardianLive/LiveView';
 import { MeetingGrip } from '../common/MeetingGrip';
 import { ResizeHandle, usePanelSize } from '../common/ResizeHandle';
 import { splitPercent } from '../../utils/panelSize';
@@ -81,7 +85,7 @@ interface SandboxModuleProps {
   /** Removes one card, once what it reported has been fixed. */
   onDismissErrorCard?: (cardId: string) => void;
   onGoToSettings: () => void;
-  /** Opens Diagnóstico > Game > Live: what the game uses while it runs. */
+
   onShowPerformance?: () => void;
 }
 
@@ -147,6 +151,11 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
 }) => {
   const { t } = useTranslation();
   const fullMode = useUiMode()[0] !== 'simple';
+  const [resources, setResources] = useState(false);
+  const [guardian, setGuardian] = useState(false);
+  useEffect(() => { if (focus || liveFocus) { setResources(false); setGuardian(false); } }, [focus, liveFocus]);
+  useHelpReveal('MONITOR', sub => { setResources(sub === 'gameLive'); setGuardian(sub === 'guardianLive'); });
+  const showResources = guardian || resources || !fullMode;
   // The companion bridge is a developer feature; its log filter follows the same switch.
   const showAdvanced = useDeveloper();
 
@@ -607,11 +616,17 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
       title={<span title={t('monitor.console.subtitle')}>{t('monitor.console.title')}</span>}
     >
       {live}
-      <div className="ml-auto flex items-center gap-1.5 shrink-0">
-        {onShowPerformance && (
-          <button data-tone="neutral" onClick={onShowPerformance} className="pz-btn pz-button pz-btn-pill px-2.5 py-1 text-[11px] text-sky-300" title={t('monitor.console.performanceTitle')}>
+      <div className="pz-actions ml-auto">
+        <div role="group" aria-label={t('monitor.console.title')} className="flex flex-wrap gap-1">
+          {fullMode && <button type="button" data-tone="neutral" aria-pressed={!showResources} onClick={() => { setGuardian(false); setResources(false); }} className="pz-btn pz-button px-3 py-1 text-xs font-bold aria-pressed:underline">{t('perf.logs')}</button>}
+          <button type="button" data-tone="neutral" aria-pressed={showResources && !guardian} onClick={() => { setGuardian(false); setResources(true); }} className="pz-btn pz-button px-3 py-1 text-xs font-bold aria-pressed:underline">{t('health.tabs.live')}</button>
+          <button type="button" data-tone="neutral" aria-pressed={guardian} onClick={() => setGuardian(true)} className="pz-btn pz-button px-3 py-1 text-xs font-bold aria-pressed:underline">Guardian Live</button>
+        </div>
+        <button type="button" data-tone="neutral" className="pz-btn pz-button pz-btn-pill px-2.5 py-1 text-xs" onClick={() => openWindow({kind:'metrics', target:'metrics', title:t('perf.advanced')})}>{t('perf.advanced')} ↗</button>
+        {onShowPerformance && fullMode && (
+          <button data-tone="neutral" onClick={onShowPerformance} className="pz-btn pz-button pz-btn-pill px-2.5 py-1 text-[11px] text-sky-300" title={t('health.tabs.performance')}>
             <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t('monitor.console.performance')}</span>
+            <span>{t('health.tabs.performance')}</span>
           </button>
         )}
         <button data-tone="go" onClick={() => TauriService.openLogsFolder(paths.user_zomboid_dir)} className="pz-btn pz-button pz-btn-pill px-2.5 py-1 text-[11px] font-medium" title={t('monitor.console.logsFolderTitle')}>
@@ -645,9 +660,9 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col bg-slate-950 text-slate-100 overflow-hidden p-3 sm:p-4 font-sans min-h-0">
+    <div className="pz-renew pz-monitor flex-1 flex flex-col bg-slate-950 text-slate-100 overflow-hidden p-3 sm:p-4 font-sans min-h-0">
       {/* Head: the screen's name (what it shows is in the help and its tooltip), what is happening now, and two buttons */}
-      {fullMode ? (
+      {!showResources ? (
         <LivePanel
           paths={paths}
           mods={mods}
@@ -662,10 +677,12 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
         pageHead(null)
       )}
 
+      {guardian ? <div className="min-h-0 flex-1 overflow-y-auto"><GuardianLiveView /></div> : showResources && <section data-help="health.tab.live" className="min-h-0 flex-1 overflow-y-auto"><h2 className="mb-3 font-bold">{t('health.tabs.live')}</h2><GameLivePanel paths={paths} /></section>}
       {/* Main Grid: Console Terminal Watcher (Left) vs Actionable Cards (Right) */}
       <div
         ref={splitRef}
-        style={{ ['--log-w' as string]: `${logSplit ?? SPLIT_DEFAULT}%` }}
+        style={{ display: showResources ? 'none' : undefined, ['--log-w' as string]: `${logSplit ?? SPLIT_DEFAULT}%` }}
+        hidden={showResources}
         className="flex-1 grid grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 lg:gap-0 lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(280px,var(--log-w))_20px_minmax(280px,1fr)] min-h-0 overflow-hidden"
       >
         {/* Left Column (7 cols): Realtime & Historical Multi-Tab Log Inspector */}
@@ -673,7 +690,7 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
           {/* Top Tabs Bar */}
           <div data-part="tabs" className="bg-slate-950 border-b border-slate-800 flex items-center justify-between px-2 pt-1.5 shrink-0 gap-2 relative z-30">
             {/* Tabs List (Only the tabs scroll horizontally if there are many) */}
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-1 min-w-0">
+            <div className="pz-log-tabs flex items-center gap-1 overflow-x-auto no-scrollbar flex-1 min-w-0">
               {!shownTabs.some((tab) => tab.isLive) && (
                 <button data-tone="neutral"
                   type="button"
@@ -825,7 +842,7 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
           </div>
 
           {/* Search & Severity Filters Bar */}
-          <div data-part="toolbar" className="bg-slate-900 px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div data-part="toolbar" className="pz-actions bg-slate-900 px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
             {/* Search Input */}
             <div className="relative flex-1 min-w-[180px]">
               <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -1011,6 +1028,7 @@ export const SandboxModule: React.FC<SandboxModuleProps> = ({
 
         {/* Right Column: what the game threw and warned about, with what can be done. */}
         <DiagnosticsPanel
+          playedClient={cardLog === 'game' && running.live_console === false}
           paths={paths}
           mods={mods}
           errorCards={errorCards.filter((c) => (c.log ?? 'game') === cardLog)}

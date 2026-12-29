@@ -1,10 +1,18 @@
 import { invoke } from '@tauri-apps/api/core';
+import { openWikiPage } from '../../wiki/wikiEvents';
+import { AliasReview } from './AliasReview';
+import { MapValidator } from '../maps/MapValidator';
 import React, { useEffect, useMemo, useState } from 'react';
+import { DoctorLab } from './DoctorLab';
 import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
 import { useDeveloper } from '../../hooks/useDeveloper';
 import { setDevChoice } from '../../utils/devMode';
 import { setUiMode } from '../../utils/uiMode';
+import { ProjectEditor } from './ProjectEditor';
+import { useProjectCheck, withinLimits, type ProjectFile, type Proposal } from './projectDraft';
+import { acceptDraft, draftEditors, eligible, limit, needsConfirmation, permitted, type Check } from './luaDraft';
+import { Button } from '../../theme/ui';
 import { NewModGuide } from './NewModGuide';
 import { Code2, ExternalLink, FolderOpen, FolderPlus, Languages, Loader2, LucideIcon, Map as MapIcon, Package, Play, RefreshCw, RotateCcw, SearchCheck, Trash2, UploadCloud, Users, Wrench } from 'lucide-react';
 import { CatalogModSummary, DraftReport, DraftStatus, FileProblem, MapTools, ModApiReport, ModInfo, ModValidation, MpReport, PublishOutcome, PublishProgress, UploadPreview, WorkshopItemMeta } from '../../types';
@@ -36,11 +44,15 @@ const DEV_TABS: DevTab[] = ['check', 'reload', 'mp', 'api', 'drafts', 'publish',
 const DEV_TAB_ICON: Record<DevTab, LucideIcon> = {
   check: Wrench, reload: RefreshCw, mp: Users, api: SearchCheck, drafts: Languages, publish: UploadCloud, maps: MapIcon, new: FolderPlus,
 };
-const MAP_TOOLS_PAGE = 'https://theindiestone.com/forums/topic/59675-latest-tilezed-worlded-and-tilesets-september-8-2022/';
-const EMPTY_NEW_MOD = { id: '', name: '', author: '', description: '', also41: false };
+const MAP_TOOLS_PAGE = 'https://theindiestone.com/forums/forum/64-mapping/';
+const MAP_TUTORIAL = 'https://theindiestone.com/forums/topic/21932-project-zomboid-mapping-instructions-vegmap-to-testing-custom-map/';
+const EMPTY_NEW_MOD = { project: [] as ProjectFile[], lua: '', id: '', name: '', author: '', description: '', also41: false };
 const gameLanguageName = (folder: string): string => (GAME_LANGUAGE_CODES[folder] ? languageName(GAME_LANGUAGE_CODES[folder]) : '');
 
+export type NewModForm = typeof EMPTY_NEW_MOD;
 interface DeveloperModuleProps {
+  scope: string;
+  draftsByProfile: Map<string, NewModForm>;
   paths: StudioPathsUI;
   mods: ModInfo[];
   catalogById?: Map<string, CatalogModSummary>;
@@ -58,7 +70,7 @@ interface DeveloperModuleProps {
  * every Lua and script file of it before the game does, open the wrong line in your editor, and
  * start the game with only that mod on.
  */
-export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, catalogById, onLaunchOnly, devLaunch, onRestoreList, onRefreshMods }) => {
+export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ scope, draftsByProfile, paths, mods, catalogById, onLaunchOnly, devLaunch, onRestoreList, onRefreshMods }) => {
   const { t } = useTranslation();
   const [modId, setModId] = useState<string>(() => localStorage.getItem('pz_dev_mod') ?? '');
   const [validation, setValidation] = useState<ModValidation | null>(null);
@@ -421,11 +433,46 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   };
 
   /** A new mod: the form, and what came of it. */
-  const [newMod, setNewMod] = useState<typeof EMPTY_NEW_MOD>(EMPTY_NEW_MOD);
+  const [newMod, displayDraft] = useState(() => draftsByProfile.get(scope) ?? EMPTY_NEW_MOD);
+  const setNewMod = (next: NewModForm) => {
+    if (next === EMPTY_NEW_MOD) draftsByProfile.delete(scope);
+    else draftsByProfile.set(scope, next);
+    displayDraft(next);
+  };
   const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<{ folder: string; files: string[]; id: string } | null>(null);
+  const [created, setCreated] = useState<{ folder: string; files: string[]; id: string; lua: string; name: string; project: ProjectFile[] } | null>(null);
+  const [projectRevision, revise] = useState(0);
+  const [pendingLua, offerLua] = useState<Proposal>('');
+  const project = newMod.project;
+  const errors = useProjectCheck(project);
+  const multi = project.length > 0;
+  const replacement = newMod.project.length || typeof pendingLua !== 'string' ? 'projectDraft.replace' : 'luaDraft.replace';
+  const [check, setCheck] = useState<Check>();
+  const lua = newMod.lua;
+  useEffect(() => {
+    if (!eligible(lua)) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      void invoke<{ is_valid: boolean; error_message: string | null }>('check_client_draft_cmd', { code: lua }).then(result => {
+        if (current) setCheck({ code: lua, valid: result.is_valid, error: result.error_message ?? undefined });
+      }, () => {
+        if (current) setCheck({ code: lua, valid: false });
+      });
+    }, 240);
+    return () => { current = false; clearTimeout(timer); };
+  }, [lua]);
+  const ready = !pendingLua && (multi ? withinLimits(project) && errors?.every(e => !e) : permitted(lua, check));
+  const receiveDraft = (code: Proposal, confirmed = false) => {
+    if (creating || (typeof code === 'string' ? !eligible(code) : !withinLimits(code))) return;
+    if (!confirmed && (multi || needsConfirmation(newMod))) { offerLua(code); return; }
+    setCreated(null);
+    revise(n=>n+1);
+    setNewMod(typeof code === 'string' ? acceptDraft({...newMod, project: [] as ProjectFile[]}, code, confirmed) : {...newMod, project:code, lua:'', also41:false});
+    offerLua('');
+  };
   const idFromName = (name: string) => name.replace(/[^A-Za-z0-9_-]+/g, '');
   const createMod = async () => {
+    if (!ready || creating) return;
     setCreating(true);
     try {
       const made = await TauriService.createMod(paths.user_zomboid_dir, {
@@ -433,10 +480,12 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
         name: newMod.name.trim(),
         author: newMod.author.trim(),
         description: newMod.description,
+        client_lua: newMod.lua,
+        project_files: project,
         builds: newMod.also41 ? ['41', '42'] : ['42'],
       });
-      setCreated({ ...made, id: newMod.id.trim() });
-      setNewMod(EMPTY_NEW_MOD);
+      setCreated({ ...made, id: newMod.id.trim(), name: newMod.name.trim(), lua: newMod.lua, project });
+      if (draftsByProfile.get(scope) === newMod) setNewMod(EMPTY_NEW_MOD);
       onRefreshMods();
       pick(newMod.id.trim());
     } catch {
@@ -449,14 +498,25 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   /** TileZed and WorldEd: where each is, and a folder of the player's for each to look in. */
   const [tilezedDir, setTilezedDir] = useState<string>(() => localStorage.getItem('pz_tilezed_dir') ?? localStorage.getItem('pz_map_tools_dir') ?? '');
   const [worldedDir, setWorldedDir] = useState<string>(() => localStorage.getItem('pz_worlded_dir') ?? localStorage.getItem('pz_map_tools_dir') ?? '');
+  const [tab, setTab] = useState<DevTab>(() => {
+    const saved = localStorage.getItem('pz_dev_tab') as DevTab | null;
+    return saved && DEV_TABS.includes(saved) ? saved : 'check';
+  });
   const [mapTools, setMapTools] = useState<MapTools | null>(null);
+  const [mapError, setMapError] = useState('');
   useEffect(() => {
+    if (tab !== 'maps') return;
     let live = true;
-    void TauriService.mapTools([tilezedDir, worldedDir]).then((t) => live && setMapTools(t));
+    setMapTools(null);
+    setMapError('');
+    const timer = window.setTimeout(() => {
+      void TauriService.mapTools([tilezedDir, worldedDir]).then((t) => live && setMapTools(t)).catch(() => live && setMapError('scan'));
+    }, 250);
     return () => {
+      window.clearTimeout(timer);
       live = false;
     };
-  }, [tilezedDir, worldedDir]);
+  }, [tab, tilezedDir, worldedDir]);
   const setTilezed = (dir: string) => {
     setTilezedDir(dir);
     localStorage.setItem('pz_tilezed_dir', dir);
@@ -489,10 +549,6 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
 
   /** The screen's tabs, one tool each; "new" makes a mod instead of working on the picked one. */
   const devEnabled = useDeveloper();
-  const [tab, setTab] = useState<DevTab>(() => {
-    const saved = localStorage.getItem('pz_dev_tab') as DevTab | null;
-    return saved && DEV_TABS.includes(saved) ? saved : 'check';
-  });
   const openTab = (id: DevTab) => {
     setTab(id);
     localStorage.setItem('pz_dev_tab', id);
@@ -518,7 +574,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
   const needsMod = tab !== 'publish' && tab !== 'maps' && tab !== 'new';
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
+    <div className="pz-renew flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
       {!devEnabled && <div className="pz-card p-3 flex items-center gap-3 text-sm">
         <span>{t('wikiLab.temporary')}</span>
         <button type="button" data-tone="good" className="pz-btn" onClick={() => { setUiMode('advanced'); setDevChoice(true); }}>{t('wikiLab.enable')}</button>
@@ -534,8 +590,8 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
       )}
 
       {/* The screen and the mod everything below works on */}
-      <div data-object="bench" className="pz-card pz-card-s p-5 bg-gradient-to-r from-emerald-950/80 via-slate-900 to-teal-950/80 border border-emerald-800/60 rounded-2xl shadow-xl flex flex-col gap-4">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+      <div data-object="bench" className="pz-workhead pz-card pz-card-s p-4 bg-gradient-to-r from-emerald-950/80 via-slate-900 to-teal-950/80 border border-emerald-800/60 rounded-2xl shadow-xl pz-grid shrink-0">
+        <div className="pz-narrow flex flex-col justify-center self-center gap-4">
           <div data-part="plate" className="space-y-1">
             <div className="flex items-center gap-2">
               <Code2 className="w-6 h-6 text-emerald-400" aria-hidden="true" />
@@ -544,11 +600,11 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
             <p className="pz-body text-xs text-slate-300 max-w-2xl leading-relaxed">{t('developer.header.subtitle')}</p>
           </div>
         </div>
-        <div data-part="picker" className="pz-card-flat rounded-xl border border-slate-700/70 bg-slate-950/60 p-3 flex flex-col lg:flex-row lg:items-center gap-3">
+        <div data-part="picker" className="pz-wide pz-card-flat rounded-xl border border-slate-700/70 bg-slate-950/60 p-3 flex flex-wrap items-center gap-3">
           <div className="w-10 h-10 shrink-0 rounded-lg bg-emerald-900/40 border border-emerald-800 flex items-center justify-center text-emerald-300 max-lg:hidden">
             <Package className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div className="flex-1 min-w-0 flex flex-col gap-1">
+          <div className="flex-[1_1_18rem] min-w-0 flex flex-col gap-1">
             <div className="pz-label text-[10px] uppercase tracking-wider font-bold text-slate-500">{t('developer.pick.title')}</div>
             <select
               value={modId}
@@ -598,7 +654,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
               </div>
             )}
           </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
+          <div className="pz-actions flex flex-wrap gap-2">
             <button data-tone="go" type="button" disabled={!root} onClick={() => root && TauriService.openModFolder(paths, root)}
               className="pz-btn pz-pill-s flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50" title={root ?? undefined}>
               <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" /> {t('developer.pick.openFolder')}
@@ -616,9 +672,11 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
         </div>
       </div>
 
+      {devEnabled && <AliasReview />}
+
       {/* wraps to a second row instead of scrolling, so no scroll arrows */}
       <div className="pz-bar pz-bar-s sticky -top-6 z-10 -mx-6 px-6 pt-3 bg-slate-950/95 backdrop-blur">
-        <div role="tablist" className="flex flex-wrap items-end gap-1 border-b border-slate-800">
+        <div role="tablist" className="pz-tabs flex flex-wrap items-end gap-1 border-b border-slate-800">
           {DEV_TABS.map((id) => {
             const Icon = DEV_TAB_ICON[id];
             const badge = tabBadge[id];
@@ -646,6 +704,7 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
         </div>
       </div>
 
+      {tab === 'check' && !foreign && modId && <DoctorLab id={modId} key={modId} />}
       {tab !== 'new' && <DevTabIntro section={tabSection[tab]} />}
 
       {needsMod && !root ? (
@@ -672,10 +731,11 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                     {validation.problems.length === 0 ? t('developer.results.allRead') : t('developer.results.problems', { problems: validation.problems.length, files: byFile.length })}
                   </div>
                   {validation.problems.length === 0 && <p className="pz-quiet text-[11px] text-slate-400">{t('developer.results.clean')}</p>}
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] gap-3 items-start">
                   {byFile.map(([file, problems]) => (
                     <div key={file} className="rounded-lg border border-slate-800 bg-slate-950/60">
                       <div className="px-3 py-1.5 text-[11px] font-mono text-slate-300 border-b border-slate-900 flex items-center justify-between gap-2">
-                        <span className="truncate">{file}</span>
+                        <span className="truncate" title={file}>{file}</span>
                         <span className={`shrink-0 px-1.5 rounded text-[10px] ${problems[0].kind === 'lua' ? 'bg-sky-950 text-sky-300' : 'bg-violet-950 text-violet-300'}`}>{problems[0].kind}</span>
                       </div>
                       {problems.map((p, i) => (
@@ -687,12 +747,13 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                           title={t('developer.results.openTitle')}
                         >
                           <span className="font-mono text-amber-300 shrink-0 w-16">{p.line ? `${p.line}${p.col ? `:${p.col}` : ''}` : '—'}</span>
-                          <span className="flex-1">{problemText(p)}</span>
+                          <span className="flex-1 min-w-0 [overflow-wrap:anywhere]">{problemText(p)}</span>
                           <ExternalLink className="w-3 h-3 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
                         </button>
                       ))}
                     </div>
                   ))}
+                  </div>
                 </div>
               )}
             </>
@@ -1052,21 +1113,30 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
             </>
           )}
 
-          {tab === 'maps' &&
-            [
+          {tab === 'maps' && <>
+            <MapValidator paths={paths} />
+            <div className="pz-actions">
+              <button type="button" data-tone="go" className="pz-btn self-start" onClick={() => openWikiPage('field-map')}>{t('developer.mapTools.guide')}</button>
+              <button type="button" data-tone="neutral" className="pz-btn self-start" title={MAP_TUTORIAL} onClick={() => void TauriService.openExternalUrl(MAP_TUTORIAL)}>{t('developer.mapTools.tutorial')} ↗</button>
+            </div>
+            <div className="pz-grid">
+            {[
               { key: 'tilezed', name: 'TileZed', what: t('developer.mapTools.tilezedWhat'), dir: tilezedDir, setDir: setTilezed, exe: mapTools?.tilezed ?? null },
               { key: 'worlded', name: 'WorldEd', what: t('developer.mapTools.worldedWhat'), dir: worldedDir, setDir: setWorlded, exe: mapTools?.worlded ?? null },
             ].map((tool) => (
-              <div key={tool.key} className="pz-card-flat border border-slate-800 bg-slate-950/60 p-3 flex flex-col gap-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-0.5">
+              <div key={tool.key} className="pz-half pz-card-flat border border-slate-800 bg-slate-950/60 p-3 flex flex-col gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex-[1_1_14rem] space-y-0.5">
                     <div className="text-xs font-bold text-slate-200">{tool.name}</div>
                     <p className="pz-quiet text-[11px] text-slate-400 max-w-2xl">{tool.what}</p>
                   </div>
                   <button data-tone="good"
                     type="button"
                     disabled={!tool.exe}
-                    onClick={() => tool.exe && void TauriService.launchMapTool(tool.exe).catch(() => undefined)}
+                    onClick={() => {
+                      setMapError('');
+                      if (tool.exe) void TauriService.launchMapTool(tool.exe).catch(() => setMapError(tool.key));
+                    }}
                     title={tool.exe ?? t('developer.mapTools.notFoundTitle', { name: tool.name })}
                     className="pz-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-sky-700 hover:bg-sky-600 text-white cursor-pointer disabled:opacity-50 shrink-0"
                   >
@@ -1082,8 +1152,13 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   className="pz-input pz-field w-full px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500"
                 />
                 <div className={`text-[10px] font-mono break-all ${tool.exe ? 'text-emerald-400/80' : 'text-slate-500'}`}>
-                  {tool.exe ?? (mapTools ? t('developer.mapTools.notFound', { count: mapTools.searched.length }) : t('developer.mapTools.looking'))}
+                  {tool.exe ?? (mapTools ? t('developer.mapTools.notFound', { count: mapTools.searched.length }) : mapError ? null : t('developer.mapTools.looking'))}
                 </div>
+                {(mapError === tool.key || mapError === 'scan') && <p role="alert">{t('developer.mapTools.failed', { name: tool.name })}</p>}
+                <button type="button" data-tone="neutral" className="pz-btn self-start" onClick={async () => {
+                  const folder = await TauriService.pickFolder(tool.dir || undefined);
+                  if (folder) tool.setDir(folder);
+                }}>{t('developer.mapTools.choose', { name: tool.name })}</button>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
                   <button type="button" onClick={() => void TauriService.openExternalUrl(MAP_TOOLS_PAGE)} title={MAP_TOOLS_PAGE} className="flex items-center gap-1 text-sky-300 hover:text-sky-200 underline cursor-pointer">
                     <ExternalLink className="w-3 h-3" aria-hidden="true" /> {t('developer.mapTools.download', { name: tool.name })}
@@ -1091,18 +1166,22 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                 </div>
               </div>
             ))}
+            </div>
+          </>}
 
           {tab === 'new' && (
             <NewModGuide
               id={newMod.id.trim()}
-              name={newMod.name.trim()}
+              name={created?.name ?? newMod.name.trim()}
+              lua={created?.lua ?? lua}
+              project={created?.project ?? project}
               created={created}
               onTab={openTab}
               onLaunchOnly={onLaunchOnly}
               onOpenFile={(rel) => created && void TauriService.openInEditor(paths, `${created.folder}/${rel}`, 1, null).catch(() => undefined)}
               form={
                 <>
-                  <form
+                  <form onChange={() => setCreated(null)}
                     className="grid grid-cols-1 md:grid-cols-2 gap-2"
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1111,31 +1190,59 @@ export const DeveloperModule: React.FC<DeveloperModuleProps> = ({ paths, mods, c
                   >
                     <label className="pz-quiet flex flex-col gap-1 text-[11px] text-slate-400">
                       {t('developer.newMod.name')}
-                      <input type="text" value={newMod.name} autoFocus
+                      <input type="text" disabled={creating} value={newMod.name} autoFocus
                         onChange={(e) => setNewMod({ ...newMod, name: e.target.value, id: newMod.id === idFromName(newMod.name) ? idFromName(e.target.value) : newMod.id })}
                         className="pz-input pz-field px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                     </label>
                     <label className="pz-quiet flex flex-col gap-1 text-[11px] text-slate-400">
                       {t('developer.newMod.id')}
-                      <input type="text" value={newMod.id} onChange={(e) => setNewMod({ ...newMod, id: e.target.value })} spellCheck={false}
+                      <input type="text" disabled={creating} value={newMod.id} onChange={(e) => setNewMod({ ...newMod, id: e.target.value })} spellCheck={false}
                         className="pz-input pz-field px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500" />
                     </label>
                     <label className="pz-quiet flex flex-col gap-1 text-[11px] text-slate-400">
                       {t('developer.newMod.author')}
-                      <input type="text" value={newMod.author} onChange={(e) => setNewMod({ ...newMod, author: e.target.value })}
+                      <input type="text" disabled={creating} value={newMod.author} onChange={(e) => setNewMod({ ...newMod, author: e.target.value })}
                         className="pz-input pz-field px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                     </label>
                     <label className="pz-quiet flex flex-col gap-1 text-[11px] text-slate-400">
                       {t('developer.newMod.description')}
-                      <textarea rows={2} value={newMod.description} onChange={(e) => setNewMod({ ...newMod, description: e.target.value })}
+                      <textarea rows={2} disabled={creating} value={newMod.description} onChange={(e) => setNewMod({ ...newMod, description: e.target.value })}
                         className="pz-input pz-field px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
                     </label>
-                    <label className="pz-body flex items-center gap-2 text-[11px] text-slate-300 md:col-span-2">
-                      <input type="checkbox" checked={newMod.also41} onChange={(e) => setNewMod({ ...newMod, also41: e.target.checked })} />
+                    <div data-goto="dev.draftEditor" aria-disabled={creating} ref={el => { if (el) draftEditors.set(el, receiveDraft); }} className="grid min-w-0 gap-2 md:col-span-2">
+                    {multi ? <ProjectEditor key={projectRevision} files={project} errors={errors} busy={creating} maps={()=>openTab('maps')} update={next=>{setCreated(null);setNewMod({...newMod,project:next});}}/> : <>
+                    <label className="grid gap-2 md:col-span-2">
+                      {t('companion.lua')}
+                      <textarea data-goto="dev.b42Lua" disabled={creating} spellCheck={false} rows={lua ? 9 : 2} maxLength={limit} className="pz-input font-mono text-xs" value={lua} onChange={e => setNewMod({ ...newMod, lua: e.target.value })} />
+                      {!!lua.trim() && <span className="text-xs">{t('companion.warning')}</span>}
+                    </label>
+                    {!!lua.trim() && <div className="text-xs md:col-span-2" role="status">
+                      {!eligible(lua) ? t('luaDraft.limit') : check?.code !== lua ? t('luaDraft.checking') : check.valid ? t('luaDraft.valid') : <>{t('luaDraft.invalid')} {check.error}</>}
+                    </div>}
+                    <div className="md:col-span-2">
+                      <Button type="button" size="sm" tone="neutral" disabled={creating || !!pendingLua || !!newMod.also41} onClick={()=>{
+                        const first = {path:'42/media/lua/client/'+(newMod.id.trim() || 'Main')+'_Client.lua',content:lua};
+                        setCreated(null);
+                        setNewMod({...newMod,lua:'',project:[first,{path:'42/media/lua/shared/',content:''}]});
+                      }}>{t('projectDraft.add')} · B42</Button>
+                    </div>
+                    </>}
+                    </div>
+                    {pendingLua && <div className="pz-card-flat p-3 md:col-span-2" ref={el=>el?.scrollIntoView({block:"nearest"})} role="group" aria-label={t(replacement)}>
+                      <p>{t(replacement)}</p>
+                      <pre className="max-h-40 whitespace-pre-wrap break-all overflow-auto my-2">{typeof pendingLua === 'string' ? pendingLua : pendingLua.map(f=>f.path).join('\n')}</pre>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" size="sm" tone="neutral" onClick={() => offerLua('')}>{t('luaDraft.keep')}</Button>
+                        <Button type="button" size="sm" tone="neutral" onClick={() => receiveDraft(pendingLua, true)}>{t(typeof pendingLua === 'string' ? 'luaDraft.accept' : 'projectDraft.accept')}</Button>
+                      </div>
+                    </div>}
+                    <label hidden={multi} className={multi ? 'hidden' : 'pz-body flex items-center gap-2 text-[11px] text-slate-300 md:col-span-2'}>
+                      <input type="checkbox" disabled={creating || multi} checked={newMod.also41} onChange={(e) => setNewMod({ ...newMod, also41: e.target.checked })} />
                       {t('developer.newMod.also41')}
+                      {newMod.also41 && !!lua.trim() && <span>{t('luaDraft.b41')}</span>}
                     </label>
                     <div className="flex gap-2 md:col-span-2">
-                      <button data-tone="good" type="submit" disabled={creating || !newMod.name.trim() || !newMod.id.trim()}
+                      <button data-tone="good" type="submit" disabled={!ready || creating || !newMod.name.trim() || !newMod.id.trim()}
                         className="pz-btn pz-btn-primary pz-go-s flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer disabled:opacity-50">
                         {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />} {t('developer.newMod.make')}
                       </button>

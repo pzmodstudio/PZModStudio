@@ -1,4 +1,5 @@
 mod brain;
+mod baseline;
 mod calibrate;
 mod cards;
 mod extra;
@@ -143,12 +144,15 @@ pub struct Check {
     pub ok: bool,
     pub alarm: bool,
     pub early: bool,
+    pub abstention: bool,
+    pub expected_success: bool,
+    pub extra_actions: usize,
     pub note: String,
 }
 
 impl Check {
     pub fn new(metric: &'static str, ok: bool, note: String) -> Check {
-        Check { metric, ok, alarm: false, early: false, note }
+        Check { metric, ok, alarm: false, early: false, abstention: false, expected_success: false, extra_actions: 0, note }
     }
     pub fn alarm(mut self, on: bool) -> Check {
         self.alarm = on;
@@ -210,8 +214,12 @@ fn brain_judge_scorecard() {
     let date = chrono::Local::now().format("%Y-%m-%d").to_string();
     let calibration = calibrate::line();
     assert_eq!(calibration, calibrate::line(), "calibration must replay the same");
-    let card = score::markdown(&cases, &first, &date, env!("CARGO_PKG_VERSION"), &calibration);
+    let comparison = baseline::compare(&sets, &cases, &first);
+    let card = score::markdown(&cases, &first, &date, env!("CARGO_PKG_VERSION"), &calibration, &comparison);
     println!("{}", card);
+    if std::env::var_os("BRAIN_JUDGE_STRICT").is_some() {
+        assert!(comparison.regressions.is_empty(), "baseline regressions: {:?}", comparison.regressions);
+    }
     if std::env::var_os("BRAIN_JUDGE_WRITE").is_some() && sets.len() == 2 {
         let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../work/ops/brain-scorecard.md");
         let runs = std::fs::read_to_string(&out).ok().map(|old| old.replace("\r\n", "\n")).and_then(|old| old.find("\n## Runs\n").map(|at| old[at..].to_string())).unwrap_or_default();

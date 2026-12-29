@@ -30,6 +30,157 @@ pub const ZOMBIEBUDDY_AGENT_ARG: &str = "-agentlib:zbNative=policy=deny-new";
 
 const ZOMBIEBUDDY_ID: &str = "ZombieBuddy";
 
+#[derive(Serialize)]
+pub struct JavaReviewRow {
+    id: String,
+    name: String,
+    jar: String,
+    state: &'static str,
+    affected: Vec<String>,
+}
+
+fn review_rows(catalog: &ModCatalog, mods: &[String], approvals: &[Approval], client: bool) -> Vec<JavaReviewRow> {
+    let mut active = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut pending = mods.to_vec();
+    while let Some(id) = pending.pop() {
+        let Some(m) = catalog.resolve(id.trim().trim_start_matches('\\')) else { continue };
+        if !seen.insert(m.id.as_str()) { continue; }
+        pending.extend(m.info.require.iter().cloned());
+        active.push(m);
+    }
+    let mut rows = Vec::new();
+    for m in &active {
+        if m.id.eq_ignore_ascii_case(ZOMBIEBUDDY_ID) { continue; }
+        for jar in java_jars(m) {
+            if client && jar.strip_prefix(&m.root_dir).is_ok_and(|rel| rel.to_string_lossy().replace('\\', "/").contains("media/java/server/")) {
+                continue;
+            }
+            let root = Path::new(&m.root_dir).canonicalize().ok();
+            let hash = jar.canonicalize().ok().filter(|p| root.as_ref().is_some_and(|dir| p.starts_with(dir)) && p.is_file()).and_then(|p| sha256_file(&p));
+            let state = match hash {
+                None => "unreadable",
+                Some(hash) => match approvals.iter().rev().find(|a| a.id == m.id && a.jar_hash == hash) {
+                    Some(a) if a.decision => "approved",
+                    Some(_) => "denied",
+                    None if approvals.iter().any(|a| a.id == m.id && a.decision) => "changed",
+                    None => "unknown",
+                },
+            };
+            let affected = active.iter().filter(|other| other.id != m.id && other.info.require.iter()
+                .any(|r| r.trim().trim_start_matches('\\') == m.id)).map(|other| other.name.clone()).collect();
+            rows.push(JavaReviewRow { id: m.id.clone(), name: m.name.clone(), jar: jar.file_name().unwrap_or_default().to_string_lossy().into_owned(), state, affected });
+        }
+    }
+    rows.sort_by_key(|r| (r.state == "approved", r.state, r.name.to_lowercase()));
+    rows
+}
+
+pub(crate) static LAUNCH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn repair_launcher(root: &Path) -> Result<PathBuf, String> {
+    use std::fs;
+    let path = root.join("ProjectZomboid64.json");
+    for name in ["ProjectZomboid64.json", "zbNative.dll", "ZombieBuddy.jar"] {
+        let meta = fs::symlink_metadata(root.join(name)).map_err(|_| "missing")?;
+        if !meta.is_file() || meta.len() == 0 { return Err("missing".into()); }
+    }
+    let raw = fs::read(&path).map_err(|_| "read")?;
+    let mut json: serde_json::Value = serde_json::from_slice(&raw).map_err(|_| "format")?;
+    let args = json.get_mut("vmArgs").and_then(|a| a.as_array_mut()).ok_or("format")?;
+    if args.iter().any(|a| !a.is_string() || has_zb_argument(a.as_str().unwrap_or_default())) { return Err("changed".into()); }
+    args.insert(0, serde_json::json!("-agentlib:zbNative"));
+    write_launcher(root, &raw, &json)
+}
+
+pub(crate) fn write_launcher(root: &Path, raw: &[u8], json: &serde_json::Value) -> Result<PathBuf, String> {
+    use std::fs;
+    use std::io::Write;
+    let path = root.join("ProjectZomboid64.json");
+    let updated = serde_json::to_vec_pretty(json).map_err(|_| "format")?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_| "clock")?.as_nanos();
+    let backup = root.join(format!("ProjectZomboid64.json.pzms-{stamp}.bak"));
+    let mut copy = fs::File::create_new(&backup).map_err(|_| "backup")?;
+    copy.write_all(&raw).and_then(|_| copy.sync_all()).map_err(|_| "backup")?;
+    drop(copy);
+    if fs::read(&backup).map_err(|_| "backup")? != raw || fs::read(&path).map_err(|_| "read")? != raw { return Err("changed".into()); }
+    crate::load_order::ini_parser::atomic_write(&path, &updated).map_err(|_| "write")?;
+    Ok(backup)
+}
+
+#[tauri::command]
+pub fn repair_zb_launcher_cmd(confirmed: bool) -> Result<String, String> {
+
+    let _guard = LAUNCH_LOCK.try_lock().map_err(|_| "busy")?;
+    if !confirmed || !cfg!(windows) || crate::sandbox::find_running_pz_pid().is_some() { return Err("busy".into()); }
+    let install = crate::vfs::trusted_install_dir();
+    let root = Path::new(&install);
+    if !root.is_absolute() || !root.join("ProjectZomboid64.exe").is_file() { return Err("missing".into()); }
+    repair_launcher(root).map(|p| p.to_string_lossy().into_owned())
+}
+
+pub(crate) fn has_zb_argument(arg: &str) -> bool {
+    let arg = arg.trim_matches('"');
+    arg == "-agentlib:zbNative" || arg.starts_with("-agentlib:zbNative=")
+        || arg.strip_prefix("-javaagent:").is_some_and(|path| path.split('=').next().unwrap_or("").rsplit(['/', '\\']).next().is_some_and(|f| f.eq_ignore_ascii_case("ZombieBuddy.jar")))
+}
+
+pub(crate) fn launcher_warning(install: &Path, dir: &Path, mods: &[String]) -> Option<&'static str> {
+    if !cfg!(windows) || !mods.iter().any(|id| id.rsplit(['/', '\\']).next().is_some_and(|v| v.eq_ignore_ascii_case(ZOMBIEBUDDY_ID))) {
+        return None;
+    }
+    let raw = std::fs::read_to_string(install.join("ProjectZomboid64.json")).ok()?;
+    let json: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let enabled = json.get("vmArgs")?.as_array()?.iter().filter_map(|v| v.as_str()).any(has_zb_argument)
+        || ["_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS"].iter().any(|key| std::env::var(key).is_ok_and(|v| v.split_whitespace().any(has_zb_argument)))
+        || crate::studio_link::plan_java_agents(install, dir, mods).is_ok_and(|plan| plan.restored.iter().any(|id| id == ZOMBIEBUDDY_ID));
+    if !install.join("ZombieBuddy.jar").is_file() || !install.join("zbNative.dll").is_file() {
+        Some("loaderFiles")
+    } else if !enabled {
+        Some("loaderOption")
+    } else {
+        None
+    }
+}
+
+#[test]
+fn detects_zombie_buddy_launcher_settings() {
+    assert!(has_zb_argument("-agentlib:zbNative"));
+    assert!(has_zb_argument("-agentlib:zbNative=policy=deny-new"));
+    assert!(has_zb_argument("-javaagent:mods/ZombieBuddy.jar"));
+    assert!(!has_zb_argument("-agentlib:zbNativeOther"));
+    assert!(!has_zb_argument("-Ddescription=-agentlib:zbNative"));
+}
+
+#[derive(Serialize)]
+pub struct JavaReview {
+    rows: Vec<JavaReviewRow>,
+    warning: Option<&'static str>,
+}
+
+#[tauri::command]
+pub fn java_review_cmd(paths: crate::vfs::StudioPaths, ids: Option<Vec<String>>, server: Option<String>, prerelease: bool, version: Option<String>, main_install: Option<bool>) -> Result<JavaReview, String> {
+    let primary = super::primary_dir(&paths.user_zomboid_dir)?;
+    let dir = if prerelease { crate::game_builds::prerelease_dir(&crate::game_builds::load_config(), &primary) } else { primary };
+    let client = server.is_none();
+    let mods = if let Some(name) = server {
+        if name.is_empty() || name.contains(['/', '\\', ':']) { return Err("server".into()); }
+        let ini = std::fs::read_to_string(dir.join("Server").join(format!("{name}.ini"))).map_err(|e| e.to_string())?;
+        super::mod_sync::ini_list(&ini, "Mods")
+    } else if prerelease {
+        crate::load_order::ini_parser::try_parse_default_txt(&dir.join("mods/default.txt")).unwrap_or_default()
+    } else {
+        ids.unwrap_or_else(|| crate::game_builds::active_list(&dir).1)
+    };
+    if mods.is_empty() { return Ok(JavaReview { rows: Vec::new(), warning: None }); }
+    let catalog = crate::catalog::build_catalog(&paths.workshop_dir, &dir.to_string_lossy(), version.as_deref().and_then(crate::load_order::mod_info::version_dir_int));
+    let file = approvals_path().ok_or("home")?;
+    let warning = if client && !prerelease && main_install == Some(true) {
+        launcher_warning(Path::new(&crate::vfs::trusted_install_dir()), &dir, &mods)
+    } else { None };
+    Ok(JavaReview { rows: review_rows(&catalog, &mods, &checked_approvals(&file)?, client), warning })
+}
+
 /// Whether the `.ini`'s `Mods=` names ZombieBuddy (B42 writes it `\ZombieBuddy`).
 pub fn mods_line_has_zombiebuddy(ini_content: &str) -> bool {
     super::mod_sync::ini_list(ini_content, "Mods").iter().any(|m| m.eq_ignore_ascii_case(ZOMBIEBUDDY_ID))
@@ -71,22 +222,25 @@ pub fn approvals_path() -> Option<PathBuf> {
 
 /// The approvals in that file; empty when there is none (nothing approved yet).
 pub fn read_approvals(path: &Path) -> Vec<Approval> {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|t| serde_json::from_str::<ApprovalsFile>(t.trim_start_matches('\u{feff}')).ok())
-        .map(|f| {
-            f.mods
-                .into_iter()
-                .map(|e| Approval { id: e.id, jar_hash: e.jar_hash.to_ascii_lowercase(), decision: e.decision })
-                .collect()
-        })
-        .unwrap_or_default()
+    checked_approvals(path).unwrap_or_default()
+}
+
+fn checked_approvals(path: &Path) -> Result<Vec<Approval>, String> {
+    let data = match std::fs::read_to_string(path) {
+        Ok(data) => data,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e.to_string()),
+    };
+    let parsed = serde_json::from_str::<ApprovalsFile>(data.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+    Ok(parsed.mods.into_iter().map(|e| Approval { id: e.id, jar_hash: e.jar_hash.to_ascii_lowercase(), decision: e.decision }).collect())
 }
 
 fn sha256_file(path: &Path) -> Option<String> {
     use sha2::{Digest, Sha256};
-    let bytes = std::fs::read(path).ok()?;
-    Some(Sha256::digest(&bytes).iter().map(|b| format!("{:02x}", b)).collect())
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut hash = Sha256::new();
+    std::io::copy(&mut file, &mut hash).ok()?;
+    Some(format!("{:x}", hash.finalize()))
 }
 
 /// The jars a mod's `mod.info` names (`javaJarFile=`), resolved the way ZombieBuddy does:
@@ -144,19 +298,28 @@ pub fn java_issues(catalog: &ModCatalog, mods: &[String], approvals: &[Approval]
             without_zb.push(m.name.clone());
             continue;
         }
+        let mut blocked = false;
         for jar in jars {
             let Some(hash) = sha256_file(&jar) else { continue };
             let jar_name = jar.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             let decided = approvals.iter().rev().find(|a| a.id == m.id && a.jar_hash == hash);
+            blocked |= !decided.is_some_and(|a| a.decision);
             match decided {
                 Some(a) if a.decision => {}
                 Some(_) => issues.push(issue(
                     Severity::Error,
                     "server_java_denied",
                     format!(
-                        "{}: ZombieBuddy was told to refuse {} on this PC, so the server does not load it either. Allow it from ZombieBuddy's window in the game (or remove its line from ~/.zombie_buddy/mod_approvals.json).",
+                        "{}: ZombieBuddy remembers a refusal for {}. The server skips it. Review the decision in ZombieBuddy if needed.",
                         m.name, jar_name
                     ),
+                    &[("mod", &m.name), ("jar", &jar_name)],
+                    &m.id,
+                )),
+                None if approvals.iter().any(|a| a.id == m.id && a.decision) => issues.push(issue(
+                    Severity::Error,
+                    "server_java_changed",
+                    format!("{}: the previous approval does not cover {}. Review this version in ZombieBuddy in the game before starting the server. Only allow code you trust.", m.name, jar_name),
                     &[("mod", &m.name), ("jar", &jar_name)],
                     &m.id,
                 )),
@@ -164,12 +327,26 @@ pub fn java_issues(catalog: &ModCatalog, mods: &[String], approvals: &[Approval]
                     Severity::Error,
                     "server_java_not_approved",
                     format!(
-                        "{}: its jar {} is not approved in ZombieBuddy on this PC yet (new or changed since it was approved). The server only loads approved jars (it has no window to ask), so start the game once with this mod on and allow it in ZombieBuddy's window, then start the server.",
+                        "{}: the server skips {} without approval. Review it in ZombieBuddy in the game. Only allow code you trust.",
                         m.name, jar_name
                     ),
                     &[("mod", &m.name), ("jar", &jar_name)],
                     &m.id,
                 )),
+            }
+        }
+        if blocked {
+            let names = mods.iter().filter_map(|id| catalog.resolve(id.trim()))
+                .filter(|other| other.id != m.id && other.info.require.iter().any(|r| r.trim().trim_start_matches('\\') == m.id))
+                .map(|other| other.name.as_str()).collect::<Vec<_>>().join(", ");
+            if !names.is_empty() {
+                issues.push(issue(
+                    Severity::Warning,
+                    "server_java_dependents",
+                    format!("{} depend on {}. Without its Java code the server may fail to start.", names, m.name),
+                    &[("mods", &names), ("mod", &m.name)],
+                    &m.id,
+                ));
             }
         }
     }
@@ -793,6 +970,24 @@ mod tests {
         dir
     }
 
+    #[test]
+    fn zb_repair_preserves_original_and_rejects_repeats() {
+        let dir = temp("repair");
+        let path = dir.join("ProjectZomboid64.json");
+        let raw = br#"{"vmArgs":["-Xmx6g"],"other":true}"#;
+        fs::write(&path, raw).unwrap();
+        assert!(repair_launcher(&dir).is_err());
+        for name in ["zbNative.dll","ZombieBuddy.jar"] { fs::write(dir.join(name), b"test").unwrap(); }
+        let backup = repair_launcher(&dir).unwrap();
+        assert_eq!(fs::read(backup).unwrap(), raw);
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(value, serde_json::json!({"vmArgs":["-agentlib:zbNative","-Xmx6g"], "other":true}));
+        assert!(repair_launcher(&dir).is_err());
+        fs::write(&path, b"bad").unwrap();
+        assert!(repair_launcher(&dir).is_err());
+        assert_eq!(fs::read(path).unwrap(), b"bad");
+    }
+
     fn write_mod(root: &Path, info: &str) {
         fs::create_dir_all(root.join("42")).unwrap();
         fs::write(root.join("42").join("mod.info"), info).unwrap();
@@ -906,11 +1101,25 @@ mod tests {
 
         // A rebuilt jar is a new jar.
         fs::write(&jar, b"version 2").unwrap();
-        assert_eq!(codes(&[approved]), vec!["server_java_not_approved"]);
+        assert_eq!(codes(&[approved.clone()]), vec!["server_java_changed"]);
+        write_mod(&zomboid.join("mods").join("Addon"), "id=Addon\nname=Camera Addon\nrequire=\\SomeMod\n");
+        let catalog3 = crate::catalog::build_catalog(&workshop.to_string_lossy(), &zomboid.to_string_lossy(), None);
+        let issues = java_issues(&catalog3, &["ZombieBuddy".into(), "SomeMod".into(), "Addon".into()], &[approved]);
+        assert!(issues.iter().any(|i| i.code == "server_java_dependents"));
+        let review = |a: &[Approval]| review_rows(&catalog3, &["Addon".into(), "SomeMod".into()], a, true);
+        let current = Approval { id: "SomeMod".into(), jar_hash: sha256_file(&jar).unwrap(), decision: true };
+        assert_eq!(review(&[])[0].state, "unknown");
+        assert_eq!(review(&[])[0].affected, ["Camera Addon"]);
+        assert_eq!(review(&[current.clone()])[0].state, "approved");
+        assert_eq!(review(&[Approval { decision: false, ..current.clone() }])[0].state, "denied");
+        assert_eq!(review(&[Approval { jar_hash: "older".into(), ..current }])[0].state, "changed");
 
         // Without ZombieBuddy in Mods= the jar never loads at all.
         let no_zb = java_issues(&catalog, &["SomeMod".to_string()], &[]);
         assert_eq!(no_zb.iter().map(|i| i.code.as_str()).collect::<Vec<_>>(), vec!["server_java_without_zombiebuddy"]);
+        write_mod(&kl, "id=SomeMod\nname=Some Mod\njavaJarFile=media/java/server/SomeMod.jar\n");
+        assert!(review(&[]).is_empty());
+        assert_eq!(review_rows(&catalog3, &mods, &[], false)[0].state, "unreadable");
 
         // The approvals file as ZombieBuddy writes it.
         let file = base.join("mod_approvals.json");

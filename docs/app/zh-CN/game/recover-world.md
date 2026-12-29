@@ -1,7 +1,7 @@
 ---
 id: recover-world
 part: game
-version: 2
+version: 3
 order: 12
 aliases: partida perdida, save missing, apop, db, pre-release, recovery, restore, recuperar partida, 更新后找回存档
 related: play-builds, save-mod-list, backups, saves
@@ -11,6 +11,8 @@ related: play-builds, save-mod-list, backups, saves
 Project Zomboid 42.23.0 · 测试世界
 
 关闭游戏。保留原件并核对副本。记录版本、分支和当前数据目录，区分安装目录与用户数据。
+
+如果打开的地图不对，请先退出，不要继续探索。查看存档副本中的 map_ver.bin，对比记录的地图目录与已启用的模组。不要修改该二进制文件，也不要为了消除警告而移除地图。
 
 ## 动手试试
 

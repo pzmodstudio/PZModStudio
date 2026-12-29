@@ -5,9 +5,11 @@
 //! The list of builds: `%APPDATA%/PZModStudio/game_builds.json`.
 
 pub mod appinfo;
+pub mod impact;
 pub mod commands;
 pub mod data_dir;
 pub mod freeze;
+pub mod sessions;
 pub mod judged;
 pub mod launch;
 pub mod plan;

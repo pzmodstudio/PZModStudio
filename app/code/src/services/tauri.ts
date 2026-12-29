@@ -330,6 +330,15 @@ export const reportBackendError = (action: string, err: unknown): void => {
  * Service layer wrapping all native Tauri Rust backend IPC calls
  */
 export const TauriService = {
+  recordDiagnostic: (diagnostic: number[]) => invoke('measure_startup_cmd', { marks: [null, null, null, null, null], diagnostic }),
+  recordStartup: async () => {
+    const marks = ['paths','profiles','mods','opening','ready'].map(phase => {
+      const mark = performance.getEntriesByName(`studio:init:${phase}`, 'mark').pop();
+      return mark ? Math.round(mark.startTime) : null;
+    });
+    const total = await invoke<number | null>('measure_startup_cmd', { marks });
+    if (total !== null) reportNotice(i18next.t('mapCheck.timing', { ms: total }));
+  },
   /**
    * Opens any external web URL in the user's default system browser
    */
@@ -1505,17 +1514,17 @@ export const TauriService = {
       return await invoke<RequiredChain>('workshop_requirements_cmd', { ids });
     } catch (err) {
       reportBackendError('Reading what the mod needs', err);
-      return null;
+      return { items: [], cut_short: false, asked: [], unread: ids, read_errors: { [ids[0]]: String(err) } };
     }
   },
 
   /** `origin`: why the app queues these (the Downloads page says it on each row); give it when subscribing. */
-  workshopSubscribe: async (paths: StudioPathsUI, ids: string[], subscribe: boolean, origin?: DownloadOrigin): Promise<SubscribeOutcome> => {
+  workshopSubscribe: async (paths: StudioPathsUI, ids: string[], subscribe: boolean, origin?: DownloadOrigin, requiredBy?: Record<string, string[]>): Promise<SubscribeOutcome> => {
     // The Workshop's own data (titles, descriptions, collections) does not change when you
     // subscribe, and whether you have a mod comes from the disk, not from here. Keeping what was
     // cached makes Back instant; clearing it made every Back ask Steam again, and a refused or
     // slow answer then read as "no connection".
-    return await invoke<SubscribeOutcome>('workshop_subscribe_cmd', { paths, ids, subscribe, origin: origin ?? null });
+    return await invoke<SubscribeOutcome>('workshop_subscribe_cmd', { paths, ids, subscribe, origin: origin ?? null, requiredBy: requiredBy ?? null });
   },
 
   /** Whether subscribing from here works right now (Steam running and signed in). */
@@ -1965,9 +1974,9 @@ export const TauriService = {
   /**
    * Spawns isolated sandbox test run
    */
-  launchSandbox: async (config: { pz_install_dir: string; user_zomboid_dir: string; test_mode: string }): Promise<number> => {
+  launchSandbox: async (config: { pz_install_dir: string; user_zomboid_dir: string; test_mode: string }, approvedJavaOnly = false, reviewJava = false): Promise<number> => {
     try {
-      return await invoke<number>('launch_sandbox_cmd', { config });
+      return await invoke<number>('launch_sandbox_cmd', { config, approvedJavaOnly, reviewJava });
     } catch (err) {
       reportBackendError('Launching the game', err);
       throw err;
@@ -2235,6 +2244,10 @@ export const TauriService = {
    * Writes a .pzpack. Each mod's version and the publish time of the copy on disk are filled in
    * by the backend from this install, so the pack records what the list was really tested with.
    */
+  shareProfile: async (paths: StudioPathsUI, profileId: string, packagesSelected: string[], sandboxPreset: string | null, includeFixes: boolean, filePath: string) =>
+    invoke<void>('share_profile', {paths, profileId, packages: packagesSelected, sandboxPreset, includeFixes, filePath}),
+  receiveProfile: async (userZomboidDir: string, bundle: import('../types').ModPreset, trusted: boolean) =>
+    invoke<AppInstance>('receive_profile', {userZomboidDir, bundle, trusted}),
   exportPresetFile: async (
     paths: StudioPathsUI,
     preset: any,
@@ -2592,6 +2605,11 @@ export const TauriService = {
   },
 
   /** The game's world and every installed map mod's cells, and where two of them clash. */
+  checkMaps: async (paths: StudioPathsUI, picked: boolean) => {
+    if (picked && !await invoke<boolean>('pick_map_export_cmd')) return null;
+    return invoke<Array<{id: string; folder: string; cells: number; errors: number; warnings: number; issues: [boolean, string, string][]}>>('check_maps_cmd', { paths, picked });
+  },
+
   mapCells: async (paths: StudioPathsUI): Promise<MapCells | null> => {
     try {
       return await invoke<MapCells>('map_cells_cmd', { paths });
@@ -2848,7 +2866,7 @@ const WRITES: Record<string, ChangeScope> = {
   importMergedPackage: 'mods', publishFileIntoPackage: 'mods', removeFileFromPackage: 'mods', generateMasterPatch: 'mods', cleanMasterPatch: 'mods',
   applySharedFixes: 'mods', restoreModListVersion: 'mods', bisectStart: 'mods', bisectAnswer: 'mods', bisectStop: 'mods', setProfiler: 'mods',
   // The profiles.
-  createInstance: 'profiles', activateInstance: 'profiles', deleteInstance: 'profiles', updateInstance: 'profiles', setProfileMembers: 'profiles',
+  receiveProfile: 'profiles', createInstance: 'profiles', activateInstance: 'profiles', deleteInstance: 'profiles', updateInstance: 'profiles', setProfileMembers: 'profiles',
   setGameMemory: 'profiles',
   // Lists a screen keeps.
   workshopGameFolder: 'other', workshopUploadSaveMeta: 'other', workshopUploadPrepare: 'mods', workshopUploadRemove: 'mods', workshopPublish: 'other',
@@ -2858,7 +2876,7 @@ const WRITES: Record<string, ChangeScope> = {
   setModNote: 'other', setInModGroup: 'other', renameModGroup: 'other', setModGroupNote: 'other', deleteModGroup: 'other', setStudioNote: 'other', setModsHidden: 'other', setModGroupHidden: 'other', setModGroupImage: 'other', clearModGroupImage: 'other', setModGroupColor: 'other',
   saveServer: 'other', forgetServer: 'other', setServerMadeProfile: 'other', setLinkScreenChoice: 'other', setShimPatch: 'other',
   setSteamKey: 'other', deleteSteamKey: 'other', setDeeplKey: 'other', deleteDeeplKey: 'other', clearTranslationCache: 'other',
-  saveDraftResolution: 'other', clearDraftResolutions: 'other', writeSandboxPreset: 'other', importPresetFile: 'other',
+  saveDraftResolution: 'other', clearDraftResolutions: 'other', writeSandboxPreset: 'other', importPresetFile: 'other', shareProfile: 'other',
   syncClientToServer: 'other', createNewServerConfig: 'other', deleteServerConfig: 'other', launchDedicatedServer: 'other', stopDedicatedServer: 'other',
   discordSave: 'other', saveGameBot: 'other', saveServerQuickSettings: 'other', changelogMarkRead: 'other',
   backupSave: 'other', removeSave: 'other', renameSave: 'other', restoreRemovedSave: 'other', deleteRemovedSaves: 'other', deleteLostBackups: 'other', restoreSaveBackup: 'other', deleteSaveBackup: 'other', setSaveBackupKept: 'other', saveAddMaps: 'other',

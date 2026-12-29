@@ -172,6 +172,15 @@ pub fn run(plan: &CopyPlan, hardlinks: bool, mut record: BuildRecord) -> Result<
     if dest.read_dir().is_ok_and(|mut r| r.next().is_some()) {
         return Err("not_empty: That folder already has files: pick a new or empty one.".into());
     }
+    let initial = super::steam_state::read(src);
+    if initial.as_ref().is_some_and(|s| (!s.ready && !s.queued) || s.build_id != record.build_id || s.mounted_branch != record.branch)
+        || initial.is_none() && record.build_id.is_some() {
+        let msg = "steam_updating: Steam changed the install.";
+        if let Ok(mut g) = PROGRESS.lock() {
+            *g = Some(FreezeProgress { phase:"error".into(),dest:plan.dest.clone(),error:Some(msg.into()),..Default::default() });
+        }
+        return Err(msg.into());
+    }
     let link = hardlinks && plan.same_volume;
     let total: u64 = plan.files.iter().map(|f| if link && f.linkable { f.size } else { f.size * 2 }).sum();
     CANCEL.store(false, Ordering::Relaxed);
@@ -212,6 +221,10 @@ pub fn run(plan: &CopyPlan, hardlinks: bool, mut record: BuildRecord) -> Result<
         let appid = dest.join("steam_appid.txt");
         if !appid.is_file() {
             std::fs::write(&appid, "108600").map_err(|e| e.to_string())?;
+        }
+        let checked = super::plan::make_plan(src, dest)?;
+        if checked.files != plan.files || checked.skipped_links != plan.skipped_links || super::steam_state::read(src) != initial {
+            return Err("steam_updating: Steam changed the install.".into());
         }
         record.source = plan.source.clone();
         record.frozen_at = now();
@@ -288,6 +301,26 @@ mod tests {
     }
 
     #[test]
+    fn pending_update_is_freezable_but_changed_sources_are_rejected() {
+        let _one = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let t = tmp("pending");
+        let game = t.join("lib/steamapps/common/ProjectZomboid");
+        fixture(&game);
+        let dest = t.join("frozen");
+        let manifest = super::super::steam_state::manifest_path(&game).unwrap();
+        fs::write(&manifest, r#""AppState" { "StateFlags" "6" "buildid" "1" "TargetBuildID" "2" }"#).unwrap();
+        let rec = BuildRecord {build_id:Some("1".into()),branch:"public".into(),..Default::default()};
+        let plan = make_plan(&game,&dest).unwrap();
+        fs::write(game.join("projectzomboid.jar"),"different length").unwrap();
+        assert!(run(&plan,false,rec.clone()).is_err());
+        assert!(!dest.exists());
+        let plan = make_plan(&game,&dest).unwrap();
+        run(&plan,false,rec).unwrap();
+        assert_eq!(read_record(&dest).unwrap().build_id.as_deref(),Some("1"));
+        let _ = fs::remove_dir_all(t);
+    }
+
+    #[test]
     fn freezing_links_game_files_copies_editable_ones_and_records_hashes() {
         let _one = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let t = tmp("ok");
@@ -352,7 +385,7 @@ mod tests {
 
         let dest = t.join("Builds/gone");
         let mut plan = make_plan(&game, &dest).unwrap();
-        plan.files.push(crate::game_builds::plan::PlannedFile { path: "missing.bin".into(), size: 1, linkable: false });
+        plan.files.push(crate::game_builds::plan::PlannedFile { path: "missing.bin".into(), size: 1, linkable: false, modified: None });
         assert!(run(&plan, true, BuildRecord::default()).is_err());
         assert!(!dest.exists());
         assert_eq!(progress().unwrap().phase, "error");

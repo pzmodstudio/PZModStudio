@@ -1,9 +1,24 @@
 ---
 id: test-your-mod
 version: 2
-aliases: testar, depurar, testes, verificar arquivos, recarregar ao vivo, erros, console
+aliases: testar, depurar, testes, verificar arquivos, recarregar ao vivo, erros, console, F7, F8, F9, F10, F11, Seam Editor, World Map Editor, Animation Viewer
 ---
 # Teste o seu mod
+
+## Editores de depuração na Build 42
+
+Inicie em Debug e entre em uma partida solo descartável. Os atalhos dependem da versão e do foco do teclado. Feche o chat e os campos de texto.
+
+- **F7** · Editor de veículos. Confira rodas e geometria.
+- **Ctrl + F7** · Visualizador de animações. Confira poses e transições.
+- **Shift + F7** · Editor de encaixes. Confira a posição do objeto na mão ou no corpo.
+- **F8** · Editor do mapa mundial. Inspecione elementos e coordenadas.
+- **F9** · Editor de junções. Confira como os pisos se conectam.
+- **F10** · Captura de tela por padrão. F11 alterna o depurador Lua.
+
+Evite salvar alterações nos originais. Compare o mod em um perfil limpo e consulte o registro no Studio.
+
+## Preparar o teste
 
 Teste num cenário pequeno, para que uma falha aponte para o seu mod. A tela Desenvolvedor tem as ferramentas para isso. [Mostre-me](show:dev.check)
 

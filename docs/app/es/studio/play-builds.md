@@ -89,3 +89,5 @@ El menú de Jugar ofrece el mismo chequeo debajo de la lista de builds.
 - [Novedades](help:whats-new): los mismos pasos, en orden, cuando llega una actualización.
 - [Versiones guardadas](help:kept-versions): versiones anteriores de los mods del Workshop.
 - Dónde está en el Studio: [Mostrame](show:spot.shell.play)
+- [Permisos de Java · ZombieBuddy](help:java-permissions)
+- [Sesiones Frozen y vuelta a la estable](help:frozen-workflow)

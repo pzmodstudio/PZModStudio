@@ -79,8 +79,8 @@ describe('the launch mode Play uses', () => {
 
 describe('the screens each mode shows', () => {
   it('Simple shows the player screens and hides the advanced ones', () => {
-    for (const tab of ['HOME', 'PROFILES', 'MOD_LIST', 'BROWSE', 'DOWNLOADS', 'SAVES', 'HEALTH', 'SETTINGS'] as ActiveTab[]) expect(tabShown(tab, 'simple')).toBe(true);
-    for (const tab of ['MERGER', 'DEVELOPER', 'MONITOR', 'SERVERS', 'MAPS', 'WHATS_NEW'] as ActiveTab[]) expect(tabShown(tab, 'simple')).toBe(false);
+    for (const tab of ['HOME', 'PROFILES', 'MOD_LIST', 'BROWSE', 'DOWNLOADS', 'SAVES', 'HEALTH', 'MONITOR', 'SETTINGS'] as ActiveTab[]) expect(tabShown(tab, 'simple')).toBe(true);
+    for (const tab of ['MERGER', 'DEVELOPER', 'SERVERS', 'MAPS', 'WHATS_NEW'] as ActiveTab[]) expect(tabShown(tab, 'simple')).toBe(false);
   });
 
   it('Complete is every screen of the app, the Hub first', () => {

@@ -9,7 +9,10 @@ import { watchGameOpen } from '../../services/gameOpen';
 import { packageForPatch, rewriteRequires } from '../../utils/requireFix';
 import { rememberFixes } from '../../utils/fixMemory';
 import { errorShape } from '../../utils/errorShape';
-import { WasItRight } from '../doctor/WasItRight';
+import { observation } from '../doctor/observation';
+import { followups, impact, priority } from '../doctor/gameplayMemory';
+import { evidenceNote, useGameplay } from '../doctor/useGameplay';
+import { GameplayFeedback } from '../doctor/GameplayFeedback';
 import { MoreDetails } from '../common/MoreDetails';
 import { knownRequireFix, pickCandidate, requireVerdict, type RequireVerdict } from '../../utils/requireVerdict';
 import { AlertCircle, AlertTriangle, Check, CheckCircle, Code2, Copy, Download, MessageSquare, Search, Trash2, Wrench, X } from 'lucide-react';
@@ -28,6 +31,7 @@ const isPackageCard = (name: string | null | undefined) => packageDisplayOf(name
 const JAVA_MOD_CODES = new Set(['java_patch_failed', 'java_mod_turned_off', 'java_shader_failed', 'java_addon_incompatible', 'java_mod_error']);
 
 interface DiagnosticsPanelProps {
+  playedClient?: boolean;
   paths: StudioPathsUI;
   /** The installed mods: to find a mod the log named, and for the hunt. */
   mods: ModInfo[];
@@ -71,6 +75,7 @@ interface DiagnosticsPanelProps {
  */
 export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
   paths,
+  playedClient = false,
   mods,
   errorCards,
   reportLines,
@@ -89,6 +94,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
   above = null,
 }) => {
   const { t } = useTranslation();
+  const evidence = useGameplay(paths, playedClient);
   const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
 
   /**
@@ -101,7 +107,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
     const from = at >= 0 ? Math.max(0, at - 15) : Math.max(0, lines.length - 20);
     const to = at >= 0 ? Math.min(lines.length, at + 10) : lines.length;
     try {
-      return await TauriService.buildErrorReport(paths, {
+      const report = await TauriService.buildErrorReport(paths, {
         rawError: card.raw_error,
         title: card.title,
         explanation: card.explanation,
@@ -111,6 +117,8 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({
         code: card.code ?? null,
         params: card.params ?? {},
       });
+      const note = evidenceNote(evidence, observationFor(card), t);
+      return report && note ? report + '\n\n' + note : report;
     } catch (err) {
       reportBackendError(t('monitor.errors.writingReport'), err);
       return null;
@@ -202,7 +210,16 @@ ${report}`);
     card.source_file ? card.source_file.split(/[/\\]/).pop() || null : null;
   const exceptionCards = useMemo(() => errorCards.filter((c) => !isWarning(c)), [errorCards]);
   const warningCards = useMemo(() => errorCards.filter(isWarning), [errorCards]);
-  const orderedCards = useMemo(() => [...exceptionCards, ...warningCards], [exceptionCards, warningCards]);
+  const observationFor = (card: TranslatedErrorCard) => {
+    const matches = mods.filter(m => card.mod_name && (m.name === card.mod_name || m.mod_id === card.mod_name));
+    const id = matches.length === 1 ? matches[0].mod_id : card.mod_name ?? '';
+    return observation(card, id);
+  };
+  const targets = new Map(errorCards.map(c => [c, observationFor(c)] as const));
+  const pending = evidence ? followups(evidence, [...targets.values()].flatMap(x => x ? [x] : [])) : [];
+  const scores = new Map([...targets].map(([card, target]) => [card, evidence && target ? impact(evidence, target).rank : 0] as const));
+  const score = (card: TranslatedErrorCard) => scores.get(card) ?? 0;
+  const orderedCards = [...priority(exceptionCards, score), ...priority(warningCards, score)];
 
   /**
    * `require("X") failed` is the commonest complaint in a Build 42 log and says nothing you can
@@ -688,6 +705,7 @@ ${report}`);
       )}
 
       {/* For what the log cannot name: halve the list until one mod is left. */}
+      {pending.map(base => <div key={base.key} className="pz-panel p-3"><GameplayFeedback paths={paths} base={base} data={evidence} /></div>)}
       <BisectPanel
         paths={paths}
         mods={mods}
@@ -879,7 +897,7 @@ ${report}`);
                   <p className="pz-body text-[13px] text-slate-300 mt-1 leading-relaxed">
                     {cardText(card, 'explanation')}
                   </p>
-                  <WasItRight paths={paths} target={{ kind: 'card', code: card.code ?? '', mod_id: modIdNamed(card.mod_name ?? modFromStack(card)) ?? card.mod_name ?? '', key: errorShape(card.raw_error), title: card.title }} className="mt-1" />
+                  <GameplayFeedback paths={paths} base={targets.get(card) ?? null} data={evidence} />
                 </div>
               </div>
 

@@ -343,7 +343,7 @@
     "UI_StudioLink_modsReloaded": "Mods relus : {1} installés.",
     "UI_StudioLink_modsReloadedMore": "Mods relus : {1} installés, {2} de plus qu'avant.",
     "UI_StudioLink_liveTitle": "PZ Mod Studio - en direct",
-    "UI_StudioLink_liveFps": "FPS {1}   image {2} ms   la plus longue {3} ms (10 s)",
+    "UI_StudioLink_liveFps": "{1} mises à jour/s   {2} ms   max {3} ms (10 s)",
     "UI_StudioLink_liveMem": "Mémoire Java {1} sur {2} Go",
     "UI_StudioLink_liveMemNoLimit": "Mémoire Java {1} Go ({2} Go réservés)",
     "UI_StudioLink_liveMemProcess": "Mémoire du jeu {1} Go",
@@ -364,7 +364,7 @@
     "UI_StudioLink_liveCost": "Cet affichage : {1} ms/s ({2})",
     "UI_StudioLink_liveShow": "Affichage en direct",
     "UI_StudioLink_liveHide": "Masquer l'affichage en direct",
-    "UI_StudioLink_liveTip": "FPS, mémoire, les mods dont le Lua prend le plus de temps et les erreurs Lua de cette session, par-dessus le jeu. Une touche pour l'afficher : Options > Mods > PZ Mod Studio Link.",
+    "UI_StudioLink_liveTip": "mises à jour/s, mémoire, les mods dont le Lua prend le plus de temps et les erreurs Lua de cette session, par-dessus le jeu. Une touche pour l'afficher : Options > Mods > PZ Mod Studio Link.",
     "UI_StudioLink_liveKeyName": "Afficher / masquer l'affichage en direct",
-    "UI_StudioLink_liveKeyTip": "FPS, mémoire, les mods dont le Lua prend le plus de temps et les erreurs Lua de la session, par-dessus le jeu. Aucune touche par défaut : choisissez-en une que le jeu n'utilise pas."
+    "UI_StudioLink_liveKeyTip": "mises à jour/s, mémoire, les mods dont le Lua prend le plus de temps et les erreurs Lua de la session, par-dessus le jeu. Aucune touche par défaut : choisissez-en une que le jeu n'utilise pas."
 }

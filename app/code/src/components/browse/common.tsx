@@ -292,7 +292,7 @@ export const CategoryBar: React.FC<{
 );
 
 export const Toolbar: React.FC<{ children: React.ReactNode; onSubmit: () => void }> = ({ children, onSubmit }) => (
-  <form data-part="controls" className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
+  <form data-part="controls" className="pz-actions" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
     {children}
   </form>
 );

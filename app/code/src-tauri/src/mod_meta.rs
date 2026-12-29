@@ -31,6 +31,8 @@ pub const GROUP_COLORS: &[&str] = &["emerald", "sky", "violet", "amber", "rose",
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct ModGroup {
+    #[serde(default)]
+    pub shared: bool,
     pub name: String,
     pub mods: Vec<String>,
     /// The player's note on the group.
@@ -123,7 +125,7 @@ fn ensure_studio_group(meta: &mut ModMeta, active: Option<&str>, tools: &[String
     let old = at.map(|i| meta.groups.remove(i)).unwrap_or_default();
     meta.groups.push(ModGroup {
         name: crate::studio_mods::GROUP.to_string(),
-        mods: tools.to_vec(),
+        mods: tools.to_vec(), shared: false,
         note: old.note,
         profile: Some(active.to_string()),
         studio_note: crate::studio_mods::GROUP_NOTE.to_string(),
@@ -216,7 +218,7 @@ fn adopt_shared_groups(meta: &mut ModMeta, active: Option<&str>, profiles: &[(St
 }
 
 /// What the active profile sees: every note, its own groups.
-fn scoped(meta: &ModMeta, active: Option<&str>) -> ModMeta {
+pub(crate) fn scoped(meta: &ModMeta, active: Option<&str>) -> ModMeta {
     ModMeta {
         notes: meta.notes.clone(),
         studio_notes: meta.studio_notes.clone(),
@@ -279,7 +281,13 @@ pub fn link_text(meta: &ModMeta) -> String {
 fn save(user_zomboid_dir: &Path, all: &ModMeta, active: Option<&str>) -> Result<(), String> {
     let text = serde_json::to_string_pretty(all).map_err(|e| e.to_string())?;
     keep_daily_copy(user_zomboid_dir);
-    crate::load_order::ini_parser::atomic_write(path(user_zomboid_dir), text).map_err(|e| e.to_string())?;
+    let file = path(user_zomboid_dir);
+    if file.parent() != Some(user_zomboid_dir) {
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
+    crate::load_order::ini_parser::atomic_write(file, text).map_err(|e| e.to_string())?;
     write_link_copy(user_zomboid_dir, &scoped(all, active));
     Ok(())
 }
@@ -540,6 +548,52 @@ fn change_group(user_zomboid_dir: &Path, group: &str, mod_ids: &[String], inside
     all.groups.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     save(user_zomboid_dir, &all, active.as_deref())?;
     Ok(scoped(&all, active.as_deref()))
+}
+
+#[tauri::command]
+pub fn set_group_shared_cmd(paths: crate::vfs::StudioPaths, target: String, group: String, shared: bool) -> Result<ModMeta,String> {
+    let dir = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(&dir)?;
+    if active.as_ref() != Some(&target) { return Err("profile".into()); }
+    let g = all.groups.iter_mut().find(|g| g.profile == active && g.name == group && !g.locked).ok_or("changed")?;
+    if shared && (g.mods.is_empty() || g.mods.iter().any(|id| crate::studio_mods::is_studio_mod(id))) { return Err("protected".into()); }
+    g.shared = shared;
+    save(&dir,&all,Some(&target))?;
+    Ok(scoped(&all,Some(&target)))
+}
+
+#[tauri::command]
+pub fn other_groups_cmd(paths: crate::vfs::StudioPaths, target: String) -> Result<Vec<ModGroup>, String> {
+    let dir = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
+    let (_held, all, active) = load_held(&dir)?;
+    if active.as_ref() != Some(&target) { return Err("profile".into()); }
+    let sources = profiles(&dir);
+    Ok(all.groups.into_iter().filter(|g| g.shared && sources.iter().any(|(id,_)| Some(id) == g.profile.as_ref()) && g.profile != active && !g.locked && !g.mods.is_empty()).collect())
+}
+
+fn copy_group(all: &mut ModMeta, target: &str, source: &str, group: &str, ids: &[String], name: &str) -> Result<(), String> {
+    let name = name.trim();
+    if source == target || name.is_empty() || name.chars().any(char::is_control) || name.eq_ignore_ascii_case(crate::studio_mods::GROUP)
+        || all.groups.iter().any(|g| g.profile.as_deref() == Some(target) && g.name.eq_ignore_ascii_case(name)) {
+        return Err("name".into());
+    }
+    let original = all.groups.iter().find(|g| g.profile.as_deref() == Some(source) && g.name == group && g.shared && !g.locked && g.mods == ids).ok_or("changed")?;
+    if ids.is_empty() || ids.iter().any(|id| crate::studio_mods::is_studio_mod(id)) { return Err("protected".into()); }
+    let copy = ModGroup { name: name.into(), profile: Some(target.into()), mods: ids.to_vec(), note: original.note.clone(), color: original.color.clone(), image: original.image.clone(), ..Default::default() };
+    all.groups.push(copy);
+    all.groups.sort_by_key(|g| g.name.to_lowercase());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn copy_group_cmd(paths: crate::vfs::StudioPaths, target: String, source: String, group: String, ids: Vec<String>, name: String) -> Result<ModMeta,String> {
+    let dir = crate::zomboid_folder::resolve(&paths.user_zomboid_dir)?;
+    let (_held, mut all, active) = load_held(&dir)?;
+    if active.as_ref() != Some(&target) { return Err("profile".into()); }
+    if !profiles(&dir).iter().any(|(id,_)| id == &source) { return Err("profile".into()); }
+    copy_group(&mut all,&target,&source,&group,&ids,&name)?;
+    save(&dir,&all,Some(&target))?;
+    Ok(scoped(&all,Some(&target)))
 }
 
 pub fn rename_group(user_zomboid_dir: &Path, from: &str, to: &str) -> Result<ModMeta, String> {
@@ -810,6 +864,25 @@ mod tests {
         assert!(take_out_of_groups(&d, &gone, &d.join("bak")));
         assert!(read(&d).hidden_mods.is_empty(), "a mod gone leaves the hidden list");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn copied_groups_are_private_to_the_target_and_recheck_the_source() {
+        let ids = vec![String::from("Viewpoint")];
+        let mut all = ModMeta::default();
+        all.groups.push(ModGroup { profile: Some("a".into()), name:"Fix".into(), mods:ids.clone(), note:"test".into(), ..Default::default() });
+        assert!(copy_group(&mut all,"b","a","Fix",&[],"Fix").is_err());
+        assert!(copy_group(&mut all,"b","a","Fix",&ids,"Fix").is_err());
+        all.groups[0].shared = true;
+        copy_group(&mut all,"b","a","Fix",&ids,"Fix").unwrap();
+        assert!(!all.groups[1].shared);
+        all.groups[0].shared = false;
+        assert!(copy_group(&mut all,"b","a","Fix",&ids,"Other").is_err());
+        all.groups[0].shared = true;
+        assert!(copy_group(&mut all,"b","a","Fix",&ids,"fix").is_err());
+        all.groups[1].mods.clear();
+        assert_eq!(all.groups[0].mods,ids);
+        assert_eq!(all.groups[1].note,"test");
     }
 
     #[test]

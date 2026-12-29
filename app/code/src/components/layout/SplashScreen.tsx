@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Terminal, Cpu, CheckCircle2, ShieldAlert, MousePointerClick } from 'lucide-react';
+import { Terminal, MousePointerClick } from 'lucide-react';
 import i18next from 'i18next';
 import { SplashFilm } from './SplashFilm';
 import { motionIsReduced, showContinue, splashPhase } from './splashCues';
 import { SPLASH_PHRASE_LOOK } from './splashLook';
-import { startupFilmStore } from '../../services/startupFilm';
+import { introStore } from '../../services/intro';
+import { IntroSound } from './IntroSound';
 import type { RolledName } from './splashProgress';
 import './splash.css';
 
@@ -29,7 +30,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   /** The three phrases have played: the last one stays, with "press any key" under it. */
   const [filmFailed, setFilmFailed] = useState(false);
   const [reduced, setReduced] = useState(() => readReduced());
-  const [filmEnabled] = useState(() => startupFilmStore.get());
+  const [filmEnabled] = useState(() => introStore.get().video !== 'legacy');
   /** A key or click came while the app was still loading: leave as soon as it is ready. */
   const [wantsOut, setWantsOut] = useState(false);
   const [shouldRender, setShouldRender] = useState(true);
@@ -162,8 +163,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
       {/* Bottom Area: Real-Time Diagnostic & Subsystem Loading Panel */}
       <div data-splash-floor className="relative w-full max-w-4xl pb-8 px-6 flex flex-col items-stretch gap-4">
+        <IntroSound leaving={isFadingOut}/>
         {filmOn && keyPlate}
-        <div data-object="loading" className={`pz-card bg-neutral-950/95 border border-neutral-800/90 rounded-xl p-4 shadow-2xl backdrop-blur-md grid gap-x-6 ${reading.length > 0 ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,15rem)]' : ''}`}>
+        <div data-object="loading" className={`pz-card bg-neutral-950/95 border border-neutral-800/90 rounded-xl p-4 shadow-2xl backdrop-blur-md grid items-center gap-x-4 gap-y-2 ${reading.length > 0 ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]' : 'grid-cols-1'}`}>
           <div className="min-w-0 space-y-2.5">
             <div data-part="head" className="flex items-center justify-between text-[11px] font-mono text-neutral-400 border-b border-neutral-900 pb-2">
               <div className="flex items-center gap-2 text-neutral-300">
@@ -192,20 +194,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
               />
             </div>
 
-            <div data-part="checks" className="flex items-center justify-between gap-2 text-[10px] font-mono text-neutral-500 pt-0.5">
-              <span className="flex items-center gap-1 min-w-0">
-                <Cpu className="w-3 h-3 shrink-0 text-neutral-600" />
-                <span className="truncate">{i18next.t('splash.lua')}</span>
-              </span>
-              <span className="flex items-center gap-1 min-w-0">
-                <ShieldAlert className="w-3 h-3 shrink-0 text-neutral-600" />
-                <span className="truncate">{i18next.t('splash.conflicts')}</span>
-              </span>
-              <span className="flex items-center gap-1 min-w-0 text-emerald-500/80">
-                <CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-500" />
-                <span className="truncate">{i18next.t('splash.ready')}</span>
-              </span>
-            </div>
+
           </div>
 
           {reading.length > 0 && (

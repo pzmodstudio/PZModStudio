@@ -50,13 +50,127 @@ local now = getTimestampMs
 local Live = { shown = false, costCalls = 0 }
 Link.Live = Live
 
+local contextLast = nil
+local contextAt = 0
+local contextMenuAt = 0
+
+local function recording(t)
+    return Link.inGame and Link.guardianUntil and Link.guardianUntil * 1000 > t
+end
+
+local function contextMenu(kind)
+    local t = now()
+    if recording(t) and t - contextMenuAt > 300 then
+        contextMenuAt = t
+        print("[StudioLink.Context] " .. kind)
+    end
+end
+
+local function expanded(panel)
+    return panel and panel.isReallyVisible and panel:isReallyVisible() and not panel.isCollapsed
+end
+
+local function captureContext(t)
+    if not recording(t) then contextLast = nil; return end
+    if t - contextAt < 250 then return end
+    contextAt = t
+    local player = getSpecificPlayer(0)
+    if not player then return end
+    local kind = "play"
+    if Live.onMenu then kind = "pause"
+    elseif ISWorldMap_instance and ISWorldMap_instance:isVisible() then kind = "map"
+    elseif getPlayerLoot and expanded(getPlayerLoot(0)) then kind = "loot"
+    elseif getPlayerInventory and expanded(getPlayerInventory(0)) then kind = "inventory"
+    elseif player:getVehicle() then kind = "vehicle" end
+    if contextLast ~= kind then
+        contextLast = kind
+        print("[StudioLink.Context] " .. kind)
+    end
+end
+
+if Events.OnFillInventoryObjectContextMenu then
+    Events.OnFillInventoryObjectContextMenu.Add(function(player)
+        if player == 0 then contextMenu("item_menu") end
+    end)
+end
+if Events.OnFillWorldObjectContextMenu then
+    Events.OnFillWorldObjectContextMenu.Add(function(player, context, objects, test)
+        if player == 0 and not test then contextMenu("world_menu") end
+    end)
+end
+
 -- ------------------------------------------------------------------ the frames
 
 local fm = { last = 0, count = 0, sum = 0, max = 0, cost = 0, slot = 1, slotStart = 0, writeAt = 0,
     sCount = {}, sSum = {}, sMax = {}, sCost = {}, sMs = {} }
 for i = 1, SLOTS do fm.sCount[i], fm.sSum[i], fm.sMax[i], fm.sCost[i], fm.sMs[i] = 0, 0, 0, 0, 0 end
 
+local limits = {8,16,25,33,50,100,250,500,1000,5000}
+local meter = {}
+local function resetMeter(t)
+    meter = {start=t, bins={0,0,0,0,0,0,0,0,0,0}, gap=0, ticks=0, check=0}
+end
+resetMeter(now())
+
+local function gameMode()
+    if isGamePaused() then return "paused" end
+    local p = getSpecificPlayer(0)
+    if not p then return "unknown" end
+    if p:isAsleep() then return "sleep" end
+    if isClient() then return "mp" end
+    if getGameSpeed() ~= 1 then return "fast" end
+    return "normal"
+end
+
+local function sampleMeter(t,d)
+    if d > 5000 then
+        meter.gap = math.max(meter.gap,d)
+        if recording(t) or (Link.guardianUntil and Link.guardianUntil * 1000 > t-d) then
+            print("[StudioLink.Context] stall " .. tostring(math.floor(d)))
+        end
+    elseif d > 0 then
+        for i = 1, 10 do
+            if d <= limits[i] then meter.bins[i] = meter.bins[i]+1; break end
+        end
+    end
+    if t < meter.check then return end
+    meter.check = t+200
+    local ok,mode = pcall(gameMode)
+    if not ok or (meter.mode and meter.mode ~= mode) then mode="unknown" end
+    meter.mode=mode
+    if mode == "normal" and not meter.age then
+        meter.age = getGameTime():getWorldAgeHours()
+        meter.day = getGameTime():getMinutesPerDay()
+        meter.from = t
+    end
+    if Events.OnPostUIDraw and not meter.pulse and not meter.delay then meter.pulse=t end
+end
+
+if Events.OnTick then Events.OnTick.Add(function() meter.ticks=meter.ticks+1 end) end
+if Events.OnPostUIDraw then
+    Events.OnPostUIDraw.Add(function()
+        if meter.pulse then meter.delay=now()-meter.pulse; meter.pulse=nil end
+    end)
+end
+
+local function writeMeter(w,t)
+    local elapsed=t-meter.start
+    w:write("mode=" .. (meter.mode or "unknown") .. "\n")
+    w:write("gap_ms=" .. tostring(math.floor(meter.gap)) .. "\n")
+    local values = {}
+    for i=1,10 do values[i]=string.format("%d",meter.bins[i]) end
+    w:write("intervals=" .. table.concat(values,",") .. "\n")
+    if meter.gap>0 or elapsed<1000 or elapsed>5000 then return end
+    if Events.OnTick then w:write("ticks_s=" .. tostring(meter.ticks*1000/elapsed) .. "\n") end
+    if meter.delay then w:write("ui_delay_ms=" .. tostring(math.floor(meter.delay)) .. "\n") end
+    if meter.mode=="normal" and meter.age and t-meter.from>=1000 and meter.day==getGameTime():getMinutesPerDay() then
+        local delta=getGameTime():getWorldAgeHours()-meter.age
+        w:write("sim_pct=" .. tostring(delta*meter.day*60000*100/(24*(t-meter.from))) .. "\n")
+    end
+end
+
 local function clearFrames()
+    resetMeter(now())
     fm.last, fm.count, fm.sum, fm.max, fm.cost = 0, 0, 0, 0, 0
     for i = 1, SLOTS do fm.sCount[i], fm.sSum[i], fm.sMax[i], fm.sCost[i], fm.sMs[i] = 0, 0, 0, 0, 0 end
     fm.slotStart = now()
@@ -382,6 +496,9 @@ function Live.write(t)
     local version = ""
     pcall(function() version = getModInfoByID(Link.SELF_ID):getModVersion() or "" end)
     w:write("at=" .. whole(t) .. "\n")
+    pcall(writeMeter,w,t)
+    resetMeter(t)
+    meter.active=true
     w:write("link=" .. tostring(version) .. "\n")
     w:write("fps=" .. oneDecimal(fps) .. "\n")
     w:write("frame_ms=" .. oneDecimal(frameMs) .. "\n")
@@ -421,10 +538,16 @@ local function onFrame()
     if onMenu and Live.panel and not Live.panel:isVisible() then Live.panel:setVisible(true) end
     Live.onMenu = onMenu
     local t = now()
+    if not Live.contextFailed and not pcall(captureContext, t) then Live.contextFailed = true end
     if fm.slotStart == 0 then fm.slotStart = t end
     local measuring = Live.panel ~= nil or Live.appThere
+    if measuring and not meter.active then
+        resetMeter(t)
+        meter.active=true
+    elseif not measuring then meter.active=false end
     if measuring and fm.last > 0 then
         local d = t - fm.last
+        if not pcall(sampleMeter,t,d) then meter.mode="unknown" end
         if d > 0 and d <= 5000 then
             fm.count = fm.count + 1
             fm.sum = fm.sum + d

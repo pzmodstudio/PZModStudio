@@ -37,6 +37,8 @@ const WINDOW_MS: u64 = 60_000;
 pub struct LaneState {
     last_sent: u64,
     cool_until: u64,
+    #[serde(default)]
+    status: u16,
     next_backoff: u64,
     next_block: u64,
     sent: Vec<u64>,
@@ -46,6 +48,16 @@ pub struct LaneState {
 pub struct Pace {
     api: LaneState,
     community: LaneState,
+}
+
+impl LaneState {
+    fn pause(&self, secs: u64) -> Refusal {
+        match self.status {
+            503 => Refusal::Unavailable(secs),
+            403 => Refusal::Blocked(secs),
+            _ => Refusal::Busy(secs),
+        }
+    }
 }
 
 impl Pace {
@@ -58,7 +70,7 @@ impl Pace {
 
     pub fn check_pause(&mut self, lane: Lane, now: u64) -> Result<(), Refusal> {
         let left = self.lane(lane).cool_until.saturating_sub(now);
-        if left > 0 { Err(Refusal::Busy(left.div_ceil(1000))) } else { Ok(()) }
+        if left > 0 { Err(self.lane(lane).pause(left.div_ceil(1000))) } else { Ok(()) }
     }
 
     pub fn before_send(&mut self, lane: Lane, now: u64) -> Result<Duration, Refusal> {
@@ -67,7 +79,7 @@ impl Pace {
         if state.cool_until > now {
             let left = state.cool_until - now;
             if left.div_ceil(1000) > WAIT_AT_MOST {
-                return Err(Refusal::Busy(left.div_ceil(1000)));
+                return Err(state.pause(left.div_ceil(1000)));
             }
             at = state.cool_until;
         }
@@ -88,6 +100,13 @@ impl Pace {
         Ok(Duration::from_millis(at - now))
     }
 
+    pub fn refused_status(&mut self, lane: Lane, now: u64, retry_after: Option<u64>, status: u16) -> Refusal {
+        let secs = self.refused(lane, now, retry_after);
+        let state = self.lane(lane);
+        state.status = status;
+        state.pause(secs)
+    }
+
     pub fn refused(&mut self, lane: Lane, now: u64, retry_after: Option<u64>) -> u64 {
         let state = self.lane(lane);
         let backoff = if state.next_backoff == 0 { BACKOFF_FIRST } else { state.next_backoff };
@@ -100,6 +119,7 @@ impl Pace {
     pub fn blocked(&mut self, lane: Lane, now: u64) -> u64 {
         let state = self.lane(lane);
         let secs = if state.next_block == 0 { BLOCK_FIRST } else { state.next_block };
+        state.status = 403;
         state.next_block = (secs * 2).min(BLOCK_MAX);
         state.cool_until = state.cool_until.max(now + secs * 1000);
         secs
@@ -129,6 +149,16 @@ mod tests {
     use super::*;
 
     const T0: u64 = 1_000_000;
+
+    #[test]
+    fn pauses_keep_their_original_reason() {
+        let mut p = Pace::default();
+        assert_eq!(p.refused_status(Lane::Community,T0,Some(30),503), Refusal::Unavailable(30));
+        assert_eq!(p.check_pause(Lane::Community,T0+2000), Err(Refusal::Unavailable(28)));
+        assert!(p.check_pause(Lane::Api,T0+2000).is_ok());
+        p.blocked(Lane::Community,T0+30000);
+        assert!(matches!(p.check_pause(Lane::Community,T0+30001),Err(Refusal::Blocked(_))));
+    }
 
     #[test]
     fn a_refused_host_waits_the_time_it_asked_or_doubles_and_comes_back_on_an_answer() {
@@ -161,7 +191,7 @@ mod tests {
     fn a_403_cools_the_community_lane_for_a_minute_then_doubles_to_half_an_hour() {
         let mut p = Pace::default();
         assert_eq!(p.blocked(Lane::Community, T0), 60);
-        assert!(matches!(p.before_send(Lane::Community, T0 + 1000), Err(Refusal::Busy(s)) if s >= 58));
+        assert!(matches!(p.before_send(Lane::Community, T0 + 1000), Err(Refusal::Blocked(s)) if s >= 58));
         assert_eq!(p.blocked(Lane::Community, T0 + 61_000), 120);
         assert_eq!(p.blocked(Lane::Community, T0), 240);
         for _ in 0..10 {

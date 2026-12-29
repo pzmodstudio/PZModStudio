@@ -1,7 +1,8 @@
-import { fold } from '../utils/quickSearch';
+import { fold } from '../utils/searchFold';
+import { matchTopics, synonymsOf } from '../utils/doctorDictionary';
 import { meaningful } from '../utils/searchWords';
 import type { Part, WikiPage } from './wikiPages';
-import type { WikiLearn } from './wikiLearn';
+import { learnedTarget, type WikiLearn } from './wikiLearn';
 
 export interface WikiSetting {
   id: string;
@@ -22,51 +23,6 @@ export interface WikiHit {
   section?: number;
 }
 
-const SYNONYMS: Record<string, Record<string, string[]>> = {
-  en: {
-    font: ['text'],
-    letter: ['text'],
-    bigger: ['size', 'zoom'],
-    big: ['size'],
-    crash: ['error', 'log', 'crash'],
-    crashed: ['crash', 'error'],
-    backup: ['backups', 'copy'],
-    folder: ['folders'],
-    version: ['versions'],
-    old: ['kept', 'versions'],
-    colour: ['theme', 'color'],
-    color: ['theme', 'colour'],
-    order: ['load'],
-  },
-  es: {
-    letra: ['texto', 'fuente'],
-    fuente: ['texto', 'letra'],
-    grande: ['tamano', 'agrandar'],
-    agrandar: ['tamano', 'grande'],
-    crasheo: ['error', 'crash'],
-    cerro: ['crash', 'error'],
-    respaldo: ['copia', 'backup'],
-    backup: ['copia', 'copias'],
-    carpeta: ['carpetas'],
-    vieja: ['versiones', 'guardadas'],
-    viejo: ['versiones', 'guardadas'],
-    color: ['tema', 'colores'],
-    orden: ['carga'],
-    partida: ['partidas'],
-  },
-  'pt-BR': { letra: ['texto', 'fonte'], fonte: ['texto'], grande: ['tamanho'], pasta: ['pastas'] },
-  fr: { police: ['texte', 'taille'], lettre: ['texte'], grand: ['taille'], dossier: ['dossiers'] },
-  de: { schrift: ['text', 'große'], buchstaben: ['text'], groß: ['große'], ordner: ['ordner'] },
-  ru: { шрифт: ['текст', 'размер'], буквы: ['текст'], крупнее: ['размер'], папка: ['папки'] },
-  'zh-CN': { 字体: ['文字', '大小'], 字: ['文字'] },
-};
-
-const synonymsOf = (word: string, lang: string): string[] => {
-  const own = SYNONYMS[lang] ?? {};
-  const base = lang === 'en' ? {} : SYNONYMS.en;
-  return [...(own[word] ?? []), ...(base[word] ?? [])].filter(Boolean);
-};
-
 const HAN = /\p{Script=Han}/u;
 const words = (s: string) => fold(s).split(' ').filter(Boolean);
 const hanPairs = (s: string) => [...s].flatMap((_, i, a) => (i + 1 < a.length ? [a[i] + a[i + 1]] : a.length === 1 ? [a[0]] : []));
@@ -85,7 +41,10 @@ interface Field {
   section?: number;
 }
 
+const indexed = new WeakMap<WikiPage, Field[]>();
 const fieldsOf = (p: WikiPage): Field[] => {
+  const existing = indexed.get(p);
+  if (existing) return existing;
   const out: Field[] = [];
   const add = (s: string, weight: number, section?: number) => {
     const text = fold(s);
@@ -95,6 +54,7 @@ const fieldsOf = (p: WikiPage): Field[] => {
   add(p.aliases.join(' '), 5);
   [...p.body.replace(/\r/g, '').matchAll(/^#{2,3}\s+(.+)$/gm)].forEach((m, i) => add(m[1], 3, i));
   add(p.body.replace(/^#.*$/gm, ''), 1);
+  indexed.set(p, out);
   return out;
 };
 
@@ -126,22 +86,25 @@ export const searchWiki = (pages: WikiPage[], settings: WikiSetting[], query: st
   if (!q) return [];
   const toks = queryTokens(query, lang);
   const hits: WikiHit[] = [];
-  const learnedPage = learn?.learned[query.trim().toLowerCase()];
+  const learnedPage = learnedTarget(learn, query);
+  const { selected: concepts, exact } = matchTopics(q);
+  const learnedScore = exact.length ? 0 : 40 + toks.length * 6;
   for (const s of settings) {
     const fields: Field[] = [
       { ws: words(s.label), text: fold(s.label), weight: 6 },
       { ws: s.terms.flatMap(words), text: fold(s.terms.join(' ')), weight: 4 },
     ];
-    const { score } = scoreFields(fields, toks);
+    const score = scoreFields(fields, toks).score + (learnedPage === 'setting:' + s.id ? learnedScore : 0);
     if (score) hits.push({ group: 'settings', key: s.id, title: s.label, sub: s.where, score });
   }
   for (const p of pages) {
     const fields = fieldsOf(p);
     const r = scoreFields(fields, toks);
     const phrase = fields.slice(0, 2).some((f) => f.text.includes(q)) ? 10 : 0;
-    const lift = Math.max(-2, Math.min(5, learn?.helped[p.id] ?? 0)) * 0.5 + (learnedPage === p.id ? 20 : 0);
-    if (!r.score && learnedPage !== p.id) continue;
-    hits.push({ group: p.part, key: p.id, title: p.title, score: r.score + phrase + lift, section: r.section });
+    const lift = Math.max(-2, Math.min(5, learn?.helped[p.id] ?? 0)) * 0.5 + (learnedPage === p.id ? learnedScore : 0);
+    const rank = concepts.findIndex(c => c.id === p.id);
+    if (!r.score && learnedPage !== p.id && rank < 0) continue;
+    hits.push({ group: p.part, key: p.id, title: p.title, score: Math.max(r.score + phrase, rank < 0 ? 0 : 30 + toks.length * 6 - rank) + lift, section: r.section });
   }
   return hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
 };

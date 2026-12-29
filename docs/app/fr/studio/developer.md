@@ -7,6 +7,14 @@ aliases:
 
 L'écran Développeur est pour celles et ceux qui créent des mods. Vous pouvez créer un nouveau mod, vérifier chaque fichier d'un mod avant le jeu, lancer le jeu avec seulement ce mod activé, recharger son Lua pendant que le jeu tourne, le vérifier pour le multijoueur et face à la build installée, écrire des brouillons de traduction, le publier sur le Workshop de Steam et lancer les éditeurs de cartes.
 
+## Tester et corriger un projet de la version 42
+
+1. Créez un projet ou sélectionnez votre mod local dans **Vérifier les fichiers**. Pour un projet existant, confirmez que vous en êtes l’auteur et importez une copie de travail. Le dossier dans Zomboid/mods doit porter son identifiant. Utilisez de petits projets texte sans liens, Java ni ressources supplémentaires. La copie laisse l’original intact.
+2. Notez votre objectif, par exemple afficher un message en début de partie. La note reste sur cet ordinateur entre les sessions. Vérifiez ce qui sera envoyé à ChatGPT.
+3. Lancez un test isolé. Pour ajouter des mods locaux fiables, saisissez jusqu’à 12 identifiants de la version 42 séparés par des virgules, dans l’ordre de chargement. Chaque combinaison a ses sauvegardes. Jouez en solo, essayez la fonction, revenez dans Studio et fermez le jeu. L’entrée dans le monde ne garantit pas que tout fonctionne.
+4. Vérifiez le fichier et la ligne du rapport. Modifiez le code localement ou choisissez des fichiers ou des lignes et relisez la demande à ChatGPT. Elle peut contenir du code, des erreurs et le contexte choisi. Évitez les secrets. Limites de 8 000 caractères par demande, 16 fichiers par projet, 16 000 caractères par fichier et 64 000 au total.
+5. Vérifiez les modifications, ajouts, déplacements et suppressions. Confirmez pour sauvegarder puis appliquer. Réessayez la même partie. Vous pouvez annuler le dernier changement si les fichiers correspondent encore. La publication est une étape distincte.
+
 ## Ce que vous voyez
 
 L'écran n'apparaît dans la barre latérale que lorsque l'interrupteur **Dev** est activé (vue Complète, en bas de la barre latérale), et, comme les autres écrans, une fois qu'un profil est actif. En haut, **Le mod sur lequel vous travaillez** contient le mod sur lequel agit chaque outil, avec **Ouvrir son dossier** et **Lancer le jeu avec ce mod seul**. Dessous, il y a un onglet par outil : **Vérifier les fichiers**, **Rechargement à chaud**, **Multijoueur**, **Face à la build**, **Traductions**, **Workshop**, **Cartes** et **Nouveau mod**. Un onglet affiche un petit badge quand il a quelque chose à dire (problèmes trouvés, surveillance en cours, le verdict multijoueur). Le Studio se souvient du dernier onglet ouvert. Tous les onglets sauf **Workshop**, **Cartes** et **Nouveau mod** demandent d'abord de choisir un mod.

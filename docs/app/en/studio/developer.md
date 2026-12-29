@@ -10,6 +10,14 @@ related: what-is-a-mod, mod-kinds
 
 The Developer screen is for people who make mods. You can create a new mod, check every file of a mod before the game does, start the game with only that mod on, reload its Lua while the game runs, check it for multiplayer and against the installed build, write translation drafts, publish it to the Steam Workshop and start the map editors.
 
+## Test and repair a Build 42 project
+
+1. Create a project or open **Check files** with your own local mod selected. For an existing project, confirm ownership and import a working copy. Its folder in Zomboid/mods must match its ID. Use small text projects without links, Java or extra assets. The original stays intact when you edit an imported copy.
+2. Write down the goal in the project note. For example, show a message when a player joins. The note stays on this computer across sessions. Review what is included before sending anything to ChatGPT.
+3. Test in isolation. To try other trusted local mods, enter up to 12 Build 42 IDs in load order, separated by commas. Each combination has separate saves. Start a solo game, try the feature, return to Studio and close the game. Reaching the world does not prove every feature works.
+4. Check the file and line in the report. Edit locally or select relevant files or lines and preview the request to ChatGPT. It can include code, errors and the selected context. Keep secrets out. Each request fits 8,000 characters. The project supports 16 files, 16,000 characters each and 64,000 in total.
+5. Review each edit, addition, move and deletion. Confirm to back up and apply. Test the same save again. Undo restores the last change if the files still match. Publishing is a separate step.
+
 ## What you see
 
 The screen only appears in the sidebar when the **Dev** switch is on (Complete view, at the bottom of the sidebar), and, like the other screens, once a profile is active. At the top, **The mod you are working on** holds the mod every tool works on, with **Open its folder** and **Start the game with only this mod**. Below it there is one tab per tool: **Check files**, **Live reload**, **Multiplayer**, **Against the build**, **Translations**, **Workshop**, **Maps** and **New mod**. A tab shows a small badge when it has something to say (problems found, watching, the multiplayer verdict). The Studio remembers the last tab you opened. Every tab but **Workshop**, **Maps** and **New mod** needs a mod picked first.

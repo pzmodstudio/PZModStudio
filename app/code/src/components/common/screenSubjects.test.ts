@@ -111,7 +111,8 @@ describe('Mod Merger and Servers', () => {
   });
   it("a server card opens, pins and deletes; the sub-tabs are tabs, the memory a choice; the options' search", () => {
     const server = src('server/ServerModule.tsx');
-    expect(server).toContain('role="group" data-menu-subject="tab"');
+    expect(server).toContain('role="tablist" data-menu-subject="tab"');
+    expect(server).toContain('role="tab" aria-selected={activeSubTab ===');
     expect(server).toContain('role="group" data-menu-subject="choice"');
     expect(server).toContain('handleDeleteServer(e, srv)');
     expect(src('server/ServerOptionsEditor.tsx')).toContain('searchSubject(t(`servers.options.kind.${kind}`)');

@@ -236,7 +236,7 @@ pub fn build_default_txt(active_mods: &[String], maps: &[String]) -> String {
 }
 
 /// Map entries currently in a default.txt `maps { }` block, in order.
-fn read_existing_maps(path: &Path) -> Vec<String> {
+pub(crate) fn read_existing_maps(path: &Path) -> Vec<String> {
     let Ok(content) = fs::read_to_string(path) else {
         return Vec::new();
     };

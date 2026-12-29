@@ -39,6 +39,8 @@ const set = (next: WinsState) => {
 
 export const getWins = () => state;
 export const useWins = () => useSyncExternalStore(subscribe, getWins);
+const metricsVisible = () => state.wins.some(w => w.kind === 'metrics' && w.state !== 'minimised');
+export const useMetricsVisible = () => useSyncExternalStore(subscribe, metricsVisible);
 
 /** The screens' area: under the top bar, above the taskbar (the help's own maths for the rest). */
 export const appArea = (): Rect => {

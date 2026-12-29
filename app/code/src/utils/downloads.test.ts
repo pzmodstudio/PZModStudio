@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DownloadRow } from '../types';
-import { barOrigin, canMoveUp, failReason, originLabel, removableIds, rowPercent } from './downloads';
+import { barOrigin, canMoveUp, downloadTime, failReason, originLabel, removableIds, rowPercent } from './downloads';
 
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}:${JSON.stringify(o)}` : key);
 const row = (id: string, patch: Partial<DownloadRow> = {}): DownloadRow => ({
@@ -20,6 +20,12 @@ const row = (id: string, patch: Partial<DownloadRow> = {}): DownloadRow => ({
 });
 
 describe('downloads', () => {
+  it('shows the completion time or the local request time for pending rows', () => {
+    const queued_at = new Date(2026, 11, 28, 18, 55, 31).getTime() / 1000;
+    expect(downloadTime(row('1', { queued_at }))).toBe('2026-12-28 18:55:31');
+    expect(downloadTime(row('1', { queued_at, finished_at: '2026-12-28 18:55:39' }))).toBe('2026-12-28 18:55:39');
+    expect(downloadTime(row('1', { queued_at: null, started_at: '2026-12-28 18:55:32' }))).toBe('2026-12-28 18:55:32');
+  });
   it('says where each download came from', () => {
     expect(originLabel({ kind: 'collection_profile', collection: 'Pack', profile: 'Mine' }, t)).toBe('downloads.origin.collectionProfile:{"collection":"Pack","profile":"Mine"}');
     expect(originLabel({ kind: 'collection_profile', collection: 'Pack', profile: 'Pack' }, t)).toBe('downloads.origin.collectionProfileSame:{"collection":"Pack"}');

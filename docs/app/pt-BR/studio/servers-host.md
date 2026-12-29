@@ -58,3 +58,4 @@ Todas as opções de servidor e de Sandbox, como o jogo as mostra: por página, 
 - [Reinícios e jogadores](help:servers-restarts): reinícios programados, expulsar e banir.
 - [Mods e sincronização](help:servers-mods-sync): grave a sua lista de mods no `.ini` do servidor.
 - [Discord e o bot do servidor](help:servers-discord): poste as novidades do servidor num canal.
+- [Permissões de Java · ZombieBuddy](help:java-permissions)

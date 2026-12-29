@@ -19,9 +19,9 @@ pub use health::*;
 use crate::studio_home::StudioJoin;
 use crate::load_order::mod_info::{
     get_subscribed_workshop_ids, read_installed_game_version,
-    select_mod_info_for_build, version_dir_int,
+    select_mod_info_from_entries, version_dir_int,
 };
-use modinfo::{format_game_version, parse_game_mod_info, GameModInfo};
+use modinfo::{detailed_version, parse_for_build, GameModInfo};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -83,6 +83,8 @@ pub struct CatalogMod {
 pub struct ModCatalog {
     /// "42.21" when Zomboid/version.txt was found.
     pub game_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_patch: Option<u32>,
     /// In game search order; shadowed duplicates included (marked with `shadowed_by`).
     pub mods: Vec<CatalogMod>,
     /// Every mod id ever seen in a Workshop item -> that item, kept across runs: when an update
@@ -94,7 +96,11 @@ pub struct ModCatalog {
 impl ModCatalog {
     /// The copy of `id` the game uses (the first one found), if installed.
     pub fn get(&self, id: &str) -> Option<&CatalogMod> {
-        self.mods.iter().find(|m| m.id == id && m.shadowed_by.is_none())
+        let direct = self.mods.iter().find(|m| m.id == id && m.shadowed_by.is_none());
+        if direct.is_some_and(claims_id) || self.game_version_int().is_none_or(|v| v < 42_023) {
+            return direct;
+        }
+        self.mods.iter().find(|m| claims_id(m) && m.info.renamed_from.iter().any(|old| old == id)).or(direct)
     }
 
     /// The mod a default.txt entry refers to (`ModId` or `<workshopId>/<ModId>`).
@@ -108,12 +114,41 @@ impl ModCatalog {
     }
 }
 
+fn entry_is_dir(entry: &fs::DirEntry) -> bool {
+    match entry.file_type() {
+        Ok(kind) if !kind.is_symlink() => kind.is_dir(),
+        _ => entry.path().is_dir(),
+    }
+}
+
 fn child_dirs(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = fs::read_dir(dir)
-        .map(|entries| entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
+        .map(|entries| entries.flatten().filter(entry_is_dir).map(|e| e.path()).collect())
         .unwrap_or_default();
     out.sort();
     out
+}
+
+fn version_entries(root: &Path) -> (Option<Vec<String>>, Vec<String>) {
+    let Ok(entries) = fs::read_dir(root) else { return (None, Vec::new()) };
+    let mut names = Vec::new();
+    let mut folders = Vec::new();
+    let mut complete = true;
+    for result in entries {
+        let Ok(entry) = result else {
+            complete = false;
+            continue;
+        };
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if let Some(v) = version_dir_int(&name) {
+            if entry_is_dir(&entry) {
+                folders.push((v, entry.path(), name.clone()));
+            }
+            names.push(name);
+        }
+    }
+    folders.sort_unstable();
+    (complete.then_some(names), folders.into_iter().map(|(_, _, n)| n).collect())
 }
 
 /// Every `mods` folder the game searches, in its order, with the source each one represents.
@@ -167,15 +202,54 @@ fn mod_folders_in_game_order(workshop_dir: &str, user_zomboid_dir: &str) -> Vec<
     folders
 }
 
-fn read_game_mod_info(path: &Path) -> Option<GameModInfo> {
+fn claims_id(m: &CatalogMod) -> bool {
+    m.shadowed_by.is_none() && matches!(m.loadability, Loadability::Loadable | Loadability::OutsideVersionRange { .. })
+}
+
+fn resolve_manifest_aliases(mods: &mut [CatalogMod]) {
+    let owners: HashSet<String> = mods.iter().filter(|m| claims_id(m)).map(|m| m.id.clone()).collect();
+    let mut aliases = HashMap::new();
+    for m in mods.iter().filter(|m| claims_id(m)) {
+        for old in &m.info.renamed_from {
+            if !owners.contains(old) {
+                aliases.entry(old.clone()).or_insert_with(|| m.id.clone());
+            }
+        }
+    }
+    if aliases.is_empty() {
+        return;
+    }
+    for m in mods {
+        let info = &mut m.info;
+        for ids in [&mut info.require, &mut info.incompatible, &mut info.load_after, &mut info.load_before] {
+            for id in ids {
+                if let Some(new) = aliases.get(id) {
+                    id.clone_from(new);
+                }
+            }
+        }
+    }
+}
+
+fn read_game_mod_info(path: &Path, modern: bool) -> Option<GameModInfo> {
     let bytes = fs::read(path).ok()?;
-    Some(parse_game_mod_info(&String::from_utf8_lossy(&bytes)))
+    Some(parse_for_build(&String::from_utf8_lossy(&bytes), modern))
 }
 
 /// Builds the catalog for the installed game build (read from `Zomboid/version.txt` unless
 /// `game_version_override` is given, e.g. 42_015).
 pub fn build_catalog(workshop_dir: &str, user_zomboid_dir: &str, game_version_override: Option<u32>) -> ModCatalog {
+    catalog_with_history(workshop_dir, user_zomboid_dir, game_version_override, true)
+}
+
+pub(crate) fn build_catalog_readonly(workshop_dir: &str, user_zomboid_dir: &str, game_version_override: Option<u32>) -> ModCatalog {
+    catalog_with_history(workshop_dir, user_zomboid_dir, game_version_override, false)
+}
+
+fn catalog_with_history(workshop_dir: &str, user_zomboid_dir: &str, game_version_override: Option<u32>, remember: bool) -> ModCatalog {
     let game_version = game_version_override.or_else(|| read_installed_game_version(user_zomboid_dir));
+    let modern = game_version.is_some_and(|v| v >= 42_023);
+    let patch = game_version.and_then(|v| crate::load_order::mod_info::catalog_patch(user_zomboid_dir, v));
     let mut mods: Vec<CatalogMod> = Vec::new();
     // Whether each folder can have its id in the game: listed (a mod.info in common/ or the
     // build's folder, ZomboidFileSystem.getAllModFoldersAux) and that mod.info read.
@@ -192,25 +266,19 @@ pub fn build_catalog(workshop_dir: &str, user_zomboid_dir: &str, game_version_ov
             if folder_name.eq_ignore_ascii_case("examplemod") {
                 continue; // the game refuses to list it
             }
-            let mut version_folders: Vec<String> = child_dirs(&root)
-                .iter()
-                .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().to_string()))
-                .filter(|n| version_dir_int(n).is_some())
-                .collect();
-            version_folders.sort_by_key(|n| version_dir_int(n));
+            let (names, version_folders) = version_entries(&root);
             let has_common = root.join("common").is_dir();
             let has_root_mod_info = root.join("mod.info").is_file();
 
-            let selected = select_mod_info_for_build(&root, game_version);
+            let selected = select_mod_info_from_entries(&root, game_version, names.as_deref());
             // Not loadable on this build: still list it from its newest mod.info, else the root one.
-            let listed = selected.clone().or_else(|| select_mod_info_for_build(&root, None)).or_else(|| {
-                let r = root.join("mod.info");
-                r.is_file().then_some(r)
-            });
+            let listed = selected.clone()
+                .or_else(|| select_mod_info_from_entries(&root, None, names.as_deref()))
+                .or_else(|| has_root_mod_info.then(|| root.join("mod.info")));
             let Some(mod_info_path) = listed else {
                 continue; // not a mod folder
             };
-            let Some(info) = read_game_mod_info(&mod_info_path) else { continue };
+            let Some(info) = read_game_mod_info(&mod_info_path, modern) else { continue };
 
             let loadability = if let Some(reason) = &info.invalid_reason {
                 Loadability::InvalidModInfo { reason: reason.clone() }
@@ -227,10 +295,10 @@ pub fn build_catalog(workshop_dir: &str, user_zomboid_dir: &str, game_version_ov
                     available.push("(root, Build 41 layout)".into());
                 }
                 Loadability::NoFolderForBuild { available_folders: available }
-            } else if game_version.is_some_and(|v| !info.fits_version(v)) {
+            } else if game_version.is_some_and(|v| !info.fits_build(v, patch)) {
                 Loadability::OutsideVersionRange {
-                    version_min: info.version_min.map(format_game_version),
-                    version_max: info.version_max.map(format_game_version),
+                    version_min: info.version_min.map(|v| detailed_version(v, info.min_patch)),
+                    version_max: info.version_max.map(|v| detailed_version(v, info.max_patch)),
                 }
             } else {
                 Loadability::Loadable
@@ -275,8 +343,11 @@ pub fn build_catalog(workshop_dir: &str, user_zomboid_dir: &str, game_version_ov
         let o = owner[&m.id];
         m.shadowed_by = (o != i).then(|| roots[o].clone());
     }
-    let known_workshop = crate::zomboid_folder::resolve(user_zomboid_dir).map(|z| remember_workshop_ids(&z, &mods)).unwrap_or_default();
-    ModCatalog { game_version: game_version.map(format_game_version), mods, known_workshop }
+    let known_workshop = crate::zomboid_folder::resolve(user_zomboid_dir).map(|z| if remember { remember_workshop_ids(&z, &mods) } else { known_workshop_ids(&z) }).unwrap_or_default();
+    if modern {
+        resolve_manifest_aliases(&mut mods);
+    }
+    ModCatalog { game_version: game_version.map(modinfo::format_game_version), game_patch: patch, mods, known_workshop }
 }
 
 /// `<Zomboid>/PZModStudio_Cache/mod_workshop_ids.json`: mod id -> Workshop item it was seen in.
@@ -358,12 +429,22 @@ fn without_call_site(line: &str) -> String {
 
 pub fn add_api_issues(report: &mut HealthReport, catalog: &ModCatalog, reports: &[crate::api_lint::ModApiReport], stats: &[crate::sandbox::ModErrorStat]) {
     let mut list = IssueList(Vec::new());
-    for r in reports.iter().filter(|r| !r.findings.is_empty()) {
+    for r in reports.iter().filter(|r| !r.findings.is_empty() || !r.storage.is_empty()) {
         let Some(m) = catalog.get(&r.mod_id) else { continue };
         // The Studio's own mods (bridge, packages, profiler) are not the player's to mend.
         if m.id.starts_with("Z_PZModStudio_") || m.id.starts_with("PZModStudio") {
             continue;
         }
+        if let Some(site) = r.storage.first().filter(|_| catalog.game_version_int() == Some(42_023)) {
+            let name = describe(m);
+            let message = format!("{name} calls {} at {}:{}. If this line runs, Build 42.23 may reject the file name. If saving or loading fails, send the author this location. Use a relative path without double dots, reserved names or blocked extensions.", site.name, site.file, site.line);
+            list.push(Severity::Info, "mod_storage_name", Some(&m.id), message, Vec::new());
+            list.with(&[("mod", &name), ("call", &site.name), ("file", &site.file), ("line", &site.line.to_string())]);
+            if let Some(last) = list.0.last_mut() {
+                last.state = IssueState::Info;
+            }
+        }
+        if r.findings.is_empty() { continue; }
         let mut names: Vec<String> = Vec::new();
         for f in &r.findings {
             let text = api_call_text(f);
@@ -444,6 +525,9 @@ pub fn add_api_issues(report: &mut HealthReport, catalog: &ModCatalog, reports: 
 /// reads only Zomboid/mods, and "back to the original" would take the mod away from it. The row
 /// says which server; one the originals no longer need becomes worth knowing, not worth doing.
 fn guard_server_copies(report: &mut HealthReport, servers: &BTreeMap<String, Vec<String>>) {
+    let incompatible: std::collections::BTreeSet<String> = report.issues.iter()
+        .filter(|i| i.code == "outside_version_range")
+        .filter_map(|i| i.mod_id.clone()).collect();
     for issue in report.issues.iter_mut() {
         if issue.code != "compatible_copy_unneeded" && issue.code != "compatible_copy" {
             continue;
@@ -451,6 +535,16 @@ fn guard_server_copies(report: &mut HealthReport, servers: &BTreeMap<String, Vec
         let Some(listed) = issue.mod_id.as_ref().and_then(|id| servers.get(id)) else { continue };
         let listed = listed.join(", ");
         issue.fixes.retain(|f| !matches!(f, SuggestedFix::RemoveCompatibleCopy { .. }));
+        if issue.code == "compatible_copy_unneeded" {
+            if let Some(id) = issue.mod_id.clone().filter(|id| incompatible.contains(id)) {
+                issue.message = format!("The local copy of {} is outside the selected build range. Workshop has a compatible version. Refresh the local copy shared with {}.",id,listed);
+                issue.fixes = vec![SuggestedFix::MakeCompatibleCopy { mod_id: id }];
+                issue.state = IssueState::Act;
+                issue.params.insert("variant".into(), "server_range".into());
+                issue.params.insert("servers".into(), listed);
+                continue;
+            }
+        }
         let version = |k: &str| issue.params.get(k).cloned().filter(|v| !v.is_empty());
         let (copy, workshop) = (version("copy_version"), version("workshop_version"));
         if let (true, Some(copy), Some(workshop), Some(id)) = (issue.code == "compatible_copy_unneeded", &copy, &workshop, issue.mod_id.clone()) {
@@ -632,6 +726,20 @@ pub fn add_zb_exclusion_issues(report: &mut HealthReport, catalog: &ModCatalog, 
 /// 51 times made 407, which is a broken mod (the Monitor's business) more than a flood.
 pub const FLOOD_LINES: usize = 1000;
 
+fn removed_flood_sources(root: &str, stat: &crate::sandbox::ModErrorStat) -> bool {
+    if stat.source_files.is_empty() || stat.sourced_blocks != stat.exceptions + stat.warnings || stat.warnings != 0 {
+        return false;
+    }
+    if !std::path::Path::new(root).join("patch_metadata.json").is_file() { return false; }
+    for entry in walkdir::WalkDir::new(root) {
+        let Ok(entry) = entry else { return false };
+        if entry.file_type().is_symlink() || stat.source_files.iter().any(|f| entry.file_name().to_string_lossy().eq_ignore_ascii_case(f)) {
+            return false;
+        }
+    }
+    true
+}
+
 /// The mods on in this list whose errors filled the last session's console (`console.txt`): the
 /// game slows down writing them, and every other mod's errors are lost among them.
 pub fn add_console_flood_issues(report: &mut HealthReport, catalog: &ModCatalog, active: &[String], stats: &[crate::sandbox::ModErrorStat]) {
@@ -641,6 +749,14 @@ pub fn add_console_flood_issues(report: &mut HealthReport, catalog: &ModCatalog,
     for stat in stats.iter().filter(|s| s.lines >= FLOOD_LINES) {
         // The game writes the name from mod.info; a mod with none is written by its id.
         let Some(m) = on.iter().find(|m| m.name == stat.mod_name).or_else(|| on.iter().find(|m| m.id == stat.mod_name)) else { continue };
+        if crate::studio_mods::is_package(&m.id) && removed_flood_sources(&m.root_dir, stat) {
+            let files = stat.source_files.join(", ");
+            let name = describe(m);
+            list.push(Severity::Info, "package_retest", Some(&m.id),
+                format!("{name}: {files} no longer in the package. Test the same action in a new session to check the fix."), Vec::new());
+            list.with(&[("mod", &name), ("files", &files)]);
+            continue;
+        }
         let share = if total > 0 { stat.lines * 100 / total } else { 0 };
         let (lines, share_s, exceptions, warnings) = (stat.lines.to_string(), share.to_string(), stat.exceptions.to_string(), stat.warnings.to_string());
         let on_ids: Vec<String> = on.iter().map(|o| o.id.clone()).collect();
@@ -749,7 +865,7 @@ pub fn package_list_issue(package_id: &str, packaged: &[String], active: &[Strin
 /// mod's version of that one thing is simply gone, and nothing says so.
 pub fn script_definition_issues(paths: &crate::vfs::StudioPaths, active: &[String]) -> Vec<HealthIssue> {
     let catalog = build_catalog(&paths.workshop_dir, &paths.user_zomboid_dir, None);
-    let conflicts = crate::scripts::script_definition_conflicts(&catalog, active);
+    let conflicts = crate::scripts::script_definition_conflicts_from(&catalog, active, &paths.pz_install_dir);
     let states = crate::vfs::definition_merge_states(&catalog, active, &conflicts);
     let mut issues = issues_for_script_conflicts_with_state(&conflicts, &states);
     let language = crate::translations::game_language(&paths.user_zomboid_dir);
@@ -1642,6 +1758,7 @@ pub fn issue_state(severity: Severity, code: &str) -> IssueState {
         "missing_mod" | "not_for_build" | "outside_version_range" | "invalid_mod_info" | "missing_dependency"
         | "dependency_unavailable" | "incompatible" | "require_spaced" | "require_cycle"
         | "server_item_missing" | "server_map_missing" | "server_java_denied" | "server_java_not_approved"
+        | "server_java_changed"
         | "server_mod_workshop_only" | "server_mod_workshop_linked" | "server_mod_not_for_build" => IssueState::Act,
         // Something the Studio did that works as it is.
         "compatible_copy" | "kept_version_in_use" | "translation_settled" | "script_definition_settled" | "package_file_differs" | "workshop_copy_kept" => {
@@ -1677,7 +1794,7 @@ pub struct IssueClass {
 
 const SCOPE_MOD: &[&str] = &[
     "community_unneeded", "not_for_build", "outside_version_range", "invalid_mod_info", "require_spaced", "require_cycle",
-    "community_known_issue", "api_missing", "floods_console", "zb_excluded", "learned_issue", "java_link_broken",
+    "community_known_issue", "api_missing", "mod_storage_name", "package_retest", "floods_console", "zb_excluded", "learned_issue", "java_link_broken",
 ];
 const SCOPE_COMBO: &[&str] = &[
     "incompatible", "community_incompatible", "dependency_after", "dependency_not_enabled", "dependency_unavailable",
@@ -1688,7 +1805,7 @@ const SCOPE_COMBO: &[&str] = &[
 const SCOPE_INSTALL: &[&str] = &[
     "compatible_copy", "compatible_copy_unneeded", "compatible_copy_renamed", "shadowed_copy", "duplicate_entry",
     "missing_mod", "translation_settled", "translation_stale", "server_item_unused", "updated_since_last_play",
-    "workshop_update_pending", "script_definition_settled", "game_folder_changed",
+    "workshop_update_pending", "script_definition_settled", "imgui_layout", "game_folder_changed",
 ];
 /// Codes that belong to no one scope on purpose. A new code goes in one of these lists (the test
 /// `every_finding_code_is_classified` fails until it does), and its certainty is decided in
@@ -1698,11 +1815,12 @@ const SCOPE_NONE: &[&str] = &[
     "script_definition_stale", "kept_version_in_use", "tiledef_clash", "security_executable", "security_script",
     "security_java", "security_java_unreadable", "security_lua", "server_item_missing", "server_map_missing",
     "server_java_denied", "server_java_not_approved", "server_java_without_zombiebuddy", "server_mod_workshop_only",
+    "server_java_changed", "server_java_dependents",
     "server_mod_workshop_linked", "server_mod_not_for_build", "server_item_unreachable", "server_base_map_last",
     "server_mod_copy_stale", "server_mod_not_from_workshop", "server_mod_not_installed",
 ];
-const SEEN: &[&str] = &["floods_console", "zb_excluded", "learned_issue", "function_seen_other", "game_folder_changed"];
-const SUSPICION: &[&str] = &["api_missing", "function_overridden", "java_patch_overlap", "two_mod_managers"];
+const SEEN: &[&str] = &["package_retest", "floods_console", "zb_excluded", "learned_issue", "function_seen_other", "imgui_layout", "game_folder_changed"];
+const SUSPICION: &[&str] = &["api_missing", "mod_storage_name", "function_overridden", "java_patch_overlap", "two_mod_managers"];
 /// Findings whose fix is a matter of taste: kept out of "fix all".
 const YOUR_CALL: &[&str] = &[
     "script_definition_conflict", "script_definition_stale", "script_definition_settled", "translation_conflict",
@@ -2176,6 +2294,18 @@ pub fn add_index_issues(
     package_root: &std::path::Path,
     session_log: Option<&str>,
 ) {
+    add_index_issues_with_log(report, catalog, active, index, shim_on, package_root, || session_log);
+}
+
+fn add_index_issues_with_log<'a>(
+    report: &mut HealthReport,
+    catalog: &ModCatalog,
+    active: &[String],
+    index: &crate::rules::index::CommunityIndex,
+    shim_on: &dyn Fn(&str) -> bool,
+    package_root: &std::path::Path,
+    session_log: impl Fn() -> Option<&'a str>,
+) {
     use crate::rules::index::{IssueFix, Status};
     let active_ids: Vec<String> = active
         .iter()
@@ -2279,7 +2409,7 @@ pub fn add_index_issues(
                     continue;
                 }
             }
-            if crate::rules::index::log_issue_outdated(issue, catalog.get(id).and_then(mod_changed_on), session_log) {
+            if issue.log.is_some() && issue.date.is_some() && crate::rules::index::log_issue_outdated(issue, catalog.get(id).and_then(mod_changed_on), session_log()) {
                 continue;
             }
             let evidence = issue.file.as_deref().map(|f| match issue.line { Some(l) => format!(" ({}:{})", f, l), None => format!(" ({})", f) }).unwrap_or_default();
@@ -2558,7 +2688,10 @@ pub fn game_load_order(catalog: &ModCatalog, active: &[String]) -> Vec<String> {
         if loaded {
             if let Some(m) = catalog.get(id) {
                 for r in &m.info.require {
-                    if m.info.require_spaced.iter().any(|s| s.trim() == plain(r)) || !load(catalog, plain(r), ordered, visiting, memo) {
+                    let spaced = m.info.require_spaced.iter().any(|s| {
+                        s.trim() == plain(r) || catalog.get(s.trim()).is_some_and(|target| target.id == plain(r))
+                    });
+                    if spaced || !load(catalog, plain(r), ordered, visiting, memo) {
                         loaded = false;
                         break;
                     }
@@ -2778,16 +2911,19 @@ pub fn health_report(catalog: &ModCatalog, active: &[String]) -> HealthReport {
             }
             Loadability::OutsideVersionRange { version_min, version_max } => {
                 // Made for a newer build: a copy that lowers its versionMin would only hide that.
-                let needs_newer = m.info.version_min.zip(catalog.game_version_int()).is_some_and(|(min, game)| min > game);
+                let needs_newer = catalog.game_version_int().is_some_and(|game| m.info.needs_newer(game, catalog.game_patch));
+                let exact = catalog.game_version_int().map(|v| detailed_version(v, catalog.game_patch));
+                let build = exact.as_deref().unwrap_or(build);
                 let message = if needs_newer {
                     format!("{} needs game version {} or newer; you have {}. The game will not load it until the game is updated: update the game, or wait for that version.",
-                        describe(m), version_min.as_deref().unwrap_or("?"), catalog.game_version.as_deref().unwrap_or("?"))
+                        describe(m), version_min.as_deref().unwrap_or("?"), build)
                 } else {
                     format!("{} supports game versions {} to {}; you have {}. The game will not load it.",
                         describe(m), version_min.as_deref().unwrap_or("any"), version_max.as_deref().unwrap_or("any"),
-                        catalog.game_version.as_deref().unwrap_or("?"))
+                        build)
                 };
-                let fixes: Vec<SuggestedFix> = compat_fix.clone().filter(|_| !needs_newer).into_iter().chain([SuggestedFix::DisableMod { mod_id: m.id.clone() }]).collect();
+                let patch_only = catalog.game_patch.is_some() && m.info.version_max == catalog.game_version_int();
+                let fixes: Vec<SuggestedFix> = compat_fix.clone().filter(|_| !needs_newer && !patch_only).into_iter().chain([SuggestedFix::DisableMod { mod_id: m.id.clone() }]).collect();
                 list.push(Severity::Error, "outside_version_range", Some(id), message, fixes);
                 list.with(&[
                     ("variant", if needs_newer { "newer" } else { "" }),
@@ -3279,6 +3415,84 @@ mod tests {
     }
 
     #[test]
+    fn doctor_rechecks_patches_and_resolves_declared_renames_only_on_new_loaders() {
+        let _home = crate::zomboid_folder::empty_test_home();
+        let f = fixture("version-alias");
+        let mods = f.root.join("Zomboid/mods");
+        fs::write(f.root.join("Zomboid/version.txt"), "42.23.0 build").unwrap();
+        write_mod(&mods.join("New/42"), "id=New\nrenamedFromId=Old\nrenamedFromId= First ");
+        write_mod(&mods.join("Spaced/42"), "id=Spaced\nrequire= Old");
+        write_mod(&mods.join("Other/42"), "id=Other\nrequire=Old\nloadModAfter=First\nincompatible=Old");
+        write_mod(&mods.join("Patch/42"), "id=Patch\nversionMin=42.23.1");
+        let (w, z) = paths(&f);
+        let cat = build_catalog_readonly(&w, &z, Some(42_023));
+        assert_eq!(cat.game_version.as_deref(), Some("42.23"));
+        assert_eq!(cat.game_patch, Some(0));
+        assert_eq!(cat.resolve("Old").unwrap().id, "New");
+        let info = &cat.get("Other").unwrap().info;
+        assert_eq!(info.require, ["New"]);
+        assert_eq!(info.load_after, ["New"]);
+        assert_eq!(info.incompatible, ["New"]);
+        assert_eq!(game_load_order(&cat, &["Other".into(), "Old".into()]), ["New", "Other"]);
+        assert!(game_load_order(&cat, &["Spaced".into()]).is_empty());
+        let report = health_report(&cat, &["Patch".into()]);
+        let issue = report.issues.iter().find(|i| i.code == "outside_version_range").unwrap();
+        assert!(issue.message.contains("42.23.1") && issue.message.contains("42.23.0"));
+        let old = build_catalog_readonly(&w, &z, Some(42_022));
+        assert!(old.resolve("Old").is_none());
+        assert_eq!(old.get("Other").unwrap().info.require, ["Old"]);
+        write_mod(&mods.join("Old/42"), "id=Old");
+        let both = build_catalog_readonly(&w, &z, Some(42_023));
+        assert_eq!(both.resolve("Old").unwrap().id, "Old");
+        assert_eq!(both.get("Other").unwrap().info.require, ["Old"]);
+    }
+
+    #[test]
+    fn catalog_reuses_one_folder_listing_without_changing_selection() {
+        let f = fixture("one-listing");
+        let root = f.root.join("Zomboid/mods/Many");
+        for folder in ["", "42", "42.20.4", "42.20.8", "42.30", "common"] {
+            write_mod(&root.join(folder), "name=Many\nid=Many");
+        }
+        fs::create_dir_all(root.join("42.25")).unwrap();
+        fs::write(root.join("42.24"), "").unwrap();
+        let (names, dirs) = version_entries(&root);
+        assert_eq!(dirs, ["42", "42.20.4", "42.20.8", "42.25", "42.30"]);
+        assert!(names.as_ref().unwrap().iter().any(|n| n == "42.24"));
+        for game in [None, Some(41_078), Some(42_000), Some(42_020), Some(42_024), Some(42_025), Some(42_030)] {
+            assert_eq!(
+                select_mod_info_from_entries(&root, game, names.as_deref()),
+                crate::load_order::mod_info::select_mod_info_for_build(&root, game)
+            );
+        }
+        assert_eq!(select_mod_info_from_entries(&root, Some(42_024), names.as_deref()), Some(root.join("common/mod.info")));
+        fs::remove_file(root.join("common/mod.info")).unwrap();
+        assert_eq!(select_mod_info_from_entries(&root, Some(42_025), names.as_deref()), None);
+        let (w, z) = paths(&f);
+        let first = build_catalog(&w, &z, Some(42_025));
+        assert!(matches!(first.get("Many").unwrap().loadability, Loadability::NoFolderForBuild { .. }));
+        write_mod(&root.join("42.25.1"), "name=Updated\nid=Many");
+        write_mod(&root.join("42.25"), "name=Updated\nid=Many");
+        let updated = build_catalog(&w, &z, Some(42_025));
+        assert_eq!(updated.get("Many").unwrap().name, "Updated");
+        assert_eq!(updated.get("Many").unwrap().loadability, Loadability::Loadable);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn catalog_listing_follows_directory_links_only_when_resolvable() {
+        let f = fixture("catalog-links");
+        let mods = f.root.join("Zomboid/mods");
+        let target = f.root.join("external");
+        write_mod(&target.join("release"), "name=Linked\nid=Linked");
+        std::os::unix::fs::symlink(target.join("release"), target.join("42")).unwrap();
+        std::os::unix::fs::symlink(&target, mods.join("Live")).unwrap();
+        std::os::unix::fs::symlink(f.root.join("missing"), mods.join("Gone")).unwrap();
+        assert_eq!(child_dirs(&mods), [mods.join("Live")]);
+        assert_eq!(version_entries(&mods.join("Live")).1, ["42"]);
+    }
+
+    #[test]
     fn catalog_follows_game_search_order_and_version_folders() {
         let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("order");
@@ -3420,6 +3634,43 @@ name=Voices
     }
 
     #[test]
+    fn only_known_window_settings_are_informational() {
+        let f = fixture("imgui_layout");
+        std::fs::create_dir_all(&f.root).unwrap();
+        let path = f.root.join("imgui.ini");
+        let mut g = crate::integrity::PlaceChanges { total: 1, changed: vec!["imgui.ini".into()], ..Default::default() };
+        std::fs::write(&path, "[Window][ZombieBuddy Java Mod Approval]\nPos=-1,2\nSize=40,50").unwrap();
+        assert!(crate::integrity::approval_layout(&f.root, &g));
+        g.total = 2;
+        assert!(!crate::integrity::approval_layout(&f.root, &g));
+        g.total = 1;
+        std::fs::write(&path, "[Window][ZombieBuddy Java Mod Approval]\nunknown=value").unwrap();
+        assert!(!crate::integrity::approval_layout(&f.root, &g));
+    }
+
+    #[test]
+    fn removed_package_source_needs_a_retest() {
+        if let Ok(log) = std::env::var("PZMS_FLOOD_LOG") {
+            let lines = crate::sandbox::lossy_lines(std::io::BufReader::new(std::fs::File::open(log).unwrap()));
+            let stats = crate::sandbox::error_stats_per_mod(lines);
+            let old = stats.iter().find(|s| s.mod_name.contains("VIO031")).unwrap();
+            assert!(removed_flood_sources(&std::env::var("PZMS_FLOOD_ROOT").unwrap(), old), "{:?}", (old.exceptions, old.sourced_blocks, &old.source_files));
+        }
+        let f = fixture("removed_flood");
+        std::fs::create_dir_all(&f.root).unwrap();
+        let root = f.root.to_str().unwrap();
+        std::fs::write(f.root.join("patch_metadata.json"), "{}").unwrap();
+        let mut stat = crate::sandbox::ModErrorStat { sourced_blocks: 1, exceptions: 1, source_files: vec!["Panel.lua".into()], ..Default::default() };
+        assert!(removed_flood_sources(root, &stat));
+        stat.exceptions += 1;
+        assert!(!removed_flood_sources(root, &stat));
+        stat.sourced_blocks += 1;
+        stat.source_files.push("Other.lua".into());
+        std::fs::write(f.root.join("other.lua"), "").unwrap();
+        assert!(!removed_flood_sources(root, &stat));
+    }
+
+    #[test]
     fn a_mod_that_fills_the_console_is_reported() {
         let _home = crate::zomboid_folder::empty_test_home();
         let f = fixture("flood");
@@ -3459,7 +3710,7 @@ name=Off Noisy
         let (w, z) = paths(&f);
         let cat = build_catalog(&w, &z, Some(42_021));
         let finding = |kind: &str, name: &str, file: &str, line: u32| ApiFinding { kind: kind.into(), name: name.into(), file: file.into(), line, suggestion: None };
-        let report_of = |id: &str, findings: Vec<ApiFinding>, has_java: bool| ModApiReport { mod_id: id.into(), files_checked: 1, calls_checked: 9, findings, has_java, api_key: String::new() };
+        let report_of = |id: &str, findings: Vec<ApiFinding>, has_java: bool| ModApiReport { mod_id: id.into(), files_checked: 1, calls_checked: 9, findings, storage: Vec::new(), has_java, api_key: String::new() };
         let reports = vec![
             report_of(
                 "Remote",
@@ -4462,6 +4713,26 @@ mod button_tests {
                 _ => {}
             }
         }
+    }
+
+    #[test]
+    fn index_reads_the_session_only_for_applicable_log_rules() {
+        let cat = catalog(vec![lone("Known", &[], true), lone("Logged", &[], true)]);
+        let index = crate::rules::index::parse(r#"{"version":1,"mods":{
+            "Known":{"id":"Known","issues":[{"title":"note","fix":{"kind":"none"}}]},
+            "Logged":{"id":"Logged","issues":[{"title":"seen","log":"warn","date":"2026-10-10","fix":{"kind":"none"}}]}}}"#).unwrap();
+        let checks = std::cell::Cell::new(0);
+        let read = || {
+            checks.set(checks.get() + 1);
+            Some("warn")
+        };
+        let mut report = empty_report();
+        let root = std::path::Path::new("/nowhere");
+        add_index_issues_with_log(&mut report, &cat, &ids(&["Known"]), &index, &|_| false, root, read);
+        assert_eq!(checks.get(), 0);
+        add_index_issues_with_log(&mut report, &cat, &ids(&["Logged"]), &index, &|_| false, root, read);
+        assert_eq!(checks.get(), 1);
+        assert_eq!(report.issues.iter().filter(|i| i.code == "community_known_issue").count(), 2);
     }
 
     #[test]

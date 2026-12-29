@@ -91,6 +91,10 @@ struct ClassFile {
     member_refs: Vec<(u8, String, String, String)>,
 }
 
+pub(crate) fn declared_methods(bytes: &[u8]) -> Option<Vec<String>> {
+    Some(parse(bytes, false)?.methods.into_iter().map(|(n, d)| n + &d).collect())
+}
+
 fn u16_at(b: &[u8], i: usize) -> Option<usize> {
     Some(u16::from_be_bytes([*b.get(i)?, *b.get(i + 1)?]) as usize)
 }
@@ -584,7 +588,7 @@ pub fn issues(mods: &[ModLinks], zombiebuddy_in_list: bool, seen: &HashMap<Strin
                     } else {
                         params.insert("cleanKey".to_string(), "jl_clean".to_string());
                         (
-                            Severity::Warning,
+                            Severity::Info,
                             format!(
                                 "{} No failure from it in {} of your sessions with this version so far (that is not proof: that code may not have run yet).",
                                 base, sessions
@@ -594,7 +598,7 @@ pub fn issues(mods: &[ModLinks], zombiebuddy_in_list: bool, seen: &HashMap<Strin
                 }
                 _ => {
                     params.insert("cleanKey".to_string(), String::new());
-                    (Severity::Warning, base)
+                    (Severity::Info, base)
                 }
             };
             HealthIssue {
@@ -616,6 +620,27 @@ pub fn issues(mods: &[ModLinks], zombiebuddy_in_list: bool, seen: &HashMap<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_link_is_informational_until_a_failure_is_seen() {
+        use crate::catalog::IssueState;
+        use crate::java_seen::Seen;
+        let mods = [ModLinks {
+            mod_id: "sample".into(),
+            broken: vec![Broken {
+                kind: "class".into(), class: "zombie.Old".into(), member: String::new(),
+                descriptor: String::new(), used_by: "sample.Main".into(), users: vec![],
+            }],
+            total: 1,
+            ..Default::default()
+        }];
+        let mut seen = HashMap::new();
+        assert_eq!(issues(&mods, true, &seen)[0].state, IssueState::Info);
+        seen.insert("sample".into(), Seen::Clean { sessions: 1 });
+        assert_eq!(issues(&mods, true, &seen)[0].state, IssueState::Info);
+        seen.insert("sample".into(), Seen::Failed { sessions: 1, on: 2, when: String::new(), error: "missing".into(), quiet: 0 });
+        assert_eq!(issues(&mods, true, &seen)[0].state, IssueState::Recommended);
+    }
 
     fn game(classes: &[(&str, Option<&str>, &[(&str, &str)], &[&str])]) -> GameClasses {
         let mut g = GameClasses::default();

@@ -32,8 +32,8 @@ pub const KEEP: usize = 50;
 pub const KEEP_VANILLA: usize = 5;
 /// A running session is written down this often (the app may close before the game).
 const FLUSH_SECS: u64 = 300;
-/// The watcher's beat: one reading every 2 s.
-const POINT_SECS: f64 = 2.0;
+const METRIC_VERSION: u32 = 2;
+const BUCKETS: [u64; 10] = [8, 16, 25, 33, 50, 100, 250, 500, 1000, 5000];
 const TOP_MODS: usize = 5;
 
 /// One mod's Lua time over a session, when the profiler ran.
@@ -49,6 +49,16 @@ pub struct TopMod {
 /// One game session, summed up.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct Measurement {
+    #[serde(default)]
+    pub metric_version: u32,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub interval_p95_upper_ms: Option<u64>,
+    #[serde(default)]
+    pub gap_ms: u64,
     /// Unix seconds the app first saw the game running; the session's key.
     pub session: u64,
     /// Unix seconds of the last reading.
@@ -72,7 +82,6 @@ pub struct Measurement {
     /// From the game's start to the main menu, and loading the save, in seconds.
     pub load_menu_secs: Option<f64>,
     pub load_game_secs: Option<u32>,
-    /// Frames per second over 2-second stretches: the median one and the slowest 5 %.
     pub fps_median: f64,
     pub fps_low: f64,
     /// The longest frame of each 10 seconds: the 95th percentile and the longest of all, in ms.
@@ -119,7 +128,7 @@ pub fn record(file: &mut PerformanceFile, m: Measurement) -> bool {
     if m.minutes < MIN_MINUTES {
         return false;
     }
-    file.version = 1;
+    file.version = METRIC_VERSION;
     match file.sessions.iter_mut().find(|s| s.session == m.session) {
         Some(s) => *s = m,
         None => file.sessions.push(m),
@@ -170,13 +179,22 @@ fn median(values: &[f64]) -> f64 {
 /// What the readings of one session add up to so far.
 #[derive(Debug, Clone, Default)]
 pub struct Acc {
+    profile: Option<(String, String)>,
+    source: String,
+    mode: String,
+    last_link_ms: u64,
+    last_prof_ms: u64,
+    last_valid_ms: Option<u64>,
+    measured_ms: u64,
+    intervals: [u64; BUCKETS.len()],
+    gap_ms: u64,
     pub pid: u32,
     pub started: u64,
     pub data_dir: PathBuf,
     /// zomboid, vanilla, prerelease, other.
     pub folder: String,
     fps: Vec<f64>,
-    worst: Vec<f64>,
+    worst: Option<u64>,
     heap_peak: Option<u64>,
     ram_peak: Option<u64>,
     ram_max: Option<u64>,
@@ -192,18 +210,68 @@ impl Acc {
         Acc { pid, started, data_dir, folder: folder.to_string(), last: started, ..Default::default() }
     }
 
-    /// Takes one reading. Only the time in a game counts (the Link's frame meter, or the
-    /// profiler's, says frames only there).
     pub fn add(&mut self, snap: &LiveSnapshot, t: u64) {
         self.last = t;
-        let link = snap.link.as_ref().filter(|l| l.fps > 0.0);
-        let prof = snap.profiler.as_ref().filter(|p| p.in_game);
-        let fps = link.map(|l| l.fps).or_else(|| prof.map(|p| p.fps).filter(|f| *f > 0.0));
-        let Some(fps) = fps else { return };
-        self.fps.push(fps);
-        if let Some(w) = link.map(|l| l.worst_ms).or_else(|| prof.map(|p| p.worst_ms)) {
-            self.worst.push(w as f64);
+        let earliest = self.started.saturating_mul(1000);
+        let current = |ms: u64| ms >= earliest && ms <= t.saturating_add(1).saturating_mul(1000)
+            && t.saturating_mul(1000).saturating_sub(ms) <= 8000;
+        let prof = snap.profiler.as_ref().filter(|p| p.in_game && current(p.sampled_ms) && p.sampled_ms > self.last_prof_ms);
+        let link = snap.link.as_ref().filter(|l| current(l.sampled_ms) && l.sampled_ms > self.last_link_ms);
+        let (at, fps, worst) = if let Some(l) = link {
+            self.last_link_ms = l.sampled_ms;
+            self.gap_ms = self.gap_ms.max(l.gap_ms);
+            let mode = match l.mode.as_str() {
+                "normal" | "mp" => l.mode.as_str(),
+                "" => "unknown",
+                _ => {
+                    self.last_valid_ms = None;
+                    if let Some(p) = prof {
+                        self.last_prof_ms = p.sampled_ms;
+                    }
+                    return;
+                }
+            };
+            if !l.fps.is_finite() || l.fps <= 0.0 {
+                self.last_valid_ms = None;
+                return;
+            }
+            if self.source == "profiler" {
+                self.reset_readings();
+            }
+            if !self.mode.is_empty() && self.mode != mode {
+                self.last_valid_ms = None;
+                return;
+            }
+            self.mode = mode.to_string();
+            self.source = "link".into();
+            if l.intervals.len() == BUCKETS.len() && l.intervals.iter().all(|n| *n <= 100_000) {
+                for (count, n) in self.intervals.iter_mut().zip(&l.intervals) {
+                    *count = count.saturating_add(*n);
+                }
+            }
+            (l.sampled_ms, l.fps, l.worst_ms)
+        } else if self.last_link_ms == 0 {
+            let Some(p) = prof.filter(|p| p.fps.is_finite() && p.fps > 0.0) else { return };
+            self.source = "profiler".into();
+            self.mode = "unknown".into();
+            (p.sampled_ms, p.fps, p.worst_ms)
+        } else {
+            if self.last_valid_ms.is_some() {
+                if let Some(p) = prof {
+                    self.add_profiler(p);
+                }
+            }
+            return;
+        };
+        if let Some(previous) = self.last_valid_ms {
+            let elapsed = at.saturating_sub(previous);
+            if elapsed <= 8000 && link.is_none_or(|l| l.gap_ms == 0) {
+                self.measured_ms = self.measured_ms.saturating_add(elapsed);
+            }
         }
+        self.last_valid_ms = Some(at);
+        self.fps.push(fps);
+        self.worst = Some(self.worst.unwrap_or_default().max(worst));
         let max = |a: Option<u64>, b: Option<u64>| match (a, b) {
             (Some(x), Some(y)) => Some(x.max(y)),
             (x, y) => x.or(y),
@@ -214,18 +282,47 @@ impl Acc {
             self.ram_max = snap.ram_max_mb;
         }
         if let Some(p) = prof {
-            self.lua_samples += 1;
-            for m in &p.mods {
-                let key = m.mod_id.clone().unwrap_or_else(|| format!("game:{}", m.name));
-                let e = self.lua.entry(key).or_insert_with(|| (m.mod_id.clone(), m.name.clone(), 0.0));
-                e.2 += m.ms_per_s;
-            }
+            self.add_profiler(p);
         }
+    }
+
+    fn add_profiler(&mut self, p: &crate::live::ProfilerLive) {
+        self.last_prof_ms = p.sampled_ms;
+        self.lua_samples += 1;
+        for m in &p.mods {
+            let key = m.mod_id.clone().unwrap_or_else(|| format!("game:{}", m.name));
+            let e = self.lua.entry(key).or_insert_with(|| (m.mod_id.clone(), m.name.clone(), 0.0));
+            e.2 += m.ms_per_s;
+        }
+    }
+
+    fn reset_readings(&mut self) {
+        self.fps.clear();
+        self.worst = None;
+        self.lua.clear();
+        self.lua_samples = 0;
+        self.last_valid_ms = None;
+        self.measured_ms = 0;
+        self.mode.clear();
+    }
+
+    fn interval_p95(&self) -> Option<u64> {
+        let mut rank = self.intervals.iter().sum::<u64>().saturating_mul(95).div_ceil(100);
+        if rank == 0 {
+            return None;
+        }
+        for (&count, bound) in self.intervals.iter().zip(BUCKETS) {
+            if rank <= count {
+                return Some(bound);
+            }
+            rank -= count;
+        }
+        None
     }
 
     /// Minutes measured in a game.
     pub fn minutes(&self) -> f64 {
-        self.fps.len() as f64 * POINT_SECS / 60.0
+        self.measured_ms as f64 / 60_000.0
     }
 
     pub fn measurement(&self, ctx: &Context) -> Measurement {
@@ -237,8 +334,13 @@ impl Acc {
         top.sort_by(|a, b| b.ms_per_s.partial_cmp(&a.ms_per_s).unwrap_or(std::cmp::Ordering::Equal));
         top.truncate(TOP_MODS);
         let mods: Vec<String> = ctx.loaded.iter().filter(|m| !crate::studio_mods::is_studio_mod(m)).cloned().collect();
-        let vanilla = self.folder == "vanilla" || (ctx.log_read && ctx.loaded.iter().all(|m| m == crate::studio_link::LINK_MOD_ID));
+        let vanilla = ctx.log_read && !ctx.loaded.is_empty() && ctx.loaded.iter().all(|m| m == crate::studio_link::LINK_MOD_ID);
         Measurement {
+            metric_version: METRIC_VERSION,
+            source: self.source.clone(),
+            mode: self.mode.clone(),
+            interval_p95_upper_ms: self.interval_p95(),
+            gap_ms: self.gap_ms,
             session: self.started,
             ended: self.last,
             build: ctx.build.clone(),
@@ -252,8 +354,8 @@ impl Acc {
             load_game_secs: ctx.load_game_secs,
             fps_median: round1(median(&self.fps)),
             fps_low: round1(percentile(&self.fps, 5.0).unwrap_or(0.0)),
-            frame_p95_ms: percentile(&self.worst, 95.0).map(|v| v as u64),
-            worst_ms: self.worst.iter().cloned().fold(None, |a: Option<f64>, v| Some(a.map_or(v, |x| x.max(v)))).map(|v| v as u64),
+            frame_p95_ms: None,
+            worst_ms: self.worst,
             heap_peak_mb: self.heap_peak,
             ram_peak_mb: self.ram_peak,
             ram_max_mb: self.ram_max,
@@ -347,7 +449,7 @@ fn newest_debug_log(logs: &Path) -> Option<(PathBuf, u64)> {
 }
 
 /// Reads the session's context from its data folder.
-fn read_context(primary: &Path, acc: &Acc) -> Context {
+fn read_context(acc: &Acc) -> Context {
     let console = acc.data_dir.join("console.txt");
     let mut c = std::fs::read(&console).map(|b| context_from_log(&String::from_utf8_lossy(&b))).unwrap_or_default();
     // The start to the menu, from this session's DebugLog (in its own data folder).
@@ -359,19 +461,15 @@ fn read_context(primary: &Path, acc: &Acc) -> Context {
             }
         }
     }
-    if acc.folder != "vanilla" {
-        if let Some((id, name, _)) = crate::instance_manager::active_profile_on(primary) {
-            c.profile_id = Some(id);
-            c.profile_name = Some(name);
-        }
+    if let Some((id, name)) = &acc.profile {
+        c.profile_id = Some(id.clone());
+        c.profile_name = Some(name.clone());
     }
     c
 }
 
 /// The session the watcher follows now.
 static ACC: Mutex<Option<Acc>> = Mutex::new(None);
-/// Its profile, read once: the one active when it began.
-static PROFILE: Mutex<Option<(u64, Option<String>, Option<String>)>> = Mutex::new(None);
 
 /// What is being measured now, for the window.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
@@ -391,17 +489,7 @@ fn flush(primary: &Path, acc: &Acc) {
     if acc.minutes() < MIN_MINUTES {
         return;
     }
-    let mut ctx = read_context(primary, acc);
-    // The profile the session began with, not one switched on while it ran.
-    if let Ok(mut p) = PROFILE.lock() {
-        match p.as_ref() {
-            Some((started, id, name)) if *started == acc.started => {
-                ctx.profile_id = id.clone();
-                ctx.profile_name = name.clone();
-            }
-            _ => *p = Some((acc.started, ctx.profile_id.clone(), ctx.profile_name.clone())),
-        }
-    }
+    let ctx = read_context(acc);
     let mut file = load(primary);
     if record(&mut file, acc.measurement(&ctx)) {
         if let Err(e) = save(primary, &file) {
@@ -427,7 +515,11 @@ pub fn observe(primary: &Path, data_dir: Option<&Path>, snap: &LiveSnapshot, t: 
     let acc = g.get_or_insert_with(|| {
         let dir = data_dir.map(Path::to_path_buf).unwrap_or_else(|| primary.to_path_buf());
         let kind = folder_kind(primary, &dir);
-        Acc::new(pid, t, dir, kind)
+        let mut acc = Acc::new(pid, t, dir, kind);
+        if kind != "vanilla" {
+            acc.profile = crate::instance_manager::active_profile_on(primary).map(|(id, name, _)| (id, name));
+        }
+        acc
     });
     acc.add(snap, t);
     if acc.minutes() >= MIN_MINUTES && t.saturating_sub(acc.last_flush) >= FLUSH_SECS {
@@ -453,9 +545,17 @@ pub struct Compare {
     pub same_build: bool,
 }
 
-/// A frame value of a session: the 95th percentile, else the longest.
 fn frame_of(m: &Measurement) -> Option<f64> {
-    m.frame_p95_ms.or(m.worst_ms).map(|v| v as f64).filter(|v| *v > 0.0)
+    m.interval_p95_upper_ms.filter(|v| *v > 0).map(|v| v as f64)
+}
+
+fn comparable(m: &Measurement) -> bool {
+    m.metric_version == METRIC_VERSION && m.source == "link" && matches!(m.mode.as_str(), "normal" | "mp")
+        && !m.build.is_empty() && m.fps_median.is_finite() && m.fps_median > 0.0 && frame_of(m).is_some()
+}
+
+fn compatible(a: &Measurement, b: &Measurement) -> bool {
+    comparable(a) && comparable(b) && a.build == b.build && a.mode == b.mode
 }
 
 pub fn compare(m: &Measurement, base: &Measurement) -> Compare {
@@ -512,11 +612,14 @@ pub fn list_changes(before: &Measurement, after: &Measurement) -> Vec<Change> {
 /// frames are at least twice the usual before it (the median of up to 3 sessions before), every
 /// later one still at least 1.6 times; else where the fps fell by a quarter and stayed 20 % down.
 pub fn trend(sessions: &[&Measurement]) -> Option<Trend> {
-    if sessions.len() < 2 {
+    let latest = *sessions.last()?;
+    let first = sessions.iter().rposition(|s| !compatible(s, latest) || s.profile_id != latest.profile_id).map_or(0, |i| i + 1);
+    let sessions = &sessions[first..];
+    if sessions.len() < 3 {
         return None;
     }
     let find = |vals: &[Option<f64>], jump: &dyn Fn(f64, f64) -> bool, stay: &dyn Fn(f64, f64) -> bool| -> Option<(usize, f64, f64)> {
-        for j in 1..vals.len() {
+        for j in 1..vals.len() - 1 {
             let before: Vec<f64> = vals[j.saturating_sub(3)..j].iter().flatten().cloned().collect();
             if before.is_empty() {
                 continue;
@@ -592,8 +695,10 @@ pub struct PerformanceView {
 
 /// The view of the file: `active` is the active profile's id and name.
 pub fn view(file: &PerformanceFile, active: Option<(String, String)>, current: Option<CurrentRun>) -> PerformanceView {
-    let baseline = file.sessions.iter().rev().find(|s| s.vanilla).cloned();
     let active_id = active.as_ref().map(|(id, _)| id.clone());
+    let focus = file.sessions.iter().rev().find(|s| !s.vanilla && (active_id.is_none() || s.profile_id == active_id));
+    let mut bases = file.sessions.iter().rev().filter(|s| s.vanilla && comparable(s));
+    let baseline = focus.and_then(|m| bases.clone().find(|s| compatible(m, s))).or_else(|| bases.next()).cloned();
     let mut groups: BTreeMap<String, Vec<&Measurement>> = BTreeMap::new();
     for s in file.sessions.iter().filter(|s| !s.vanilla) {
         groups.entry(s.profile_id.clone().unwrap_or_default()).or_default().push(s);
@@ -607,7 +712,7 @@ pub fn view(file: &PerformanceFile, active: Option<(String, String)>, current: O
                 profile_name: active.as_ref().filter(|(a, _)| *a == id).map(|(_, n)| n.clone()).or_else(|| latest.profile_name.clone()),
                 profile_id: id,
                 sessions: list.len() as u32,
-                vs_baseline: baseline.as_ref().map(|b| compare(&latest, b)),
+                vs_baseline: baseline.as_ref().filter(|b| compatible(&latest, b)).map(|b| compare(&latest, b)),
                 trend: trend(&list),
                 latest,
             }
@@ -632,19 +737,23 @@ pub fn suggest(baseline: Option<&Measurement>, profiles: &[ProfilePerf], active:
     if !p.latest.build.is_empty() && !base.build.is_empty() && p.latest.build != base.build {
         return Some(with("remeasure"));
     }
-    let verdict = p.vs_baseline.as_ref().map(|c| c.verdict.as_str()).unwrap_or("close");
+    if p.latest.metric_version != METRIC_VERSION {
+        return Some(with("measure_profile"));
+    }
     if p.trend.is_some() {
         return Some(with("trend"));
     }
-    if verdict != "close" {
+    let Some(comparison) = p.vs_baseline.as_ref() else { return Some(with("inconclusive")) };
+    if comparison.verdict != "close" {
         if !p.latest.profiler {
             return Some(with("turn_on_profiler"));
         }
         if let Some(top) = p.latest.top_mods.iter().find(|m| m.mod_id.is_some()).filter(|m| m.ms_per_s >= 3.0) {
             return Some(Suggestion { mod_id: top.mod_id.clone(), mod_name: Some(top.name.clone()), ..with("top_mod") });
         }
+        return Some(with("inconclusive"));
     }
-    Some(with("all_good"))
+    Some(with(if p.latest.gap_ms > 5000 || base.gap_ms > 5000 { "inconclusive" } else { "all_good" }))
 }
 
 /// The view, with what changed at a profile's slow-down told by the brain when it read those

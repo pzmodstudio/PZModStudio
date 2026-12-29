@@ -81,26 +81,27 @@ export const whyInList = (mod: ModInfo, mods: ModInfo[], groups: ModGroup[]): Wh
   groups: groups.filter((g) => g.mods.includes(mod.mod_id)).map((g) => g.name),
 });
 
-export const suggestGroups = (active: ModInfo[], grouped: Set<string>, all: ModInfo[]): { group: string; mods: ModInfo[] }[] => {
-  const free = active.filter((m) => !grouped.has(m.mod_id));
-  const out: { group: string; mods: ModInfo[] }[] = [];
+export type SuggestedGroup = { group: string; mods: ModInfo[]; reason: 'title' | 'dependency' };
+
+export const suggestGroups = (active: ModInfo[], grouped: Set<string>, all: ModInfo[]): SuggestedGroup[] => {
+  const free = [...new Map(active.filter((m) => !grouped.has(m.mod_id) && !m.not_installed).map((m) => [m.mod_id, m])).values()];
+  const out: SuggestedGroup[] = [];
   const taken = new Set<string>();
   const generic = new Set(['the', 'a', 'an', 'more', 'better', 'mod', 'mods', 'b42', 'b41', 'pz', 'project', 'zomboid', 'simple', 'improved', 'realistic', 'new']);
   const byWord = new Map<string, ModInfo[]>();
   for (const m of free) {
-    const word = plain(m.name).split(/[^a-z0-9]+/).find((w) => w.length >= 4 && !generic.has(w));
+    const word = plain(m.name).split(/[^\p{L}\p{N}]+/u).find((w) => w.length >= (/\p{Script=Han}/u.test(w) ? 2 : 4) && /\p{L}/u.test(w) && !generic.has(w));
     if (word) byWord.set(word, [...(byWord.get(word) ?? []), m]);
   }
   for (const [word, list] of [...byWord.entries()].sort((a, b) => b[1].length - a[1].length)) {
     if (list.length < 3) continue;
     const name = list[0].name.split(/[\s\-_:[\]()]+/).find((w) => plain(w) === word) ?? word;
-    out.push({ group: name, mods: list });
+    out.push({ group: name, mods: list, reason: 'title' });
     list.forEach((m) => taken.add(m.mod_id));
   }
   const byNeed = new Map<string, ModInfo[]>();
   for (const m of free.filter((x) => !taken.has(x.mod_id))) {
-    for (const dep of m.dependencies ?? []) {
-      const id = dep.replace(/^\\/, '');
+    for (const id of new Set((m.dependencies ?? []).map((dep) => dep.replace(/^\\/, '').trim()).filter(Boolean))) {
       byNeed.set(id, [...(byNeed.get(id) ?? []), m]);
     }
   }
@@ -108,7 +109,7 @@ export const suggestGroups = (active: ModInfo[], grouped: Set<string>, all: ModI
     const rest = list.filter((m) => !taken.has(m.mod_id));
     if (rest.length < 3) continue;
     const lib = all.find((m) => m.mod_id === dep);
-    out.push({ group: lib?.name ?? dep, mods: rest });
+    out.push({ group: lib?.name ?? dep, mods: rest, reason: 'dependency' });
     rest.forEach((m) => taken.add(m.mod_id));
   }
   return out.slice(0, 4);

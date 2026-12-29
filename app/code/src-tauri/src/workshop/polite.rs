@@ -32,6 +32,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub enum Refusal {
     /// Steam asked to slow down; it can be asked again in this many seconds.
     Busy(u64),
+    Unavailable(u64),
     /// The Studio's own per-minute cap; the next page can go out in this many seconds.
     Pacing(u64),
     /// Steam blocked this PC (403 on the Community site); asked again in this many seconds.
@@ -46,6 +47,7 @@ impl Refusal {
     /// In plain words, for the window.
     pub fn say(&self) -> String {
         match self {
+            Refusal::Unavailable(secs) => format!("Steam is unavailable; try again in {} seconds (503).", secs),
             Refusal::Busy(secs) => format!("Steam is limiting requests; try again in {} (429).", plain_wait(*secs)),
             Refusal::Pacing(secs) => format!("The Studio is pacing its Steam requests to stay polite; try again in {}.", plain_wait(*secs)),
             Refusal::Blocked(secs) => format!("Steam is not answering this PC for now (403); the Studio will not ask again for {}.", plain_wait(*secs)),
@@ -56,7 +58,7 @@ impl Refusal {
 }
 
 fn plain_wait(secs: u64) -> String {
-    if secs >= 90 { format!("{} minutes", secs.div_ceil(60)) } else { format!("{} seconds", secs.max(1)) }
+    if secs >= 120 && secs % 60 == 0 { format!("{} minutes", secs / 60) } else { format!("{} seconds", secs.max(1)) }
 }
 
 /// The pace of the lanes, shared with every other Studio process through a small file.
@@ -175,6 +177,12 @@ struct Cached {
     body: String,
 }
 
+pub(super) fn forget(request: Request) {
+    if let Some(dir) = cache_dir() {
+        let _ = std::fs::remove_file(dir.join(format!("{}.json", key_hash(&request.key()))));
+    }
+}
+
 fn cache_read(key: &str, ttl: Duration) -> Option<String> {
     let dir = cache_dir()?;
     let text = std::fs::read_to_string(dir.join(format!("{}.json", key_hash(key)))).ok()?;
@@ -232,6 +240,14 @@ impl Request<'_> {
             Request::Get { url, .. } | Request::PostForm { url, .. } => url,
         }
     }
+    fn cacheable(&self) -> bool {
+        let pairs = match self {
+            Request::Get { query, .. } => query,
+            Request::PostForm { form, .. } => form,
+        };
+        let sensitive = |name: &str| name.eq_ignore_ascii_case("key") || name.eq_ignore_ascii_case("access_token");
+        !pairs.iter().any(|(name, _)| sensitive(name)) && tauri::Url::parse(self.url()).is_ok_and(|url| !url.query_pairs().any(|(k, _)| sensitive(&k)))
+    }
     fn key(&self) -> String {
         let (verb, url, pairs) = match self {
             Request::Get { url, query } => ("GET", url, query),
@@ -258,6 +274,7 @@ impl Request<'_> {
 const BODY_LIMIT: u64 = 16 * 1024 * 1024;
 
 pub fn fetch(request: Request, ttl: Duration) -> Result<String, Refusal> {
+    let ttl = if request.cacheable() { ttl } else { Duration::ZERO };
     let key = request.key();
     if !ttl.is_zero() {
         if let Some(body) = cache_read(&key, ttl) {
@@ -286,7 +303,7 @@ pub fn fetch(request: Request, ttl: Duration) -> Result<String, Refusal> {
                         return Err(Refusal::Blocked(secs));
                     }
                     if status == 429 || status == 503 {
-                        return Err(Refusal::Busy(with_pace(|p| p.refused(lane, now_ms(), retry_after))));
+                        return Err(with_pace(|p| p.refused_status(lane, now_ms(), retry_after, status)));
                     }
                     if status >= 500 && attempt < 2 {
                         attempt += 1;
@@ -329,7 +346,15 @@ mod tests {
         assert!(parse_retry_after(Some("Wed, 21 Oct 2026 07:28:00 GMT")).is_some());
         assert_eq!(parse_retry_after(None), None);
         assert_eq!(Refusal::Pacing(30).say(), "The Studio is pacing its Steam requests to stay polite; try again in 30 seconds.");
-        assert_eq!(Refusal::Busy(150).say(), "Steam is limiting requests; try again in 3 minutes (429).");
+        assert_eq!(Refusal::Busy(150).say(), "Steam is limiting requests; try again in 150 seconds (429).");
+    }
+
+    #[test]
+    fn credential_requests_never_enter_the_disk_cache() {
+        let url = "https://api.steampowered.com/example";
+        assert!(!Request::Get { url, query: &[("Key".into(), "fixture".into())] }.cacheable());
+        assert!(!Request::PostForm { url, form: &[("access_token".into(), "fixture".into())] }.cacheable());
+        assert!(Request::Get { url: "https://steamcommunity.com/?id=42", query: &[] }.cacheable());
     }
 
     #[test]

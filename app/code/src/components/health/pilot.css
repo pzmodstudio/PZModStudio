@@ -1,0 +1,10 @@
+.diag-summary { display:grid; gap:.75rem; min-width:0; }
+.diag-board [data-object=did-it-work-list] { border-inline-start: 3px solid #a78bfa; }
+.diag-learned { display: grid; gap: .5rem; overflow-wrap: anywhere; }
+.diag-photos { max-width: 100%; }
+.diag-photos[open] { width: min(100%, 44rem); }
+.diag-photos summary { width: fit-content; margin-left: auto; }
+.diag-pilot [data-group] { scroll-margin-block-start: 1rem; }
+@container (min-width: 58rem) {
+  .diag-board > [data-object=did-it-work-list], .diag-board > details:not([open]) { grid-column: span 6; }
+}

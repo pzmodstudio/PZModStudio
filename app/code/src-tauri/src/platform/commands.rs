@@ -1,5 +1,15 @@
 use crate::{app_update, self_update, window_prefs};
 
+pub(crate) static MAP_EXPORT: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+pub fn pick_map_export_cmd() -> bool {
+    let picked = rfd::FileDialog::new().pick_folder();
+    let ok = picked.is_some();
+    *MAP_EXPORT.lock().unwrap_or_else(|e| e.into_inner()) = picked;
+    ok
+}
+
 #[tauri::command]
 pub fn pick_folder_cmd(default_path: Option<String>) -> Option<String> {
     let mut dialog = rfd::FileDialog::new();
@@ -68,6 +78,52 @@ fn validate_external_url(url: &str) -> Result<&str, String> {
         return Err(format!("Refusing to open non-web URL: {}", url));
     }
     Ok(url)
+}
+
+pub(crate) static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+#[tauri::command]
+pub fn measure_startup_cmd(marks: [Option<u64>;5], diagnostic: Option<[u64;5]>) -> Result<Option<u64>, String> {
+    use std::io::Write;
+    let Some(start) = STARTED.get() else {return Ok(None)};
+    let elapsed = start.elapsed().as_millis() as u64;
+    if let Some([start_ms, inputs_ms, report_ms, done_ms, incomplete]) = diagnostic {
+        static FINISHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if FINISHED.load(std::sync::atomic::Ordering::Relaxed) { return Ok(None); }
+        let report = serde_json::json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "since_launch_ms": elapsed,
+            "inputs_ms": inputs_ms.saturating_sub(start_ms),
+            "health_ms": report_ms.saturating_sub(inputs_ms),
+            "scripts_ms": done_ms.saturating_sub(report_ms),
+            "total_ms": done_ms.saturating_sub(start_ms),
+            "pending": incomplete
+        });
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
+        let path = std::env::temp_dir().join(format!("PZMS-diagnostics-{stamp}-{}.json", std::process::id()));
+        std::fs::OpenOptions::new().write(true).create_new(true).open(path)
+            .and_then(|mut f| f.write_all(report.to_string().as_bytes())).map_err(|e| e.to_string())?;
+        if incomplete == 0 { FINISHED.store(true, std::sync::atomic::Ordering::Relaxed); }
+        return Ok(None);
+    }
+    let [paths,profiles,mods,opening,ready] = marks;
+    let delta = |a:Option<u64>, b:Option<u64>| b?.checked_sub(a?);
+    let report = serde_json::json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "total_ms":elapsed,
+        "paths_ms":delta(paths,profiles),
+        "profiles_ms":delta(profiles,mods),
+        "mod_scan_ms":delta(mods,opening),
+        "open_ms":delta(opening,ready),
+        "webview_to_ready_ms":ready
+    });
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
+    let path = std::env::temp_dir().join(format!("PZMS-startup-{stamp}-{}.json",std::process::id()));
+    static SAVED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if SAVED.swap(true, std::sync::atomic::Ordering::Relaxed) { return Ok(None); }
+    std::fs::OpenOptions::new().write(true).create_new(true).open(path)
+        .and_then(|mut f| f.write_all(report.to_string().as_bytes())).map_err(|_| "startup")?;
+    Ok(Some(elapsed))
 }
 
 #[tauri::command]

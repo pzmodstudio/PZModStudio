@@ -129,7 +129,7 @@ type DraftsForPublish = Option<(String, std::collections::HashMap<String, DraftR
 /// `for_profile`: the package is chosen for the active profile (every publish but taking a file
 /// out). Without it the named package is written in place, and one built for another profile
 /// keeps its profile, its list and its place (on or off) in the game's list.
-fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsForPublish) -> Result<MasterPatchResult, String> {
+pub(super) fn publish_package(req: MasterPatchRequest, for_profile: bool, drafts: DraftsForPublish) -> Result<MasterPatchResult, String> {
     let requested = match req.package_folder_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
         Some(name) => Some(to_package_folder(name)?),
         None => None,

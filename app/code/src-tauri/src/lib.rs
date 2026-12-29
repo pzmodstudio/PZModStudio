@@ -3,6 +3,7 @@ pub mod app_docs;
 pub mod app_docs_pages;
 pub mod appearance;
 pub mod media;
+mod intro_media;
 pub mod app_update;
 pub mod bisect;
 pub mod brain_kit;
@@ -14,6 +15,10 @@ pub mod devtools;
 pub mod diagnostics;
 pub mod diff_engine;
 pub mod doctor_memory;
+mod gpt;
+mod guardian;
+mod launcher_scan;
+mod external_launcher;
 pub mod discord;
 pub mod server_texts;
 pub mod discord_commands;
@@ -27,6 +32,7 @@ pub mod game_archive;
 pub mod game_builds;
 pub mod game_news;
 pub mod game_memory;
+mod launcher_watch;
 pub mod commit_guard;
 pub mod webview_recovery;
 pub mod images;
@@ -45,6 +51,8 @@ pub mod zb_exclusions;
 pub mod lists;
 pub mod lua_gates;
 pub mod live;
+pub mod display_metrics;
+pub mod jvm_metrics;
 pub mod load_order;
 pub mod map_cells;
 pub mod mod_cache;
@@ -115,17 +123,33 @@ fn finish_work_cut_short() -> Option<std::path::PathBuf> {
     Some(z)
 }
 
-const ON_THE_MAIN_THREAD: &[&str] = &["pick_folder_cmd", "pick_save_file_cmd", "pick_open_file_cmd"];
+const ON_THE_MAIN_THREAD: &[&str] = &["pick_folder_cmd", "pick_save_file_cmd", "pick_open_file_cmd", "pick_map_export_cmd"];
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     use tauri::Manager;
+    if std::env::args_os().any(|arg| arg == "--measure-startup") {
+        let _ = platform::commands::STARTED.set(std::time::Instant::now());
+    }
     // The Studio folder, before the window: its window data, a first start, a move to tidy.
-    studio_home::app::at_start();
-    zomboid_bridge::app::at_start();
+    let recovery = studio_home::commands::boot_recovery();
+    if recovery.0.is_none() {
+        studio_home::app::at_start();
+        zomboid_bridge::app::at_start();
+    }
     tauri::Builder::default()
+        .manage(recovery)
+        .register_asynchronous_uri_scheme_protocol("studiointro", |_,request,responder| {
+            tauri::async_runtime::spawn_blocking(move || responder.respond(intro_media::serve(request)));
+        })
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            if app.state::<studio_home::commands::Recovery>().0.is_some() {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                }
+                return Ok(());
+            }
             // Every long copy tells the window how far it is.
             let jobs_handle = app.handle().clone();
             jobs::set_emitter(move |job| {
@@ -178,9 +202,14 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.state::<studio_home::commands::Recovery>().0.is_some() { return; }
             let Some(webview) = window.app_handle().get_webview_window(window.label()) else { return };
             match event {
                 tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => window_prefs::remember(&webview),
+                tauri::WindowEvent::CloseRequested { api, .. } if game_builds::sessions::frozen_transfer_cmd(false).0 => {
+                    api.prevent_close();
+                    let _ = tauri::Emitter::emit(&webview, "pz:copy-active", ());
+                }
                 tauri::WindowEvent::CloseRequested { api, .. } => window_prefs::on_close_requested(&webview, api),
                 _ => {}
             }
@@ -217,6 +246,21 @@ pub fn run() {
             catalog::commands::get_mod_health_cmd,
             catalog::commands::health_inputs_cmd,
             catalog::commands::zb_exclusions_cmd,
+            server_manager::java_mods::java_review_cmd,
+            guardian::guardian_review_cmd,
+            guardian::guardian_inspect_cmd,
+            guardian::guardian_downloads_cmd,
+            guardian::guardian_changes_cmd,
+            guardian::live::guardian_live_cmd,
+            guardian::live::guardian_reset_tracking_cmd,
+            external_launcher::launcher_pick,
+            external_launcher::launcher_status,
+            external_launcher::launcher_inspect,
+            external_launcher::launcher_start,
+            external_launcher::launcher_forget,
+            guardian::observations::guardian_observations_cmd,
+            server_manager::java_mods::repair_zb_launcher_cmd,
+            launcher_watch::launcher_review_cmd,
             patch_generator::commands::auto_merge_conflicts_cmd,
             load_order::commands::sort_load_order_cmd,
             rules::commands::list_load_rules_cmd,
@@ -274,11 +318,16 @@ pub fn run() {
             studio_link::commands::link_status_cmd,
             save_backup::commands::saves_overview_cmd,
             save_backup::commands::map_cells_cmd,
+            save_backup::commands::check_maps_cmd,
+            platform::commands::pick_map_export_cmd,
             load_order::commands::mod_meta_cmd,
             load_order::commands::set_mods_hidden_cmd,
             load_order::commands::set_mod_group_hidden_cmd,
             load_order::commands::set_mod_note_cmd,
             load_order::commands::set_in_mod_group_cmd,
+            mod_meta::other_groups_cmd,
+            mod_meta::copy_group_cmd,
+            mod_meta::set_group_shared_cmd,
             load_order::commands::rename_mod_group_cmd,
             load_order::commands::delete_mod_group_cmd,
             load_order::commands::set_mod_group_image_cmd,
@@ -289,6 +338,7 @@ pub fn run() {
             studio_link::commands::link_screen_choice_cmd,
             studio_link::commands::set_link_screen_choice_cmd,
             platform::commands::window_prefs_cmd,
+            platform::commands::measure_startup_cmd,
             platform::commands::set_window_prefs_cmd,
             server_browser::commands::public_servers_cmd,
             server_browser::commands::stop_server_search_cmd,
@@ -363,6 +413,9 @@ pub fn run() {
             server_manager::commands::server_settings_schema_cmd,
             server_manager::commands::server_settings_values_cmd,
             server_manager::commands::server_settings_write_cmd,
+            devtools::lab::doctor_lab_cmd,
+            devtools::commands::check_mod_project_cmd,
+            devtools::commands::check_client_draft_cmd,
             devtools::commands::create_mod_cmd,
             devtools::commands::map_tools_cmd,
             catalog::commands::mp_check_mod_cmd,
@@ -447,6 +500,12 @@ pub fn run() {
             patch_generator::commands::generate_master_patch_cmd,
             patch_generator::commands::clean_master_patch_cmd,
             patch_generator::commands::publish_file_into_package_cmd,
+            patch_generator::vio::vio_check_cmd,
+            patch_generator::companion::companion_dogs_cmd,
+            patch_generator::storage_family::storage_family_cmd,
+            patch_generator::paper::paper_guard_cmd,
+            patch_generator::vio::lua_limits_cmd,
+            patch_generator::vio::living_switch_cmd,
             patch_generator::commands::get_master_patch_status_cmd,
             patch_generator::commands::list_merged_packages_cmd,
             patch_generator::commands::create_merged_package_cmd,
@@ -489,6 +548,7 @@ pub fn run() {
             appearance::commands::media_empty_bin_cmd,
             appearance::commands::media_open_folder_cmd,
             studio_home::commands::studio_home_status_cmd,
+            studio_home::commands::storage_recovery_cmd,
             studio_home::commands::studio_home_adopt_cmd,
             studio_home::commands::studio_home_adopt_pick_cmd,
             studio_home::commands::studio_home_suggestions_cmd,
@@ -521,6 +581,8 @@ pub fn run() {
             appearance::commands::ui_font_remove_cmd,
             appearance::commands::ui_fonts_cmd,
             platform::commands::open_external_url_cmd,
+            preset_manager::bundle::share_profile,
+            preset_manager::bundle::receive_profile,
             export_preset_file,
             import_preset_file,
             check_missing_preset_mods,
@@ -540,6 +602,10 @@ pub fn run() {
             get_server_quick_settings,
             save_server_quick_settings,
             game_builds::commands::game_builds_view_cmd,
+            game_builds::impact::doctor_build_impact_cmd,
+            gpt::studio_gpt_cmd,
+            gpt::local::doctor_local_cmd,
+            doctor_memory::commands::doctor_played_cmd,
             doctor_memory::commands::doctor_feedback_list_cmd,
             doctor_memory::commands::doctor_followup_cmd,
             doctor_memory::commands::doctor_followup_shown_cmd,
@@ -570,6 +636,9 @@ pub fn run() {
             game_builds::commands::game_builds_data_create_cmd,
             game_builds::commands::game_builds_readiness_cmd,
             game_builds::commands::game_builds_launch_cmd,
+            game_builds::sessions::frozen_sessions_cmd,
+            intro_media::intro_library_cmd,
+            game_builds::sessions::frozen_transfer_cmd,
             game_builds::commands::game_builds_launch_check_cmd,
             game_builds::commands::game_builds_open_steam_cmd,
             game_builds::commands::game_builds_steamcmd_open_cmd,
@@ -591,9 +660,15 @@ pub fn run() {
             delete_instance,
             update_instance,
             set_own_saves,
+            instance_manager::independent::copy_profile_data,
             instance_manager::commands::profile_saves_cmd,
             instance_manager::commands::profile_left_shared_cmd,
             save_master_load_order,
+            instance_manager::doctor_plan::apply_doctor_plan_cmd,
+            instance_manager::doctor_plan::doctor_toggle_cmd,
+            instance_manager::doctor_plan::doctor_annotation_cmd,
+            instance_manager::doctor_plan::undo_doctor_change_cmd,
+            instance_manager::doctor_plan::doctor_history_cmd,
             instance_manager::set_profile_members
         ], ON_THE_MAIN_THREAD))
         // A dedicated server outlives this window on purpose: people close the Studio and keep

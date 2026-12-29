@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { protectionWords } from '../builds/protection';
 import { AlertTriangle, CheckCircle2, FolderOpen, FolderTree, HardDrive, Loader2, RotateCcw, X } from 'lucide-react';
 import { Button } from '../../theme/ui';
 import { TauriService } from '../../services/tauri';
@@ -55,7 +56,7 @@ const BridgeTick: React.FC<{ on: boolean; set: (on: boolean) => void }> = ({ on,
 export type StudioHomeMode = 'welcome' | 'move';
 
 export const StudioHomeDialog: React.FC<{ paths: StudioPathsUI; mode: StudioHomeMode; initial?: string | null; onClose: () => void; onDeclined?: () => void }> = ({ paths, mode, initial, onClose, onDeclined }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [suggestions, setSuggestions] = useState<StudioHomeSuggestion[]>([]);
   const [chosen, setChosen] = useState<string>(initial ?? '');
   const [plan, setPlan] = useState<StudioHomePlan | null>(null);
@@ -219,7 +220,7 @@ export const StudioHomeDialog: React.FC<{ paths: StudioPathsUI; mode: StudioHome
             {problem && (
               <p role="alert" className="flex items-start gap-2 font-semibold">
                 <AlertTriangle className="w-3.5 h-3.5 mt-px text-amber-500 shrink-0" aria-hidden="true" />
-                {t(`studioHome.problem_${problem.code}`, { defaultValue: problem.detail, detail: problem.detail })}
+                {problem.code==='recovery' ? protectionWords(i18n.language).recovery(problem.detail) : t(`studioHome.problem_${problem.code}`, { defaultValue: problem.detail, detail: problem.detail })}
               </p>
             )}
 

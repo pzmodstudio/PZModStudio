@@ -94,3 +94,5 @@ Play's menu offers the same check under the build list.
 - [What's new](help:whats-new): the same steps, in order, when an update arrives.
 - [Kept versions](help:kept-versions): older versions of Workshop mods.
 - Where in Studio: [Show me](show:spot.shell.play)
+- [Java permissions · ZombieBuddy](help:java-permissions)
+- [Frozen sessions and stable return](help:frozen-workflow)

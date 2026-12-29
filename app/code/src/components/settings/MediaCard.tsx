@@ -1,3 +1,4 @@
+import { customizeLayers } from '../../theme/appearance';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FolderInput, FolderOpen, ImageIcon, Loader2, Play, Trash2, Undo2 } from 'lucide-react';
@@ -125,7 +126,7 @@ export const MediaCard: React.FC<{ paths?: StudioPathsUI }> = ({ paths }) => {
   const applyBackground = (f: MediaFile) =>
     act(async () => {
       await TauriService.appearanceBackgroundSet(f.path);
-      saveLook({ ...look, bgImage: true, bgStamp: Date.now() });
+      saveLook(customizeLayers(look, { bgImage: true, bgStamp: Date.now() }));
       return null;
     });
 

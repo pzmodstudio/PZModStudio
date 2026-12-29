@@ -1,7 +1,7 @@
 ---
 id: field-map
 part: modding
-version: 2
+version: 3
 order: 17
 aliases: mapping, TileZed, WorldEd, BuildingEd, cartografía, crear mapa, map.info, Crear un mapa de prueba
 related: maps, developer, field-release
@@ -11,6 +11,16 @@ related: maps, developer, field-release
 Project Zomboid 42.23.0 · Mundo de prueba
 
 En Desarrollador abrí Mapas. Registrá build, versiones de editores, carpeta de tiles y tamaño de celda. Separá fuentes y exportación.
+
+## De los editores al juego
+
+En Desarrollador → Mapas elegí la carpeta que contiene cada programa. Si tenés dos versiones, comprobá ambas rutas antes de abrirlos. Studio inicia los editores. BuildingEd se abre desde TileZed. Elegí herramientas y tiles compatibles con tu versión. Una celda de B41 mide 300 × 300 casillas y una de B42 mide 256 × 256. No conviertas un mundo existente cambiando su tamaño.
+
+Separá Buildings, TmxWorld y Output. Configurá la misma carpeta de tiles en ambos editores. Guardá como .tbx una habitación con puerta al exterior. En WorldEd creá un mundo de una celda, convertí las imágenes de terreno y vegetación con BMP to TMX y abrí el .tmx en TileZed. Usá la paleta de colores incluida con el editor. Colocá el edificio en la celda, guardá y ejecutá Generate Lots en Output. Copiá al mod de prueba solo los archivos exportados del mapa.
+
+Si todo aparece rojo o faltan texturas, revisá la ruta y la versión de los tiles. Si el edificio desaparece al exportar, verificá las coordenadas y volvé a generar esa celda. Distribuí solo recursos propios o con permiso.
+
+Si el registro indica que falta objects.lua, comprobá si exportaste las zonas del mapa. Nuestro mundo de prueba abrió sin ese archivo. Verificá las zonas por separado antes de dar por completa la exportación.
 
 ## Probalo
 

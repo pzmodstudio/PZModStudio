@@ -862,7 +862,7 @@ pub fn scan_conflicts_for_package(
     // Two mods changing the same item in differently named files never collide on disk, so the
     // walk above cannot see them. They are the same question, so they are listed here too.
     lap.at("vfs: merges of colliding files");
-    let definitions = crate::scripts::script_definition_conflicts(catalog, &active);
+    let definitions = crate::scripts::script_definition_conflicts_from(catalog, &active, &paths.pz_install_dir);
     conflicts.extend(crate::scripts::as_merger_conflicts(&definitions, &draft_map));
     // Likewise a thing two mods name differently in the same language: the game reads every
     // mod's translations, so the files never collide, but the words do.

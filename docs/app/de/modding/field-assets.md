@@ -1,7 +1,7 @@
 ---
 id: field-assets
 part: modding
-version: 2
+version: 3
 order: 19
 aliases: FMOD, Blender, animation, model, modelos, sonido, vehículos, textures, Fahrzeugmodelle, Animation und Ton
 related: game-vehicles, monitor, field-release
@@ -11,6 +11,8 @@ related: game-vehicles, monitor, field-release
 Project Zomboid 42.23.0 · Testwelt
 
 Verwende eigene Dateien in einer Test-Mod. Verfolge ein Fahrzeug vom Skript zum Modell, zur Textur und zum Ton. Notiere Achsen und Maßstab.
+
+Bewahre die Blender-Datei außerhalb der Mod auf. Exportiere eine einfache Form mit einer Markierung vorn und einer eigenen Textur. Vergleiche Größe und Ausrichtung im Spiel. Ist die Markierung verkehrt herum, prüfe die Exportachsen, bevor du die Räder verschiebst. Ändere pro Test nur eine Einstellung und behalte den letzten funktionierenden Export.
 
 ## Ausprobieren
 

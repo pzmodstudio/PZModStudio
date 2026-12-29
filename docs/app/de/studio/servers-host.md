@@ -58,3 +58,4 @@ Jede Server- und Sandbox-Option, so wie das Spiel sie zeigt: nach Seite, mit ihr
 - [Neustarts und Spieler](help:servers-restarts): geplante Neustarts, Kicken und Bannen.
 - [Mods & Abgleich](help:servers-mods-sync): schreib deine Mod-Liste in die `.ini` des Servers.
 - [Discord und der Bot des Servers](help:servers-discord): poste die Neuigkeiten des Servers in einen Kanal.
+- [Java-Berechtigungen · ZombieBuddy](help:java-permissions)

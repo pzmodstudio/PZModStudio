@@ -207,6 +207,24 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
     }
   };
 
+  const [receiving, setReceiving] = useState(false);
+  const receive = async () => {
+    if (!importedPreset || receiving) return;
+    const attached = importedPreset.packages?.length ?? 0;
+    setReceiving(true);
+    try {
+      if (attached && !(await ask({body:t('bundle.trust'), danger:true}))) return;
+      const profile = await TauriService.receiveProfile(paths.user_zomboid_dir, importedPreset, attached > 0);
+      closeImport();
+      try {
+        const {report} = await TauriService.getModHealth(paths, profile.active_mod_ids);
+        await inform(t('bundle.done',{name:profile.name,errors:report.errors,warnings:report.warnings}));
+      } catch { await inform(t('bundle.pending',{name:profile.name})); }
+    } catch (e) {
+      void tell(String(e).includes('bundle.invalid') ? t('bundle.invalid') : explainError(e));
+    } finally { setReceiving(false); }
+  };
+
   const handleApplyImportedPreset = () => {
     if (!importedPreset) return;
     handleApplyPreset(importedPreset);
@@ -430,7 +448,7 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
       {/* Imported Preset & Missing Mods Diagnostic Modal */}
       {isImportModalOpen && importedPreset && (
         <div className="pz-dialog-backdrop fixed inset-0 bg-surface-deep/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-surface-base border border-cyan-500/40 p-6 max-w-lg w-full space-y-4 shadow-2xl">
+          <div data-tone="neutral" className="pz-dialog pz-dialog-s bg-surface-base border border-cyan-500/40 p-6 max-w-lg max-h-[90vh] overflow-auto w-full space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-line-soft pb-3">
               <div className="flex items-center gap-2.5">
                 <Sparkles className="w-5 h-5 text-cyan-400" />
@@ -444,6 +462,10 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
               </button>
             </div>
 
+            {!!importedPreset.packages?.length && <div className="text-xs space-y-1 p-3 bg-surface-up">
+              {importedPreset.packages.map(pkg=><div key={pkg.id} className="break-all">Merger · {pkg.id} ({pkg.files.length})</div>)}
+              <p>{t('bundle.trust')}</p>
+            </div>}
             {/* Diagnostic Report */}
             {missingReport && (
               <div className="space-y-2">
@@ -633,13 +655,14 @@ export const ModPresets: React.FC<ModPresetsProps> = ({
               >
                 {t('presets.cancel')}
               </button>
-              <button data-tone="good"
-                onClick={handleApplyImportedPreset}
+              <button data-tone="good" className="pz-btn pz-btn-primary px-3 py-2 text-xs" disabled={receiving} onClick={receive}>{receiving ? '…' : t('bundle.create')}</button>
+              {!importedPreset.packages?.length && <button data-tone="good"
+                disabled={receiving} onClick={handleApplyImportedPreset}
                 className="pz-btn pz-btn-primary px-5 py-2 bg-gradient-to-r from-good-600 to-teal-600 hover:from-good-500 hover:to-teal-500 text-white text-xs font-bold shadow transition cursor-pointer flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
                 <span>{t('presets.apply')}</span>
-              </button>
+              </button>}
             </div>
           </div>
         </div>

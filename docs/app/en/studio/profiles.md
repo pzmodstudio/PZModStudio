@@ -42,30 +42,30 @@ If a mod of the profile needs a Java agent in the game's launch file (Zombie Bud
 
 While a search for the guilty mod runs (Monitor Center, **Find the mod that does it**), no other profile can be switched on: stop the search first. Only one switch runs at a time: while one is going on, the **Activate (1-Click)** buttons wait with a spinner.
 
-## Isolate this profile
+## Independent · Shared saves and settings
 
-**Isolate this profile** keeps apart, for that profile:
+New profiles have their own single-player worlds, options, controls, mod settings and memory limit. Older profiles keep using shared data until you migrate them.
 
-- its single-player **saves**;
-- the **game's options**: graphics, sound and keys;
-- the **mods' settings**: what each mod saves in the Zomboid folder (its options, its settings, its data).
+- **Duplicate profile**. The game may show its first-run screens again. To start from an existing setup, duplicate a profile with its mods, order and settings. Select any worlds you want to copy. Activate the duplicate when ready.
+- **Copy from another profile**. To copy settings or worlds into an independent profile, first activate a different profile. Choose the destination card, then the source. A settings backup is made before replacement. Worlds with matching names are kept separately.
+- **Back up and migrate…** Select the shared saves to move into this profile. The others remain shared. Before moving the selected saves, Studio backs up the profile, shared settings and all shared single-player saves in `Zomboid/PZModStudio_Backups/ProfileSettings`.
 
-With the profile on the game uses only its own, and with another profile that one's (or the shared ones, when the other is not isolated). When you isolate it you choose which shared saves it takes along; the rest stay shared. The options and the mods' settings start as a **copy** of the ones you have now, so the profile starts just as before and the other profiles keep theirs.
+Close the game and local servers before switching. Activation writes the mod list to Zomboid/mods/default.txt and restores the profile’s worlds and settings. Installed mods and multiplayer saves stay shared.
 
 The **mods themselves are the same for every profile**: they are not copied or moved, and there is nothing to install again. A mod (or part of a mod) that is on in one profile and off in another works as always. Servers' saves (`Saves/Multiplayer`), the game's logs, servers, and the app's and the Link's files are not separated either.
 
-Big data that is not a setting is not copied when you isolate a profile: a single file over 20 MB or a folder over 50 MB (a mod's cache, recordings or dumps) stays **shared**, the same for every profile from then on, so isolating never fills the disk. The game's own options and keys are always copied, whatever their size. What was left shared is written down in `Zomboid/PZModStudio_ProfileSavesShared.json`.
+When a profile is isolated the app copies the game options and mod settings, except a file over 20 MB or a folder over 50 MB that is not a game setting: that one is used the same by every profile. `Zomboid/PZModStudio_ProfileSavesShared.json`
 
 Switching profiles the app puts everything in its place with a rename, nothing copied. It only does it while Project Zomboid is closed: the game, and also any Project Zomboid server on this PC (the Studio's server from the Servers screen, or one started by hand). If one is running, the app says which and asks you to close it first. What belongs to the other profiles waits in `Zomboid/PZModStudio_ProfileSaves`. If the PC goes off in the middle of a switch, the app finishes it the next time it opens.
 
 Every save and setting the app moves, copies or keeps in the backups is written in the Studio's log (`Zomboid/PZModStudio_Logs/studio.log`, lines with `[Profiles]`), from where to where, so if a save seems to be missing you can see where it went.
 
-**Stop isolating** puts its saves with the shared ones and brings the shared options and mod settings back; the profile's own are kept in `Zomboid/PZModStudio_Backups/ProfileSettings`, nothing overwritten. Deleting the profile does the same, so a save or a setting is never lost.
+**Use shared saves and settings…** This moves the profile’s solo saves into the shared set and restores the shared settings. Studio backs up the previous settings. Deleting an independent profile also returns its worlds to the shared set.
 
 ## Editing, sharing and deleting
 
 - The pencil button (**Rename this profile**) opens **Edit Mod Profile**: change the name, the description and the **Game build**. Leave the build on **As last played** or set **Build 41** / **Build 42**. With a build set, the Studio asks before launching this profile on another build, even before it has been played. Press **Save Changes**.
-- The share button saves the profile to a `.pzpack` file you can send to anyone. It holds only the mods that are on, in order, with their Workshop ids. Whoever opens it can subscribe to what they are missing.
+- Export a .pzpack with the active mods in order and their Workshop IDs. You may include this profile’s active Merger packages, a sandbox preset and local fixes. Share privately with friends. They can subscribe to missing mods. Keep Merger packages off the Workshop.
 - The trash button deletes the profile after a confirmation. If some of its Workshop items are used by no other profile, the confirmation is a window that lists them (**Only this profile uses**), ticked, with **Tick all** / **Tick none**. **Delete and unsubscribe** deletes the profile and unsubscribes from the ticked items (Steam must be running); **Delete profile only** keeps them. Items another profile uses, and local mods, are never touched. If the profile uses patch packages from the Mod Merger (`Z_PZModStudio_...`), a second question asks whether to delete them too; **Cancel** keeps them. Deleted ones go to the Studio's bin with their hand-made files, and **Diagnostics > Disk > The Studio's copies** puts them back.
 
 ## Good to know

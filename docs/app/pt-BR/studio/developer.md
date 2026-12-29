@@ -7,6 +7,14 @@ aliases:
 
 A tela Desenvolvedor é para quem faz mods. Você pode criar um mod novo, verificar todos os arquivos de um mod antes do jogo, iniciar o jogo só com esse mod ativado, recarregar o Lua dele com o jogo rodando, verificá-lo para multijogador e contra a build instalada, escrever rascunhos de tradução, publicá-lo na Oficina Steam e abrir os editores de mapa.
 
+## Testar e corrigir um projeto da versão 42
+
+1. Crie um projeto ou selecione seu mod local em **Verificar arquivos**. Para um projeto existente, confirme a autoria e importe uma cópia de trabalho. O nome da pasta em Zomboid/mods deve ser o ID. Use projetos pequenos de texto, sem links, Java nem recursos extras. Editar a cópia importada preserva o original.
+2. Anote o objetivo, por exemplo, mostrar uma mensagem ao entrar na partida. A nota fica neste computador entre sessões. Confira o que será enviado ao ChatGPT.
+3. Teste em ambiente isolado. Para incluir outros mods locais confiáveis, digite até 12 IDs da versão 42 separados por vírgulas, na ordem de carregamento. Cada combinação tem seus próprios jogos salvos. Jogue sozinho, teste a função, volte ao Studio e feche o jogo. Entrar no mundo não garante que tudo funcione.
+4. Confira o arquivo e a linha do relatório. Edite localmente ou escolha arquivos ou linhas e revise o pedido ao ChatGPT. Ele pode incluir código, erros e o contexto escolhido. Evite segredos. O limite é de 8.000 caracteres por pedido e 16 arquivos por projeto, com 16.000 caracteres por arquivo e 64.000 no total.
+5. Revise edições, inclusões, mudanças de caminho e exclusões. Confirme para criar um backup e aplicar. Teste o mesmo jogo salvo. Desfazer restaura a última alteração se os arquivos ainda coincidirem. A publicação é uma etapa separada.
+
 ## O que você vê
 
 A tela só aparece na barra lateral quando o interruptor **Dev** está ligado (visão Completo, no fim da barra lateral) e, como as outras telas, quando há um perfil ativo. No topo, **O mod em que você está trabalhando** guarda o mod com que todas as ferramentas trabalham, com **Abrir a pasta dele** e **Iniciar o jogo só com este mod**. Abaixo há uma aba por ferramenta: **Verificar arquivos**, **Recarregar ao vivo**, **Multijogador**, **Contra a build**, **Traduções**, **Oficina**, **Mapas** e **Mod novo**. Uma aba mostra um pequeno selo quando tem algo a dizer (problemas encontrados, observando, o veredito de multijogador). O Studio lembra a última aba que você abriu. Todas as abas, menos **Oficina**, **Mapas** e **Mod novo**, precisam de um mod escolhido antes.

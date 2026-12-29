@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Eye, EyeOff, ImagePlus, Lock, Pencil, Sparkles, StickyNote, Tags, Trash2, X } from 'lucide-react';
+import { Check, Eye, EyeOff, ImagePlus, ListPlus, Lock, Pencil, Sparkles, StickyNote, Tags, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ModGroup, ModInfo, ModMeta, STUDIO_LINK_MOD_ID } from '../../types';
 import { StudioPathsUI } from '../settings/SettingsModule';
@@ -65,6 +65,7 @@ export const deleteGroupConfirmed = async (paths: StudioPathsUI, group: Pick<Mod
 };
 
 interface Props {
+  onAddShared?: () => void;
   paths: StudioPathsUI;
   group: ModGroup;
   /** Its mods in the list, in load order. */
@@ -81,7 +82,7 @@ interface Props {
 }
 
 /** The right pane when a group heading is selected: its picture, note, mods and what can be done with it. */
-export const GroupPanel: React.FC<Props> = ({ paths, group, members, onSelectMod, onToggleMod, onSetAll, onSetHidden, onMeta, onClose, renameRequest }) => {
+export const GroupPanel: React.FC<Props> = ({ onAddShared, paths, group, members, onSelectMod, onToggleMod, onSetAll, onSetHidden, onMeta, onClose, renameRequest }) => {
   const { t } = useTranslation();
   const studio = isStudioGroup(group);
   const image = useGroupImage(paths, group);
@@ -182,6 +183,9 @@ export const GroupPanel: React.FC<Props> = ({ paths, group, members, onSelectMod
             <button onClick={() => void onMeta(() => TauriService.clearModGroupImage(paths, group.name))} className={`${smallBtn} border-line-strong text-ink-3 hover:bg-surface-up`}>
               <X className="w-3 h-3" />{t('modList.groupPanel.removeImage')}
             </button>
+          )}
+          {onAddShared && (
+            <button type="button" onClick={onAddShared} className={`${smallBtn} border-line-strong text-ink-2 hover:bg-surface-up`}><ListPlus className="w-3 h-3" />{t('sets.title')}</button>
           )}
           {can('delete') && (
             <button onClick={del} title={t('modList.groupPanel.deleteTitle')} className={`${smallBtn} border-bad-900/60 text-bad-300 hover:bg-bad-950/40`}><Trash2 className="w-3 h-3" />{t('modList.groupPanel.delete')}</button>

@@ -1,7 +1,7 @@
 ---
 id: recover-world
 part: game
-version: 2
+version: 3
 order: 12
 aliases: partida perdida, save missing, apop, db, pre-release, recovery, restore, recuperar partida, Поиск мира после обновления
 related: play-builds, save-mod-list, backups, saves
@@ -11,6 +11,8 @@ related: play-builds, save-mod-list, backups, saves
 Project Zomboid 42.23.0 · Тестовый мир
 
 Закройте игру. Сохраните оригинал и проверьте копию. Запишите версию, ветку и папку данных отдельно от установки.
+
+Если открылась другая карта, выйдите, не исследуя мир. Проверьте map_ver.bin в копии сохранения и сравните записанные папки карт с активными модами. Не редактируйте двоичный файл и не удаляйте карту ради отключения предупреждения.
 
 ## Практика
 

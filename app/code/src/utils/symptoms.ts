@@ -1,3 +1,4 @@
+import { matchTopics } from './doctorDictionary';
 import { editDistance, fold } from './quickSearch';
 
 export type SymptomId = 'crash' | 'noStart' | 'slow' | 'modBroken';
@@ -53,7 +54,12 @@ const fits = (phrase: string, toks: string[]): boolean => phrase.split(' ').ever
 
 export const symptomOf = (query: string): SymptomId | null => {
   const raw = query.trim();
-  if (raw.length < 3) return null;
+  const { signs } = matchTopics(fold(raw));
+  const sign = signs[0]?.kind;
+  if (sign === 'failed_to_start') return 'noStart';
+  if (sign === 'slow' || sign === 'load') return 'slow';
+  if (sign === 'freeze' || sign === 'crash') return 'crash';
+  if (raw.length < 3 || fold(raw) === 'frozen') return null;
   const toks = tokensOf(raw);
   const plain = raw.toLowerCase().replace(/\s+/g, '');
   for (const id of SYMPTOMS) {

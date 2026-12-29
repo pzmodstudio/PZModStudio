@@ -404,7 +404,7 @@ pub fn version_dir_int(name: &str) -> Option<u32> {
     let mut parts = name.trim().split('.');
     let major: u32 = parts.next()?.parse().ok()?;
     let minor = parts.next().map_or(0, |m| m.parse::<u32>().unwrap_or(0).min(999));
-    Some(major * 1000 + minor)
+    major.checked_mul(1000)?.checked_add(minor)
 }
 
 /// The game build last run from this Zomboid folder, from `Zomboid/version.txt` ("42.21.0 <rev>").
@@ -443,8 +443,36 @@ pub fn installed_jar_game_version() -> Option<u32> {
 /// jar; cached per jar path, size and date (one class out of the jar, read once per game update).
 /// A few jars are kept: the game's and a dedicated server's are asked for one after the other.
 pub fn jar_game_version(jar: &Path) -> Option<u32> {
+    jar_build(jar).map(|(build, _)| build)
+}
+
+pub(crate) fn catalog_patch(folder: &str, build: u32) -> Option<u32> {
+    if build < 42_023 {
+        return None;
+    }
+    let judged = crate::game_builds::judged::for_folder(folder);
+    if !cfg!(test) {
+        let dir = judged.as_ref().map(|j| j.build.dir.clone()).unwrap_or_else(crate::vfs::trusted_install_dir);
+        if !dir.is_empty() {
+            if let Some((version, Some(patch))) = jar_build(&Path::new(&dir).join("projectzomboid.jar")) {
+                if version == build {
+                    return Some(patch);
+                }
+            }
+        }
+    }
+    let extract = |s: &str| crate::catalog::modinfo::version_parts(s).filter(|p| p.0 == build).and_then(|p| p.1);
+    if let Some(patch) = judged.as_ref().and_then(|j| j.build.version.as_deref()).and_then(extract) {
+        return Some(patch);
+    }
+    let dir = crate::zomboid_folder::resolve(folder).ok()?;
+    let text = fs::read_to_string(dir.join("version.txt")).ok()?;
+    extract(text.split_whitespace().next()?)
+}
+
+fn jar_build(jar: &Path) -> Option<(u32, Option<u32>)> {
     use std::sync::Mutex;
-    type Entry = (PathBuf, u64, std::time::SystemTime, Option<u32>);
+    type Entry = (PathBuf, u64, std::time::SystemTime, Option<(u32, Option<u32>)>);
     static CACHE: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
     let meta = fs::metadata(jar).ok()?;
     let (len, modified) = (meta.len(), meta.modified().ok()?);
@@ -458,7 +486,7 @@ pub fn jar_game_version(jar: &Path) -> Option<u32> {
         let mut entry = archive.by_name("zombie/core/Core.class").ok()?;
         let mut bytes = Vec::new();
         std::io::Read::read_to_end(&mut entry, &mut bytes).ok()?;
-        core_class_game_version(&bytes)
+        core_class_build(&bytes)
     })();
     if let Ok(mut cache) = CACHE.lock() {
         cache.retain(|(path, ..)| path != jar);
@@ -492,7 +520,7 @@ fn pushed_int(b: &[u8], i: usize) -> Option<(u32, usize)> {
 /// `new` must name the class `zombie/core/GameVersion` of the constant pool.
 /// Core builds more than one (`VERSION_BUILD_42` is 42.0): the one taken is the one stored with
 /// `putstatic` into the field named `gameVersion`, within a few bytes after the `new`.
-fn core_class_game_version(b: &[u8]) -> Option<u32> {
+fn core_class_build(b: &[u8]) -> Option<(u32, Option<u32>)> {
     let pool = ConstantPool::read(b)?;
     let class_index = pool.class_named("zombie/core/GameVersion")?;
     let [hi, lo] = class_index.to_be_bytes();
@@ -501,13 +529,19 @@ fn core_class_game_version(b: &[u8]) -> Option<u32> {
             return None;
         }
         let (major, n) = pushed_int(b, i + 4)?;
-        let (minor, _) = pushed_int(b, i + 4 + n)?;
+        let (minor, m) = pushed_int(b, i + 4 + n)?;
+        let patch = pushed_int(b, i + 4 + n + m).map(|p| p.0).filter(|p| *p <= 999);
         // invokespecial <init> then putstatic gameVersion, after the constructor's other arguments.
         let stored = (i + 4..(i + 24).min(b.len().saturating_sub(2))).any(|j| {
             b[j] == 0xb3 && pool.field_name(u16::from_be_bytes([b[j + 1], b[j + 2]])) == Some("gameVersion")
         });
-        (stored && (41..=99).contains(&major) && minor <= 999).then_some(major * 1000 + minor)
+        (stored && (41..=99).contains(&major) && minor <= 999).then_some((major * 1000 + minor, patch))
     })
+}
+
+#[cfg(test)]
+fn core_class_game_version(b: &[u8]) -> Option<u32> {
+    core_class_build(b).map(|p| p.0)
 }
 
 /// The parts of a class file's constant pool needed above: Utf8 texts, Class and Fieldref
@@ -578,12 +612,16 @@ impl ConstantPool {
 /// and reads its mod.info, falling back to `common/mod.info`; the mod root is never read.
 /// Build 41 reads only the root mod.info. An unknown build behaves like the newest one.
 pub fn select_mod_info_for_build(mod_root: &Path, game_version: Option<u32>) -> Option<PathBuf> {
+    select_mod_info_from_entries(mod_root, game_version, None)
+}
+
+pub(crate) fn select_mod_info_from_entries(mod_root: &Path, game_version: Option<u32>, names: Option<&[String]>) -> Option<PathBuf> {
     let game = game_version.unwrap_or(u32::MAX);
     if game < MIN_VERSION_DIR {
         let root = mod_root.join("mod.info");
         return root.is_file().then_some(root);
     }
-    let version_dir = version_dir_for_build(mod_root, game);
+    let version_dir = version_dir_for_build(mod_root, game, names);
     [version_dir.join("mod.info"), mod_root.join("common").join("mod.info")]
         .into_iter()
         .find(|p| p.is_file())
@@ -596,7 +634,7 @@ pub fn media_layers_for_build(mod_root: &Path, game_version: Option<u32>) -> Vec
     if game < MIN_VERSION_DIR {
         return vec![mod_root.to_path_buf()];
     }
-    vec![mod_root.join("common"), version_dir_for_build(mod_root, game)]
+    vec![mod_root.join("common"), version_dir_for_build(mod_root, game, None)]
         .into_iter()
         .filter(|d| d.is_dir())
         .collect()
@@ -604,18 +642,25 @@ pub fn media_layers_for_build(mod_root: &Path, game_version: Option<u32>) -> Vec
 
 /// ZomboidFileSystem.getModVersionDirName: the highest version folder between 42.0 and the build
 /// (default "42.0"), whether or not it holds a mod.info.
-fn version_dir_for_build(mod_root: &Path, game: u32) -> PathBuf {
+fn version_dir_for_build(mod_root: &Path, game: u32, names: Option<&[String]>) -> PathBuf {
     let mut best_name = "42.0".to_string();
     let mut best = MIN_VERSION_DIR;
-    if let Ok(entries) = fs::read_dir(mod_root) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if let Some(v) = version_dir_int(&name) {
-                if v >= best && v <= game {
-                    best = v;
-                    best_name = name;
-                }
+    let mut consider = |name: &str| {
+        if let Some(v) = version_dir_int(name) {
+            if v >= best && v <= game {
+                best = v;
+                best_name.clear();
+                best_name.push_str(name);
             }
+        }
+    };
+    if let Some(names) = names {
+        for name in names {
+            consider(name);
+        }
+    } else if let Ok(entries) = fs::read_dir(mod_root) {
+        for entry in entries.flatten() {
+            consider(&entry.file_name().to_string_lossy());
         }
     }
     mod_root.join(best_name)
@@ -1163,6 +1208,8 @@ mod jar_version_tests {
 
     #[test]
     fn the_jar_version_is_the_game_version_core_builds() {
+        let patched = class_with("zombie/core/GameVersion", &build(&[0x10, 42], &[0x10, 23, 0x05], 5));
+        assert_eq!(core_class_build(&patched), Some((42_023, Some(2))));
         // VERSION_BUILD_42 = 42.0 first, then gameVersion = 42.22: the second one counts.
         let mut code = build(&[0x10, 42], &[0x03], 8);
         code.extend(build(&[0x10, 42], &[0x10, 22], 5));

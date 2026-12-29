@@ -7,11 +7,6 @@
 //! the last word, silently. That is the same question the script definitions raise, and it goes
 //! to the same places: a row in Mod Health and a conflict in the Merger, whose saved file lands
 //! in the Studio package, which loads last of all.
-//!
-//! Keys: the game reads `ItemName`, `Recipes` and `EvolvedRecipeName` keys bare (`Base.Axe`) and
-//! the other categories with the category in front (`ContextMenu_Foo`); mods write both forms
-//! and both are read, so a key is compared with the category prefix stripped and written back
-//! the way the winning mod wrote it.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -35,7 +30,6 @@ pub struct TranslationFile {
 pub struct TranslationConflict {
     pub lang: String,
     pub category: String,
-    /// The key with the category prefix stripped, as compared.
     pub key: String,
     pub mod_ids: Vec<String>,
     pub mods: Vec<String>,
@@ -43,18 +37,6 @@ pub struct TranslationConflict {
     /// Each mod's key as it wrote it, and its text, in the same order.
     pub written_keys: Vec<String>,
     pub values: Vec<String>,
-}
-
-/// `ItemName_EN.json` and `ItemName.json` are both the ItemName category.
-pub fn category_of(file_stem: &str, lang: &str) -> String {
-    let suffix = format!("_{}", lang);
-    file_stem.strip_suffix(&suffix).unwrap_or(file_stem).to_string()
-}
-
-/// The key as compared: `ContextMenu_Foo` and `Foo` are one key in ContextMenu.
-pub fn bare_key(key: &str, category: &str) -> String {
-    let prefix = format!("{}_", category);
-    key.strip_prefix(&prefix).unwrap_or(key).to_string()
 }
 
 /// Reads one translation JSON: a flat object of strings; anything else is skipped.
@@ -90,7 +72,7 @@ pub fn files_of_mod_in(mod_id: &str, mod_name: &str, root: &Path, game_version: 
             let stem = path.file_stem().and_then(|n| n.to_str()).unwrap_or("");
             // Mod.json names and describes the mod it sits in; every mod has one and they never
             // compete.
-            if category_of(stem, &lang).eq_ignore_ascii_case("Mod") {
+            if stem.eq_ignore_ascii_case("Mod") || stem.to_ascii_uppercase().ends_with(&format!("_{lang}")) {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(path) else { continue };
@@ -102,7 +84,7 @@ pub fn files_of_mod_in(mod_id: &str, mod_name: &str, root: &Path, game_version: 
                 mod_id: mod_id.to_string(),
                 mod_name: mod_name.to_string(),
                 lang: lang.clone(),
-                category: category_of(stem, &lang),
+                category: stem.to_owned(),
                 absolute_path: path.to_string_lossy().to_string(),
                 entries,
             });
@@ -115,14 +97,16 @@ pub fn files_of_mod_in(mod_id: &str, mod_name: &str, root: &Path, game_version: 
 /// twice is no conflict; a mod's own version folder replacing its `common/` copy is already
 /// settled by the layers. Sorted by language, category, key.
 pub fn conflicts_in(files: &[TranslationFile]) -> Vec<TranslationConflict> {
-    // (lang, category, bare key) -> (mod_id, mod_name, file, written key, text), first write per mod wins.
     let mut by_key: BTreeMap<(String, String, String), Vec<(String, String, String, String, String)>> = BTreeMap::new();
     for f in files {
         for (written, text) in &f.entries {
-            let k = (f.lang.clone(), f.category.clone(), bare_key(written, &f.category));
-            let list = by_key.entry(k).or_default();
-            if list.iter().any(|(id, ..)| id == &f.mod_id) {
+            if text.is_empty() {
                 continue;
+            }
+            let k = (f.lang.clone(), f.category.clone(), written.clone());
+            let list = by_key.entry(k).or_default();
+            if let Some(i) = list.iter().position(|(id, ..)| id == &f.mod_id) {
+                list.remove(i);
             }
             list.push((f.mod_id.clone(), f.mod_name.clone(), f.absolute_path.clone(), written.clone(), text.clone()));
         }
@@ -159,7 +143,7 @@ fn cached_files_of_mod(m: &crate::catalog::CatalogMod, game: Option<u32>, only_l
         }
     }
     // Kept on disk from an earlier start (mod_cache), until Steam updates the mod.
-    let disk_key = crate::mod_cache::workshop_key(m, &format!("translations {:?} {:?}", game, only_lang.map(str::to_uppercase)));
+    let disk_key = crate::mod_cache::workshop_key(m, &format!("translations-v2 {:?} {:?}", game, only_lang.map(str::to_uppercase)));
     let files = match disk_key.as_deref().and_then(|k| crate::mod_cache::load::<Vec<TranslationFile>>("translations", k)) {
         Some(found) => found,
         None => {
@@ -343,20 +327,34 @@ mod tests {
     }
 
     #[test]
-    fn categories_and_keys_are_read_in_both_forms() {
-        assert_eq!(category_of("ItemName_EN", "EN"), "ItemName");
-        assert_eq!(category_of("ItemName", "EN"), "ItemName");
-        assert_eq!(bare_key("ContextMenu_Foo", "ContextMenu"), "Foo");
-        assert_eq!(bare_key("Base.Axe", "ItemName"), "Base.Axe");
+    fn only_literal_translation_keys_can_collide() {
+        assert!(conflicts_in(&[
+            file("A", "EN", "ContextMenu", &[("Foo", "One")]),
+            file("B", "EN", "ContextMenu", &[("ContextMenu_Foo", "Two")]),
+        ]).is_empty());
         assert_eq!(parse_entries(r#"{"a": "b", "n": 1, "o": {}}"#), vec![("a".to_string(), "b".to_string())]);
         assert!(parse_entries("not json").is_empty());
+    }
+
+    #[test]
+    fn the_last_nonempty_value_and_its_source_survive_layering() {
+        let common = file("A", "EN", "ItemName", &[("Cup", "Old"), ("Saw", "Keep")]);
+        let mut version = file("A", "EN", "ItemName", &[("Cup", "New"), ("Saw", "")]);
+        version.absolute_path = "/A/42/EN/ItemName.json".into();
+        let other = file("B", "EN", "ItemName", &[("Cup", "Other"), ("Saw", "Keep")]);
+        let empty = file("C", "EN", "ItemName", &[("Cup", "")]);
+        let result = conflicts_in(&[common, version, other, empty]);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].values, ["New", "Other"]);
+        assert_eq!(result[0].absolute_files[0], "/A/42/EN/ItemName.json");
+        assert_eq!(result[0].mod_ids, ["A", "B"]);
     }
 
     #[test]
     fn only_different_words_for_the_same_key_are_a_conflict_and_the_last_mod_wins_in_the_proposal() {
         let files = vec![
             file("A", "EN", "ItemName", &[("Base.Axe", "Axe"), ("Base.Saw", "Saw")]),
-            file("B", "EN", "ItemName", &[("ItemName_Base.Axe", "Hatchet"), ("Base.Saw", "Saw"), ("Base.Pan", "Pan")]),
+            file("B", "EN", "ItemName", &[("Base.Axe", "Hatchet"), ("Base.Saw", "Saw"), ("Base.Pan", "Pan")]),
             file("C", "FR", "ItemName", &[("Base.Axe", "Hache")]),
         ];
         let conflicts = conflicts_in(&files);
@@ -364,14 +362,14 @@ mod tests {
         let c = &conflicts[0];
         assert_eq!((c.lang.as_str(), c.category.as_str(), c.key.as_str()), ("EN", "ItemName", "Base.Axe"));
         assert_eq!(c.values, vec!["Axe", "Hatchet"]);
-        assert_eq!(c.written_keys, vec!["Base.Axe", "ItemName_Base.Axe"], "each mod's key as it wrote it");
+        assert_eq!(c.written_keys, vec!["Base.Axe", "Base.Axe"], "each mod's key as it wrote it");
         let merger = as_merger_conflicts(&conflicts, &Default::default());
         assert_eq!(merger.len(), 1);
         assert_eq!(merger[0].relative_path, "media/lua/shared/Translate/EN/ItemName.json");
         assert_eq!(merger[0].file_type, "TRANSLATION");
         assert_eq!(merger[0].competing_files.len(), 2);
         assert!(merger[0].competing_files[0].content.contains("\"Base.Axe\": \"Axe\""));
-        assert!(merger[0].auto_ast_output.contains("\"ItemName_Base.Axe\": \"Hatchet\""), "{}", merger[0].auto_ast_output);
+        assert!(merger[0].auto_ast_output.contains("\"Base.Axe\": \"Hatchet\""), "{}", merger[0].auto_ast_output);
         assert!(merger[0].strategy.contains("B has the last word"), "{}", merger[0].strategy);
         assert_eq!(merge_state(None, "EN", "ItemName", &[]), "pending");
     }

@@ -7,10 +7,13 @@ import { installMusic } from './services/music';
 import { QuickSearch } from './components/quick/QuickSearch';
 import { HELP_REVEAL_EVENT } from './components/common/helpPlaces';
 import { goTo } from './components/common/goTo';
+import { watchGuardianLive } from './components/guardianLive/live';
 import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { ActiveTab, VfsConflict, ModInfo, TranslatedErrorCard, AppProfile, ModErrorStat, HealthIssue, AuthorLink, profileMembers, PZServerConfig } from './types';
 import { fixReach, reachLines } from './utils/fixReach';
 import { pickCollectionMods } from './utils/collectionPick';
+import { getWins, winMinimise } from './services/windows';
+import { doctorFixRecorder } from './components/health/useHealthFixes';
 import { Doctor } from './components/doctor/Doctor';
 import { ask, askText, inform } from './components/common/ask';
 
@@ -70,6 +73,7 @@ import { StartNote, StartNoteData } from './components/hub/StartNote';
 import { SimpleOffer } from './components/layout/SimpleOffer';
 import { KeptVersionsOffer } from './components/layout/KeptVersionsOffer';
 import { StudioHomeOffer } from './components/studioHome/StudioHomeOffer';
+import { Companion } from './components/doctor/Companion';
 import { useDeveloper } from './hooks/useDeveloper';
 import { useUiMode } from './hooks/useUiMode';
 import { useRunStateAttrs } from './hooks/useRunState';
@@ -115,6 +119,7 @@ export const App: React.FC = () => {
   const [uiMode] = useUiMode();
   const [conflicts, setConflicts] = useState<VfsConflict[]>([]);
   const [mods, setMods] = useState<ModInfo[]>([]);
+  const [modDrafts] = useState(() => new Map<string, import('./components/dev/DeveloperModule').NewModForm>());
   const [activeProfile, setActiveProfile] = useState<AppProfile | null>(null);
   // Work layouts can be kept per profile.
   useEffect(() => setLayoutProfile(activeProfile?.id ?? null), [activeProfile?.id]);
@@ -142,6 +147,7 @@ export const App: React.FC = () => {
 
   // Game-exact health check of the active list, shared by Mod List, Mod Health and the sidebar.
   const health = useModHealth(paths, mods);
+  useEffect(() => watchGuardianLive(paths.is_valid ? paths.user_zomboid_dir : '', activeProfile?.id), [paths.is_valid, paths.user_zomboid_dir, activeProfile?.id]);
   // html[data-game] / html[data-server]: where the game and the server are, for the looks.
   useRunStateAttrs(paths);
 
@@ -423,6 +429,11 @@ export const App: React.FC = () => {
     }
   };
 
+  const refreshDoctorProfile = async () => {
+    await handleRefreshMods();
+    await refreshActiveProfile();
+  };
+
   const { autoMergeResultModal, setAutoMergeResultModal, handleRescan, handleLoadMockups, handleUpdatePatch, handleAutoMergeAll, handleOptimizeAndResolve, handleResolveConflict } = usePatchActions({
     paths, conflicts, setConflicts, openedPackageFolder, setOpenedPackageFolder, setMods, health, handleRefreshMods,
   });
@@ -603,6 +614,15 @@ export const App: React.FC = () => {
     show('HEALTH');
   };
   const showHealthTab = (tab: HealthTab) => show('HEALTH', tab);
+  useEffect(() => {
+    const open = (event: Event) => {
+      if ((event as CustomEvent).detail?.userZomboidDir !== paths.user_zomboid_dir) return;
+      setHealthFocus(null);
+      show('HEALTH', 'home', 'health.guardianScan');
+    };
+    window.addEventListener('pzms:guardian-open', open);
+    return () => window.removeEventListener('pzms:guardian-open', open);
+  });
   /** The Hub asked Profiles to open its new-profile form with these mods. */
   const [profileCreate, setProfileCreate] = useState<{ start: 'current' | 'none'; at: number } | null>(null);
   // Favorites at hand in the sidebar: the star is one list, shown against the active profile.
@@ -661,10 +681,10 @@ export const App: React.FC = () => {
     gameBuild: health.report?.game_version ?? null,
     batches: downloadBatches,
     onStopWaiting: stopWaiting,
-    // Simple has no Monitor or Servers: the game opens Diagnostics' live tab, the server only says it runs.
+
     onOpenGame: () => {
       if (uiMode === 'simple') {
-        showHealthTab('live');
+        void goTo({ screen: 'MONITOR', sub: 'gameLive' });
         return;
       }
       setLiveFocus(Date.now());
@@ -709,7 +729,7 @@ export const App: React.FC = () => {
           showHealthTab('home');
         }}
         onOpenPerformance={() => {
-          showHealthTab('live');
+          void goTo({ screen: 'MONITOR', sub: 'gameLive' });
         }}
       />
       <Taskbar where="top" {...taskbarProps} />
@@ -870,13 +890,13 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'SERVERS' && (
-            <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
+            <div className="pz-renew flex-1 flex flex-col min-h-0 overflow-y-auto p-6 gap-4 font-sans">
               <PageHeader
                 icon={<Server className="w-5 h-5 text-purple-400 shrink-0" aria-hidden="true" />}
                 title={i18next.t('nav.servers')}
                 blurb={i18next.t(`join.blurb_${serversView}`)}
               />
-              <div role="tablist" className="flex flex-wrap items-center gap-1.5">
+              <div role="tablist" className="pz-tabs">
                 {(['PUBLIC', 'MINE', 'HOST'] as const).map((k) => {
                   const Icon = k === 'PUBLIC' ? Globe : k === 'MINE' ? Star : Server;
                   return (
@@ -944,12 +964,13 @@ export const App: React.FC = () => {
               checking={health.checking}
               checkStage={health.stage}
               onRecheck={health.recheck}
+              onRefreshCards={health.refreshCards}
               checkedAt={health.checkedAt}
               changes={health.changes}
               focusIssue={healthFocus}
               onFocusHandled={() => setHealthFocus(null)}
               onApplyModList={handleReorderMods}
-              onModsChanged={handleRefreshMods}
+              onModsChanged={refreshDoctorProfile}
               onOpenMerger={(relativePath) => {
                 setMergerFocusPath(relativePath);
                 show('MERGER');
@@ -962,6 +983,10 @@ export const App: React.FC = () => {
               onShowInModList={showMod}
               onToggleMod={handleToggleMod}
               onOpenPage={(page) => {
+                if (page === 'guardianLive') {
+                  void goTo({ screen: 'MONITOR', sub: 'guardianLive', target: 'monitor.guardianLive', quiet: true });
+                  return;
+                }
                 const tab: Record<string, ActiveTab> = { profiles: 'PROFILES', saves: 'SAVES', monitor: 'MONITOR', 'mod-list': 'MOD_LIST', health: 'HEALTH', browse: 'BROWSE', maps: 'MAPS', merger: 'MERGER', servers: 'SERVERS', settings: 'SETTINGS', 'whats-new': 'WHATS_NEW', developer: 'DEVELOPER', downloads: 'DOWNLOADS' };
                 if (tab[page]) show(tab[page]);
               }}
@@ -970,34 +995,6 @@ export const App: React.FC = () => {
                 show('SERVERS');
               }}
               errorCards={errorCards}
-              doctor={
-                <Doctor
-                  paths={paths}
-                  issues={health.report?.issues ?? []}
-                  cards={errorCards}
-                  nameOf={(id) => mods.find((m) => m.mod_id === id)?.name ?? id}
-                  mods={mods}
-                  handlers={{
-                    onShowInModList: showMod,
-                    onToggleMod: handleToggleMod,
-                    onModsChanged: handleRefreshMods,
-                  }}
-                  embedded
-                  onGoIssue={showIssue}
-                  onSwitchOffMod={async (modName) => {
-                    const target = mods.find((m) => m.name === modName || m.mod_id === modName);
-                    if (!target || !target.enabled) {
-                      void inform(i18next.t('app.switchOff.gone', { name: modName }));
-                      return;
-                }
-                if ((await ask(i18next.t('app.switchOff.confirm', { name: target.name })))) handleToggleMod(target.mod_id);
-              }}
-              onGoMonitor={() => show('MONITOR')}
-              onGoPerformance={() => showHealthTab('memory')}
-              onGoAudit={() => showHealthTab('audit')}
-              onRecheck={() => void health.recheck()}
-            />
-              }
             />
           )}
 
@@ -1032,9 +1029,7 @@ export const App: React.FC = () => {
           {activeTab === 'MONITOR' && (
             <SandboxModule
               paths={paths}
-              onShowPerformance={() => {
-                showHealthTab('live');
-              }}
+              onShowPerformance={() => showHealthTab('performance')}
               profileName={activeProfile?.name ?? null}
               mods={mods}
               onRefreshMods={handleRefreshMods}
@@ -1073,6 +1068,9 @@ export const App: React.FC = () => {
 
           {activeTab === 'DEVELOPER' && (
             <DeveloperModule
+              key={JSON.stringify([paths.user_zomboid_dir,activeProfile?.id])}
+              scope={JSON.stringify([paths.user_zomboid_dir,activeProfile?.id])}
+              draftsByProfile={modDrafts}
               paths={paths}
               mods={mods}
               catalogById={health.catalogById}
@@ -1103,6 +1101,53 @@ export const App: React.FC = () => {
           paths,
           mods,
           profiles,
+          companion: <Companion
+              symptoms={
+                <Doctor
+                  paths={paths}
+                  issues={health.report?.issues ?? []}
+                  cards={errorCards}
+                  nameOf={(id) => mods.find((m) => m.mod_id === id)?.name ?? id}
+                  mods={mods}
+                  key={activeProfile?.id}
+                  handlers={{
+                    scope: activeProfile ? { id: activeProfile.id, dir: paths.user_zomboid_dir, name: activeProfile.name } : undefined,
+                    onShowInModList: showMod,
+                    onToggleMod: handleToggleMod,
+                    onModsChanged: refreshDoctorProfile,
+                  }}
+                  embedded
+                  onClose={() => { const win = getWins().wins.find(w => w.kind === 'doctor'); if (win) winMinimise(win.id); }}
+                  onGoIssue={showIssue}
+                  onSwitchOffMod={async (modName) => {
+                    const targets = mods.filter(m => m.enabled && (m.name === modName || m.mod_id === modName));
+                    if (!activeProfile || targets.length !== 1) {
+                      await inform(i18next.t('execution.manualMod'));
+                      return false;
+                    }
+                    try {
+                      const { toggleDoctor } = await import('./components/doctor/doctorActions');
+                      return !!await toggleDoctor(i18next.t, { id: activeProfile.id, name: activeProfile.name, dir: paths.user_zomboid_dir }, mods, targets[0].mod_id, false, refreshDoctorProfile);
+                    } catch (e) {
+                      await inform(e instanceof Error ? e.message : String(e));
+                      return false;
+                    }
+                  }}
+              onGoMonitor={() => show('MONITOR')}
+              onGoPerformance={(target) => showHealthTab(target ?? 'performance')}
+              onGoAudit={() => showHealthTab('audit')}
+              onRecheck={() => void health.recheck()}
+            />
+              }
+              cards={errorCards}
+              onToggleMod={handleToggleMod}
+              monitor={() => show('MONITOR')}
+              recheck={health.recheck}
+              execution={activeProfile ? { id: activeProfile.id, name: activeProfile.name, dir: paths.user_zomboid_dir, done: async ({fixes, issues}) => {
+                doctorFixRecorder(paths).noteFixes(fixes, issues);
+                await refreshDoctorProfile();
+              } } : undefined}
+              key={JSON.stringify([paths.user_zomboid_dir, activeProfile?.id])} tab={activeTab} developer={developerEnabled} profile={activeProfile} paths={paths} mods={mods} healthReport={health.report} checking={health.checking} inspect={showIssue} onShowInModList={showMod} onModsChanged={refreshDoctorProfile} onOpenSection={section => show('HEALTH', section === 'mods' ? 'problems' : section === 'game' ? 'performance' : 'server')} />,
           catalog: health.catalog,
           catalogById: health.catalogById,
           healthIssues: health.report?.issues ?? null,

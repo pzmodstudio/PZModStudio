@@ -1,0 +1,42 @@
+.pz-refuge-scene .rf-object{position:absolute;color:#ffe0a1;filter:drop-shadow(.15cqw .28cqw .24cqw #120701bd);font:bold .86cqw/1.1 Consolas,monospace;z-index:4;user-select:none}
+.rf-object button{color:inherit;cursor:pointer}
+.rf-object button:disabled{opacity:.45;cursor:default}
+.rf-object :is(button,[role=slider]):focus-visible{outline:.16cqw solid #ffdc79;outline-offset:.08cqw}
+.rf-object button:enabled:hover{filter:brightness(1.4)}
+.rf-object button svg{width:1.1cqw;height:1.1cqw}
+.rf-object .rf-enlarge{position:absolute;top:0;right:0;padding:.38cqw;background:#21170d;border-radius:50%;border:1px solid #ab8655}
+.rf-object[data-enlarged=true]{z-index:20;transform:scale(2.1);box-shadow:0 .4cqw 1.6cqw #110800}
+.rf-radio{left:40.8%;top:66%;width:16.3%;height:14.2%;border-radius:.65cqw}
+.rf-radio[data-enlarged=true]{background:#2a1d12 url(/survival/refugio.webp) 48.745% 76.923%/613.497% 704.225%}
+.rf-radio .rf-enlarge{left:5%;top:10%;right:auto}
+.rf-radio .rf-player{position:absolute;inset:0;display:flex;align-items:flex-end;gap:.08cqw;padding:0 0 .76cqw .52cqw}
+.rf-player>svg{display:none}
+.rf-radio .rf-player>div{position:absolute;left:43%;top:7%;width:52%;height:35%;border:.16cqw ridge #78502d;background:#2a180a;text-align:center;padding:.18cqw;overflow:hidden;box-shadow:inset 0 0 .6cqw #000}
+.rf-radio .rf-player>div>div{font:bold .78cqw/1.32 monospace;color:#ffd48c;text-shadow:0 0 .25cqw #d38429}
+.rf-radio .rf-player>div>div+div{font-size:.59cqw;white-space:nowrap}
+.rf-radio .rf-player button,.rf-plank button{width:2cqw;height:2cqw;display:grid;place-items:center;border-radius:.22cqw;border:1px outset #826041;background:linear-gradient(#59402d,#24160d)}
+.rf-radio .rf-player button[aria-pressed=true]{background:#753708;box-shadow:inset 0 0 .4cqw #ffb744}
+.rf-radio .rf-dial,.rf-radio .rf-mute{display:grid;place-items:center;position:absolute;left:45%;top:47%;border-radius:50%;width:3.1cqw;height:3.1cqw;background:radial-gradient(circle at 38% 30%,#503626,#231c17 55%,#110e0a 60%,#b48249 66%,#4a290c 71%);box-shadow:.12cqw .21cqw .2cqw #000a}
+.rf-radio .rf-dial{left:72.4%;touch-action:none;cursor:ns-resize}
+.rf-dial i{position:absolute;inset:.1cqw;background:linear-gradient(#ffcb80,#ffcb80) center top/.17cqw .63cqw no-repeat}
+.rf-object.rf-box{left:2%;top:68%;width:18.7%;height:26%;transform-origin:left bottom}
+.rf-box[data-enlarged=true]{background:linear-gradient(10deg,#241307,#180e09dd);border-radius:.5cqw}
+.rf-box .rf-enlarge{right:-3%;top:2%;z-index:8}
+.rf-records{position:absolute;bottom:23%;width:100%;height:72%}
+.rf-records .rf-sleeve{position:absolute;bottom:0;width:19%;height:85%;left:0;--tilt:-10deg;--ink:#8a3821;overflow:visible}
+.rf-records .rf-sleeve:nth-child(2){left:19%;bottom:6%;--tilt:-4deg;--ink:#325150}
+.rf-records .rf-sleeve:nth-child(3){left:38%;bottom:4%;--tilt:4deg;--ink:#a77435}
+.rf-records .rf-sleeve:nth-child(4){left:57%;bottom:-2%;--tilt:8deg;--ink:#4a3434}
+.rf-records .rf-sleeve:last-child{width:41%}
+.rf-sleeve span{pointer-events:none;position:absolute;left:0;bottom:4%;width:7.55cqw;aspect-ratio:1;transform:rotate(var(--tilt))}
+.rf-sleeve span:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(130deg,#e2b26a55,transparent 55%),var(--ink);border:.13cqw solid #c2a174;box-shadow:-.16cqw .12cqw .35cqw #100804}
+.rf-sleeve i{position:absolute;inset:-31% 0 31%;border-radius:50%;z-index:-2;background:radial-gradient(circle,#24130a 2%,#d48746 3% 21%,transparent 22%),repeating-radial-gradient(circle,#383535 0,#100e0e .16cqw),#191616;box-shadow:0 0 .3cqw black}
+.rf-sleeve img{width:100%;height:100%;object-fit:cover;filter:sepia(.23)}
+.rf-sleeve strong{position:absolute;inset:auto 0 8%;padding:.35cqw;color:#ffe9b6;background:#160e09dc;font:bold .8cqw/1.1 Georgia,serif;overflow-wrap:anywhere}
+.rf-sleeve strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.rf-sleeve i+strong{bottom:auto;top:12%}
+.rf-sleeve i:after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -48deg,transparent,#dec59c55 12%,transparent 23%,transparent 55%,#dec59c55 65%,transparent 78%)}
+.rf-records .rf-sleeve:is(:hover,:focus-visible){z-index:6}
+.rf-records .rf-sleeve:is(:hover,:focus-visible) span{transform:translateY(-26%) scale(1.09)}
+.rf-plank{position:absolute;bottom:0;width:99%;height:29%;display:flex;align-items:center;justify-content:space-around;text-align:center;color:#f8d7a2;transform:rotate(-1deg);background:linear-gradient(0deg,#231204cc,#573419aa),repeating-linear-gradient(2deg,#4e2c16aa 0,#96643c88 .28cqw);border-block:.17cqw ridge #80512b;text-shadow:1px 1px #150900}
+@media(prefers-reduced-motion:no-preference){.rf-object,.rf-records .rf-sleeve span{transition:transform .17s ease-out}}

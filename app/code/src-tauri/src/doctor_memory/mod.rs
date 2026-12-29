@@ -144,7 +144,7 @@ pub mod feedback {
         if target.kind.is_empty() {
             return Err("target.kind is required".to_string());
         }
-        let sessions = evidence(l, &target);
+        let sessions = if target.kind == "observation" { target.extra.get("session").cloned().into_iter().collect() } else { evidence(l, &target) };
         Ok(Feedback { at, target, answer: answer.to_string(), sessions, app_version: env!("CARGO_PKG_VERSION").to_string() })
     }
 
@@ -425,7 +425,7 @@ pub mod lessons {
             .filter(|o| o.fix.mod_id == i.mod_id && o.verdict == "worked" && o.fix.key.as_ref().is_none_or(|k| *k == i.key))
             .max_by_key(|o| o.fix.at)
             .map(|o| o.fix.action.clone());
-        let player = player_of(feedback, |f| f.target.kind != "fix" && f.target.mod_id == i.mod_id && f.target.key.as_deref() == Some(i.key.as_str()));
+        let player = player_of(feedback, |f| !matches!(f.target.kind.as_str(), "fix" | "observation") && f.target.mod_id == i.mod_id && f.target.key.as_deref() == Some(i.key.as_str()));
         let verdict = if i.closed { "stopped" } else { "fails" };
         let text = match verdict {
             "stopped" => format!("{} to {}: {} failed with \"{}\"; then it stopped.", day(i.first_seen), day(i.last_seen), i.mod_id, i.title),
@@ -564,6 +564,9 @@ mod tests {
         assert_eq!(f.app_version, env!("CARGO_PKG_VERSION"));
         let card = feedback::make(&l, target("card", Some("not-a-learned-key")), "yes", 1).unwrap();
         assert_eq!(card.sessions, vec!["client|3", "client|2"]);
+        let observation = feedback::make(&l, target("observation", Some("k1")), "yes", 2).unwrap();
+        assert!(observation.sessions.is_empty());
+        assert_ne!(observation.target.id(), f.target.id());
         let none = feedback::make(&l, Target { kind: "suspect".into(), mod_id: "Gone".into(), ..Target::default() }, "no", 1).unwrap();
         assert_eq!(none.sessions.len(), 4);
     }

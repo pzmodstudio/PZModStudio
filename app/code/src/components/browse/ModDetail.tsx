@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Download, ExternalLink, FileArchive, Heart, Languages, Layers, ListOrdered, Loader2, MessageSquare, Newspaper, Play, Plus, Trash2, Users, X } from 'lucide-react';
 import { AuthorLink, DownloadOrigin, NexusMod, NexusModDetails, Translation, WorkshopComment, WorkshopInstallState, WorkshopItem, WorkshopItemDetails, WorkshopLookup } from '../../types';
 import { DownloadBadge, GroupDownloadBadge } from '../common/DownloadBadge';
+import { GuardianScanButton } from '../health/GuardianScan';
 import { TRANSLATION_SERVICES, appLanguage, languageName, scriptLanguage, translateErrorText } from '../../utils/language';
 import { SupportLinks } from '../common/SupportLinks';
 import { TauriService, reportBackendError } from '../../services/tauri';
@@ -455,7 +456,8 @@ const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } &
     <DetailLayout
       title={translatedTitle ?? originalTitle}
       subtitle={translatedTitle ? [originalTitle, by].filter(Boolean).join(' · ') : by}
-      chips={<>{keep && <StarButton keep={keep} target={{ workshop_id: target.id, name: item?.title ?? i18next.t('browse.detail.workshopItem', { id: target.id }), installedModIds: installed }} />}{installed.length > 0 && <InstalledChip />}<UpdateChips state={stateByItem.get(target.id)} />{item && <BuildChips builds={item.builds} source={i18next.t('browse.card.workshopSource')} />}</>}
+      chips={<>{keep && <StarButton keep={keep} target={{ workshop_id: target.id, name: item?.title ?? i18next.t('browse.detail.workshopItem', { id: target.id }), installedModIds: installed }} />}{installed.length > 0 && <InstalledChip />}<UpdateChips state={stateByItem.get(target.id)} />{item && <BuildChips builds={item.builds} source={i18next.t('browse.card.workshopSource')} />}
+        {installed.length > 0 && <GuardianScanButton userZomboidDir={paths.user_zomboid_dir} workshopId={target.id}/>}</>}
       loading={loading}
       support={installed.length > 0
         ? <InstalledSupport paths={paths} modId={installed[0]} more={data?.item.support} />
@@ -469,7 +471,7 @@ const WorkshopDetail: React.FC<ModDetailProps & { target: { kind: 'workshop' } &
               <Description source={data?.description} fallback={item?.summary} title={item?.title} onTitle={setTranslatedTitle} />
               {data?.is_guide && <section className="space-y-3">
                 <h3 className="font-bold">{i18next.t('steamReader.guide')}</h3>
-                {!data.guide_sections?.length && <p>{i18next.t('steamReader.missing')}</p>}
+                {!data.guide_sections?.length && <p role="status">{i18next.t(`steamReader.${data.guide_issue ?? 'missing'}`)}</p>}
                 {data.guide_sections?.map(([title, body], index) => <details key={index} open={index === 0}>
                   <summary className="cursor-pointer font-semibold">{title || index + 1}</summary>
                   <p className="my-3 whitespace-pre-wrap select-text break-words leading-6">{body}</p>
@@ -555,7 +557,8 @@ const NexusDetail: React.FC<ModDetailProps & { target: { kind: 'nexus' } & Detai
     <DetailLayout
       title={translatedTitle ?? originalTitle}
       subtitle={translatedTitle ? [originalTitle, by].filter(Boolean).join(' · ') : by}
-      chips={<>{keep && <StarButton keep={keep} target={{ nexus_id: target.modId, name: m?.name ?? i18next.t('browse.detail.nexusMod', { id: target.modId }), installedModIds: installed }} />}{installed.length > 0 && <InstalledChip />}{m && <BuildChips builds={m.build_hint ? m.build_hint.split('+') : []} source={i18next.t('browse.card.nexusSource')} />}{m?.category && <Chip className="border-orange-700/60 text-orange-300">{m.category}</Chip>}</>}
+      chips={<>{keep && <StarButton keep={keep} target={{ nexus_id: target.modId, name: m?.name ?? i18next.t('browse.detail.nexusMod', { id: target.modId }), installedModIds: installed }} />}{installed.length > 0 && <InstalledChip />}{m && <BuildChips builds={m.build_hint ? m.build_hint.split('+') : []} source={i18next.t('browse.card.nexusSource')} />}{m?.category && <Chip className="border-orange-700/60 text-orange-300">{m.category}</Chip>}
+        {installed.map(id=><GuardianScanButton key={id} userZomboidDir={paths.user_zomboid_dir} modId={id} label={installed.length>1?id:undefined}/>)}</>}
       loading={loading}
       support={installed.length > 0 ? <InstalledSupport paths={paths} modId={installed[0]} /> : undefined}
       main={

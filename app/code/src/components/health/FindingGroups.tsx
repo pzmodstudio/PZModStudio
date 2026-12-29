@@ -1,3 +1,4 @@
+import { caseLabels } from './caseLabels';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, ChevronDown, ChevronRight, Wand2 } from 'lucide-react';
@@ -36,6 +37,7 @@ export const FindingGroups: React.FC<{
   scope: string;
   data: DiagGroups;
   only?: DiagGroup[];
+  countRows: (issues: HealthIssue[]) => number;
   renderItems: (issues: HealthIssue[], state: IssueState, key: string) => React.ReactNode;
   renderWait?: (w: WaitCard) => React.ReactNode;
   calls?: React.ReactElement[];
@@ -45,14 +47,16 @@ export const FindingGroups: React.FC<{
   fixSafe?: FixSafe | null;
   isFolded: (key: string, group: DiagGroup) => boolean;
   onToggle: (key: string, group: DiagGroup) => void;
-}> = ({ scope, data, only, renderItems, renderWait, calls = [], fixed = [], fixedLabel, onUndo, fixSafe, isFolded, onToggle }) => {
-  const { t } = useTranslation();
+}> = ({ scope, data, only, countRows, renderItems, renderWait, calls = [], fixed = [], fixedLabel, onUndo, fixSafe, isFolded, onToggle }) => {
+  const { t, i18n } = useTranslation();
   return (
     <div data-object="finding-groups" className="flex flex-col gap-3">
       {(only ?? GROUP_ORDER).map((g) => {
         const state = STATE_OF_GROUP[g];
         const ghosts = g === 'handled' ? fixed : [];
         const extra = g === 'yourCall' ? calls : [];
+        const [cardsLabel, casesLabel] = caseLabels(i18n.language);
+        const cards = countRows(data.groups[g]) + ghosts.length + extra.length + (g === 'goodToKnow' ? data.waits.length : 0);
         const count = groupCount(data, g) + ghosts.length + extra.length;
         if (count === 0 && ghosts.length === 0) return null;
         const key = `${scope}:${state}`;
@@ -73,7 +77,7 @@ export const FindingGroups: React.FC<{
                 <StateIcon className={`w-4 h-4 mt-0.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
                 <span className="flex flex-col min-w-0">
                   <span className={`pz-section-title text-[13px] font-bold ${style.label}`}>
-                    {t(`health.state.${state}.title`)} ({count})
+                    {t(`health.state.${state}.title`)} <span className="text-xs font-normal">{cardsLabel} {cards} · {casesLabel} {count}</span>
                   </span>
                   <span className="pz-quiet text-[11px] text-slate-300">{t(`health.state.${state}.hint`)}</span>
                 </span>
@@ -89,7 +93,7 @@ export const FindingGroups: React.FC<{
               <>
                 {ghosts.map((c) => <FixedRow key={c.id} check={c} label={fixedLabel?.(c) ?? c.target.mod_id} onUndo={onUndo} />)}
                 {extra}
-                {g === 'yourCall' && renderWait && data.waits.map((w) => <React.Fragment key={w.modId}>{renderWait(w)}</React.Fragment>)}
+                {g === 'goodToKnow' && renderWait && data.waits.map((w) => <React.Fragment key={w.modId}>{renderWait(w)}</React.Fragment>)}
                 {data.groups[g].length > 0 && renderItems(data.groups[g], state, key)}
               </>
             )}

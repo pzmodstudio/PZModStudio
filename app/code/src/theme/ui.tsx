@@ -66,7 +66,7 @@ export const PageHeader: React.FC<{ icon?: React.ReactNode; title: React.ReactNo
   children,
   className = '',
 }) => (
-  <Panel data-menu-subject="banner" className={`px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
+  <Panel data-menu-subject="banner" className={`pz-workhead px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
     {icon}
     <h1 className="pz-page-title text-base font-bold text-slate-100">{title}</h1>
     {blurb && <span className="pz-subtitle text-[11px] text-slate-400">{blurb}</span>}

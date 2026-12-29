@@ -9,7 +9,7 @@ Tus partidas de Project Zomboid y sus copias de seguridad. El Studio hace copias
 
 ## Las partidas de cada perfil
 
-Cada perfil tiene sus propias partidas. Una partida pertenece al perfil que estaba activo la última vez que la jugaste con el Studio abierto; una partida jugada sin él pertenece a un perfil solo si los mods de ese perfil son exactamente los de la partida. Una partida nunca se pasa a otro perfil.
+La etiqueta de perfil ayuda a filtrar la lista. Solo se pueden cargar mundos disponibles en la carpeta actual del juego. Con el juego cerrado, cambiá de perfil para ver los mundos de otro perfil independiente.
 
 - Esta pantalla muestra las partidas del perfil activo. **Ver todas (N más)** agrega las de otros perfiles y las que no tienen perfil, cada una con la etiqueta **Perfil: <nombre>** o **Sin perfil**. **Solo las de <nombre>** vuelve a las partidas del perfil activo.
 - La partida de un servidor se muestra con su dirección (`ip:puerto`) y la etiqueta **Online**, y pertenece al perfil con el que entraste a ese servidor desde **Servidores** (el Link no corre en un servidor, así que el Studio se guía por su propia lista de servidores).

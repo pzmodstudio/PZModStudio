@@ -1,5 +1,5 @@
 use crate::platform::has_extension;
-use crate::sandbox::{self, launch_sandbox_and_watch, SandboxLaunchConfig};
+use crate::sandbox::{self, SandboxLaunchConfig};
 use crate::vfs::{self, StudioPaths};
 use crate::zomboid_folder::{self, zomboid_dir_of};
 use crate::{commit_guard, game_memory, live, resources, rules, server_manager, studio_link, zb_watermark};
@@ -8,9 +8,11 @@ use crate::{commit_guard, game_memory, live, resources, rules, server_manager, s
 pub fn launch_sandbox_cmd<R: tauri::Runtime>(
     app_handle: tauri::AppHandle<R>,
     mut config: SandboxLaunchConfig,
+    approved_java_only: Option<bool>,
+    review_java: Option<bool>,
 ) -> Result<u32, String> {
     config.pz_install_dir = vfs::trusted_install_dir();
-    launch_sandbox_and_watch(app_handle, config)
+    sandbox::launch_with_policy(app_handle, config, false, approved_java_only.unwrap_or(false), review_java.unwrap_or(false))
 }
 
 #[tauri::command]

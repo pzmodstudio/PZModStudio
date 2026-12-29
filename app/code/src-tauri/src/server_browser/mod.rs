@@ -117,6 +117,7 @@ pub fn public_servers(key: &str, search: &str, limit: u32) -> Result<Vec<PublicS
     }
     let query = vec![("key".to_string(), key.to_string()), ("filter".to_string(), filter), ("limit".to_string(), limit.clamp(1, 20000).to_string())];
     let body = crate::workshop::polite::fetch(crate::workshop::polite::Request::Get { url: LIST_URL, query: &query }, Duration::ZERO).map_err(|r| match r {
+        e @ crate::workshop::polite::Refusal::Unavailable(_) => e.say(),
         crate::workshop::polite::Refusal::Busy(s) => format!("Steam is limiting requests; try again in {} s.", s),
         crate::workshop::polite::Refusal::Pacing(s) => format!("The Studio is pacing its Steam requests; try again in {} s.", s),
         crate::workshop::polite::Refusal::Blocked(_) => "Steam is not answering this PC for now (403); try again later.".to_string(),

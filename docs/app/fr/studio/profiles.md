@@ -39,30 +39,30 @@ Si un mod du profil a besoin d'un agent Java dans le fichier de lancement du jeu
 
 Pendant une recherche du mod responsable (Centre de surveillance, **Trouver le mod responsable**), aucun autre profil ne peut être activé : arrêtez d'abord la recherche. Un seul changement à la fois : pendant qu'il a lieu, les boutons **Activer (1 clic)** attendent avec un indicateur qui tourne.
 
-## Isoler ce profil
+## Indépendant · Sauvegardes et réglages partagés
 
-**Isoler ce profil** garde à part, pour ce profil :
+Chaque nouveau profil a ses propres parties solo, options, commandes, réglages des mods et limite de mémoire. Les anciens profils conservent les données communes jusqu’à leur migration.
 
-- ses **sauvegardes** solo ;
-- les **options du jeu** : graphismes, son et touches ;
-- les **réglages des mods** : ce que chaque mod enregistre dans le dossier Zomboid (ses options, ses réglages, ses données).
+- **Dupliquer le profil**. Le jeu peut afficher à nouveau les écrans de premier lancement. Pour reprendre une configuration existante, dupliquez un profil avec ses mods, leur ordre et ses réglages. Sélectionnez les parties à copier, puis activez la copie quand vous le souhaitez.
+- **Copier depuis un autre profil**. Pour copier des réglages ou des parties vers un profil indépendant, activez d’abord un autre profil. Sur la fiche de destination, choisissez la source. Studio sauvegarde les réglages avant de les remplacer et garde séparément les parties de même nom.
+- **Sauvegarder et migrer…** Choisissez les parties à déplacer vers ce profil. Les autres restent partagées. Avant de déplacer les parties choisies, Studio sauvegarde le profil, les réglages partagés et toutes les parties solo partagées dans `Zomboid/PZModStudio_Backups/ProfileSettings`.
 
-Avec ce profil activé, le jeu n'utilise que les siens, et avec un autre profil ceux de l'autre (ou ceux partagés, quand l'autre n'est pas isolé). Quand vous l'isolez, vous choisissez quelles sauvegardes partagées il emporte ; le reste reste partagé. Les options et les réglages des mods commencent comme une **copie** de ceux que vous avez maintenant, donc le profil démarre exactement comme avant et les autres profils gardent les leurs.
+Fermez le jeu et les serveurs locaux avant de changer de profil. L’activation écrit la liste de mods dans Zomboid/mods/default.txt et rétablit les parties et réglages du profil. Les mods installés et les parties multijoueurs restent communs.
 
 Les **mods eux-mêmes sont les mêmes pour tous les profils** : ils ne sont ni copiés ni déplacés, et il n'y a rien à réinstaller. Un mod (ou une partie d'un mod) activé dans un profil et désactivé dans un autre fonctionne comme toujours. Les sauvegardes des serveurs (`Saves/Multiplayer`), les journaux du jeu, les serveurs, et les fichiers de l'app et du Link ne sont pas séparés non plus.
 
-Les grosses données qui ne sont pas des réglages ne sont pas copiées quand vous isolez un profil : un seul fichier de plus de 20 Mo ou un dossier de plus de 50 Mo (le cache d'un mod, des enregistrements ou des dumps) reste **partagé**, le même pour tous les profils à partir de là, si bien qu'isoler ne remplit jamais le disque. Les options et touches du jeu lui-même sont toujours copiées, quelle que soit leur taille. Ce qui est resté partagé est noté dans `Zomboid/PZModStudio_ProfileSavesShared.json`.
+Quand un profil est isolé, l'app copie les options du jeu et les réglages des mods, sauf un fichier de plus de 20 MB ou un dossier de plus de 50 MB qui n'est pas un réglage du jeu : celui-là est utilisé tel quel par tous les profils. `Zomboid/PZModStudio_ProfileSavesShared.json`
 
 Quand vous changez de profil, l'app remet tout à sa place en renommant, sans rien copier. Elle ne le fait que lorsque Project Zomboid est fermé : le jeu, et aussi tout serveur Project Zomboid sur ce PC (le serveur du Studio depuis l'écran Serveurs, ou un serveur lancé à la main). S'il y en a un qui tourne, l'app dit lequel et vous demande de le fermer d'abord. Ce qui appartient aux autres profils attend dans `Zomboid/PZModStudio_ProfileSaves`. Si le PC s'éteint au milieu d'un changement, l'app le termine à sa prochaine ouverture.
 
 Chaque sauvegarde et chaque réglage que l'app déplace, copie ou garde dans les copies de secours est noté dans le journal du Studio (`Zomboid/PZModStudio_Logs/studio.log`, lignes avec `[Profiles]`), d'où vers où, donc si une sauvegarde semble manquer, vous pouvez voir où elle est partie.
 
-**Ne plus isoler** remet ses sauvegardes avec celles partagées et ramène les options et les réglages des mods partagés ; ceux propres au profil sont gardés dans `Zomboid/PZModStudio_Backups/ProfileSettings`, sans rien écraser. Supprimer le profil fait la même chose, donc une sauvegarde ou un réglage n'est jamais perdu.
+**Utiliser les sauvegardes et réglages communs…** Les parties solo rejoignent les parties communes. Studio sauvegarde les anciens réglages et rétablit les réglages communs. Supprimer un profil indépendant rend aussi ses mondes communs.
 
 ## Modifier, partager et supprimer
 
 - Le bouton crayon (**Renommer ce profil**) ouvre **Modifier le profil de mods** : changez le nom, la description et la **Build du jeu**. Laissez la build sur **Comme lors de la dernière partie** ou réglez **Build 41** / **Build 42**. Avec une build réglée, le Studio demande avant de lancer ce profil sur une autre build, même avant qu'il ait été joué. Appuyez sur **Enregistrer les modifications**.
-- Le bouton partager enregistre le profil dans un fichier `.pzpack` que vous pouvez envoyer à n'importe qui. Il ne contient que les mods activés, dans l'ordre, avec leurs id Workshop. Qui l'ouvre peut s'abonner à ce qui lui manque.
+- Exportez un .pzpack avec les mods actifs dans l’ordre et leurs identifiants Workshop. Vous pouvez inclure les paquets Merger actifs du profil, un préréglage Sandbox et des correctifs locaux. Partagez-le en privé avec vos amis. Ils pourront s’abonner aux mods manquants. Ne publiez pas de paquets Merger sur le Workshop.
 - Le bouton corbeille supprime le profil après confirmation. Si certains de ses objets du Workshop ne sont utilisés par aucun autre profil, la confirmation est une fenêtre qui les liste (**Utilisés seulement par ce profil**), cochés, avec **Tout cocher** / **Tout décocher**. **Supprimer et se désabonner** supprime le profil et vous désabonne des objets cochés (Steam doit être lancé) ; **Supprimer seulement le profil** les garde. Les objets qu'un autre profil utilise, et les mods locaux, ne sont jamais touchés. Si le profil utilise des paquets de correctifs de la Fusion de mods (`Z_PZModStudio_...`), une seconde question demande s'il faut les supprimer aussi ; **Annuler** les garde. Ceux supprimés vont dans la corbeille du Studio avec leurs fichiers faits à la main, et **Diagnostic > Disque > Les copies du Studio** les remet en place.
 
 ## Bon à savoir

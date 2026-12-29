@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { TauriService } from '../services/tauri';
+import { layersEnabled } from './appearance';
 import { useAppearance } from './useAppearance';
 
 /** A data URL as a Blob (the CSP keeps fetch away from data: URLs). */
@@ -18,7 +19,7 @@ const dataUrlToBlob = (data: string): Blob => {
 export const Backdrop: React.FC = () => {
   const [look] = useAppearance();
   const [url, setUrl] = useState<string | null>(null);
-  const wanted = look.theme === 'survival' && look.bgImage;
+  const wanted = layersEnabled(look) && look.bgImage;
 
   useEffect(() => {
     if (!wanted) return;

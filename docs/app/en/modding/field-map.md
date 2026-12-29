@@ -1,7 +1,7 @@
 ---
 id: field-map
 part: modding
-version: 2
+version: 3
 order: 17
 aliases: mapping, TileZed, WorldEd, BuildingEd, cartografía, crear mapa, map.info, Create a test map
 related: maps, developer, field-release
@@ -11,6 +11,16 @@ related: maps, developer, field-release
 Project Zomboid 42.23.0 · Test world
 
 In Developer open Maps. Record the game build, editor versions, tiles folder and cell size. Keep sources separate from exported files.
+
+## From the editors to the game
+
+In Developer → Maps choose the folder containing each program. If you have two versions, check both detected paths before opening them. Studio launches the editors. BuildingEd opens from TileZed. Match the tools and tiles to your build. A B41 cell is 300 × 300 tiles and a B42 cell is 256 × 256. Never resize an existing world to convert it.
+
+Keep Buildings, TmxWorld and Output separate. In both editors select the same tiles folder. Save a one-room building with an outside door as a .tbx. In WorldEd create a one-cell world, convert a base and vegetation image with BMP to TMX and open the .tmx in TileZed. Use your editor’s supplied colour palette. Place the building on the cell, save and run Generate Lots into Output. Copy only the exported map files into your test mod.
+
+If everything is red or missing, check the tiles path and version. If the building disappears after export, check the cell coordinates and regenerate that cell. Use only assets you made or have permission to distribute.
+
+If the log mentions a missing objects.lua, check whether you exported the zones for that map. Our test world opened without this file. Verify the zones separately before assuming the export is complete.
 
 ## Try it
 

@@ -1,7 +1,7 @@
 ---
 id: recover-world
 part: game
-version: 2
+version: 3
 order: 12
 aliases: partida perdida, save missing, apop, db, pre-release, recovery, restore, recuperar partida, Spielstand nach Update wiederfinden
 related: play-builds, save-mod-list, backups, saves
@@ -11,6 +11,8 @@ related: play-builds, save-mod-list, backups, saves
 Project Zomboid 42.23.0 · Testwelt
 
 Schließe das Spiel. Bewahre das Original auf und prüfe eine Kopie. Notiere Version, Zweig und Datenordner getrennt vom Spielverzeichnis.
+
+Erscheint die falsche Karte, verlasse die Welt ohne Erkundung. Prüfe map_ver.bin in der Spielstandkopie und vergleiche die registrierten Kartenordner mit den aktiven Mods. Bearbeite die Binärdatei nicht und entferne keine Karte, um eine Warnung auszublenden.
 
 ## Ausprobieren
 

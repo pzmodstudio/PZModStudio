@@ -135,6 +135,7 @@ pub fn workshop_subscribe_cmd(
     ids: Vec<String>,
     subscribe: bool,
     origin: Option<downloads::Origin>,
+    required_by: Option<std::collections::HashMap<String, Vec<String>>>,
 ) -> Result<steam_client::SubscribeOutcome, String> {
     if steam_client::web_only() { return Err("rights.webOnly".into()); }
     let flag = if subscribe { "--steam-subscribe" } else { "--steam-unsubscribe" };
@@ -144,7 +145,7 @@ pub fn workshop_subscribe_cmd(
     if subscribe {
         unsubscribed::note_subscribed(&paths, &outcome.done);
         if let Some(origin) = origin.as_ref() {
-            downloads::note_queued(&paths.user_zomboid_dir, &paths.workshop_dir, &outcome.done, &outcome.failed, origin);
+            downloads::note_queued(&paths.user_zomboid_dir, &paths.workshop_dir, &outcome.done, &outcome.failed, origin, &required_by.unwrap_or_default());
         }
     } else if !outcome.done.is_empty() {
         downloads::note_removed(&paths.user_zomboid_dir, &outcome.done);

@@ -32,7 +32,7 @@ const view = (over: Partial<CycleView> = {}): CycleView => ({
 });
 
 const kept = (id: string, at: string, over: Partial<KeptVersion> = {}): KeptVersion => ({
-  mod_id: id, mod_name: id, folder: id, kept_at: at, version: null, workshop_id: null, source_dir: '', path: `${id}::${at}`, bytes: 1, kind: 'auto', current: false, in_use: false, published: null, ...over,
+  mod_id: id, mod_name: id, folder: id, kept_at: at, version: null, workshop_id: null, source_dir: '', path: `${at}::${id}`, bytes: 1, kind: 'auto', current: false, in_use: false, published: null, ...over,
 });
 
 describe('the stepper', () => {
@@ -109,6 +109,14 @@ describe('a mod update through the same stages', () => {
     expect(modStages(item, before, true, 2000, [older])[4].state).toBe('done');
   });
 
+  it('counts a multi-mod snapshot only once and protects the latest per mod', () => {
+    const both = { mod_ids: ['A', 'B'] };
+    const versions = ['3', '2', '1'].flatMap(at => ['A', 'B'].map(id => kept(id, at)));
+    expect(keptToClean(both, versions).map(k => k.kept_at)).toEqual(['2', '1']);
+    versions[2].in_use = true;
+    expect(keptToClean(both, versions).map(k => k.kept_at)).toEqual(['1']);
+    expect(keptToClean(both, versions.slice(1, 4))).toEqual([]);
+  });
   it('offers to clean older kept versions but keeps the one to go back to', () => {
     const list = [kept('M', '2026-11-20 10:00'), kept('M', '2026-11-01 10:00'), kept('M', '2026-10-01 10:00', { kind: 'kept' }), kept('M', '2026-12-01 10:00', { current: true })];
     expect(keptToClean(item, list).map((k) => k.kept_at)).toEqual(['2026-11-01 10:00']);

@@ -737,6 +737,8 @@ pub struct Call {
     pub kind: String,
     pub name: String,
     pub line: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejected_storage: Option<String>,
     /// The file also names it without calling it (`if foo then`, `type(foo) == "function"`,
     /// `foo and foo()`, `if obj.foo then obj:foo()`): the author knows it may be missing.
     #[serde(default)]
@@ -896,6 +898,55 @@ fn protected_spans(chars: &[char]) -> Vec<(usize, usize)> {
 
 /// The calls in a (raw) Lua text: global `foo(`, method `:foo(`, `Events.X.Add`.
 pub fn calls(raw: &str) -> Vec<Call> {
+    calls_for_build(raw, None)
+}
+
+fn rejected_storage_name(name: &str) -> bool {
+    if name.is_empty() || name.contains("..") || Path::new(name).is_absolute() {
+        return true;
+    }
+    name.split(['/', '\\']).any(|part| {
+        let part = part.to_ascii_lowercase();
+        let base = part.split('.').next().unwrap_or("");
+        matches!(base, "con" | "prn" | "aux" | "nul")
+            || matches!(base.as_bytes(), [b'c', b'o', b'm', b'1'..=b'9'] | [b'l', b'p', b't', b'1'..=b'9'])
+            || part.rsplit_once('.').is_some_and(|(_, ext)| matches!(ext,
+                "app" | "bat" | "cmd" | "com" | "command" | "dll" | "dylib" | "exe" | "jar" | "js" | "jse" |
+                "lnk" | "msi" | "pif" | "ps1" | "reg" | "scr" | "sh" | "so" | "vbe" | "vbs" | "wsf" | "wsh"))
+    })
+}
+
+fn rejected_storage_call(raw: &[char], code: &[char], word: &str, start: usize, open: usize) -> Option<String> {
+    if !matches!(word, "getFileWriter" | "getFileReader" | "getFileInput" | "getFileOutput" | "cacheFileExists" | "listFilesInZomboidLuaDirectory" | "getModStorage")
+        || code.get(open) != Some(&'(')
+        || matches!(code[..start].iter().rev().find(|c| !c.is_whitespace()), Some('.' | ':')) {
+        return None;
+    }
+    let mut arg = skip_ws(code, open + 1);
+    let mut call = word.to_owned();
+    if word == "getModStorage" {
+        if code.get(arg) != Some(&')') { return None; }
+        let colon = skip_ws(code, arg + 1);
+        if code.get(colon) != Some(&':') { return None; }
+        let (method, end) = ident_at(code, skip_ws(code, colon + 1));
+        if !matches!(method.as_str(), "reader" | "writer" | "appender" | "dataInput" | "dataOutput" | "exists" | "delete" | "list") { return None; }
+        let method_open = skip_ws(code, end);
+        if code.get(method_open) != Some(&'(') { return None; }
+        call = format!("getModStorage():{method}");
+        arg = skip_ws(code, method_open + 1);
+    }
+    let quote = *code.get(arg)?;
+    if !matches!(quote, '"' | '\'') { return None; }
+    let close = arg + 1 + code[arg + 1..].iter().position(|&c| c == quote)?;
+    if !matches!(code.get(skip_ws(code, close + 1)), Some(',' | ')')) { return None; }
+    let literal: String = raw.get(arg + 1..close)?.iter().collect();
+    if literal.contains(['\r', '\n']) || literal.replace("\\\\", "").contains('\\') { return None; }
+    rejected_storage_name(&literal.replace("\\\\", "\\")).then_some(call)
+}
+
+fn calls_for_build(raw: &str, game_version: Option<u32>) -> Vec<Call> {
+    let original = (game_version == Some(42_023) && (raw.contains("getFile") || raw.contains("getModStorage") || raw.contains("cacheFileExists")
+        || raw.contains("listFilesInZomboidLuaDirectory"))).then(|| raw.chars().collect::<Vec<_>>());
     let text = blank_comments_and_strings(raw);
     let chars: Vec<char> = text.chars().collect();
     let protected = protected_spans(&chars);
@@ -1001,7 +1052,7 @@ pub fn calls(raw: &str) -> Vec<Call> {
                 let (op, e3) = ident_at(&chars, e2 + 1);
                 if (op == "Add" || op == "Remove") && chars.get(skip_ws(&chars, e3)) == Some(&'(') {
                     let (when, unless) = tests_at(&blocks, i, &file_when);
-                    out.push(Call { kind: "event".into(), name: ev.clone(), line, guarded: false, when, unless });
+                    out.push(Call { kind: "event".into(), name: ev.clone(), line, guarded: false, when, unless, rejected_storage: None });
                     called = true;
                 }
             }
@@ -1017,10 +1068,11 @@ pub fn calls(raw: &str) -> Vec<Call> {
             let guarded = in_pcall(i);
             if prev == ':' {
                 let (when, unless) = tests_at(&blocks, i, &file_when);
-                out.push(Call { kind: "method".into(), name: word, line, guarded, when, unless });
+                out.push(Call { kind: "method".into(), name: word, line, guarded, when, unless, rejected_storage: None });
             } else if prev != '.' && word_before(&chars, i).as_deref() != Some("function") {
                 let (when, unless) = tests_at(&blocks, i, &file_when);
-                out.push(Call { kind: "global".into(), name: word, line, guarded, when, unless });
+                let rejected_storage = original.as_deref().and_then(|raw| rejected_storage_call(raw, &chars, &word, i, j));
+                out.push(Call { kind: "global".into(), name: word, line, guarded, when, unless, rejected_storage });
             }
         } else if !called && !KEYWORDS.contains(&word.as_str()) && word_before(&chars, i).as_deref() != Some("function") && word_before(&chars, i).as_deref() != Some("local") {
             // A bare mention: `if foo then`, `type(foo)`, `foo and foo()`, `obj.foo` before
@@ -1416,7 +1468,7 @@ fn derived_mod_flags(texts: &[String], known: &BTreeSet<String>) -> BTreeSet<Str
 /// set from a version test, events added in a loop; v9: a file that is not valid UTF-8, a Latin-1
 /// comment say, is read rather than skipped; v10: file-level early returns, `isModActive` and
 /// `pcall(require, ...)` results as gates; v11: `type()` tests, functions only called under a test).
-const MOD_CACHE_VERSION: u32 = 11;
+const MOD_CACHE_VERSION: u32 = 12;
 
 pub fn read_mod(user_zomboid_dir: &Path, mod_id: &str, root: &Path, game_version: Option<u32>) -> ModLua {
     let (fp, _) = crate::security::fingerprint(root);
@@ -1433,7 +1485,7 @@ pub fn read_mod(user_zomboid_dir: &Path, mod_id: &str, root: &Path, game_version
         let Ok(text) = crate::sandbox::read_log_text(&f) else { continue };
         let rel = f.strip_prefix(root).unwrap_or(&f).to_string_lossy().replace('\\', "/");
         m.defs.absorb(&definitions(&text));
-        let c = calls(&text);
+        let c = calls_for_build(&text, game_version);
         if !c.is_empty() {
             m.calls.insert(rel, c);
         }
@@ -1476,6 +1528,8 @@ pub struct ModApiReport {
     pub files_checked: usize,
     pub calls_checked: usize,
     pub findings: Vec<ApiFinding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub storage: Vec<ApiFinding>,
     /// The mod ships Java (a jar or class files). The `@LuaMethod` names of its jars count as
     /// defined; what its Java gives Lua another way (loose class files, names set at run time)
     /// is not seen here.
@@ -1532,7 +1586,7 @@ fn nearest(name: &str, known: &BTreeSet<String>) -> Option<String> {
 /// The calls of `this` that nothing defines: not the game, not the mod, not `others` (the other
 /// active mods' definitions), not a local of the mod.
 pub fn check(api: &GameApi, this: &ModLua, others: &Defs) -> ModApiReport {
-    let mut report = ModApiReport { mod_id: String::new(), files_checked: this.calls.len(), calls_checked: 0, findings: Vec::new(), has_java: false, api_key: api.jar_key.clone() };
+    let mut report = ModApiReport { mod_id: String::new(), files_checked: this.calls.len(), calls_checked: 0, findings: Vec::new(), storage: Vec::new(), has_java: false, api_key: api.jar_key.clone() };
     let known_global = |n: &str| api.globals.contains(n) || this.defs.globals.contains(n) || this.defs.locals.contains(n) || others.globals.contains(n) || this.defs.methods.contains(n);
     let known_method = |n: &str| api.methods.contains(n) || this.defs.methods.contains(n) || others.methods.contains(n) || this.defs.locals.contains(n) || this.defs.globals.contains(n);
     let known_event = |n: &str| api.events.contains(n) || this.defs.events.contains(n) || others.events.contains(n);
@@ -1568,6 +1622,13 @@ pub fn check(api: &GameApi, this: &ModLua, others: &Defs) -> ModApiReport {
         let game_file_calls = file.to_lowercase().split_once("media/lua/").and_then(|(_, rel)| api.lua_calls.get(rel));
         for c in calls {
             report.calls_checked += 1;
+            if let Some(call) = &c.rejected_storage {
+                if api.globals.contains("getModStorage") && api.globals.contains(&c.name)
+                    && !this.defs.globals.contains(&c.name) && !this.defs.locals.contains(&c.name)
+                    && !others.globals.contains(&c.name) && !c.guarded && !tested_away(c) {
+                    report.storage.push(ApiFinding { kind: "storage".into(), name: call.clone(), file: file.clone(), line: c.line, suggestion: None });
+                }
+            }
             let known = match c.kind.as_str() {
                 "global" => known_global(&c.name),
                 // A copy of a game file making a call the game's own file makes: the game's leftover.
@@ -1657,6 +1718,7 @@ pub fn check_mods(paths: &crate::vfs::StudioPaths, catalog: &crate::catalog::Mod
 pub const HEALTH_BUDGET: std::time::Duration = std::time::Duration::from_millis(2500);
 
 /// One reading behind at a time.
+static WARMED: std::sync::Mutex<Option<(PathBuf, PathBuf, Vec<(String, PathBuf)>, Option<u32>)>> = std::sync::Mutex::new(None);
 static WARMING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The build's names when they were read before; reading the jar for the first time takes
@@ -1677,6 +1739,9 @@ fn warm_behind(pz_install_dir: PathBuf, cache_root: PathBuf, mods: Vec<(String, 
         if game_api(&pz_install_dir, &cache_root).is_ok() {
             for (id, root) in &mods {
                 read_mod(&cache_root, id, root, game);
+            }
+            if let Ok(mut last) = WARMED.lock() {
+                *last = Some((pz_install_dir, cache_root, mods, game));
             }
         }
         WARMING.store(false, Ordering::SeqCst);
@@ -1706,6 +1771,9 @@ pub fn reports_within(pz_install_dir: &Path, cache_root: &Path, catalog: &crate:
         warm_behind(pz_install_dir.to_path_buf(), cache_root.to_path_buf(), mods, game);
         return None;
     };
+    let warmed = WARMED.lock().ok().is_some_and(|last| last.as_ref().is_some_and(|(p,z,m,g)|
+        p == pz_install_dir && z == cache_root && m == &mods && *g == game));
+    let budget = if warmed { budget.max(std::time::Duration::from_secs(30)) } else { budget };
     let mut pool: Vec<(&String, &PathBuf, ModLua)> = Vec::new();
     for (id, root) in &mods {
         if started.elapsed() > budget {
@@ -1741,6 +1809,43 @@ pub fn reports_for_health(paths: &crate::vfs::StudioPaths, catalog: &crate::cata
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mod_storage_rejects_only_literal_paths_on_the_verified_build() {
+        let raw = r#"-- getFileReader("nul.txt", false)
+local note = "getFileWriter('tool.exe')"
+local text = 'á' getFileWriter("data/CON.txt", true, false)
+getModStorage():reader('../data')
+getModStorage():appender('module.DLL/x.txt')
+getFileReader('logs/COM9', false)
+getFileReader("notes/ok.txt", false)
+getFileReader("bad.exe" .. suffix, false)
+getModStorage():list(folder)
+other:getFileReader("bad.exe")
+getFileInput("log..log")
+getFileReader("COM10.txt", false)
+getFileOutput('file.js.txt')
+getModStorage():writer("")
+getModStorage():reader("logs\\NUL.txt")
+pcall(function() getFileReader("bad.exe", false) end)"#;
+        let mut api = GameApi::default();
+        for name in ["getModStorage", "getFileReader", "getFileWriter", "getFileInput", "getFileOutput"] {
+            api.globals.insert(name.into());
+        }
+        let scan = |version, api: &GameApi, defs: Defs| {
+            let mut this = ModLua::default();
+            this.calls.insert("example.lua".into(), calls_for_build(raw, version));
+            check(api, &this, &defs).storage.into_iter().map(|f| f.line).collect::<Vec<_>>()
+        };
+        assert_eq!(scan(Some(42_023), &api, Defs::default()), [3, 4, 5, 6, 11, 14, 15]);
+        let mut shadow = Defs::default();
+        shadow.globals.insert("getModStorage".into());
+        assert_eq!(scan(Some(42_023), &api, shadow), [3, 6, 11]);
+        for version in [None, Some(42_022), Some(42_024)] {
+            assert!(scan(version, &api, Defs::default()).is_empty());
+        }
+        assert!(scan(Some(42_023), &GameApi::default(), Defs::default()).is_empty());
+    }
 
     /// Measured on a 340-mod list (2026-11-18): 20 of 88 findings were calls inside
     /// `pcall(function() ... end)`, which the mod catches (Computer Mod's `stats:getBoredom()`,

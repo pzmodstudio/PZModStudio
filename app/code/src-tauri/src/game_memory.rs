@@ -122,12 +122,12 @@ fn launch_file(pz_install_dir: &str) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
-fn read_last_chosen(z_dir: &Path) -> Option<u64> {
+pub(crate) fn read_last_chosen(z_dir: &Path) -> Option<u64> {
     std::fs::read_to_string(z_dir.studio(CHOSEN_FILE)).ok()?.trim().parse().ok()
 }
 
 /// The value the game should have now: the active profile's own, else the last chosen.
-fn read_chosen(z_dir: &Path) -> Option<u64> {
+pub(crate) fn read_chosen(z_dir: &Path) -> Option<u64> {
     crate::instance_manager::active_memory(z_dir).and_then(|(own, _)| own).or_else(|| read_last_chosen(z_dir))
 }
 

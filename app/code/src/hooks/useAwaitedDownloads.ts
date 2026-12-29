@@ -4,6 +4,7 @@ import type { StudioPathsUI } from '../components/settings/SettingsModule';
 import { TauriService } from '../services/tauri';
 import { chainedPoll } from '../services/pollChain';
 import { pickCollectionMods } from '../utils/collectionPick';
+import { scanDownloads } from '../components/health/GuardianScanStore';
 import { enableWithRequirements } from '../utils/planner';
 
 interface AwaitedDownloadsInput {
@@ -91,9 +92,11 @@ export const useAwaitedDownloads = ({ paths, profiles, activeProfile, setMods, r
       const switchOn = new Set<string>();
       const leftOff = new Set<string>();
       const done: string[] = [];
+      const installed: string[] = [];
       for (const [itemId, wait] of awaitedItems) {
         const arrived = scanned.filter((m) => m.workshop_id === itemId).map((m) => m.mod_id);
         if (arrived.length > 0) {
+          installed.push(itemId);
           done.push(itemId);
           if (wait.profileId) landed.set(wait.profileId, [...(landed.get(wait.profileId) ?? []), ...arrived]);
           if (wait.profileId && wait.enable) {
@@ -105,6 +108,7 @@ export const useAwaitedDownloads = ({ paths, profiles, activeProfile, setMods, r
         }
       }
       if (done.length === 0) return;
+      scanDownloads(paths.user_zomboid_dir, installed);
       setMods([...scanned]);
       const fresh: AppProfile[] = await TauriService.listInstances(paths.user_zomboid_dir).catch(() => []);
       for (const [profileId, modIds] of landed) {

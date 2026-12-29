@@ -5,6 +5,7 @@ import type { StudioPathsUI } from '../components/settings/SettingsModule';
 import { TauriService, reportBackendError, reportNotice, BISECT_LIST_HELD } from '../services/tauri';
 import { watchGameOpen } from '../services/gameOpen';
 import { ask } from '../components/common/ask';
+import { reviewJava } from '../components/common/javaReview';
 import { BuildsApi, errText } from '../components/builds/buildsApi';
 import { BuildChoice, LAUNCHED_EVENT, SAVED_KEY, choiceLabel, needsBuildRoute, openGameBuilds, pickChoice, problemCode, problemText } from '../components/builds/gameBuilds';
 import { prelaunchText } from '../utils/brain';
@@ -31,6 +32,8 @@ export const useLaunch = ({ paths, mods, activeProfile, health, refreshActivePro
   const launchTargetRef = useRef<LaunchTarget>({ kind: 'menu' });
   const playChecksRef = useRef(false);
   const [playStep, setPlayStep] = useState<string | null>(null);
+  const approvedJava = useRef<boolean | null>(null);
+  const useApproved = (only: boolean) => { approvedJava.current = only; };
   const launchBuildRef = useRef<BuildChoice | null>(null);
   const [skipNoMergeWarning, setSkipNoMergeWarning] = useState<boolean>(() => localStorage.getItem('pz_skip_no_merge_warning') === 'true');
   const [skipDefinitionWarning, setSkipDefinitionWarning] = useState<boolean>(() => localStorage.getItem('pz_skip_definition_warning') === 'true');
@@ -70,7 +73,7 @@ export const useLaunch = ({ paths, mods, activeProfile, health, refreshActivePro
           pz_install_dir: paths.pz_install_dir,
           user_zomboid_dir: paths.user_zomboid_dir,
           test_mode: mode,
-        });
+        }, approvedJava.current === true, approvedJava.current === false);
       }
 
       if (activeProfile && !build) {
@@ -102,6 +105,7 @@ export const useLaunch = ({ paths, mods, activeProfile, health, refreshActivePro
   const handleRunSandbox = async (mode: GameLaunchMode = 'DEBUG_FULLSCREEN', target: LaunchTarget = { kind: 'menu' }) => {
     launchTargetRef.current = target;
     const build = await BuildsApi.view(paths).then((v) => pickChoice(v, localStorage.getItem(SAVED_KEY))).catch(() => null);
+    approvedJava.current = null;
     launchBuildRef.current = null;
     if (build?.problem) {
       reportNotice(problemText(build.problem, i18next.t));
@@ -117,10 +121,16 @@ export const useLaunch = ({ paths, mods, activeProfile, health, refreshActivePro
         reportNotice(i18next.t('builds.play.menuOnly'));
         return;
       }
-      await startBuild(build, mode).catch(() => undefined);
+      if (await reviewJava({ paths, build })) await startBuild(build, mode).catch(() => undefined);
       return;
     }
     if (needsBuildRoute(build)) launchBuildRef.current = build;
+    if (target.kind !== 'server') {
+      const ids = mods.filter(m => m.enabled).map(m => m.mod_id);
+      const profileId = needsBuildRoute(build) ? undefined : activeProfile?.id;
+      const java = ids.some(id => /(^|[\\/])ZombieBuddy$/i.test(id));
+      if ((java || profileId) && !(await reviewJava({ paths, ids, build, profileId, guardianOnly: !java, useApproved: needsBuildRoute(build) ? undefined : useApproved }))) return;
+    }
     if (target.kind === 'server') {
       try {
         await TauriService.joinServer(paths, target.address, target.name, null, null, mode);
@@ -207,7 +217,9 @@ export const useLaunch = ({ paths, mods, activeProfile, health, refreshActivePro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [devLaunch, mods]);
   const launchOnly = async (modId: string) => {
+    approvedJava.current = null;
     const wanted = launchOnlyIds(mods, modId);
+    if ([...wanted].some(id => /(^|[\\/])ZombieBuddy$/i.test(id)) && !(await reviewJava({ paths, ids: [...wanted], useApproved }))) return;
     setDevLaunch({ modId, since: new Date().toLocaleTimeString(), saved: mods.map((m) => ({ ...m })) });
     handleApplyPresetLoadOrder(mods.map((m) => m.mod_id), [...wanted]);
     await executeLaunch('DEBUG_WINDOWED', mods.map((m) => m.mod_id).filter((id) => wanted.has(id)));

@@ -1,9 +1,23 @@
 ---
 id: mod-list-organize
 version: 1
-aliases: groupes, notes, note, clic droit, menu contextuel, règles de chargement, mods du profil, tous les installés
+aliases: groupes, notes, note, clic droit, menu contextuel, règles de chargement, mods du profil, tous les installés, Steam Workshop, Viewpoint, Merger
 ---
 # Groupes, notes et menu du clic droit
+
+## Ajouter un groupe partagé
+
+Faites un clic droit sur le titre du groupe et choisissez « Partager avec les autres profils ». Ajoutez le groupe dans un autre profil pour créer une copie indépendante. Les copies restent après la fin du partage ou la suppression de l’original. Rien n’est envoyé en ligne. L’activation inclut les dépendances installées. Dans le profil de destination, sélectionnez le titre d’un groupe. Le panneau de droite et la barre supérieure permettent d’ouvrir le sélecteur de groupes partagés.
+
+**Choisir un groupe → Copier seulement / Copier et activer**
+
+## Préparer une collection Steam
+
+Choisissez les mods actifs ou un groupe. Seuls les identifiants Workshop sont envoyés à Steam pour vérification. Copiez les liens vérifiés comme aide-mémoire. Dans Steam, créez la collection, ajoutez les articles manuellement et choisissez la visibilité. Studio ne publie rien. Profil, ordre et correctifs Merger restent locaux.
+
+**Vérifier sur Steam → Copier les liens → Ouvrir les collections Steam**
+
+## Organiser les groupes
 
 Les groupes et les notes ne sont qu'à vous : une façon de ranger une longue liste à votre manière sans toucher à l'ordre de chargement. Cette page couvre aussi les mods du profil et le menu du clic droit. [Montre-moi](show:module.MOD_LIST)
 

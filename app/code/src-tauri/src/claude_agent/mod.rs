@@ -171,17 +171,17 @@ pub fn eval_lua(user_zomboid_dir: &str, code: &str, timeout_ms: u64) -> Result<A
         format!("The Zomboid folder \"{}\" does not exist: check user_zomboid_dir (player 2 of a multiplayer test is <home>/Zomboid2).", user_zomboid_dir)
     })?;
     let lua_dir = zomboid.join("Lua");
-    let out_path = lua_dir.join(OUT_FILE);
+    let answers = [zomboid.join("mod_storage/z_claudeagent").join(OUT_FILE), lua_dir.join(OUT_FILE)];
     let id = fresh_id();
     let start = Instant::now();
     write_command(&lua_dir, &format!("--id:{}\n{}\n", id, code))?;
 
     let deadline = start + Duration::from_millis(timeout_ms.max(100));
     while Instant::now() < deadline {
-        if let Some((status, raw)) = read_answer(&out_path, &id) {
+        if let Some((out_path, (status, raw))) = answers.iter().find_map(|p| read_answer(p, &id).map(|answer| (p, answer))) {
             // The mod writes the file in one call; re-read once to avoid a torn read.
             thread::sleep(Duration::from_millis(30));
-            let (status, raw) = read_answer(&out_path, &id).unwrap_or((status, raw));
+            let (status, raw) = read_answer(out_path, &id).unwrap_or((status, raw));
             return Ok(AgentEvalOutcome {
                 id,
                 status,
@@ -234,7 +234,7 @@ mod win {
     use std::path::Path;
     use std::thread;
     use std::time::{Duration, Instant};
-    use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
     use windows_sys::Win32::Graphics::Gdi::{
         CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW,
         MonitorFromWindow, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, MONITORINFO,
@@ -242,8 +242,7 @@ mod win {
     };
     use windows_sys::Win32::Storage::Xps::PrintWindow;
     use windows_sys::Win32::System::Threading::{
-        AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
-        PROCESS_QUERY_LIMITED_INFORMATION,
+        AttachThreadInput, GetCurrentThreadId,
     };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         keybd_event, MapVirtualKeyW, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, VK_MENU,
@@ -256,7 +255,6 @@ mod win {
         SW_MAXIMIZE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WINDOWPLACEMENT,
     };
 
-    const GAME_EXE: &str = "projectzomboid64.exe";
     const PW_CLIENTONLY_RENDERFULLCONTENT: u32 = 0x1 | 0x2;
 
     fn to_hwnd(v: isize) -> HWND {
@@ -269,24 +267,6 @@ mod win {
         1
     }
 
-    fn process_exe_name(pid: u32) -> Option<String> {
-        unsafe {
-            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-            if h.is_null() {
-                return None;
-            }
-            let mut buf = [0u16; 1024];
-            let mut len: u32 = buf.len() as u32;
-            let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len);
-            CloseHandle(h);
-            if ok == 0 {
-                return None;
-            }
-            let full = String::from_utf16_lossy(&buf[..len as usize]);
-            full.rsplit(['\\', '/']).next().map(|s| s.to_lowercase())
-        }
-    }
-
     /// Main window of ProjectZomboid64.exe: the largest visible top-level window of that process
     /// (size taken from the normal placement, so a minimized window is still found).
     pub fn find_game_window() -> Option<isize> {
@@ -294,7 +274,7 @@ mod win {
         unsafe {
             EnumWindows(Some(enum_cb), &mut all as *mut Vec<isize> as LPARAM);
         }
-        let mut exe_cache: HashMap<u32, bool> = HashMap::new();
+        let games = crate::platform::game_pids();
         let mut best: Option<(i64, isize)> = None;
         for h in all {
             let hwnd = to_hwnd(h);
@@ -304,10 +284,7 @@ mod win {
                 }
                 let mut pid: u32 = 0;
                 GetWindowThreadProcessId(hwnd, &mut pid);
-                let is_game = *exe_cache
-                    .entry(pid)
-                    .or_insert_with(|| process_exe_name(pid).map(|n| n == GAME_EXE).unwrap_or(false));
-                if !is_game {
+                if !games.contains(&pid) {
                     continue;
                 }
                 let mut wp: WINDOWPLACEMENT = std::mem::zeroed();
@@ -347,7 +324,7 @@ mod win {
         unsafe {
             EnumWindows(Some(enum_cb), &mut all as *mut Vec<isize> as LPARAM);
         }
-        let mut exe_cache: HashMap<u32, bool> = HashMap::new();
+        let games = crate::platform::game_pids();
         let mut best: HashMap<u32, (i64, isize)> = HashMap::new();
         for h in all {
             let hwnd = to_hwnd(h);
@@ -357,10 +334,7 @@ mod win {
                 }
                 let mut pid: u32 = 0;
                 GetWindowThreadProcessId(hwnd, &mut pid);
-                let is_game = *exe_cache
-                    .entry(pid)
-                    .or_insert_with(|| process_exe_name(pid).map(|n| n == GAME_EXE).unwrap_or(false));
-                if !is_game {
+                if !games.contains(&pid) {
                     continue;
                 }
                 let mut wp: WINDOWPLACEMENT = std::mem::zeroed();

@@ -89,3 +89,5 @@ Studio следит за записью Steam и показывает загру
 - [Что нового](help:whats-new): те же шаги по порядку, когда выходит обновление.
 - [Сохранённые версии](help:kept-versions): старые версии модов из Мастерской.
 - Где это в Studio: [Показать](show:spot.shell.play)
+- [Разрешения Java · ZombieBuddy](help:java-permissions)
+- [Сеансы Frozen и возврат к стабильной версии](help:frozen-workflow)
